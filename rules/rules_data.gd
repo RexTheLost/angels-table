@@ -50,6 +50,14 @@ func by_index(index_id: String) -> Dictionary:
 	return _by_index.get(index_id, {})
 
 
+## A text document from the import: "rulebook", "settings_guide", "patch_notes".
+func text(doc: String) -> String:
+	var key := "text:" + doc
+	if not _cache.has(key):
+		_cache[key] = FileAccess.get_file_as_string("%s/%s/%s.txt" % [RULES_DIR, version, doc])
+	return _cache[key]
+
+
 func find(collection: String, field: String, value) -> Dictionary:
 	for e in get_list(collection):
 		if e.get(field) == value:

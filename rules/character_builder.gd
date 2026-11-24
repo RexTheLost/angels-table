@@ -47,6 +47,18 @@ var classes: Array = []
 var free_skills := {}
 var free_expertises := {}
 var items := {}                 # itemId -> quantity
+## Per item: {"price": GM-set price} | {"base": itemId of the weapon it is built on} |
+## {"variant": index into "2000/4000/10000"-style prices}
+var item_meta := {}
+## Demon racial bonus: "weapon" (1 common weapon proficiency) or "skill" (+5 in a clan skill)
+var demon_bonus := ""
+var demon_bonus_skill := ""
+## Proficiency picks: source key -> [[names chosen for pick 0], [pick 1], ...]
+var prof_choices := {}
+## Proficiencies added by hand (for grants the reader can't parse); GM confirms
+var manual_profs: Array = []
+## Languages typed in for "a language of your choice"
+var extra_languages: Array = []
 var notes := ""
 
 
@@ -242,20 +254,213 @@ func class_skill_points_spent(c: Dictionary) -> int:
 	return t
 
 
+## How an item's price is set: "fixed", "base" ("Original Weapon + 3000": built on a weapon you
+## pick), "variant" ("2000/4000/10000 Clim": pick one) or "gm" (no price in the rules).
+func price_kind(id: String) -> String:
+	var cost := str(item(id).get("cost", "")).to_lower()
+	if cost.contains("original weapon"):
+		return "base"
+	if RegEx.create_from_string("^\\s*\\d+(/\\d+)+").search(cost):
+		return "variant"
+	return "fixed" if leading_int(cost) >= 0 else "gm"
+
+
+func price_variants(id: String) -> Array:
+	var m := RegEx.create_from_string("^\\s*(\\d+(?:/\\d+)+)").search(str(item(id).get("cost", "")))
+	return Array(m.get_string(1).split("/")).map(func(x): return int(x)) if m else []
+
+
+## Price of one of this item, or -1 if it still needs a choice (base weapon / GM price).
+func item_price(id: String) -> int:
+	var meta: Dictionary = item_meta.get(id, {})
+	match price_kind(id):
+		"base":
+			var base := str(meta.get("base", ""))
+			if base == "" or base == id:
+				return -1
+			var m := RegEx.create_from_string("\\+\\s*(\\d+)").search(str(item(id).get("cost", "")))
+			var bp := item_price(base)
+			return -1 if bp < 0 else bp + (int(m.get_string(1)) if m else 0)
+		"variant":
+			var v := price_variants(id)
+			return v[clampi(int(meta.get("variant", 0)), 0, v.size() - 1)]
+		"gm":
+			return int(meta.get("price", -1))
+	return leading_int(item(id).get("cost", ""))
+
+
 func clim_spent() -> int:
 	var t := 0
 	for id in items:
-		t += maxi(0, leading_int(item(id).get("cost", ""))) * int(items[id])
+		t += maxi(0, item_price(id)) * int(items[id])
 	return t
 
 func clim_left() -> int:
 	return RulesConst.START_CLIM - clim_spent()
 
+func item_burden(id: String) -> int:
+	var bv := str(item(id).get("burden", ""))
+	if bv.to_lower().contains("original weapon"):   # built on a weapon: that weapon's burden
+		var base := str(item_meta.get(id, {}).get("base", ""))
+		return item_burden(base) if base != "" and base != id else 0
+	return maxi(0, leading_int(bv))
+
+
 func burden() -> int:
 	var t := 0
 	for id in items:
-		t += maxi(0, leading_int(item(id).get("burden", ""))) * int(items[id])
+		t += item_burden(id) * int(items[id])
 	return t
+
+
+## Texts of everything the character has that can change size / burden / proficiency:
+## every owned ability plus every breakthrough's own description.
+func owned_texts() -> Array:
+	var out := []
+	for id in abilities():
+		out.append(ability_text(rd.by_index(id)))
+	for id in breakthroughs:
+		out.append(text_of(breakthrough(id), "description"))
+	return out
+
+
+static func ability_text(a: Dictionary) -> String:
+	var t := text_of(a, "description")
+	for k in ["benefit1", "benefit2", "benefit3", "benefit4"]:
+		if text_of(a, k) != "":
+			t += "\n" + text_of(a, k)
+	return t
+
+
+## Burden limit: 10, raised by abilities/breakthroughs ("your max burden is increased by 2").
+func burden_limit() -> int:
+	var lim := BURDEN_LIMIT
+	var re := RegEx.create_from_string("(?i)max(?:imum)? burden (?:limit )?(?:is )?increased by (\\d+)")
+	for t in owned_texts():
+		for m in re.search_all(t):
+			lim += int(m.get_string(1))
+	return lim
+
+
+## Creature size: the sub-race's (or race's) "Size:" line, changed by breakthroughs like
+## "you become Large size" / "your size becomes Large".
+func size() -> String:
+	var sz := "Medium"
+	var re := RegEx.create_from_string("Size:\\s*([A-Za-z]+)")
+	for src in [race(), subrace()]:
+		var m := re.search(text_of(src, "description"))
+		if m:
+			sz = m.get_string(1)
+	sz = {"T": "Tiny", "S": "Small", "M": "Medium", "L": "Large", "H": "Huge"}.get(sz, sz).capitalize()
+	var ch := RegEx.create_from_string("(?i)(?:become (tiny|small|medium|large|huge) size|size becomes (tiny|small|medium|large|huge))")
+	for id in breakthroughs:
+		var m := ch.search(text_of(breakthrough(id), "description"))
+		if m:
+			sz = (m.get_string(1) + m.get_string(2)).capitalize()
+	return sz
+
+
+# ================================================================ languages
+
+## {"known": [names], "slots": n languages of your choice} from the race's proficiency text.
+func language_info() -> Dictionary:
+	var t := text_of(race(), "proficiencies")
+	var m := RegEx.create_from_string("(?i)write (.+?)\\.").search(t)
+	var known := []
+	var slots := 0
+	if m:
+		var clause := m.get_string(1).replace(" as well as ", ",").replace(" and ", ",")
+		for tok in clause.split(","):
+			var w := tok.strip_edges()
+			if w == "":
+				continue
+			if w.to_lower().contains("dialect"):
+				known.append((str(subrace().get("name", "Sub-race")) + " dialect"))
+			elif w.to_lower().contains("of your choice"):
+				slots += 1
+			elif w[0] == w[0].to_upper():
+				known.append(w)
+	return {"known": known, "slots": slots}
+
+
+func languages() -> Array:
+	var info := language_info()
+	var out: Array = info.known.duplicate()
+	for l in extra_languages:
+		if str(l).strip_edges() != "" and not out.has(str(l).strip_edges()):
+			out.append(str(l).strip_edges())
+	return out
+
+
+# ================================================================ proficiencies
+
+## Every place a proficiency can come from: [{"key", "label", "text"}].
+func prof_sources() -> Array:
+	var out := []
+	var r := race()
+	if not r.is_empty():
+		var t := text_of(r, "proficiencies")
+		if is_demon() and demon_bonus != "weapon":
+			t = RegEx.create_from_string("(?i)you also gain proficiency[^.]*\\.").sub(t, "")
+		out.append({"key": "race", "label": "%s (race)" % r.name, "text": t})
+	if not clan_entry().is_empty():
+		out.append({"key": "clan", "label": "Clan %s" % str(clan_entry().text).split(" - ")[0], "text": str(clan_entry().text)})
+	for id in abilities():
+		var a := rd.by_index(id)
+		out.append({"key": "ab:" + str(id), "label": str(a.get("name", id)), "text": ability_text(a)})
+	for id in breakthroughs:
+		out.append({"key": "bt:" + str(id), "label": "%s (breakthrough)" % breakthrough(id).get("name", id),
+			"text": text_of(breakthrough(id), "description")})
+	return out.filter(func(s): return "proficien" in s.text.to_lower())
+
+
+## [{"key", "label", "fixed", "picks", "notes"}] for every source that grants anything.
+func prof_grants() -> Array:
+	var out := []
+	for s in prof_sources():
+		var p := Proficiency.parse(rd, s.text)
+		if p.fixed.is_empty() and p.picks.is_empty() and p.notes.is_empty():
+			continue
+		out.append({"key": s.key, "label": s.label, "fixed": p.fixed, "picks": p.picks, "notes": p.notes})
+	return out
+
+
+func prof_choice(key: String, pick: int) -> Array:
+	var c: Array = prof_choices.get(key, [])
+	return c[pick] if pick < c.size() else []
+
+
+func set_prof_choice(key: String, pick: int, names: Array) -> void:
+	var c: Array = prof_choices.get(key, [])
+	while c.size() <= pick:
+		c.append([])
+	c[pick] = names
+	prof_choices[key] = c
+
+
+func proficiencies() -> Array:
+	var out := []
+	for g in prof_grants():
+		for n in g.fixed:
+			if not out.has(n):
+				out.append(n)
+		for i in g.picks.size():
+			for n in prof_choice(g.key, i):
+				if g.picks[i].options.has(n) and not out.has(n):
+					out.append(n)
+	for n in manual_profs:
+		if not out.has(n):
+			out.append(n)
+	return out
+
+
+func is_proficient(name_: String) -> bool:
+	var p := proficiencies()
+	if p.has(name_):
+		return true
+	if name_ == "Gauntlets" and p.has(Proficiency.UNARMED):
+		return true   # rulebook: proficient in unarmed attacks = proficient with gauntlets
+	return p.has(Proficiency.ALL_MELEE) and Proficiency.groups(rd).common_melee.has(name_)
 
 
 # ================================================================ edits used by the UI
@@ -288,6 +493,11 @@ func set_race(id: String) -> void:
 	race_main_choice = ""
 	race_sub_choice = ""
 	race_skill = ""
+	demon_bonus = ""
+	demon_bonus_skill = ""
+	extra_languages = []
+	prof_choices.erase("race")
+	prof_choices.erase("clan")
 	var free := free_class_id()
 	classes = classes.filter(func(c): return c.id != free or free == "")
 
@@ -395,21 +605,67 @@ func skill_errors() -> Array[String]:
 	return e
 
 
+func proficiency_errors() -> Array[String]:
+	var e: Array[String] = []
+	if is_demon() and demon_bonus == "":
+		e.append("Demon: choose a weapon proficiency or +5 skill points in a clan skill.")
+	if is_demon() and demon_bonus == "skill" and not RulesConst.SKILLS.has(demon_bonus_skill):
+		e.append("Demon: choose the skill for the +5 clan skill points.")
+	for g in prof_grants():
+		for i in g.picks.size():
+			var p: Dictionary = g.picks[i]
+			var got := prof_choice(g.key, i).filter(func(n): return p.options.has(n)).size()
+			if got != int(p.count):
+				e.append("%s: choose %d %s (%d chosen)." % [g.label, p.count, p.label if p.label != "choice" else "option", got])
+	var info := language_info()
+	var typed := extra_languages.filter(func(l): return str(l).strip_edges() != "").size()
+	if typed < int(info.slots):
+		e.append("Choose %d more language%s." % [info.slots - typed, "" if info.slots - typed == 1 else "s"])
+	return e
+
+
 func equipment_errors() -> Array[String]:
 	var e: Array[String] = []
 	if clim_left() < 0:
 		e.append("Items cost %d Clim; only 3000 available." % clim_spent())
-	if burden() > BURDEN_LIMIT:
-		e.append("Burden %d is over the limit of %d." % [burden(), BURDEN_LIMIT])
+	if burden() > burden_limit():
+		e.append("Burden %d is over your limit of %d (you'd be Rooted)." % [burden(), burden_limit()])
 	var armors := items.keys().filter(func(i): return ARMOR.has(item(i).get("name", "")))
 	if armors.size() > 1:
 		e.append("Only one armour can be worn.")
+	for id in items:
+		if item_price(id) < 0:
+			var why := "pick the weapon it's built on" if price_kind(id) == "base" else "enter the price your GM sets"
+			e.append("%s: %s." % [item(id).get("name", id), why])
 	return e
+
+
+## The proficiency an owned item needs; an item built on a weapon needs that weapon's.
+func item_needs(id: String) -> String:
+	if price_kind(id) == "base":
+		var base := str(item_meta.get(id, {}).get("base", ""))
+		return Proficiency.needed_for_item(rd, item(base)) if base != "" else ""
+	return Proficiency.needed_for_item(rd, item(id))
+
+
+## Things that are allowed but worth knowing (shown in amber, don't block saving as complete).
+func equipment_warnings() -> Array[String]:
+	var w: Array[String] = []
+	for id in items:
+		var need := item_needs(id)
+		if need == "" or is_proficient(need):
+			continue
+		if need in Proficiency.ARMOR:
+			w.append("Not proficient with %s: 1 less Guard and 1 more Evasion penalty." % need)
+		else:
+			w.append("Not proficient with %s: %s counts as an improvised weapon." % [need, item(id).get("name", id)])
+	return w
 
 
 func all_errors() -> Dictionary:
 	return {"race": race_errors(), "stats": stat_errors(), "breakthroughs": breakthrough_errors(),
-		"classes": class_errors(), "skills": skill_errors(), "equipment": equipment_errors(),
+		"classes": class_errors(), "proficiencies": proficiency_errors(), "skills": skill_errors(),
+		"equipment": equipment_errors(),
 		"review": ([] as Array[String]) if name.strip_edges() != "" else (["Give your character a name."] as Array[String])}
 
 
@@ -462,6 +718,8 @@ func build() -> Character:
 	var skills := free_skills.duplicate()
 	if race_skill != "":
 		skills[race_skill] = int(skills.get(race_skill, 0)) + 5
+	if is_demon() and demon_bonus == "skill" and RulesConst.SKILLS.has(demon_bonus_skill):
+		skills[demon_bonus_skill] = int(skills.get(demon_bonus_skill, 0)) + 5
 	var exps := {}
 	for k in free_expertises:
 		exps[k] = free_expertises[k].duplicate()
@@ -480,19 +738,33 @@ func build() -> Character:
 	ch.skills = skills
 	ch.expertises = exps
 	ch.spirit_core = spirit_core()
+	var profs := proficiencies()
+	var has_all_melee := profs.has(Proficiency.ALL_MELEE)
+	# Not proficient with armour / shield: 1 less Guard, 1 more Evasion penalty (rulebook).
 	for id in items:
 		var nm := str(item(id).get("name", ""))
+		var need := Proficiency.needed_for_item(rd, item(id))
+		var unskilled := need != "" and not profs.has(need)
 		if ARMOR.has(nm):
 			var a: Dictionary = ARMOR[nm]
-			ch.armor_guard = a.guard
+			ch.armor_guard = maxi(0, a.guard - (1 if unskilled else 0))
 			ch.armor_block = a.block
-			ch.armor_penalty = {"initiative": a.init, "evasion": a.evasion}
-		elif nm.to_lower().contains("greatshield"):
-			ch.guard_bonus = 1
+			ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)) + a.init,
+				"evasion": int(ch.armor_penalty.get("evasion", 0)) + a.evasion + (1 if unskilled else 0)}
+		elif Proficiency.is_greatshield(nm):
+			ch.guard_bonus = 0 if unskilled else 1
 			ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)) + 1,
-				"evasion": int(ch.armor_penalty.get("evasion", 0)) + 2}
+				"evasion": int(ch.armor_penalty.get("evasion", 0)) + 2 + (1 if unskilled else 0)}
 		elif nm.to_lower().begins_with("shield"):
 			ch.has_shield = true
+			if unskilled:
+				ch.shield_block = RulesConst.SHIELD_BLOCK_BONUS - 1   # +3 instead of +4 when Blocking
+				ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)),
+					"evasion": int(ch.armor_penalty.get("evasion", 0)) + 1}
+	ch.proficiencies = profs
+	ch.languages = languages()
+	ch.size = size()
+	ch.burden_limit = burden_limit()
 	ch.abilities = abilities()
 	ch.race_name = race().get("name", "")
 	ch.subrace_name = subrace().get("name", "")
@@ -513,7 +785,10 @@ func to_dict() -> Dictionary:
 		"race_main_choice": race_main_choice, "race_sub_choice": race_sub_choice,
 		"race_skill": race_skill, "main": main, "sub": sub, "breakthroughs": breakthroughs,
 		"classes": classes, "free_skills": free_skills, "free_expertises": free_expertises,
-		"items": items, "notes": notes, "ruleset": rd.version}
+		"items": items, "item_meta": item_meta, "demon_bonus": demon_bonus,
+		"demon_bonus_skill": demon_bonus_skill, "prof_choices": prof_choices,
+		"manual_profs": manual_profs, "extra_languages": extra_languages,
+		"notes": notes, "ruleset": rd.version}
 
 
 static func from_dict(d: Dictionary, rules: RulesData = null) -> CharacterBuilder:
@@ -524,6 +799,10 @@ static func from_dict(d: Dictionary, rules: RulesData = null) -> CharacterBuilde
 	# JSON turns ints into floats; put them back
 	for k in b.items:
 		b.items[k] = int(b.items[k])
+	for k in b.item_meta:
+		for f in ["price", "variant"]:
+			if b.item_meta[k].has(f):
+				b.item_meta[k][f] = int(b.item_meta[k][f])
 	for c in b.classes:
 		c.steps = int(c.steps)
 		for k in c.get("skills", {}):

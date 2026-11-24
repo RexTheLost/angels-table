@@ -102,7 +102,8 @@ the crit.
 CHARACTER CREATION (step 3, done 2026-11-24)
 --------------------------------------------
 - Run it:  D:\AI\tools\godot\Godot_v4.7.2-stable_win64.exe --path D:\AI\angels-table
-- ui/creator/creator.gd: 7 steps (Race, Stats, Breakthroughs, Classes, Skills, Equipment, Review)
+- ui/creator/creator.gd: 8 steps (Race, Stats, Breakthroughs, Classes, Proficiencies, Skills,
+  Equipment, Review)
   with live budgets (breakthrough EXP, class EXP, IP, skill points, Clim, burden, Spirit Core) and
   the current step's problems in the bottom bar. Saves a draft at any time.
 - rules/character_builder.gd holds every choice, checks budgets and builds the Character; the
@@ -122,8 +123,22 @@ CHARACTER CREATION (step 3, done 2026-11-24)
   Guard +1, Block 8, -1 Initiative, -2 Evasion.
 - tests/capture_creator.gd screenshots every step (run with gquiet.py on the hidden desktop) and
   checks save -> reopen gives an identical sheet.
-- Known gaps for later: weapon proficiency choices, languages, Spiderfolk-style race changes from
-  breakthroughs (e.g. size), items whose price depends on another item.
+- Proficiencies (rules/proficiency.gd): weapon groups are read from the rulebook's Weapon Groups
+  section (common melee/ranged, specialized, channeling, artisan). Grants are read from the race,
+  clan, every owned ability and breakthrough: fixed grants, choices ("pistols, muskets or
+  crossbows", "1 common weapon group", "1 armor category ... Alternatively shield or
+  greatshield"), named gear (Cannon, Artifice Chainsaw, ...). Sentences it can't read are shown
+  as notes with a manual add (marked for the GM). tests/report_proficiency.gd prints every grant
+  and the item -> proficiency map; run it after a rules update (0.13.3: 61 sources, 3 notes,
+  all non-grants). Not proficient: weapon = improvised (warning), armour/shield = -1 Guard and
+  +1 Evasion penalty (applied to the sheet). Gauntlets follow Unarmed.
+- Demon racial bonus: weapon proficiency OR +5 skill points in a clan skill (GM checks the skill).
+- Languages from the race text (Common + racial; Chimera = <sub-race> dialect; Human types one).
+- Size from the sub-race/race "Size:" line, changed by breakthroughs ("become Large size");
+  burden limit 10 + "max burden is increased by N" from owned abilities/breakthroughs.
+- Item prices: fixed, "Original Weapon + N" (pick the weapon it's built on; burden follows it),
+  "2000/4000/10000" variants, or no price (GM types it).
+- Still left for later: languages learned in interludes, mounts' carrying, weapon attachments.
 
 THE TABLE (WHAT YOU SEE)
 ------------------------

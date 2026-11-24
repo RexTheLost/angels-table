@@ -19,7 +19,12 @@ var spirit_core := 0          # total EXP spent
 var armor_guard := 0          # Equipment value added to Guard
 var armor_block := 0          # Armour block value used by Block
 var has_shield := false       # normal shield: +4 Guard only while Blocking
+var shield_block := RulesConst.SHIELD_BLOCK_BONUS   # 3 if not proficient with shields
 var guard_bonus := 0          # greatshields and other always-on Guard
+var proficiencies: Array = [] # weapon groups, armour types, shields, gear (Proficiency names)
+var languages: Array = []
+var size := "Medium"
+var burden_limit := 10
 var is_grunt := false
 ## Armour / greatshield penalties: {"initiative": n, "evasion": n} (Evasion penalty applies to Dodge)
 var armor_penalty := {}
@@ -61,7 +66,7 @@ func guard() -> int:
 
 func block_guard() -> int:
 	return 2 * stat("toughness") + armor_block + guard_bonus \
-		+ (RulesConst.SHIELD_BLOCK_BONUS if has_shield else 0)
+		+ (shield_block if has_shield else 0)
 
 ## Initiative bonus (Agility; armour penalties can make it negative). The rolled initiative is
 ## clamped at 0 in Checks.initiative_roll, as the rulebook says initiative can't go below 0.
@@ -146,7 +151,9 @@ func to_dict() -> Dictionary:
 		"has_shield": has_shield, "guard_bonus": guard_bonus, "is_grunt": is_grunt,
 		"armor_penalty": armor_penalty, "abilities": abilities, "race_name": race_name,
 		"subrace_name": subrace_name, "clan_name": clan_name, "class_steps": class_steps,
-		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation}
+		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
+		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
+		"size": size, "burden_limit": burden_limit}
 
 
 static func from_dict(d: Dictionary) -> Character:
@@ -162,6 +169,7 @@ static func from_dict(d: Dictionary) -> Character:
 			dd[k] = int(dd[k])
 	for k in c.expertises:
 		c.expertises[k].points = int(c.expertises[k].points)
-	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip"]:
+	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip",
+			"shield_block", "burden_limit"]:
 		c.set(f, int(c.get(f)))
 	return c

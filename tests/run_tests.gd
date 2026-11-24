@@ -383,6 +383,12 @@ func test_builder_breakthroughs_and_items() -> void:
 	b.items = {light: 1}
 	eq(b.clim_left(), 2500, "light armour 500 Clim")
 	var ch := b.build()
+	eq(ch.guard(), 0 + 3, "light armour without proficiency: Guard +1 -1")
+	eq(ch.evasion(), 11 - 2 - 1, "light armour without proficiency: Evasion -2 -1")
+	check(b.equipment_warnings().any(func(w): return "Light Armor" in w), "unskilled armour warned")
+	b.manual_profs = ["Light Armor"]
+	ch = b.build()
+	check(b.equipment_warnings().is_empty(), "no warning once proficient")
 	eq(ch.guard(), 1 + 3, "light armour +1 Guard")
 	eq(ch.block_guard(), 2 * 3 + 4, "light armour Block value 4")
 	eq(ch.evasion(), 11 - 2, "light armour -2 Evasion")
@@ -414,3 +420,141 @@ func test_builder_save_load() -> void:
 	eq(b.free_skill_points_spent(), 7, "4 + 3 free points")
 	b.free_skills = {"Perception": 8}
 	check(b.skill_errors().any(func(e): return "10" in e), "over 10 free points caught")
+
+
+# ---------------------------------------------------------------- proficiencies, languages, size, prices
+
+func test_weapon_groups_from_rulebook() -> void:
+	var rd := RulesData.open()
+	var g := Proficiency.groups(rd)
+	eq(g.common_melee.size(), 10, "10 common melee groups")
+	eq(g.common_ranged.size(), 6, "6 common ranged groups")
+	check(g.specialized.has("Pistol") and g.channeling.has("Wand") and g.artisan.has("Scythe"), "special groups read")
+
+
+func test_proficiency_parse() -> void:
+	var rd := RulesData.open()
+	var p := Proficiency.parse(rd, "You gain proficiency in light armor, shields and a single common group of weapons.")
+	eq(p.fixed, ["Light Armor", "Shields"], "fixed armour + shields")
+	eq(p.picks.size(), 1, "one weapon pick")
+	eq(p.picks[0].options.size(), 16, "pick from 16 common groups")
+	p = Proficiency.parse(rd, "You gain proficiency in pistols, muskets or crossbows.")
+	eq(p.picks[0].options, ["Pistol", "Musket", "Crossbow"], "or-list is a choice")
+	eq(p.fixed.size(), 0, "or-list grants nothing fixed")
+	p = Proficiency.parse(rd, "You gain proficiency in 1 armor category of your choosing. Alternatively, you may pick the shield or greatshield.")
+	eq(p.picks[0].options, ["Light Armor", "Medium Armor", "Heavy Armor", "Shields", "Greatshields"], "Alternatively joins the armour pick")
+	p = Proficiency.parse(rd, "You gain proficiency in 5 common weapons groups.")
+	eq(p.picks[0].count, 5, "5 picks")
+	p = Proficiency.parse(rd, "You gain proficiency in light and medium armor.")
+	eq(p.fixed, ["Light Armor", "Medium Armor"], "light and medium armor")
+	p = Proficiency.parse(rd, "You may also use it as a Bludgeoning weapon in which you are proficient.")
+	eq(p.fixed.size(), 0, "tool used as a weapon grants nothing")
+	p = Proficiency.parse(rd, "This magical armor does not require proficiency of any sort.")
+	check(p.fixed.is_empty() and p.picks.is_empty() and p.notes.is_empty(), "non-grant ignored")
+	p = Proficiency.parse(rd, "You gain proficiency in the Channeling weapon group's weapons and gain Arcane Mastery.")
+	eq(p.fixed, ["Wand", "Magic Staff"], "channeling group")
+	p = Proficiency.parse(rd, "You gain proficiency in the musket and the Artificer's Multitool.")
+	check(p.fixed.has("Musket") and p.fixed.has("Artificer's Multitool"), "group + named gear")
+	var axe := rd.find("items", "name", "Axe (Two-Handed)")
+	eq(Proficiency.needed_for_item(rd, axe), "Axes", "Axe item needs Axes")
+	eq(Proficiency.needed_for_item(rd, rd.find("items", "name", "Armor (Clothing)")), "", "clothing needs nothing")
+
+
+func test_builder_proficiency_picks() -> void:
+	var h := CharacterBuilder.new()
+	h.set_race("human")
+	var g: Array = h.prof_grants()
+	eq(g.size(), 1, "human race grants one pick source")
+	check(h.proficiency_errors().any(func(e): return "weapon" in e), "human weapon pick required")
+	h.set_prof_choice("race", 0, ["Axes"])
+	check(h.is_proficient("Axes"), "picked Axes")
+	h.set_prof_choice("race", 0, ["Axes", "Bow"])
+	check(h.proficiency_errors().any(func(e): return "2 chosen" in e), "too many picks caught")
+	h.set_prof_choice("race", 0, ["Axes"])
+	var axe: String = h.rd.find("items", "name", "Axe (Two-Handed)").itemId
+	var bow: String = h.rd.find("items", "name", "Bow (Two-Handed)").itemId
+	h.items = {axe: 1, bow: 1}
+	var w := h.equipment_warnings()
+	eq(w.size(), 1, "only the bow is unskilled")
+	check(w[0].contains("Bow") and w[0].contains("improvised"), "bow counts as improvised")
+	h.set_class_steps("adventurer", 1)    # Adventurer Essentials: 1 common, 1 common/spec, 1 armour
+	eq(h.prof_grants().size(), 2, "class key ability adds a source")
+	var key := "ab:" + str(h.class_data("adventurer").keyAbility)
+	h.set_prof_choice(key, 0, ["Bow"])
+	h.set_prof_choice(key, 1, ["Pistol"])
+	h.set_prof_choice(key, 2, ["Shields"])
+	check(h.is_proficient("Bow") and h.is_proficient("Pistol") and h.is_proficient("Shields"), "class picks count")
+	h.extra_languages = ["Sylvan"]
+	eq(h.proficiency_errors().size(), 0, "all picks made")
+	var shield: String = h.rd.find("items", "name", "Shield").get("itemId", "")
+	if shield != "":
+		h.items = {shield: 1}
+		eq(h.build().block_guard(), 2 * 0 + 4, "proficient shield +4 on Block")
+		h.set_prof_choice(key, 2, ["Light Armor"])
+		eq(h.build().block_guard(), 3, "unskilled shield +3 on Block")
+
+
+func test_builder_demon_bonus_and_languages() -> void:
+	var b := demon()
+	check(b.proficiency_errors().any(func(e): return "Demon" in e), "demon must pick its bonus")
+	b.demon_bonus = "skill"
+	b.demon_bonus_skill = "History"
+	eq(b.prof_grants().filter(func(x): return x.key == "race").size(), 0, "skill option removes the weapon pick")
+	eq(b.build().skills.get("History", 0), 5, "+5 History from the clan bonus")
+	b.demon_bonus = "weapon"
+	eq(b.prof_grants().filter(func(x): return x.key == "race").size(), 1, "weapon option adds the pick")
+	eq(b.languages(), ["Common", "Sorthen"], "Demon languages")
+	var h := CharacterBuilder.new(b.rd)
+	h.set_race("human")
+	eq(h.language_info().slots, 1, "Human: one language of choice")
+	check(h.proficiency_errors().any(func(e): return "language" in e), "missing language caught")
+	h.extra_languages = ["Kiraran"]
+	eq(h.languages(), ["Common", "Kiraran"], "typed language added")
+	var c := CharacterBuilder.new(b.rd)
+	c.set_race("chimera")
+	c.subrace_id = c.rd.find("ancestries", "name", "Spiderfolk").ancestryId
+	check(c.languages().has("Spiderfolk dialect"), "Chimera speaks the sub-race dialect")
+
+
+func test_builder_size_and_burden() -> void:
+	var c := CharacterBuilder.new()
+	c.set_race("chimera")
+	c.subrace_id = c.rd.find("ancestries", "name", "Spiderfolk").ancestryId
+	eq(c.size(), "Medium", "Spiderfolk are Medium")
+	eq(c.burden_limit(), 10, "base burden 10")
+	c.breakthroughs = [c.rd.find("breakthroughs", "name", "Arachne (Spiderfolk)").breakthroughId]
+	eq(c.size(), "Large", "Arachne makes you Large")
+	eq(c.burden_limit(), 12, "Arachne +2 burden")
+	eq(c.build().burden_limit, 12, "burden limit on the sheet")
+	var small := c.rd.get_list("ancestries").filter(func(a): return "Size: Small" in CharacterBuilder.text_of(a, "description"))
+	if not small.is_empty():
+		var s := CharacterBuilder.new(c.rd)
+		s.set_race(str(small[0].primaryRace).to_lower())
+		s.subrace_id = small[0].ancestryId
+		eq(s.size(), "Small", "small sub-race")
+
+
+func test_builder_special_prices() -> void:
+	var b := demon()
+	var refr: String = b.rd.find("items", "name", "Refractor Gun").itemId
+	var musket: String = b.rd.find("items", "name", "Musket (Two-Handed)").itemId
+	eq(b.price_kind(refr), "base", "Refractor Gun is built on a weapon")
+	b.items = {refr: 1}
+	check(b.equipment_errors().any(func(e): return "built on" in e), "needs its base weapon")
+	b.item_meta[refr] = {"base": musket}
+	eq(b.item_price(refr), 1000 + 1000, "musket 1000 + 1000")
+	eq(b.clim_left(), 1000, "Clim after the Refractor Gun")
+	var bubble: String = b.rd.find("items", "name", "Memory Bubble").itemId
+	eq(b.price_kind(bubble), "variant", "Memory Bubble has three prices")
+	b.items = {bubble: 1}
+	eq(b.item_price(bubble), 2000, "first variant by default")
+	b.item_meta[bubble] = {"variant": 1}
+	eq(b.item_price(bubble), 4000, "second variant")
+	var custom: String = b.rd.find("items", "name", "Aerial Staff (Custom Model)").itemId
+	eq(b.price_kind(custom), "gm", "no price: GM sets it")
+	b.items = {custom: 1}
+	check(b.equipment_errors().any(func(e): return "GM" in e), "needs a GM price")
+	b.item_meta[custom] = {"price": 1500}
+	eq(b.clim_left(), 1500, "GM price used")
+	var back := CharacterBuilder.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())), b.rd)
+	eq(back.item_price(custom), 1500, "GM price survives save")

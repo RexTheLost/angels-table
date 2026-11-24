@@ -39,7 +39,13 @@ func _run(ui) -> void:
 	var bts: Array = b.rd.get_list("breakthroughs").filter(func(x): return CharacterBuilder.leading_int(x.cost) == 100 and b.race_requirement_mismatch(CharacterBuilder.text_of(x, "requirements")) == "")
 	b.breakthroughs = [bts[0].breakthroughId]
 	b.items = {b.rd.find("items", "name", "Armor (Light)").itemId: 1,
-		b.rd.find("items", "name", "Light Sword (One-Handed)").itemId: 1}
+		b.rd.find("items", "name", "Light Sword (One-Handed)").itemId: 1,
+		b.rd.find("items", "name", "Bow (Two-Handed)").itemId: 1}
+	b.demon_bonus = "weapon"
+	b.set_prof_choice("race", 0, ["Light Swords"])
+	var key := "ab:" + str(b.class_data("adventurer").keyAbility)
+	b.set_prof_choice(key, 0, ["Polearms"])
+	b.set_prof_choice(key, 1, ["Pistol"])
 	ui.selected_class = "adventurer"
 	for i in ui.STEPS.size():
 		ui._show_step(i)
@@ -56,4 +62,16 @@ func _run(ui) -> void:
 	ui.load_file(path)
 	var after: Dictionary = ui.b.build().to_dict()
 	print("reopened same sheet: ", JSON.stringify(before) == JSON.stringify(after))
+	# cart with the three special price kinds
+	var b2: CharacterBuilder = ui.b
+	var refr: String = b2.rd.find("items", "name", "Refractor Gun").itemId
+	b2.items[refr] = 1
+	b2.item_meta[refr] = {"base": b2.rd.find("items", "name", "Musket (Two-Handed)").itemId}
+	b2.items[b2.rd.find("items", "name", "Memory Bubble").itemId] = 1
+	b2.items[b2.rd.find("items", "name", "Aerial Staff (Custom Model)").itemId] = 1
+	ui._show_step(ui.STEPS.find("Equipment"))
+	for f in 6:
+		await process_frame
+	root.get_texture().get_image().save_png("%s/extra_cart.png" % out_dir)
+	print("burden with refractor on a musket: ", b2.burden())
 	quit(0)

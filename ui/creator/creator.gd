@@ -3,8 +3,9 @@ extends Control
 ## every budget live and what is still wrong with the current step. Saves to
 ## user://characters/<name>.json (the built sheet, with the choices inside so it can be reopened).
 
-const STEPS := ["Race", "Stats", "Breakthroughs", "Classes", "Skills", "Equipment", "Review"]
-const ERR_KEYS := ["race", "stats", "breakthroughs", "classes", "skills", "equipment", "review"]
+const STEPS := ["Race", "Stats", "Breakthroughs", "Classes", "Proficiencies", "Skills", "Equipment", "Review"]
+const ERR_KEYS := ["race", "stats", "breakthroughs", "classes", "proficiencies", "skills", "equipment", "review"]
+const C_WARN := Color("e6b450")
 
 const C_BG := Color("1b1d26")
 const C_PANEL := Color("252836")
@@ -192,7 +193,7 @@ func _refresh() -> void:
 		col.call(b.ip_left(), str(b.ip_left())),
 		col.call(10 - b.free_skill_points_spent(), str(10 - b.free_skill_points_spent())),
 		col.call(b.clim_left(), str(b.clim_left())),
-		col.call(CharacterBuilder.BURDEN_LIMIT - b.burden(), "%d / %d" % [b.burden(), CharacterBuilder.BURDEN_LIMIT]),
+		col.call(b.burden_limit() - b.burden(), "%d / %d" % [b.burden(), b.burden_limit()]),
 		b.spirit_core()]
 	var cur: Array = errs[ERR_KEYS[step]]
 	if status_msg != "":
@@ -202,6 +203,10 @@ func _refresh() -> void:
 		error_label.text = "[color=#%s]This step is complete.[/color]" % C_OK.to_html(false)
 	else:
 		error_label.text = "[color=#%s]%s[/color]" % [C_BAD.to_html(false), "   ".join(cur)]
+	if STEPS[step] == "Equipment" and status_msg == "":
+		var warns := b.equipment_warnings()
+		if not warns.is_empty():
+			error_label.text += "   [color=#%s]%s[/color]" % [C_WARN.to_html(false), "   ".join(warns)]
 	back_btn.disabled = step == 0
 	next_btn.disabled = step == STEPS.size() - 1
 
@@ -337,6 +342,7 @@ func _step_race() -> void:
 	c.add_child(_rich("[b]Attributes:[/b] %s\n[b]Skills:[/b] %s\n[b]Proficiencies:[/b] %s%s" % [
 		_tx(r, "attributes"), _tx(r, "skills"), _tx(r, "proficiencies"),
 		("\n[b]Ambition:[/b] " + _tx(r, "ambition")) if _tx(r, "ambition") != "" else ""]))
+	c.add_child(_rich("[b]Size:[/b] %s   (weapon, language and other proficiency picks are in step 5)" % b.size(), 14))
 	c.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(r, "description"), 700)], 14))
 
 	if b.is_human():
@@ -649,7 +655,163 @@ func _expertise_editor(v: VBoxContainer, exps: Dictionary, allowed: Array) -> vo
 	add.add_child(btn)
 
 
-# ================================================================ 5. skills
+# ================================================================ 5. proficiencies
+
+func _step_proficiencies() -> void:
+	content.add_child(_label("You need proficiency to use a weapon, armour or shield. Without it a weapon counts as improvised, and armour or a shield gives 1 less Guard and 1 more Evasion penalty. Grants come from your race, clan, class abilities and breakthroughs.", 15, C_DIM))
+	if b.race().is_empty():
+		content.add_child(_label("Choose a race first.", 16, C_DIM))
+		return
+
+	if b.is_demon():
+		var dc := _card()
+		dc.add_child(_heading("Demon racial bonus"))
+		dc.add_child(_rich(_tx(b.race(), "proficiencies"), 14))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		dc.add_child(row)
+		var o := _option(["weapon", "skill"], b.demon_bonus, ["Proficiency in one common weapon group", "+5 skill points in a clan skill"])
+		o.item_selected.connect(func(i): b.demon_bonus = o.get_item_metadata(i); _rebuild())
+		row.add_child(o)
+		if b.demon_bonus == "skill":
+			var sk := RulesConst.SKILLS.keys()
+			var so := _option(sk, b.demon_bonus_skill, sk)
+			so.item_selected.connect(func(i): b.demon_bonus_skill = so.get_item_metadata(i); _refresh())
+			row.add_child(so)
+			row.add_child(_label("must relate to your clan (GM checks)", 14, C_DIM))
+
+	var lc := _card()
+	lc.add_child(_heading("Languages"))
+	var info := b.language_info()
+	lc.add_child(_rich("You speak, read and write: [b]%s[/b]" % (", ".join(info.known) if not info.known.is_empty() else "—")))
+	while b.extra_languages.size() < int(info.slots):
+		b.extra_languages.append("")
+	for i in int(info.slots):
+		var row := HBoxContainer.new()
+		lc.add_child(row)
+		row.add_child(_label("Language of your choice  "))
+		var le := LineEdit.new()
+		le.custom_minimum_size.x = 260
+		le.placeholder_text = "e.g. Sylvan, Kiraran, Sorthen"
+		le.text = str(b.extra_languages[i])
+		var idx: int = i
+		le.text_changed.connect(func(t): b.extra_languages[idx] = t; _refresh())
+		row.add_child(le)
+
+	var sc := _card()
+	sc.add_child(_heading("Size and burden"))
+	var sz := b.size()
+	var space := {"Tiny": "shares a space", "Small": "5×5 ft", "Medium": "5×5 ft", "Large": "10×10 ft", "Huge": "15×15 ft or more"}
+	sc.add_child(_rich("Size [b]%s[/b] (%s)    Burden limit [b]%d[/b]%s" % [sz, space.get(sz, "?"), b.burden_limit(),
+		"" if b.burden_limit() == CharacterBuilder.BURDEN_LIMIT else "  (raised by your abilities)"]))
+
+	for g in b.prof_grants():
+		var c := _card()
+		c.add_child(_heading(g.label))
+		if not g.fixed.is_empty():
+			c.add_child(_rich("[b]Grants:[/b] " + ", ".join(g.fixed)))
+		for i in g.picks.size():
+			var p: Dictionary = g.picks[i]
+			var chosen: Array = b.prof_choice(g.key, i).duplicate()
+			var want := int(p.count)
+			c.add_child(_rich("[b]Choose %d[/b] %s  [color=#%s](%d chosen)[/color]" % [want,
+				p.label if p.label != "choice" else "of these", (C_OK if chosen.size() == want else C_BAD).to_html(false), chosen.size()]))
+			var grid := GridContainer.new()
+			grid.columns = 4
+			grid.add_theme_constant_override("h_separation", 24)
+			c.add_child(grid)
+			for opt in p.options:
+				var cb := CheckBox.new()
+				cb.text = opt
+				cb.button_pressed = chosen.has(opt)
+				var key: String = g.key
+				var pi: int = i
+				cb.toggled.connect(func(on):
+					var cur: Array = b.prof_choice(key, pi).duplicate()
+					if on and not cur.has(opt):
+						cur.append(opt)
+					elif not on:
+						cur.erase(opt)
+					b.set_prof_choice(key, pi, cur)
+					_rebuild())
+				grid.add_child(cb)
+		for n in g.notes:
+			c.add_child(_rich("[i][color=#%s]Not read automatically: %s. Add it by hand below if it applies.[/color][/i]" % [C_WARN.to_html(false), n], 14))
+
+	var mc := _card()
+	mc.add_child(_heading("Add by hand"))
+	mc.add_child(_label("For anything the reader missed or your GM grants. Marked for the GM to confirm.", 14, C_DIM))
+	for n in b.manual_profs.duplicate():
+		var row := HBoxContainer.new()
+		mc.add_child(row)
+		row.add_child(_label("%s  (by hand)" % n))
+		var rm := Button.new()
+		rm.text = "Remove"
+		rm.pressed.connect(func(): b.manual_profs.erase(n); _rebuild())
+		row.add_child(rm)
+	var add := HBoxContainer.new()
+	mc.add_child(add)
+	var names: Array = Proficiency.all_names(b.rd) + Proficiency.GEAR.keys()
+	var ao := _option(names, "", names)
+	add.add_child(ao)
+	var ab := Button.new()
+	ab.text = "Add"
+	ab.pressed.connect(func():
+		var n: String = ao.get_item_metadata(ao.selected)
+		if n != "" and not b.manual_profs.has(n):
+			b.manual_profs.append(n)
+		_rebuild())
+	add.add_child(ab)
+
+	var all := b.proficiencies()
+	var sum := _card()
+	sum.add_child(_heading("You are proficient with"))
+	sum.add_child(_rich(", ".join(all) if not all.is_empty() else "nothing yet"))
+
+
+func _cart_row(cart: VBoxContainer, id: String) -> void:
+	var it := b.item(id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	cart.add_child(row)
+	var price := b.item_price(id)
+	row.add_child(_rich("%d × [b]%s[/b]  —  %s" % [b.items[id], it.get("name", id),
+		("%d Clim each" % price) if price >= 0 else "[color=#%s]price needed[/color]" % C_BAD.to_html(false)], 15, false))
+	var meta: Dictionary = b.item_meta.get(id, {})
+	match b.price_kind(id):
+		"base":
+			row.add_child(_label("built on", 14, C_DIM))
+			var weapons: Array = b.rd.get_list("items").filter(func(x): return "Weapon" in str(x.subType) \
+				and not "Attachment" in str(x.subType) and b.price_kind(x.itemId) == "fixed")
+			var o := _option(weapons.map(func(x): return x.itemId), str(meta.get("base", "")), weapons.map(func(x): return "%s (%s)" % [x.name, x.cost]))
+			o.item_selected.connect(func(i):
+				b.item_meta[id] = {"base": o.get_item_metadata(i)}
+				_rebuild())
+			row.add_child(o)
+		"variant":
+			var v := b.price_variants(id)
+			var o := OptionButton.new()
+			for p in v:
+				o.add_item("%d Clim" % p)
+			o.select(clampi(int(meta.get("variant", 0)), 0, v.size() - 1))
+			o.item_selected.connect(func(i): b.item_meta[id] = {"variant": i}; _rebuild())
+			row.add_child(o)
+		"gm":
+			row.add_child(_label("GM price", 14, C_DIM))
+			var le := LineEdit.new()
+			le.placeholder_text = "Clim"
+			le.custom_minimum_size.x = 110
+			le.text = str(meta.price) if meta.has("price") else ""
+			le.text_changed.connect(func(t):
+				if t.strip_edges().is_valid_int() and int(t) >= 0:
+					b.item_meta[id] = {"price": int(t)}
+				else:
+					b.item_meta.erase(id)
+				_refresh())
+			row.add_child(le)
+
+
+# ================================================================ 6. skills
 
 func _step_skills() -> void:
 	content.add_child(_label("10 free skill points. A point put into an expertise (a narrower specialty) counts as 2, and only your best expertise applies to a roll. Cap: 15 points per skill.", 15, C_DIM))
@@ -711,8 +873,9 @@ func _step_equipment() -> void:
 		var cart := _card()
 		cart.add_child(_heading("Bought"))
 		for id in b.items:
-			var it := b.item(id)
-			cart.add_child(_rich("%d × %s  —  %s" % [b.items[id], it.get("name", id), it.get("cost", "")], 15))
+			_cart_row(cart, id)
+		for w in b.equipment_warnings():
+			cart.add_child(_rich("[color=#%s]%s[/color]" % [C_WARN.to_html(false), w], 14))
 
 	var count := 0
 	for it in b.rd.get_list("items"):
@@ -748,8 +911,7 @@ func _step_equipment() -> void:
 		row.add_child(_label(" %d " % qty, 16, C_ACCENT))
 		var plus := Button.new()
 		plus.text = " + "
-		plus.disabled = price < 0
-		plus.tooltip_text = "" if price >= 0 else "No fixed price: ask your GM"
+		plus.tooltip_text = "" if price >= 0 else "Price set after buying: base weapon, variant or GM price"
 		plus.pressed.connect(func():
 			b.items[it.itemId] = int(b.items.get(it.itemId, 0)) + 1
 			_rebuild())
@@ -824,6 +986,11 @@ func _step_review() -> void:
 	s.add_child(_rich("[b]Breakthroughs:[/b] " + (", ".join(bts) if not bts.is_empty() else "none")))
 	var its := b.items.keys().map(func(id): return "%d× %s" % [b.items[id], b.item(id).get("name", id)])
 	s.add_child(_rich("[b]Items:[/b] " + (", ".join(its) if not its.is_empty() else "none")))
+	s.add_child(_rich("[b]Proficiencies:[/b] " + (", ".join(ch.proficiencies) if not ch.proficiencies.is_empty() else "none")))
+	s.add_child(_rich("[b]Languages:[/b] %s     [b]Size:[/b] %s     [b]Burden limit:[/b] %d" % [
+		", ".join(ch.languages) if not ch.languages.is_empty() else "—", ch.size, ch.burden_limit]))
+	for w in b.equipment_warnings():
+		s.add_child(_rich("[color=#%s]%s[/color]" % [C_WARN.to_html(false), w], 14))
 	var ab := _card()
 	ab.add_child(_heading("Abilities (%d)" % ch.abilities.size()))
 	for id in ch.abilities:
