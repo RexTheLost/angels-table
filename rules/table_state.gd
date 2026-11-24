@@ -16,6 +16,8 @@ var combat := {}
 var events: Array = []
 var next_event_id := 1
 var fog := {}
+## Online seats: player key -> {"name", "tokens": [ids]} (who controls what; kept for rejoins).
+var seats := {}
 var rng_seed := 0
 
 
@@ -133,7 +135,7 @@ func add_log(text: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
-		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys()}
+		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -157,6 +159,9 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.next_event_id = int(d.get("next_event_id", s.events.size() + 1))
 	for k in d.get("fog", []):
 		s.fog[str(k)] = true
+	s.seats = d.get("seats", {})
+	for k in s.seats:
+		s.seats[k].tokens = (s.seats[k].get("tokens", []) as Array).map(func(x): return int(x))
 	if s.combat.has("order"):
 		s.combat.order = (s.combat.order as Array).map(func(x): return int(x))
 		s.combat.mode = str(s.combat.get("mode", "combat"))

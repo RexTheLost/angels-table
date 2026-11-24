@@ -4,3 +4,5 @@ __pycache__/
 .godot/
 saves/
 build/
+relay/node_modules/
+relay/.wrangler/

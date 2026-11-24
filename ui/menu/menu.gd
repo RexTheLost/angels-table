@@ -10,6 +10,8 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://ui/table/table.tscn")
 		elif a == "--open=creator":
 			get_tree().change_scene_to_file.call_deferred("res://ui/creator/creator.tscn")
+		elif a == "--open=lobby":
+			get_tree().change_scene_to_file.call_deferred("res://ui/lobby/lobby.tscn")
 	var bg := ColorRect.new()
 	bg.color = Color("1b1d26")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -32,8 +34,9 @@ func _ready() -> void:
 	sub.add_theme_color_override("font_color", Color("9aa0b4"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
+	Session.mode = ""   # the menu's table is offline; "Play online" sets this
 	for item in [["Create or edit a character", "res://ui/creator/creator.tscn"],
-			["Open the table", "res://ui/table/table.tscn"]]:
+			["Open the table", "res://ui/table/table.tscn"], ["Play online", "res://ui/lobby/lobby.tscn"]]:
 		var b := Button.new()
 		b.text = item[0]
 		b.custom_minimum_size = Vector2(360, 56)

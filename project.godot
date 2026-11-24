@@ -27,4 +27,6 @@ file_logging/enable_file_logging.pc=false
 
 [autoload]
 
+Session="*res://ui/session.gd"
+
 PadSetup="*res://ui/pad_setup.gd"

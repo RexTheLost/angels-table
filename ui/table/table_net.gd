@@ -1,0 +1,225 @@
+class_name TableNet
+extends Node
+## Online play for the table (step 8). The GM's game is the host and owns the only real state;
+## players send intents ("move token 3 to 8,7", "Heavy attack on 5", "use Magic Missile on 5")
+## and the host checks them against the rules with the same code the GM uses, then sends every
+## player a snapshot of the table (player view: fogged / hidden tokens left out). Questions a
+## player must answer (Dodge or Block?, upkeep, opportunity attacks...) are sent to that player.
+## Seats: each player is known by a key kept on their PC, so rejoining gives them their tokens back.
+
+signal answered(pid: int, id: String)
+
+const SNAPSHOT_EVERY := 0.25      # seconds between change checks on the host
+const LOG_LINES := 150            # roll log lines sent to players
+
+var tb: Node3D
+var link: NetLink
+var role := ""                    # "host" or "join"
+var peers := {}                   # host: peer id -> {"name", "key"}
+var status_text := ""
+var sheet := {}                   # player: the character they bring
+var _last_hash := 0
+var _timer := 0.0
+var _next_pid := 1
+var _waiting := {}                # host: pid -> {"peer", "default"}
+
+
+func _init(table: Node3D) -> void:
+	tb = table
+
+
+func _ready() -> void:
+	link = NetLink.new()
+	link.relay = Session.relay()
+	add_child(link)
+	link.welcomed.connect(_on_welcome)
+	link.peer_joined.connect(_on_joined)
+	link.peer_left.connect(_on_left)
+	link.received.connect(_on_msg)
+	link.host_gone.connect(func(): _status("The GM dropped out — waiting for them to come back…"))
+	link.host_back.connect(func(): _status("The GM is back."))
+	link.ended.connect(_on_ended)
+
+
+func start_host(resume_code := "", resume_key := "") -> void:
+	role = "host"
+	_status("Opening a room…")
+	if not await link.host(resume_code, resume_key):
+		_status("Couldn't host: " + link.error_text)
+
+
+func start_join(code: String, sheet_path: String) -> void:
+	role = "join"
+	if sheet_path != "" and FileAccess.file_exists(sheet_path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(sheet_path))
+		if typeof(d) == TYPE_DICTIONARY:
+			sheet = d
+	_status("Joining %s…" % code)
+	if not link.join(code):
+		_status("Couldn't join: " + link.error_text)
+
+
+func _status(s: String) -> void:
+	status_text = s
+	tb._log("[color=#9aa0b4][Online] %s[/color]" % s)
+	tb._update_net_label()
+
+
+func _on_welcome(id: int) -> void:
+	if role == "host":
+		Session.settings.last_host = {"code": link.code, "key": link.key}
+		Session.save_settings()
+		_status("Table open. Room code [b]%s[/b] — give it to your players." % link.code)
+		_last_hash = 0
+	else:
+		Session.settings.last_join = {"code": link.code, "sheet": Session.sheet_path}
+		Session.save_settings()
+		_status("Connected to room %s as peer %d." % [link.code, id])
+		link.send(1, {"k": "hello", "name": Session.player_name(), "key": str(Session.settings.player_key), "sheet": sheet})
+
+
+func _on_ended(reason: String) -> void:
+	_status("Disconnected: %s" % reason)
+	for pid in _waiting.keys():
+		answered.emit(pid, str(_waiting[pid].default))
+
+
+# ================================================================ host
+
+func _on_joined(id: int) -> void:
+	if role == "host":
+		tb._log("[color=#9aa0b4][Online] Someone is connecting (peer %d)…[/color]" % id)
+
+
+func _on_left(id: int) -> void:
+	if role != "host":
+		return
+	var p: Dictionary = peers.get(id, {})
+	peers.erase(id)
+	tb._log("[color=#9aa0b4][Online] %s left.[/color]" % p.get("name", "Peer %d" % id))
+	for pid in _waiting.keys():
+		if int(_waiting[pid].peer) == id:
+			answered.emit(pid, str(_waiting[pid].default))
+	tb._update_net_label()
+
+
+func peer_for_token(token_id: int) -> int:
+	for pid in peers:
+		var seat: Dictionary = tb.state.seats.get(str(peers[pid].key), {})
+		if (seat.get("tokens", []) as Array).has(token_id):
+			return int(pid)
+	return 0
+
+
+func key_of(peer: int) -> String:
+	return str(peers.get(peer, {}).get("key", ""))
+
+
+func _on_msg(from: int, m: Dictionary) -> void:
+	if role == "join":
+		_client_msg(m)
+		return
+	match str(m.get("k", "")):
+		"hello":
+			var key := str(m.get("key", ""))
+			var nm := str(m.get("name", "Player")).substr(0, 40)
+			if key == "":
+				return
+			peers[from] = {"name": nm, "key": key}
+			var seat: Dictionary = tb.state.seats.get(key, {"name": nm, "tokens": []})
+			seat.name = nm
+			seat.tokens = (seat.get("tokens", []) as Array).filter(func(id): return not tb.state.token(int(id)).is_empty())
+			var sh = m.get("sheet", {})
+			if typeof(sh) == TYPE_DICTIONARY and not sh.is_empty() and seat.tokens.is_empty():
+				var t: Dictionary = tb.add_character_sheet(sh, key)
+				if not t.is_empty():
+					seat.tokens.append(int(t.id))
+			tb.state.seats[key] = seat
+			tb._log("[b]%s[/b] joins the table%s." % [nm, (" with " + ", ".join(seat.tokens.map(func(id): return str(tb.state.token(int(id)).name)))) if not seat.tokens.is_empty() else ""])
+			_last_hash = 0
+			tb._update_net_label()
+		"answer":
+			answered.emit(int(m.get("pid", 0)), str(m.get("id", "")))
+		"intent":
+			tb.remote_intent(from, key_of(from), m)
+		"chat":
+			tb._log("[b]%s[/b]: %s" % [peers.get(from, {}).get("name", "?"), str(m.get("text", "")).substr(0, 300)])
+
+
+func _process(delta: float) -> void:
+	if role != "host" or not link.open:
+		return
+	_timer += delta
+	if _timer < SNAPSHOT_EVERY:
+		return
+	_timer = 0.0
+	var h := JSON.stringify(tb.state.to_dict()).hash()
+	if h == _last_hash:
+		return
+	_last_hash = h
+	for pid in peers:
+		link.send(int(pid), snapshot_for(int(pid)))
+
+
+## What one player sees: the table in player view, plus which tokens are theirs.
+func snapshot_for(peer: int) -> Dictionary:
+	var d: Dictionary = tb.state.to_dict().duplicate(true)
+	d.tokens = (d.tokens as Array).filter(func(t): return not tb.state.hidden_from_players(t))
+	var lg: Array = d.get("log", [])
+	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES))
+	d.erase("seats")
+	var sheets := {}
+	for t in d.tokens:
+		var ch: Character = tb.characters.get(int(t.id))
+		if ch != null:
+			sheets[str(int(t.id))] = ch.to_dict()
+	var seat: Dictionary = tb.state.seats.get(key_of(peer), {})
+	return {"k": "snap", "state": d, "sheets": sheets, "you": {"tokens": seat.get("tokens", []), "name": seat.get("name", "")},
+		"players": peers.values().map(func(p): return p.name)}
+
+
+## Ask a player and wait for the answer (falls back to `options[0]` if they leave).
+func ask_remote(peer: int, title: String, body: String, options: Array) -> String:
+	var pid := _next_pid
+	_next_pid += 1
+	var default := ""
+	for o in options:
+		if bool(o.get("ok", true)):
+			default = str(o.id)
+			break
+	_waiting[pid] = {"peer": peer, "default": default}
+	link.send(peer, {"k": "ask", "pid": pid, "title": title, "body": body, "options": options})
+	tb._log("[color=#9aa0b4]Waiting for %s to answer: %s…[/color]" % [peers.get(peer, {}).get("name", "a player"), title])
+	while true:
+		var r: Array = await answered
+		if int(r[0]) == pid:
+			_waiting.erase(pid)
+			return str(r[1])
+	return default
+
+
+func toast(peer: int, text: String) -> void:
+	link.send(peer, {"k": "toast", "text": text})
+
+
+# ================================================================ player
+
+func _client_msg(m: Dictionary) -> void:
+	match str(m.get("k", "")):
+		"snap":
+			tb.apply_snapshot(m)
+		"ask":
+			var r: String = await tb._ask(str(m.get("title", "")), str(m.get("body", "")), m.get("options", []))
+			link.send(1, {"k": "answer", "pid": int(m.get("pid", 0)), "id": r})
+		"toast":
+			tb._log("[color=#ee7a6e]%s[/color]" % str(m.get("text", "")))
+
+
+func intent(m: Dictionary) -> void:
+	m.k = "intent"
+	m.what = m.get("what", "")
+	link.send(1, m)
+
+
+func chat(text: String) -> void:
+	link.send(1, {"k": "chat", "text": text})

@@ -1,0 +1,55 @@
+extends Node
+## Autoload "Session": who you are online and how the table was opened.
+## Settings live in settings.json next to the exe (saves/settings.json while developing).
+
+var mode := ""            # "" offline, "host" (you are the GM), "join" (you are a player)
+var code := ""            # room code to join / resume
+var resume_key := ""      # host key when resuming a room
+var sheet_path := ""      # the character a player brings
+var settings := {}
+var relay_override := ""  # tests / --relay=: a different relay for this run only (not saved)
+
+
+func _ready() -> void:
+	load_settings()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--relay="):
+			relay_override = a.trim_prefix("--relay=")
+
+
+static func settings_path() -> String:
+	if OS.has_feature("template"):
+		return OS.get_executable_path().get_base_dir().path_join("settings.json")
+	return ProjectSettings.globalize_path("res://saves/settings.json")
+
+
+func load_settings() -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(settings_path())) if FileAccess.file_exists(settings_path()) else null
+	settings = d if typeof(d) == TYPE_DICTIONARY else {}
+	if str(settings.get("player_key", "")) == "":
+		# identifies this PC to a GM, so you get your character back when you rejoin
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var k := ""
+		for i in 20:
+			k += "abcdefghjkmnpqrstuvwxyz23456789"[rng.randi_range(0, 30)]
+		settings.player_key = k
+		save_settings()
+
+
+func save_settings() -> void:
+	DirAccess.make_dir_recursive_absolute(settings_path().get_base_dir())
+	var f := FileAccess.open(settings_path(), FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings, "\t"))
+		f.close()
+
+
+func player_name() -> String:
+	return str(settings.get("name", "Player"))
+
+
+func relay() -> String:
+	if relay_override != "":
+		return relay_override
+	return str(settings.get("relay", NetLink.DEFAULT_RELAY))

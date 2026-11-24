@@ -67,6 +67,10 @@ var monster_search := ""
 
 
 var gm: GmTools
+var net: TableNet                # online play (step 8); null when playing offline
+var my_tokens: Array = []        # player: the token ids that are yours
+var net_label: Label
+var _last_map_json := ""
 var player_view := false         # GM preview of what the players see (fog, hidden tokens)
 var fog_overlay: MultiMeshInstance3D
 
@@ -81,6 +85,15 @@ func _ready() -> void:
 	_rebuild_map()
 	_rebuild_tokens()
 	_update_camera()
+	if Session.mode != "":
+		net = TableNet.new(self)
+		add_child(net)
+		if Session.mode == "host":
+			net.start_host(Session.code, Session.resume_key)
+		else:
+			player_view = true
+			net.start_join(Session.code, Session.sheet_path)
+		_apply_role_ui()
 	_log("[color=#%s]Table ready. Rules %s. Left-click a token to select it, then a highlighted square to move. Right-drag to turn the view, middle-drag or WASD to pan, wheel to zoom.[/color]" % [C_DIM.to_html(false), rd.version])
 
 
@@ -789,22 +802,14 @@ func _recompute_reach() -> void:
 		_show_hover()
 		return
 	var t := state.token(selected)
-	var speed := _token_speed(t)
-	var budget := speed * RulesConst.MAX_AP
-	if gm_move:
-		budget = 400
-	elif in_combat():
-		if move_mode == "free" and not t.has("free_move"):
-			move_mode = "move"
-		if move_mode == "move" and (bool(t.get("prone", false)) or bool(t.get("downed", false))):
-			move_mode = "crawl"   # prone / downed characters can only crawl
-		budget = cmb().move_budget(t, move_mode)
-		if move_mode == "stride":
-			speed *= 2
-		elif move_mode == "free":
-			speed = maxi(5, budget)
-		elif move_mode == "crawl":
-			speed = BattleMap.FEET
+	if not can_control(t):
+		mm.instance_count = 0
+		_show_hover()
+		return
+	var rb := reach_budget(t, move_mode, gm_move)
+	move_mode = str(rb.mode)
+	var budget := int(rb.budget)
+	var speed := int(rb.speed)
 	if budget <= 0:
 		mm.instance_count = 0
 		_show_hover()
@@ -858,18 +863,46 @@ func _show_hover() -> void:
 		status_label.text = "%s selected  ·  speed %d ft per Move (1 AP)  ·  blue = 1 Move, teal = 2, orange = 3, red = 4" % [t.name, _token_speed(t)]
 
 
+## {budget, speed (for the Move-action bands), mode} for moving token `t` this way now.
+func reach_budget(t: Dictionary, mode: String, gm := false) -> Dictionary:
+	var speed := _token_speed(t)
+	var budget := speed * RulesConst.MAX_AP
+	if gm:
+		return {"budget": 400, "speed": speed, "mode": mode}
+	if in_combat():
+		if mode == "free" and not t.has("free_move"):
+			mode = "move"
+		if mode == "move" and (bool(t.get("prone", false)) or bool(t.get("downed", false))):
+			mode = "crawl"   # prone / downed characters can only crawl
+		budget = cmb().move_budget(t, mode)
+		if mode == "stride":
+			speed *= 2
+		elif mode == "free":
+			speed = maxi(5, budget)
+		elif mode == "crawl":
+			speed = BattleMap.FEET
+	return {"budget": budget, "speed": speed, "mode": mode}
+
+
 func _move_selected(path: Array[Vector2i]) -> void:
 	if path.is_empty():
 		return
 	var t := state.token(selected)
-	var ft: int = reach[path[-1]].cost
+	if is_client():
+		net.intent({"what": "move", "id": int(t.id), "cell": [path[-1].x, path[-1].y], "mode": move_mode})
+		return
+	await _move_token(t, path, reach, move_mode, gm_move)
+
+
+func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in: String, gm: bool) -> void:
+	var ft: int = rch[path[-1]].cost
 	var moves := BattleMap.move_actions(ft, _token_speed(t))
 	moving = true
-	var mode := move_mode if in_combat() else "move"
-	if gm_move:
+	var mode := mode_in if in_combat() else "move"
+	if gm:
 		mode = "gm"
-	var sidestep := gm_move or (mode == "free" and bool(t.get("free_move", {}).get("sidestep", false)))
-	var cost := 0 if gm_move else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
+	var sidestep := gm or (mode == "free" and bool(t.get("free_move", {}).get("sidestep", false)))
+	var cost := 0 if gm else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
 	var end := await _walk_path(t, path, sidestep)
 	moving = false
 	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
@@ -907,11 +940,20 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_color", C_ACCENT)
 	title.add_theme_font_size_override("font_size", 19)
 	bar.add_child(title)
-	bar.add_child(_button("Main menu", func(): get_tree().change_scene_to_file("res://ui/menu/menu.tscn")))
+	bar.add_child(_button("Main menu", func():
+		if net:
+			net.link.close()
+		Session.mode = ""
+		get_tree().change_scene_to_file("res://ui/menu/menu.tscn")))
 	bar.add_child(_button("Save table", _save_table))
 	bar.add_child(_button("Load table", _load_table_dialog))
 	bar.add_child(_button("New map", _new_map_dialog))
-	bar.add_child(_button("GM tools", func(): gm.toggle()))
+	var gmb := _button("GM tools", func(): gm.toggle())
+	gmb.name = "GmButton"
+	bar.add_child(gmb)
+	net_label = Label.new()
+	net_label.add_theme_color_override("font_color", C_ACCENT)
+	bar.add_child(net_label)
 	bar.add_child(VSeparator.new())
 	var paint := CheckButton.new()
 	paint.text = "Paint"
@@ -1082,8 +1124,12 @@ func _show_info() -> void:
 		return
 	var t := state.token(selected)
 	info_box.add_child(_heading(str(t.name)))
+	if is_client():
+		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Your character." if my_tokens.has(int(t.id)) else "Someone else's token: the GM or its player controls it."]))
 	var row := HBoxContainer.new()
 	info_box.add_child(row)
+	if is_client():
+		row.visible = false
 	var so := OptionButton.new()
 	for s in ["party", "enemy", "neutral"]:
 		so.add_item(s.capitalize())
@@ -1115,6 +1161,7 @@ func _show_info() -> void:
 		hs.min_value = -999
 		hs.max_value = 9999
 		hs.value = int(t.hp)
+		hs.editable = not is_client()
 		hs.value_changed.connect(func(v):
 			t.hp = int(v)
 			_update_token_label(t)
@@ -1127,7 +1174,10 @@ func _show_info() -> void:
 	_combat_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
-	_condition_tools(t)
+	if not is_client():
+		_condition_tools(t)
+	if is_client():
+		return
 	info_box.add_child(_button("Remove token", func():
 		state.remove_token(int(t.id))
 		selected = -1
@@ -1168,10 +1218,7 @@ func _check_tools(t: Dictionary) -> void:
 	dc.value = 15
 	dc.prefix = "DC"
 	row.add_child(dc)
-	info_box.add_child(_button("Roll skill check", func():
-		var s: String = so.get_item_metadata(so.selected)
-		var r := Checks.skill_check(dice, ch, s, int(dc.value))
-		_log("[b]%s[/b] %s check (DC %d %s): d20 [%d] %+d = [b]%d[/b] %s" % [t.name, s, r.dc, r.rank, r.d20, r.bonus, r.total, _mark(r.success)])))
+	info_box.add_child(_button("Roll skill check", func(): do_check(t, "skill", so.get_item_metadata(so.selected), int(dc.value))))
 	var srow := HBoxContainer.new()
 	info_box.add_child(srow)
 	var pot := SpinBox.new()
@@ -1181,12 +1228,27 @@ func _check_tools(t: Dictionary) -> void:
 	pot.prefix = "Potency"
 	pot.custom_minimum_size.x = 140
 	srow.add_child(pot)
-	srow.add_child(_button("Roll save", func():
-		var r := Checks.save(dice, ch, int(pot.value))
-		_log("[b]%s[/b] save vs Potency %d: 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [t.name, r.potency, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])))
-	info_box.add_child(_button("Roll initiative", func():
-		var r := Checks.initiative_roll(dice, ch)
-		_log("[b]%s[/b] initiative: 1d4 [%d] %+d = [b]%d[/b]" % [t.name, r.d4, r.bonus, r.total])))
+	srow.add_child(_button("Roll save", func(): do_check(t, "save", "", int(pot.value))))
+	info_box.add_child(_button("Roll initiative", func(): do_check(t, "init", "", 0)))
+
+
+func do_check(t: Dictionary, what: String, skill: String, dc: int) -> void:
+	if is_client():
+		net.intent({"what": "check", "id": int(t.id), "check": what, "skill": skill, "dc": dc})
+		return
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return
+	match what:
+		"skill":
+			var r := Checks.skill_check(dice, ch, skill, dc)
+			_log("[b]%s[/b] %s check (DC %d %s): d20 [%d] %+d = [b]%d[/b] %s" % [t.name, skill, r.dc, r.rank, r.d20, r.bonus, r.total, _mark(r.success)])
+		"save":
+			var r := Checks.save(dice, ch, dc)
+			_log("[b]%s[/b] save vs Potency %d: 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [t.name, r.potency, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
+		"init":
+			var r := Checks.initiative_roll(dice, ch)
+			_log("[b]%s[/b] initiative: 1d4 [%d] %+d = [b]%d[/b]" % [t.name, r.d4, r.bonus, r.total])
 
 
 func _mark(ok: bool) -> String:
@@ -1199,12 +1261,25 @@ func _log(bb: String) -> void:
 
 
 func _roll_expr(expr: String) -> void:
+	if online() and Dice.parse(expr).is_empty() and expr.strip_edges() != "":
+		# not dice: a chat line
+		if is_client():
+			net.chat(expr)
+		else:
+			_log("[b]GM[/b]: %s" % expr)
+		return
+	if is_client():
+		net.intent({"what": "roll", "expr": expr, "id": selected})
+		return
+	_roll_as(str(state.token(selected).get("name", "You")) if selected >= 0 else "GM", expr)
+
+
+func _roll_as(who: String, expr: String) -> void:
 	var p := Dice.parse(expr)
 	if p.is_empty():
 		_log("[color=#%s]Can't read \"%s\" — try 2d4+3.[/color]" % [C_BAD.to_html(false), expr])
 		return
 	var r := dice.roll_expr(p)
-	var who := str(state.token(selected).get("name", "You")) if selected >= 0 else "You"
 	var flat := (" %+d" % r.flat) if int(r.flat) != 0 else ""
 	_log("[b]%s[/b] rolled %s: %s%s = [b]%d[/b]" % [who, expr.replace(" ", ""), str(r.rolls), flat, r.total])
 
@@ -1348,7 +1423,9 @@ func load_table(path: String) -> void:
 	state = TableState.from_dict(d)
 	characters.clear()
 	for t in state.tokens:
-		if t.get("kind", "") == "pc" and FileAccess.file_exists(str(t.get("character", ""))):
+		if t.get("kind", "") == "pc" and t.has("sheet"):
+			characters[int(t.id)] = Character.from_dict(t.sheet)
+		elif t.get("kind", "") == "pc" and FileAccess.file_exists(str(t.get("character", ""))):
 			characters[int(t.id)] = Character.from_dict(JSON.parse_string(FileAccess.get_file_as_string(t.character)))
 	selected = -1
 	log_label.clear()
@@ -1486,7 +1563,9 @@ func _refresh_combat_panel() -> void:
 	var c := cmb()
 	combat_box.add_child(_heading("Combat"))
 	if not c.active():
-		combat_box.add_child(_rich("[color=#%s]No fight running. Place tokens, then start.[/color]" % C_DIM.to_html(false)))
+		combat_box.add_child(_rich("[color=#%s]No fight running.%s[/color]" % [C_DIM.to_html(false), " The GM starts it." if is_client() else " Place tokens, then start."]))
+		if is_client():
+			return
 		combat_box.add_child(_button("Start combat…", _start_combat_dialog))
 		var au := CheckBox.new()
 		au.text = "Enemies react on their own"
@@ -1509,11 +1588,16 @@ func _refresh_combat_panel() -> void:
 			var ok := c.can_conclude(t)
 			for a in [["second_wind", "Second Wind"], ["draw_mana", "Draw Mana"]]:
 				var b := _button(a[1], func():
+					if is_client():
+						net.intent({"what": "conclude", "id": int(t.id), "act": a[0]})
+						return
 					for l in c.conclusion_action(t, a[0]):
 						_log(l)
 					_after_combat_change())
-				b.disabled = not ok
+				b.disabled = not ok or not can_control(t)
 				row.add_child(b)
+		if is_client():
+			return
 		combat_box.add_child(_button("Finish encounter", func():
 			for l in c.finish_conclusion():
 				_log(l)
@@ -1565,6 +1649,11 @@ func _refresh_combat_panel() -> void:
 		combat_box.add_child(b)
 	var row := HBoxContainer.new()
 	combat_box.add_child(row)
+	if is_client():
+		var cur := c.current_id()
+		if my_tokens.has(cur):
+			row.add_child(_button("End my turn", _end_turn))
+		return
 	if c.phase() == "start":
 		row.add_child(_button("Begin round 1", begin_round))
 	else:
@@ -1644,6 +1733,11 @@ func start_combat(surprised: Array = [], first_shot := -1, mode := "combat") -> 
 func _end_turn() -> void:
 	if busy or not in_combat():
 		return
+	if is_client():
+		var cur := cmb().current_id()
+		if my_tokens.has(cur):
+			net.intent({"what": "end_turn", "id": cur})
+		return
 	_cancel_target()
 	move_mode = "move"
 	for l in cmb().end_turn():
@@ -1676,9 +1770,10 @@ func _combat_tools(t: Dictionary) -> void:
 	info_box.add_child(_heading("Turn" if c.is_current(t) else "Waiting"))
 	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana [b]%d[/b] / %d" % [int(t.get("ap", 0)), int(p.max_ap),
 		c.rp_now(t), int(p.max_rp), int(t.get("mana", p.max_mana)), int(p.max_mana)]))
-	if not c.is_current(t):
-		info_box.add_child(_rich("[color=#%s]Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up.[/color]" % C_DIM.to_html(false)))
-		_ability_list(t)
+	if not c.is_current(t) or not can_control(t):
+		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up." if can_control(t) else "Not yours to control."]))
+		if can_control(t):
+			_ability_list(t)
 		return
 	if bool(t.get("mortal", false)):
 		info_box.add_child(_rich("Mortally wounded: no actions."))
@@ -1776,7 +1871,13 @@ func _fit(b: Control) -> Control:
 
 
 func _basic_action(id: String) -> void:
-	var t := state.token(selected)
+	_basic_action_for(state.token(selected), id)
+
+
+func _basic_action_for(t: Dictionary, id: String) -> void:
+	if is_client():
+		net.intent({"what": "action", "id": int(t.id), "act": id})
+		return
 	var r := cmb().do_action(t, id)
 	if id == "stand" and r.ok:
 		move_mode = "move"
@@ -1898,18 +1999,10 @@ func _target_click(c: Vector2i) -> void:
 		if cmb().distance_ft(att, t) > 5:
 			return
 		target_mode = ""
-		busy = true
-		var resist := await _ask_push_resist(t)
-		var r := cmb().push(att, t, resist)
-		for l in r.lines:
-			_log(l)
-		if r.moved:
-			var node: Node3D = token_nodes[int(t.id)]
-			var tw := create_tween()
-			tw.tween_property(node, "position", _token_pos(t), 0.15)
-			await tw.finished
-		busy = false
-		_after_combat_change()
+		if is_client():
+			net.intent({"what": "push", "id": int(att.id), "target": int(t.id)})
+			return
+		await _push_flow(att, t)
 		return
 	var chk := cmb().attack_check(att, t, kind, _weapon_of(att))
 	if not chk.ok:
@@ -1923,6 +2016,9 @@ func _target_click(c: Vector2i) -> void:
 ## accuracy and damage are rolled, the defender picks a reaction, and the result is applied.
 func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	target_mode = ""
+	if is_client():
+		net.intent({"what": "attack", "id": int(att.id), "target": int(def.id), "kind": kind, "weapon": int(weapon_choice.get(int(att.id), 0))})
+		return
 	busy = true
 	var w := _weapon_of(att)
 	var chk := cmb().attack_check(att, def, kind, w)
@@ -1968,7 +2064,7 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
 	if _auto_for(att):
 		pick = "opp_light" if opts[1].ok else "skip"
 	else:
-		pick = await _ask("Attack of opportunity", "[b]%s[/b] %s next to [b]%s[/b]. Attack them?" % [def.name, why, att.name], opts)
+		pick = await _ask_for(att, "Attack of opportunity", "[b]%s[/b] %s next to [b]%s[/b]. Attack them?" % [def.name, why, att.name], opts)
 	if pick == "skip":
 		_log("   %s lets %s go." % [att.name, def.name])
 		return
@@ -2017,7 +2113,7 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 	if int(extra.get("shield", 0)) > 0:
 		lines.append("Shield: blocks %d damage." % int(extra.shield))
 	lines.append("%s has %d RP. Choose a reaction:" % [def.name, c.rp_now(def)])
-	return {"reaction": await _ask("%s is attacked" % def.name, "\n".join(lines), buttons), "extra": extra}
+	return {"reaction": await _ask_for(def, "%s is attacked" % def.name, "\n".join(lines), buttons), "extra": extra}
 
 
 ## Simple enemy logic: Dodge if that makes it miss, else Block if it saves a lot, else nothing.
@@ -2040,7 +2136,7 @@ func _ask_push_resist(t: Dictionary) -> bool:
 		return false
 	if _auto_for(t):
 		return cmb().rp_now(t) >= 2
-	var r := await _ask("Push", "[b]%s[/b] is being pushed 5 ft. Spend 1 RP to hold your ground? (%d RP left)" % [t.name, cmb().rp_now(t)],
+	var r := await _ask_for(t, "Push", "[b]%s[/b] is being pushed 5 ft. Spend 1 RP to hold your ground? (%d RP left)" % [t.name, cmb().rp_now(t)],
 		[{"id": "resist", "label": "Resist (1 RP)", "ok": true}, {"id": "no", "label": "Get pushed", "ok": true}])
 	return r == "resist"
 
@@ -2179,6 +2275,8 @@ func _show_card(ab: Dictionary) -> void:
 
 ## The Abilities section of a token's side panel.
 func _ability_list(t: Dictionary) -> void:
+	if not can_control(t):
+		return
 	var a := abl()
 	var cards := a.list_for(t)
 	if cards.is_empty():
@@ -2223,7 +2321,7 @@ func _ask_x(t: Dictionary, ab: Dictionary) -> int:
 	if have <= 0:
 		_log("[color=#%s]%s has no %s for %s.[/color]" % [C_BAD.to_html(false), t.name, what, ab.name])
 		return 0
-	return int(await _ask(str(ab.name), "Choose X for [b]%s[/b]:\n%s" % [ab.name, ab.text], opts))
+	return int(await _ask_for(t, str(ab.name), "Choose X for [b]%s[/b]:\n%s" % [ab.name, ab.text], opts))
 
 
 func _use_ability(id: int, ab: Dictionary) -> void:
@@ -2271,6 +2369,10 @@ func _confirm_multi() -> void:
 ## Use an ability on its targets: pay, opportunity attacks for spells / ranged, then the effects
 ## from data/ability_effects.json (attacks with reactions, saves, conditions, heals, moves).
 func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
+	if is_client():
+		net.intent({"what": "ability", "id": int(user.id), "ab": str(ab.id), "targets": targets.map(func(o): return int(o.id)), "x": x,
+			"weapon": int(weapon_choice.get(int(user.id), 0))})
+		return
 	var a := abl()
 	var c := cmb()
 	var sp := a.spec(ab)
@@ -2305,7 +2407,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 			if int(ab.ap) == 1 and int(user.get("ap", 0)) < 1:
 				opts[1].ok = false
 				opts[2].ok = false
-			akind = await _ask(str(ab.name), "Which attack?", opts) if not _auto_for(user) else "light"
+			akind = await _ask_for(user, str(ab.name), "Which attack?", opts) if not _auto_for(user) else "light"
 			if akind != "light" and int(ab.ap) == 1 and c.active():
 				user.ap = int(user.ap) - 1
 		var count := x if str(atk.get("count", "1")) == "x" else int(atk.get("count", "1"))
@@ -2390,7 +2492,7 @@ func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
 		if "%s" in what:
 			what = what % str(abl().eval_expr(str(o.value), o.user).value)
 		buttons.append({"id": str(i), "label": "%s: %s (%s) — %s" % [o.user.name, o.ab.name, _cost_text(o.ab), what]})
-	var pick := int(await _ask("%s is attacked" % def.name, "Use a reaction ability first?", buttons))
+	var pick := int(await _ask_for(def, "%s is attacked" % def.name, "Use a reaction ability first?", buttons))
 	if pick < 0:
 		return extra
 	var o: Dictionary = ropts[pick]
@@ -2426,7 +2528,7 @@ func _upkeep_prompts() -> void:
 			if _auto_for(t):
 				keep = true
 			else:
-				keep = (await _ask("Upkeep", "Keep [b]%s[/b] going? Upkeep: %s" % [ef.name, Abilities.upkeep_text(ef)],
+				keep = (await _ask_for(t, "Upkeep", "Keep [b]%s[/b] going? Upkeep: %s" % [ef.name, Abilities.upkeep_text(ef)],
 					[{"id": "pay", "label": "Pay %s" % Abilities.upkeep_text(ef)}, {"id": "drop", "label": "Let it end"}])) == "pay"
 		var lines := abl().pay_upkeep(t, ef) if keep else abl().drop_effect(t, ef)
 		for l in lines:
@@ -2543,9 +2645,209 @@ func _event_tools(t: Dictionary) -> void:
 		var label := "Skill Check" if c.mode() == "skill" or not c.active() else "Skill Engage (2 AP)"
 		row.add_child(_button(label, func():
 			var sk: String = so.get_item_metadata(so.selected)
+			if is_client():
+				net.intent({"what": "skill_event", "id": int(t.id), "event": int(ev.id), "skill": sk})
+				return
 			var r := c.skill_check_event(t, ev, sk)
 			if not r.ok:
 				_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.why])
 			for l in r.lines:
 				_log(l)
 			_after_combat_change()))
+
+
+# ================================================================ online play (step 8)
+
+func online() -> bool:
+	return net != null
+
+
+func is_client() -> bool:
+	return net != null and net.role == "join"
+
+
+## May this table's user act for token `t`? The GM (host or offline) controls everything.
+func can_control(t: Dictionary) -> bool:
+	if t.is_empty():
+		return false
+	return not is_client() or my_tokens.has(int(t.id))
+
+
+## Ask whoever decides for token `t`: a connected player's PC gets the question, else the GM.
+func _ask_for(t: Dictionary, title: String, body: String, options: Array) -> String:
+	if net and net.role == "host" and not t.is_empty():
+		var peer := net.peer_for_token(int(t.id))
+		if peer > 0:
+			return await net.ask_remote(peer, title, body, options)
+	return await _ask(title, body, options)
+
+
+func _apply_role_ui() -> void:
+	var bar: Node = status_label.get_parent()
+	if is_client():
+		for b in bar.get_children():
+			if b is Button and b.text in ["Save table", "Load table", "New map", "GM tools"]:
+				b.visible = false
+		paint_btn.visible = false
+		paint_opt.visible = false
+		for b in token_list.get_parent().get_children():
+			if b is HBoxContainer:
+				for bb in b.get_children():
+					if bb is Button and bb.text == "Add monster…":
+						bb.visible = false
+	_update_net_label()
+
+
+func _update_net_label() -> void:
+	if net_label == null:
+		return
+	if net == null:
+		net_label.text = ""
+		return
+	if net.role == "host":
+		net_label.text = "Room %s · %d player%s" % [net.link.code if net.link.code != "" else "…", net.peers.size(), "" if net.peers.size() == 1 else "s"]
+	else:
+		net_label.text = ("Room %s" % net.link.code) + ("" if net.link.open else " (offline)")
+
+
+## A player's character, sent by their PC (no file here: the sheet rides on the token).
+func add_character_sheet(sheet: Dictionary, owner_key: String) -> Dictionary:
+	var ch := Character.from_dict(sheet)
+	if ch.name == "":
+		return {}
+	var n := BattleMap.size_cells(ch.size)
+	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
+	var t := state.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [cell.x, cell.y],
+		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "sheet": sheet, "owner": owner_key})
+	characters[int(t.id)] = ch
+	_make_token(t)
+	_refresh_token_list()
+	return t
+
+
+## Player: show the GM's latest table.
+func apply_snapshot(m: Dictionary) -> void:
+	var keep := selected
+	var st: Dictionary = m.get("state", {})
+	var map_json := JSON.stringify(st.get("map", {}))
+	state = TableState.from_dict(st)
+	characters.clear()
+	var sheets: Dictionary = m.get("sheets", {})
+	for k in sheets:
+		characters[int(k)] = Character.from_dict(sheets[k])
+	my_tokens = (m.get("you", {}).get("tokens", []) as Array).map(func(x): return int(x))
+	player_view = true
+	if map_json != _last_map_json:
+		_last_map_json = map_json
+		_rebuild_map()
+	else:
+		_rebuild_fog()
+	for id in token_nodes.keys():
+		token_nodes[id].queue_free()
+	token_nodes.clear()
+	for t in state.tokens:
+		_make_token(t)
+	log_label.clear()
+	for e in state.roll_log:
+		log_label.append_text(str(e.text) + "\n")
+	selected = keep if not state.token(keep).is_empty() else (my_tokens[0] if not my_tokens.is_empty() else -1)
+	_refresh_token_list()
+	_refresh_combat_panel()
+	if not busy and modal == null:
+		_recompute_reach()
+		_show_info()
+	_update_net_label()
+
+
+## Host: a player asked to do something. Only their own tokens, checked by the same rules.
+func remote_intent(peer: int, key: String, m: Dictionary) -> void:
+	var what := str(m.get("what", ""))
+	var seat: Dictionary = state.seats.get(key, {})
+	var mine: Array = (seat.get("tokens", []) as Array).map(func(x): return int(x))
+	var who := str(seat.get("name", "A player"))
+	if what == "roll":
+		var t0 := state.token(int(m.get("id", -1)))
+		_roll_as(str(t0.name) if not t0.is_empty() and mine.has(int(t0.id)) else who, str(m.get("expr", "")))
+		return
+	var t := state.token(int(m.get("id", -1)))
+	if t.is_empty() or not mine.has(int(t.id)):
+		net.toast(peer, "That isn't your character.")
+		return
+	if busy or moving or modal != null:
+		net.toast(peer, "Wait a moment — something is still being resolved.")
+		return
+	if m.has("weapon"):
+		weapon_choice[int(t.id)] = int(m.weapon)
+	match what:
+		"move":
+			var dest := Vector2i(int(m.cell[0]), int(m.cell[1]))
+			var rb := reach_budget(t, str(m.get("mode", "move")))
+			if int(rb.budget) <= 0:
+				net.toast(peer, "%s can't move right now." % t.name)
+				return
+			var rch := state.reach_for(t, int(rb.budget))
+			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
+			if path.is_empty():
+				net.toast(peer, "%s can't reach that square." % t.name)
+				return
+			await _move_token(t, path, rch, str(rb.mode), false)
+		"attack":
+			var def := state.token(int(m.get("target", -1)))
+			var chk := cmb().attack_check(t, def, str(m.get("kind", "light")), _weapon_of(t)) if not def.is_empty() else {"ok": false, "why": "no target"}
+			if not chk.ok:
+				net.toast(peer, str(chk.why))
+				return
+			await attack(t, def, str(m.kind))
+		"ability":
+			var ab := {}
+			for cd in abl().list_for(t):
+				if str(cd.id) == str(m.get("ab", "")):
+					ab = cd
+			var x := int(m.get("x", 0))
+			if ab.is_empty() or not abl().check(t, ab, {"x": x}).ok:
+				net.toast(peer, "Can't use that now: %s" % (abl().check(t, ab, {"x": x}).why if not ab.is_empty() else "unknown ability"))
+				return
+			var targets := []
+			for id in m.get("targets", []):
+				var o := state.token(int(id))
+				if not o.is_empty() and (int(o.id) == int(t.id) or abl().valid_target(t, o, ab, _weapon_of(t)).ok):
+					targets.append(o)
+			await _execute_ability(t, ab, targets, x)
+		"action":
+			_basic_action_for(t, str(m.get("act", "")))
+		"push":
+			var def2 := state.token(int(m.get("target", -1)))
+			if not def2.is_empty():
+				await _push_flow(t, def2)
+		"end_turn":
+			if cmb().current_id() == int(t.id):
+				_end_turn()
+		"check":
+			do_check(t, str(m.get("check", "")), str(m.get("skill", "")), int(m.get("dc", 15)))
+		"skill_event":
+			var ev := cmb().event(int(m.get("event", -1)))
+			var r := cmb().skill_check_event(t, ev, str(m.get("skill", "")))
+			if not r.ok:
+				net.toast(peer, str(r.why))
+			for l in r.lines:
+				_log(l)
+			_after_combat_change()
+		"conclude":
+			for l in cmb().conclusion_action(t, str(m.get("act", ""))):
+				_log(l)
+			_after_combat_change()
+
+
+func _push_flow(att: Dictionary, t: Dictionary) -> void:
+	busy = true
+	var resist := await _ask_push_resist(t)
+	var r := cmb().push(att, t, resist)
+	for l in r.lines:
+		_log(l)
+	if r.moved:
+		var node: Node3D = token_nodes[int(t.id)]
+		var tw := create_tween()
+		tw.tween_property(node, "position", _token_pos(t), 0.15)
+		await tw.finished
+	busy = false
+	_after_combat_change()

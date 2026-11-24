@@ -315,6 +315,41 @@ HUMAN GM TOOLS (step 7, done 2026-11-24)
 - Tests: run_tests.gd 1655 checks (events, encounter rating, enemy generator, awards);
   tests/capture_gm.gd drives every tab on the real table.
 
+ONLINE PLAY (step 8, done 2026-11-24)
+-------------------------------------
+- Main menu -> "Play online" (ui/lobby): your name; Host a new table (you are the GM) / Reopen my
+  last room; Join with a room code, bringing one of your saved characters (or none).
+- Relay: relay/ (Cloudflare Worker + one Durable Object per room), deployed as
+  https://angels-table-relay.pinball-leaderboard.workers.dev  (deploy: cd relay; npx wrangler deploy;
+  local test server: npx wrangler dev --port 8788). Up to 8 people (GM + 7). It only passes JSON
+  messages and stores the host key while the room is open. If the GM drops, players stay
+  connected for 5 minutes and the GM can reopen the same code (the key is remembered in
+  settings.json); after that the room closes.
+- net/net_link.gd: one WebSocket to the relay (host / resume / join, send, signals).
+  ui/session.gd (autoload "Session"): name, a per-PC player key, last hosted / joined room;
+  settings.json next to the exe (saves/settings.json while developing). --relay=URL overrides
+  the relay for one run.
+- ui/table/table_net.gd: the GM's game is the only real state. Players send intents (move,
+  attack, ability, basic action, push, end turn, check, skill check vs an event, conclusion
+  action, rolls); the host checks they own the token and runs them through the same code the GM
+  uses (busy = "wait a moment"). Every 0.25 s the host sends each player a snapshot if the table
+  changed: player view (tokens hidden or under fog left out, last 150 log lines) plus the
+  character sheets on the table and which tokens are theirs. Questions for a player's token
+  (Dodge / Block, reaction abilities, opportunity attacks, push resist, upkeep, X costs, which
+  attack) go to that player's PC; if they leave, the first allowed answer is used.
+- Seats: player key -> name + token ids, saved with the table, so rejoining (or reopening the
+  table later) gives players their characters back. A player's character sheet rides on its
+  token ("sheet"), since the file is on their PC.
+- Players can't edit HP / side / size, remove tokens, paint, use GM tools, save / load, or start /
+  end fights; they act only for their own tokens. The roll box doubles as chat online (anything
+  that isn't dice is said to the table).
+- Tests: tests/capture_net.gd runs a GM table and a player table in one process over a relay
+  (local or live): join with a character, move / attack by intent, a refused move on someone
+  else's token, the Dodge prompt answered on the player's PC, a hidden token not sent, player
+  drop + rejoin (same character, no duplicate), GM drop + reopen. Passed locally and live.
+- Not yet: GM handing tokens to players by hand (seats come from the character a player brings),
+  voice / video (use Discord), spectators.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -354,7 +389,7 @@ BUILD ORDER (each step playable before the next)
  5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [x]
  6. Abilities and keywords from the data, starting with tier 1 classes.          [x]
  7. Human GM tools: monsters, encounters, skill-encounter events.                [x]
- 8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [ ]
+ 8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [x]
  9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [ ]
 10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [ ]
 11. AI GM via Ollama with constrained output.                                    [ ]
