@@ -14,6 +14,7 @@ Usage:
     python tools/import_rules.py --force       re-import even if that version is already here
     python tools/import_rules.py --version 0.13.2
     python tools/import_rules.py --diff 0.13.2 0.13.3     only write a diff report
+    python tools/import_rules.py --fill        fetch only the pages missing from the newest import
     python tools/import_rules.py --paste classes pasted.json   store a pasted copy of a raw
                                                endpoint for the latest imported version, then rebuild
 
@@ -87,10 +88,12 @@ def endpoint_name(url):
     return "_".join(parts)  # e.g. classes, class_abjurer, true-abilities_summary
 
 
-def capture(version_wanted=None, skip=(), log=print):
+def capture(version_wanted=None, skip=(), prefill=None, log=print):
+    """prefill: raw endpoints already on disk for this version (--fill): pages whose data is
+    already there are not visited, and shared files are answered from it."""
     from playwright.sync_api import sync_playwright
 
-    raw, failed = {}, []
+    raw, failed = dict(prefill or {}), []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page()
@@ -135,22 +138,25 @@ def capture(version_wanted=None, skip=(), log=print):
         if version in skip:
             browser.close()
             return version, latest, {}, []
-        if version_wanted and version_wanted != latest:
+        if version_wanted and version_wanted != latest and not prefill:
             raw.clear()
 
         for s in SECTIONS:
             log(f"  section {s}")
             visit(f"{version}/{s}")
-        classes = raw.get("classes") or []
-        monsters = raw.get("monsters") or []
-        for i, c in enumerate(classes, 1):
-            if i % 25 == 0 or i == len(classes):
-                log(f"  class pages {i}/{len(classes)}")
-            visit(f"{version}/classes/{c['classId']}")
-        for i, m in enumerate(monsters, 1):
-            if i % 25 == 0 or i == len(monsters):
-                log(f"  monster pages {i}/{len(monsters)}")
-            visit(f"{version}/monsters/{m['monsterId']}")
+
+        def detail_pages(label, items, key, endpoint, path):
+            todo = [x for x in items if f"{endpoint}_{x[key]}" not in raw]
+            for i, x in enumerate(todo, 1):
+                if i % 25 == 0 or i == len(todo):
+                    log(f"  {label} pages {i}/{len(todo)}")
+                visit(f"{version}/{path}/{x[key]}")
+
+        detail_pages("race", raw.get("primary-races") or [], "primaryRaceId", "primary-race",
+                     "races/primary")
+        detail_pages("class", raw.get("classes") or [], "classId", "class", "classes")
+        detail_pages("monster", raw.get("monsters") or [], "monsterId", "monster", "monsters")
+        detail_pages("item", raw.get("items") or [], "itemId", "item", "items")
         browser.close()
     return version, latest, raw, failed
 
@@ -168,12 +174,24 @@ def build(vdir, log=print):
         return clean(v) if v is not None else None
 
     out["keywords"] = coll("keywords")
-    out["primary_races"] = coll("primary-races")
+    races = []
+    for r in clean(raw.get("primary-races") or []):
+        d = raw.get(f"primary-race_{r['primaryRaceId']}")
+        if d is None:
+            log(f"   race detail missing: {r['primaryRaceId']}")
+        races.append({**r, **clean(d)} if d else {**r, "_detail_missing": True})
+    out["primary_races"] = races
     out["ancestries"] = coll("ancestries")
     out["key_abilities"] = coll("key-abilities")
     out["abilities"] = coll("true-abilities")
     out["breakthroughs"] = coll("breakthroughs")
-    out["items"] = coll("items")
+    items = []
+    for it in clean(raw.get("items") or []):
+        d = raw.get(f"item_{it['itemId']}")
+        if d is None:
+            log(f"   item detail missing: {it['itemId']}")
+        items.append({**it, **clean(d)} if d else {**it, "_detail_missing": True})
+    out["items"] = items
     out["monster_abilities"] = coll("monsters-abilities")
     out["monster_actions"] = coll("monsters-active-actions")
     out["monster_ability_lists"] = coll("monsters-abilities-lists")
@@ -295,6 +313,8 @@ def main():
     ap.add_argument("--version")
     ap.add_argument("--diff", nargs=2, metavar=("OLD", "NEW"))
     ap.add_argument("--paste", nargs=2, metavar=("ENDPOINT", "FILE"))
+    ap.add_argument("--fill", action="store_true",
+                    help="re-visit the version already here and fetch only pages whose data is missing")
     args = ap.parse_args()
     RULES.mkdir(parents=True, exist_ok=True)
 
@@ -319,7 +339,15 @@ def main():
         return
 
     t0 = time.time()
-    version, latest, raw, failed = capture(args.version, () if args.force else have)
+    prefill = None
+    if args.fill:
+        v = args.version or (have or [None])[-1]
+        if not v:
+            sys.exit("nothing imported yet to fill")
+        args.version, args.force = v, True
+        prefill = {f.stem: json.loads(f.read_text(encoding="utf-8"))
+                   for f in (RULES / v / "raw").glob("*.json") if f.stem != "version_list"}
+    version, latest, raw, failed = capture(args.version, () if args.force else have, prefill)
     if not args.version and version in have and not args.force:
         print(f"{version} is already imported; nothing to do (use --force to redo)")
         return
@@ -339,7 +367,7 @@ def main():
     print(json.dumps(manifest, indent=1))
 
     older = [v for v in versions_here() if v != version]
-    if older:
+    if older and not args.fill:
         print("wrote", diff(older[-1], version))
     if failed:
         print(f"{len(failed)} pages failed; re-run with --force, or paste them with --paste")

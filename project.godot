@@ -6,8 +6,21 @@ config_version=5
 config/name="Angel's Table"
 config/description="3D virtual tabletop for the Angel's Sword RPG (personal use)."
 config/features=PackedStringArray("4.7", "Mobile")
+run/main_scene="res://ui/creator/creator.tscn"
 
 [rendering]
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[debug]
+
+file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false

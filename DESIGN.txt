@@ -30,10 +30,11 @@ RULES SOURCE AND UPDATER
 - The official rules site, rpg.angelssword.com, is a JavaScript app. Its data API
   (api.angelssword.com/ttrpg/<version>/<section>) refuses direct requests, so we never call it.
 - The updater (tools/import_rules.py) opens the pages in a hidden Edge window, the same way a
-  person reads them, and records the data those pages receive: 11 section pages plus every class
-  and monster page (~285 visits, ~12 minutes). Shared files are loaded once.
+  person reads them, and records the data those pages receive: 11 section pages plus every race,
+  class, monster and item page (~500 visits, ~17 minutes). Shared files are loaded once.
 - Run it:  .venv\Scripts\python tools\import_rules.py   (quits at once if nothing is new;
-  --force redoes a version; --paste <endpoint> <file> stores data the user pasted).
+  --force redoes a version; --fill fetches only pages missing from the newest import;
+  --paste <endpoint> <file> stores data the user pasted).
 - Output: data/rules/<version>/raw (as sent) + cleaned JSON per collection (base64 text decoded
   into html + _text fields) + rulebook/settings_guide/patch_notes .txt + manifest.json.
 - Links: class keyAbility -> key_abilities.indexId; ability1-3/ultimateAbility ->
@@ -98,6 +99,32 @@ For step 5: weapons like Longsword/Heavy Blade add crit dice that are kept "even
 blocked the critical hit", so the combat engine must record the natural 20 even when Block cancels
 the crit.
 
+CHARACTER CREATION (step 3, done 2026-11-24)
+--------------------------------------------
+- Run it:  D:\AI	ools\godot\Godot_v4.7.2-stable_win64.exe --path D:\AIngels-table
+- ui/creator/creator.gd: 7 steps (Race, Stats, Breakthroughs, Classes, Skills, Equipment, Review)
+  with live budgets (breakthrough EXP, class EXP, IP, skill points, Clim, burden, Spirit Core) and
+  the current step's problems in the bottom bar. Saves a draft at any time.
+- rules/character_builder.gd holds every choice, checks budgets and builds the Character; the
+  choices are saved inside the sheet (creation) so it reopens for editing.
+- Saves: D:\AIngels-table\saves\characters\<name>.json while developing,
+  <exe folder>\characters in an exported build (never AppData).
+- Race data: primary race pages give racial skills (+5 in one listed skill), ambition (Human
+  +100 EXP), racial abilities (Chimera/Fae/Youkai have 1, Demon/Human 2) and the 9 Demon clans.
+  Sub-races give one trait.
+- Interpretations (in character_builder.gd): class steps = unlock, ability 1, skills, ability 2,
+  heart, ability 3, soul, ultimate; clans Wi/Un/Vi unlock their class free; Human ambition EXP is
+  in Spirit Core once; racial/class skill points count toward the 15 cap.
+- Requirements written as prose (class/breakthrough) are ticked by the player for the GM to
+  confirm; the one automatic check is "must be a <race/sub-race>" on breakthroughs.
+- Armour from the rulebook: Light/Medium/Heavy = Guard +1/+2/+3, Block value 4/8/12,
+  Initiative -1/-2/-3, Evasion and Dodge -2/-4/-6; shields +4 only when Blocking; greatshield
+  Guard +1, Block 8, -1 Initiative, -2 Evasion.
+- tests/capture_creator.gd screenshots every step (run with gquiet.py on the hidden desktop) and
+  checks save -> reopen gives an identical sheet.
+- Known gaps for later: weapon proficiency choices, languages, Spiderfolk-style race changes from
+  breakthroughs (e.g. size), items whose price depends on another item.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -132,7 +159,7 @@ BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
  2. Rules core (pure code + tests): stats, derived stats, dice, checks, saves.   [x]
- 3. Character creation wizard on PC, saving a sheet as JSON.                     [ ]
+ 3. Character creation wizard on PC, saving a sheet as JSON.                     [x]
  4. Table scene: map grid, tokens, camera, roll log (single player).             [ ]
  5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [ ]
  6. Abilities and keywords from the data, starting with tier 1 classes.          [ ]

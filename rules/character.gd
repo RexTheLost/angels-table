@@ -21,6 +21,18 @@ var armor_block := 0          # Armour block value used by Block
 var has_shield := false       # normal shield: +4 Guard only while Blocking
 var guard_bonus := 0          # greatshields and other always-on Guard
 var is_grunt := false
+## Armour / greatshield penalties: {"initiative": n, "evasion": n} (Evasion penalty applies to Dodge)
+var armor_penalty := {}
+var abilities: Array = []     # indexIds of every ability (race, clan, sub-race, classes, breakthroughs)
+var race_name := ""
+var subrace_name := ""
+var clan_name := ""
+var class_steps := {}         # classId -> steps bought (1-8)
+var items := {}               # itemId -> quantity
+var clim := 0
+var exp_unspent := 0
+var ip := 0
+var creation := {}            # CharacterBuilder.to_dict(), so the wizard can reopen it
 
 
 func stat(n: String) -> int:
@@ -42,7 +54,7 @@ func max_ap() -> int:
 	return RulesConst.GRUNT_AP if is_grunt else RulesConst.MAX_AP
 
 func evasion() -> int:
-	return RulesConst.BASE_EVASION + stat("agility")
+	return RulesConst.BASE_EVASION + stat("agility") - int(armor_penalty.get("evasion", 0))
 
 func guard() -> int:
 	return armor_guard + guard_bonus + stat("toughness")
@@ -54,7 +66,7 @@ func block_guard() -> int:
 ## Initiative bonus (Agility; armour penalties can make it negative). The rolled initiative is
 ## clamped at 0 in Checks.initiative_roll, as the rulebook says initiative can't go below 0.
 func initiative() -> int:
-	return stat("agility")
+	return stat("agility") - int(armor_penalty.get("initiative", 0))
 
 func potency() -> int:
 	return RulesConst.BASE_POTENCY + stat("focus")
@@ -103,7 +115,8 @@ static func is_array_assignment(values: Array, required: Array) -> bool:
 	return a == b
 
 
-## Problems with the base stats and skill points of a new character. Empty = valid.
+## Problems with the stat arrays and skill caps. Budgets (10 free points, EXP, Clim) are checked
+## by CharacterBuilder, because racial and class skill points also land in `skills`.
 func creation_errors() -> Array[String]:
 	var errs: Array[String] = []
 	if not is_array_assignment(RulesConst.MAIN_STATS.map(func(k): return main.get(k, 0)),
@@ -112,22 +125,17 @@ func creation_errors() -> Array[String]:
 	if not is_array_assignment(RulesConst.SUB_STATS.map(func(k): return sub.get(k, 0)),
 			RulesConst.SUB_ARRAY):
 		errs.append("sub stats must use the array 5, 4, 3, 2, 1")
-	var spent := 0
 	for s in skills:
 		if not RulesConst.SKILLS.has(s):
 			errs.append("unknown skill: %s" % s)
-		spent += int(skills[s])
 		if int(skills[s]) > skill_cap():
 			errs.append("%s is over the skill cap" % s)
 	for key in expertises:
 		var e: Dictionary = expertises[key]
 		if not RulesConst.SKILLS.has(e.skill):
 			errs.append("expertise %s has unknown skill %s" % [key, e.skill])
-		spent += int(e.points)
 		if int(e.points) * RulesConst.EXPERTISE_MULT > skill_cap():
 			errs.append("expertise %s is over the cap" % key)
-	if spent > RulesConst.START_SKILL_POINTS:
-		errs.append("%d skill points spent, only %d allowed" % [spent, RulesConst.START_SKILL_POINTS])
 	return errs
 
 
@@ -135,7 +143,10 @@ func to_dict() -> Dictionary:
 	return {"name": name, "ruleset": ruleset, "main": main, "sub": sub, "stat_bonus": stat_bonus,
 		"skills": skills, "expertises": expertises, "skill_bonus": skill_bonus,
 		"spirit_core": spirit_core, "armor_guard": armor_guard, "armor_block": armor_block,
-		"has_shield": has_shield, "guard_bonus": guard_bonus, "is_grunt": is_grunt}
+		"has_shield": has_shield, "guard_bonus": guard_bonus, "is_grunt": is_grunt,
+		"armor_penalty": armor_penalty, "abilities": abilities, "race_name": race_name,
+		"subrace_name": subrace_name, "clan_name": clan_name, "class_steps": class_steps,
+		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation}
 
 
 static func from_dict(d: Dictionary) -> Character:
@@ -143,4 +154,14 @@ static func from_dict(d: Dictionary) -> Character:
 	for k in d:
 		if k in c:
 			c.set(k, d[k])
+	# JSON numbers come back as floats
+	for dict_name in ["main", "sub", "stat_bonus", "skills", "skill_bonus", "armor_penalty",
+			"class_steps", "items"]:
+		var dd: Dictionary = c.get(dict_name)
+		for k in dd:
+			dd[k] = int(dd[k])
+	for k in c.expertises:
+		c.expertises[k].points = int(c.expertises[k].points)
+	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip"]:
+		c.set(f, int(c.get(f)))
 	return c

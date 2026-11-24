@@ -1,0 +1,891 @@
+extends Control
+## Character creation wizard. Seven steps in the rulebook's order; the bar at the bottom shows
+## every budget live and what is still wrong with the current step. Saves to
+## user://characters/<name>.json (the built sheet, with the choices inside so it can be reopened).
+
+const STEPS := ["Race", "Stats", "Breakthroughs", "Classes", "Skills", "Equipment", "Review"]
+const ERR_KEYS := ["race", "stats", "breakthroughs", "classes", "skills", "equipment", "review"]
+
+const C_BG := Color("1b1d26")
+const C_PANEL := Color("252836")
+const C_CARD := Color("2e3244")
+const C_ACCENT := Color("e2b55a")
+const C_OK := Color("7fcf8a")
+const C_BAD := Color("ee7a6e")
+const C_DIM := Color("9aa0b4")
+
+var b: CharacterBuilder
+var step := 0
+var step_buttons: Array[Button] = []
+var title_label: Label
+var content: VBoxContainer
+var scroll: ScrollContainer
+var budget_label: RichTextLabel
+var error_label: RichTextLabel
+var back_btn: Button
+var next_btn: Button
+var selected_class := ""
+var bt_filter := ""
+var class_filter := ""
+var class_tier := 0
+var item_filter := ""
+var item_type := ""
+var status_msg := ""
+
+
+func _ready() -> void:
+	b = CharacterBuilder.new()
+	theme = _make_theme()
+	_build_shell()
+	_show_step(0)
+
+
+# ================================================================ shell
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 16
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = C_CARD
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(8)
+	t.set_stylebox("panel", "PanelContainer", sb)
+	return t
+
+
+func _build_shell() -> void:
+	var bg := ColorRect.new()
+	bg.color = C_BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var root := HBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 0)
+	add_child(root)
+
+	# sidebar
+	var side_bg := PanelContainer.new()
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = C_PANEL
+	ssb.set_content_margin_all(14)
+	side_bg.add_theme_stylebox_override("panel", ssb)
+	side_bg.custom_minimum_size.x = 230
+	root.add_child(side_bg)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 6)
+	side_bg.add_child(side)
+	var logo := _label("Angel's Table", 22, C_ACCENT)
+	side.add_child(logo)
+	side.add_child(_label("New character  ·  rules " + b.rd.version, 13, C_DIM))
+	side.add_child(HSeparator.new())
+	for i in STEPS.size():
+		var btn := Button.new()
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.toggle_mode = true
+		btn.custom_minimum_size.y = 38
+		btn.pressed.connect(_show_step.bind(i))
+		side.add_child(btn)
+		step_buttons.append(btn)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(spacer)
+	var load_btn := Button.new()
+	load_btn.text = "Open saved character"
+	load_btn.pressed.connect(_open_load_dialog)
+	side.add_child(load_btn)
+	var new_btn := Button.new()
+	new_btn.text = "Start over"
+	new_btn.pressed.connect(func():
+		b = CharacterBuilder.new(b.rd)
+		selected_class = ""
+		_show_step(0))
+	side.add_child(new_btn)
+
+	# main column
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation", 0)
+	root.add_child(main)
+	var head := MarginContainer.new()
+	for side_name in ["left", "right", "top"]:
+		head.add_theme_constant_override("margin_" + side_name, 20)
+	head.add_theme_constant_override("margin_bottom", 6)
+	main.add_child(head)
+	title_label = _label("", 26, Color.WHITE)
+	head.add_child(title_label)
+
+	scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main.add_child(scroll)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side_name in ["left", "right"]:
+		pad.add_theme_constant_override("margin_" + side_name, 20)
+	pad.add_theme_constant_override("margin_bottom", 20)
+	scroll.add_child(pad)
+	content = VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	pad.add_child(content)
+
+	# bottom bar
+	var bar_bg := PanelContainer.new()
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = C_PANEL
+	bsb.set_content_margin_all(12)
+	bar_bg.add_theme_stylebox_override("panel", bsb)
+	main.add_child(bar_bg)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 16)
+	bar_bg.add_child(bar)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(info)
+	budget_label = _rich("")
+	info.add_child(budget_label)
+	error_label = _rich("")
+	info.add_child(error_label)
+	back_btn = Button.new()
+	back_btn.text = "  Back  "
+	back_btn.pressed.connect(func(): _show_step(step - 1))
+	bar.add_child(back_btn)
+	next_btn = Button.new()
+	next_btn.text = "  Next  "
+	next_btn.pressed.connect(func(): _show_step(step + 1))
+	bar.add_child(next_btn)
+
+
+func _show_step(i: int) -> void:
+	step = clampi(i, 0, STEPS.size() - 1)
+	for c in content.get_children():
+		c.queue_free()
+	title_label.text = "%d. %s" % [step + 1, STEPS[step]]
+	call("_step_" + STEPS[step].to_lower())
+	scroll.scroll_vertical = 0
+	_refresh()
+
+
+## Rebuild the current step but keep the scroll position.
+func _rebuild() -> void:
+	var y := scroll.scroll_vertical
+	for c in content.get_children():
+		c.queue_free()
+	call("_step_" + STEPS[step].to_lower())
+	_refresh()
+	await get_tree().process_frame
+	scroll.scroll_vertical = y
+
+
+func _refresh() -> void:
+	var errs := b.all_errors()
+	for i in STEPS.size():
+		var ok: bool = errs[ERR_KEYS[i]].is_empty()
+		step_buttons[i].text = "%s  %d. %s" % ["✓" if ok else "•", i + 1, STEPS[i]]
+		step_buttons[i].button_pressed = i == step
+		step_buttons[i].add_theme_color_override("font_color", C_OK if ok else Color.WHITE)
+	var col := func(v: int, txt: String) -> String:
+		return "[color=#%s]%s[/color]" % [(C_BAD if v < 0 else C_ACCENT).to_html(false), txt]
+	budget_label.text = "Breakthrough EXP %s    Class EXP %s    Interlude Points %s    Skill points %s    Clim %s    Burden %s    Spirit Core %d" % [
+		col.call(b.breakthrough_exp_left(), str(b.breakthrough_exp_left())),
+		col.call(b.class_exp_left(), "%d / %d" % [b.class_exp_left(), b.class_exp_budget()]),
+		col.call(b.ip_left(), str(b.ip_left())),
+		col.call(10 - b.free_skill_points_spent(), str(10 - b.free_skill_points_spent())),
+		col.call(b.clim_left(), str(b.clim_left())),
+		col.call(CharacterBuilder.BURDEN_LIMIT - b.burden(), "%d / %d" % [b.burden(), CharacterBuilder.BURDEN_LIMIT]),
+		b.spirit_core()]
+	var cur: Array = errs[ERR_KEYS[step]]
+	if status_msg != "":
+		error_label.text = "[color=#%s]%s[/color]" % [C_OK.to_html(false), status_msg]
+		status_msg = ""
+	elif cur.is_empty():
+		error_label.text = "[color=#%s]This step is complete.[/color]" % C_OK.to_html(false)
+	else:
+		error_label.text = "[color=#%s]%s[/color]" % [C_BAD.to_html(false), "   ".join(cur)]
+	back_btn.disabled = step == 0
+	next_btn.disabled = step == STEPS.size() - 1
+
+
+# ================================================================ widgets
+
+## Short labels never wrap (a wrapping label inside a row collapses to one letter per line);
+## long hint text (over 80 characters) wraps, and must sit directly in a column.
+func _label(t: String, size := 16, color := Color.WHITE) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if t.length() > 80:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+## wrap=false for one-line text placed in a row next to buttons.
+func _rich(bb: String, size := 15, wrap := true) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	if not wrap:
+		r.autowrap_mode = TextServer.AUTOWRAP_OFF
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.text = bb
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	return r
+
+
+func _heading(t: String) -> Label:
+	return _label(t, 19, C_ACCENT)
+
+
+func _card() -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	return v
+
+
+func _option(items: Array, current, labels: Array = []) -> OptionButton:
+	var o := OptionButton.new()
+	o.add_item("— choose —")
+	o.set_item_metadata(0, "")
+	for i in items.size():
+		o.add_item(str(labels[i]) if not labels.is_empty() else str(items[i]).capitalize())
+		o.set_item_metadata(i + 1, items[i])
+		if items[i] == current:
+			o.select(i + 1)
+	return o
+
+
+func _spin(value: int, lo: int, hi: int) -> SpinBox:
+	var s := SpinBox.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.value = value
+	s.custom_minimum_size.x = 90
+	return s
+
+
+func _short(t: String, n := 320) -> String:
+	t = t.strip_edges()
+	return t if t.length() <= n else t.substr(0, n).rstrip(" ") + "…"
+
+
+## Rulebook text with the site's broken apostrophes put back.
+func _tx(entry: Dictionary, field: String) -> String:
+	return CharacterBuilder.text_of(entry, field).replace("�", "’")
+
+
+func _ability_text(index_id: String) -> String:
+	var a := b.rd.by_index(index_id)
+	if a.is_empty():
+		return "[i]unknown ability[/i]"
+	var cost := []
+	for k in [["apCost", "AP"], ["rpCost", "RP"], ["manaCost", "Mana"]]:
+		if str(a.get(k[0], "")) != "":
+			cost.append("%s %s" % [a[k[0]], k[1]])
+	var line := "[b]%s[/b]" % a.name
+	var meta := []
+	if not cost.is_empty():
+		meta.append(", ".join(cost))
+	if str(a.get("range", "")) != "":
+		meta.append(a.range)
+	if str(a.get("keywords", "")) != "":
+		meta.append(str(a.keywords).replace(",", ", "))
+	if not meta.is_empty():
+		line += "  [color=#%s]%s[/color]" % [C_DIM.to_html(false), "  ·  ".join(meta)]
+	var body := _tx(a, "description")
+	if body == "":   # key abilities list their effects as benefit1..4
+		var parts := []
+		for k in ["benefit1", "benefit2", "benefit3", "benefit4"]:
+			if _tx(a, k) != "":
+				parts.append(_tx(a, k))
+		body = "\n".join(parts)
+	if str(a.get("requirement", "")) != "":
+		body = "[i]Requires: %s[/i]\n%s" % [_tx(a, "requirement"), body]
+	return line + "\n" + body
+
+
+# ================================================================ 1. race
+
+func _step_race() -> void:
+	var races: Array = b.rd.get_list("primary_races")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	content.add_child(row)
+	for rr in races:
+		var btn := Button.new()
+		btn.text = "  %s  " % rr.name
+		btn.toggle_mode = true
+		btn.button_pressed = rr.primaryRaceId == b.race_id
+		btn.custom_minimum_size.y = 40
+		var rid: String = rr.primaryRaceId
+		btn.pressed.connect(func():
+			b.set_race(rid)
+			_rebuild())
+		row.add_child(btn)
+	var r := b.race()
+	if r.is_empty():
+		content.add_child(_label("Pick one of the five primary races.", 16, C_DIM))
+		return
+	var c := _card()
+	c.add_child(_rich("[b]Attributes:[/b] %s\n[b]Skills:[/b] %s\n[b]Proficiencies:[/b] %s%s" % [
+		_tx(r, "attributes"), _tx(r, "skills"), _tx(r, "proficiencies"),
+		("\n[b]Ambition:[/b] " + _tx(r, "ambition")) if _tx(r, "ambition") != "" else ""]))
+	c.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(r, "description"), 700)], 14))
+
+	if b.is_human():
+		var hc := _card()
+		hc.add_child(_heading("Human: choose your +1 stats"))
+		var hrow := HBoxContainer.new()
+		hc.add_child(hrow)
+		hrow.add_child(_label("+1 main stat "))
+		var om := _option(RulesConst.MAIN_STATS, b.race_main_choice)
+		om.item_selected.connect(func(i): b.race_main_choice = om.get_item_metadata(i); _refresh())
+		hrow.add_child(om)
+		hrow.add_child(_label("    +1 sub stat "))
+		var os := _option(RulesConst.SUB_STATS, b.race_sub_choice)
+		os.item_selected.connect(func(i): b.race_sub_choice = os.get_item_metadata(i); _refresh())
+		hrow.add_child(os)
+
+	var sc := _card()
+	sc.add_child(_heading("Racial skill points (+5)"))
+	var opts := b.race_skill_options()
+	var o := _option(opts, b.race_skill, opts)
+	o.item_selected.connect(func(i): b.race_skill = o.get_item_metadata(i); _refresh())
+	sc.add_child(o)
+
+	if b.needs_subrace():
+		var subc := _card()
+		subc.add_child(_heading("Sub-race"))
+		var subs := b.subraces_for(r.name)
+		var so := _option(subs.map(func(x): return x.ancestryId), b.subrace_id, subs.map(func(x): return x.name))
+		so.item_selected.connect(func(i): b.subrace_id = so.get_item_metadata(i); _rebuild())
+		subc.add_child(so)
+		var sr := b.subrace()
+		if not sr.is_empty():
+			subc.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(sr, "description"), 600)], 14))
+			subc.add_child(_rich("[b]Trait:[/b] " + _ability_text(sr.trait1)))
+
+	if b.is_demon():
+		var dc := _card()
+		dc.add_child(_heading("Demon clan"))
+		var keys := CharacterBuilder.CLAN_KEYS.filter(func(k): return str(r.get(k, {}).get("text", "")) != "")
+		var names := keys.map(func(k): return "%s — %s" % ["None" if k == "none" else (k.capitalize() if k != "d" else "D'"), str(r[k].text).split(" - ")[0]])
+		var co := _option(keys, b.clan, names)
+		co.item_selected.connect(func(i):
+			var free_before := b.free_class_id()
+			b.clan = co.get_item_metadata(i)
+			if free_before != "" and free_before != b.free_class_id():
+				b.set_class_steps(free_before, 0)
+			_rebuild())
+		dc.add_child(co)
+		var ce := b.clan_entry()
+		if not ce.is_empty():
+			dc.add_child(_rich(str(ce.text)))
+			dc.add_child(_rich(_ability_text(ce.ability)))
+
+	var ac := _card()
+	ac.add_child(_heading("Racial abilities"))
+	for k in ["ability1", "ability2"]:
+		if str(r.get(k, "")) != "":
+			ac.add_child(_rich(_ability_text(r[k])))
+
+
+# ================================================================ 2. stats
+
+func _step_stats() -> void:
+	for group in [["Main stats (5, 4, 4, 3)", RulesConst.MAIN_STATS, RulesConst.MAIN_ARRAY, b.main],
+			["Sub stats (5, 4, 3, 2, 1)", RulesConst.SUB_STATS, RulesConst.SUB_ARRAY, b.sub]]:
+		var c := _card()
+		c.add_child(_heading(group[0]))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 18)
+		c.add_child(grid)
+		var values: Array = group[2].duplicate()
+		values.sort()
+		values.reverse()
+		var uniq := []
+		for v in values:
+			if not uniq.has(v):
+				uniq.append(v)
+		var bonus := b.race_stat_bonus()
+		for s in group[1]:
+			grid.add_child(_label(s.capitalize(), 17))
+			var row := HBoxContainer.new()
+			grid.add_child(row)
+			for v in uniq:
+				var btn := Button.new()
+				btn.text = " %d " % v
+				btn.toggle_mode = true
+				btn.button_pressed = group[3][s] == v
+				var dict: Dictionary = group[3]
+				btn.pressed.connect(func():
+					dict[s] = v if dict[s] != v else 0
+					_rebuild())
+				row.add_child(btn)
+			grid.add_child(_label(("+%d race" % bonus[s]) if bonus.has(s) else "", 14, C_ACCENT))
+	var ch := b.build()
+	var d := _card()
+	d.add_child(_heading("Derived (with race bonus, before classes and armour)"))
+	d.add_child(_rich("HP [b]%d[/b]    Mana [b]%d[/b]    RP [b]%d[/b]    AP [b]%d[/b]    Evasion [b]%d[/b]    Dodge [b]%d[/b]    Guard [b]%d[/b]    Potency [b]%d[/b]    Save [b]+%d[/b]    Initiative [b]+%d[/b]    Speed [b]%d ft[/b]" % [
+		ch.max_hp(), ch.max_mana(), ch.max_rp(), ch.max_ap(), ch.evasion(), ch.evasion() + 13,
+		ch.guard(), ch.potency(), ch.save_bonus(), ch.initiative(), ch.speed()]))
+
+
+# ================================================================ 3. breakthroughs
+
+func _step_breakthroughs() -> void:
+	content.add_child(_label("300 EXP for breakthroughs only. Unspent breakthrough EXP is lost after creation. Requirements are checked by you and your GM.", 15, C_DIM))
+	var search := LineEdit.new()
+	search.placeholder_text = "Search breakthroughs…"
+	search.text = bt_filter
+	search.text_changed.connect(func(t): bt_filter = t; _rebuild())
+	content.add_child(search)
+	var chosen: Array = b.breakthroughs
+	var list: Array = b.rd.get_list("breakthroughs").duplicate()
+	list.sort_custom(func(x, y): return (1 if chosen.has(x.breakthroughId) else 0) > (1 if chosen.has(y.breakthroughId) else 0) or ((chosen.has(x.breakthroughId) == chosen.has(y.breakthroughId)) and x.name < y.name))
+	for bt in list:
+		var hay: String = (bt.name + " " + _tx(bt, "description") + " " + _tx(bt, "requirements")).to_lower()
+		if bt_filter != "" and not bt_filter.to_lower() in hay:
+			continue
+		var c := _card()
+		var row := HBoxContainer.new()
+		c.add_child(row)
+		var cb := CheckBox.new()
+		cb.text = "%s   (%s EXP)" % [bt.name, bt.cost]
+		cb.button_pressed = chosen.has(bt.breakthroughId)
+		cb.toggled.connect(func(on):
+			if on and not chosen.has(bt.breakthroughId):
+				chosen.append(bt.breakthroughId)
+			elif not on:
+				chosen.erase(bt.breakthroughId)
+			_refresh())
+		row.add_child(cb)
+		var req := _tx(bt, "requirements")
+		if req != "":
+			c.add_child(_rich("[i][color=#%s]Requires: %s[/color][/i]" % [C_DIM.to_html(false), req], 14))
+		c.add_child(_rich(_short(_tx(bt, "description"), 500), 14))
+		if str(bt.get("ability", "")) != "":
+			c.add_child(_rich(_ability_text(bt.ability), 14))
+
+
+# ================================================================ 4. classes
+
+func _step_classes() -> void:
+	content.add_child(_label("1000 EXP and 3 Interlude Points. Unlocking a class costs 1 IP + 100 EXP per tier; each later step costs 100 EXP and must be bought in order.", 15, C_DIM))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	content.add_child(top)
+	var search := LineEdit.new()
+	search.placeholder_text = "Search classes…"
+	search.text = class_filter
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.text_changed.connect(func(t): class_filter = t; _rebuild())
+	top.add_child(search)
+	var tier := OptionButton.new()
+	for t in ["All tiers", "Tier 1", "Tier 2", "Tier 3"]:
+		tier.add_item(t)
+	tier.select(class_tier)
+	tier.item_selected.connect(func(i): class_tier = i; _rebuild())
+	top.add_child(tier)
+
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 14)
+	content.add_child(split)
+	var list := ItemList.new()
+	list.custom_minimum_size = Vector2(300, 560)
+	split.add_child(list)
+	var shown := []
+	var free := b.free_class_id()
+	for cd in b.rd.get_list("classes"):
+		if class_tier > 0 and int(cd.tier) != class_tier:
+			continue
+		var hay: String = (cd.name + " " + str(cd.role1) + " " + str(cd.role2)).to_lower()
+		if class_filter != "" and not class_filter.to_lower() in hay:
+			continue
+		var owned := b.class_entry(cd.classId)
+		var tag := ""
+		if not owned.is_empty():
+			tag = "  ★ %d/8" % owned.steps
+		elif cd.classId == free:
+			tag = "  (free unlock)"
+		list.add_item("%s   T%s%s" % [cd.name, cd.tier, tag])
+		list.set_item_metadata(list.item_count - 1, cd.classId)
+		shown.append(cd.classId)
+		if cd.classId == selected_class:
+			list.select(list.item_count - 1)
+	list.item_selected.connect(func(i): selected_class = list.get_item_metadata(i); _rebuild())
+
+	var detail := VBoxContainer.new()
+	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail.add_theme_constant_override("separation", 8)
+	split.add_child(detail)
+	var owned_names := b.classes.map(func(c): return "%s %d/8" % [b.class_data(c.id).name, c.steps])
+	detail.add_child(_rich("[b]Your classes:[/b] %s" % (", ".join(owned_names) if not owned_names.is_empty() else "none yet")))
+	if selected_class == "":
+		detail.add_child(_label("Select a class on the left to see its steps.", 15, C_DIM))
+		return
+	_class_detail(detail, b.class_data(selected_class))
+
+
+func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
+	var id: String = cd.classId
+	var e := b.class_entry(id)
+	var steps := int(e.get("steps", 0))
+	var roles := ", ".join([cd.role1, cd.role2].filter(func(x): return str(x) != ""))
+	box.add_child(_label("%s  —  Tier %s  ·  %s  ·  difficulty %s" % [cd.name, cd.tier, roles, cd.difficulty], 20, C_ACCENT))
+	box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(cd, "description"), 500)], 14))
+	var req := _tx(cd, "requirements")
+	var free := id == b.free_class_id()
+	var rrow := VBoxContainer.new()
+	box.add_child(rrow)
+	rrow.add_child(_rich("[b]Requirement:[/b] %s" % (req if req != "" else "None")))
+	if steps > 0 and not free:
+		var cb := CheckBox.new()
+		cb.text = "Requirement met"
+		cb.button_pressed = bool(e.req_ok)
+		cb.toggled.connect(func(on): e.req_ok = on; _refresh())
+		rrow.add_child(cb)
+	if free:
+		box.add_child(_rich("[color=#%s]Your clan unlocks this class for free.[/color]" % C_OK.to_html(false)))
+
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 10)
+	box.add_child(srow)
+	srow.add_child(_label("Steps bought:", 17))
+	var sp := _spin(steps, 0, 8)
+	sp.value_changed.connect(func(v): b.set_class_steps(id, int(v)); _rebuild())
+	srow.add_child(sp)
+	var cost := b.class_cost(id, steps)
+	srow.add_child(_label("costs %d EXP, %d IP%s" % [cost.exp, cost.ip, "  ·  Mastered" if steps == 8 else ""], 15, C_DIM))
+
+	for i in 8:
+		var key: String = CharacterBuilder.STEP_KEYS[i]
+		var p := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = C_CARD if i < steps else C_PANEL
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(8)
+		sb.border_width_left = 4
+		sb.border_color = C_ACCENT if i < steps else C_PANEL
+		p.add_theme_stylebox_override("panel", sb)
+		box.add_child(p)
+		var v := VBoxContainer.new()
+		p.add_child(v)
+		var step_cost := ("free" if free else "1 IP + %d EXP" % (100 * int(cd.tier))) if i == 0 else "100 EXP"
+		v.add_child(_rich("[b]Step %d · %s[/b]  [color=#%s](%s)[/color]" % [i + 1, CharacterBuilder.STEP_NAMES[i], C_DIM.to_html(false), step_cost]))
+		match key:
+			"skills":
+				v.add_child(_rich(_tx(cd, "skills"), 14))
+				if i < steps:
+					_class_skill_editor(v, cd, e)
+			"heart", "soul":
+				v.add_child(_rich(_tx(cd, key), 14))
+				if i < steps:
+					var opts := CharacterBuilder.stats_in(_tx(cd, key))
+					var o := _option(opts, e[key])
+					o.item_selected.connect(func(n): e[key] = o.get_item_metadata(n); _refresh())
+					v.add_child(o)
+			_:
+				if str(cd.get(key, "")) != "":
+					v.add_child(_rich(_ability_text(cd[key]), 14))
+
+
+func _class_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> void:
+	var allowed := CharacterBuilder.skills_in(_tx(cd, "skills"))
+	var total := CharacterBuilder.class_skill_points(cd)
+	v.add_child(_label("Spend %d points (an expertise point counts as 2):" % total, 14, C_ACCENT))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	v.add_child(grid)
+	for s in allowed:
+		grid.add_child(_label(s, 14))
+		var sp := _spin(int(e.skills.get(s, 0)), 0, total)
+		sp.value_changed.connect(func(val):
+			if int(val) == 0:
+				e.skills.erase(s)
+			else:
+				e.skills[s] = int(val)
+			_refresh())
+		grid.add_child(sp)
+	_expertise_editor(v, e.expertises, allowed)
+
+
+func _expertise_editor(v: VBoxContainer, exps: Dictionary, allowed: Array) -> void:
+	for key in exps.keys():
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		row.add_child(_label("Expertise  %s" % key, 14))
+		var sp := _spin(int(exps[key].points), 1, 15)
+		sp.value_changed.connect(func(val): exps[key].points = int(val); _refresh())
+		row.add_child(sp)
+		var rm := Button.new()
+		rm.text = "Remove"
+		rm.pressed.connect(func(): exps.erase(key); _rebuild())
+		row.add_child(rm)
+	var add := HBoxContainer.new()
+	v.add_child(add)
+	var so := _option(allowed, "", allowed)
+	add.add_child(so)
+	var nm := LineEdit.new()
+	nm.placeholder_text = "specialty, e.g. Forests"
+	nm.custom_minimum_size.x = 220
+	add.add_child(nm)
+	var btn := Button.new()
+	btn.text = "Add expertise"
+	btn.pressed.connect(func():
+		var sk: String = so.get_item_metadata(so.selected)
+		if sk == "" or nm.text.strip_edges() == "":
+			return
+		exps["%s: %s" % [sk, nm.text.strip_edges()]] = {"skill": sk, "points": 1}
+		_rebuild())
+	add.add_child(btn)
+
+
+# ================================================================ 5. skills
+
+func _step_skills() -> void:
+	content.add_child(_label("10 free skill points. A point put into an expertise (a narrower specialty) counts as 2, and only your best expertise applies to a roll. Cap: 15 points per skill.", 15, C_DIM))
+	var ch := b.build()
+	var c := _card()
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 22)
+	c.add_child(grid)
+	for h in ["Skill", "Stat", "Free points", "From race / classes", "Roll bonus"]:
+		grid.add_child(_label(h, 14, C_DIM))
+	for s in RulesConst.SKILLS:
+		var stat: String = RulesConst.SKILLS[s]
+		grid.add_child(_label(s))
+		grid.add_child(_label("%s %d" % [stat.capitalize(), ch.stat(stat)], 14, C_DIM))
+		var sp := _spin(int(b.free_skills.get(s, 0)), 0, 15)
+		var total_lbl := _label("", 16, C_ACCENT)
+		sp.value_changed.connect(func(val):
+			if int(val) == 0:
+				b.free_skills.erase(s)
+			else:
+				b.free_skills[s] = int(val)
+			total_lbl.text = "+%d" % b.build().skill_total(s)
+			_refresh())
+		grid.add_child(sp)
+		var other := int(ch.skills.get(s, 0)) - int(b.free_skills.get(s, 0))
+		grid.add_child(_label(str(other) if other else "", 15))
+		total_lbl.text = "+%d" % ch.skill_total(s)
+		grid.add_child(total_lbl)
+	var ec := _card()
+	ec.add_child(_heading("Expertises (free points)"))
+	_expertise_editor(ec, b.free_expertises, RulesConst.SKILLS.keys())
+
+
+# ================================================================ 6. equipment
+
+func _step_equipment() -> void:
+	content.add_child(_label("3000 Clim for starting equipment. Burden limit 10. Weapons are groups: describe your weapon to the GM and pick its group. Items without a fixed price need the GM.", 15, C_DIM))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	content.add_child(top)
+	var search := LineEdit.new()
+	search.placeholder_text = "Search items…"
+	search.text = item_filter
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.text_changed.connect(func(t): item_filter = t; _rebuild())
+	top.add_child(search)
+	var types := []
+	for it in b.rd.get_list("items"):
+		if not types.has(it.type):
+			types.append(it.type)
+	types.sort()
+	var to := _option(types, item_type, types)
+	to.set_item_text(0, "All types")
+	to.item_selected.connect(func(i): item_type = to.get_item_metadata(i); _rebuild())
+	top.add_child(to)
+
+	if not b.items.is_empty():
+		var cart := _card()
+		cart.add_child(_heading("Bought"))
+		for id in b.items:
+			var it := b.item(id)
+			cart.add_child(_rich("%d × %s  —  %s" % [b.items[id], it.get("name", id), it.get("cost", "")], 15))
+
+	var count := 0
+	for it in b.rd.get_list("items"):
+		if item_type != "" and it.type != item_type:
+			continue
+		var hay: String = (it.name + " " + str(it.subType) + " " + _tx(it, "description")).to_lower()
+		if item_filter != "" and not item_filter.to_lower() in hay:
+			continue
+		count += 1
+		if count > 80:
+			content.add_child(_label("…more items: narrow the search.", 15, C_DIM))
+			break
+		var c := _card()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		c.add_child(row)
+		var price := CharacterBuilder.leading_int(it.get("cost", ""))
+		var info := _rich("[b]%s[/b]  [color=#%s]%s%s  ·  %s  ·  burden %s[/color]" % [it.name, C_DIM.to_html(false), it.type, (" / " + it.subType) if str(it.subType) != "" else "", str(it.cost) if str(it.cost) != "" else "no price", it.get("burden", "?") if str(it.get("burden", "")) != "" else "-"], 15, false)
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(info)
+		var qty := int(b.items.get(it.itemId, 0))
+		var minus := Button.new()
+		minus.text = " − "
+		minus.disabled = qty == 0
+		minus.pressed.connect(func():
+			var q := int(b.items.get(it.itemId, 0)) - 1
+			if q <= 0:
+				b.items.erase(it.itemId)
+			else:
+				b.items[it.itemId] = q
+			_rebuild())
+		row.add_child(minus)
+		row.add_child(_label(" %d " % qty, 16, C_ACCENT))
+		var plus := Button.new()
+		plus.text = " + "
+		plus.disabled = price < 0
+		plus.tooltip_text = "" if price >= 0 else "No fixed price: ask your GM"
+		plus.pressed.connect(func():
+			b.items[it.itemId] = int(b.items.get(it.itemId, 0)) + 1
+			_rebuild())
+		row.add_child(plus)
+		var desc := _tx(it, "description")
+		if desc != "":
+			c.add_child(_rich(_short(desc, 400), 14))
+
+
+# ================================================================ 7. review
+
+func _step_review() -> void:
+	var nc := _card()
+	var nrow := HBoxContainer.new()
+	nc.add_child(nrow)
+	nrow.add_child(_label("Name  ", 18))
+	var nm := LineEdit.new()
+	nm.text = b.name
+	nm.placeholder_text = "Character name"
+	nm.custom_minimum_size.x = 360
+	nm.text_changed.connect(func(t): b.name = t; _refresh())
+	nrow.add_child(nm)
+	var save := Button.new()
+	save.text = "  Save character  "
+	save.pressed.connect(_save)
+	nrow.add_child(save)
+	var folder := Button.new()
+	folder.text = "Open save folder"
+	folder.pressed.connect(func():
+		DirAccess.make_dir_recursive_absolute(save_dir())
+		OS.shell_open(save_dir()))
+	nrow.add_child(folder)
+
+	var errs := b.all_errors()
+	var problems := []
+	for i in STEPS.size():
+		for e in errs[ERR_KEYS[i]]:
+			problems.append("%s: %s" % [STEPS[i], e])
+	var pc := _card()
+	if problems.is_empty():
+		pc.add_child(_rich("[color=#%s]Everything checks out. Requirements you ticked still need your GM's nod.[/color]" % C_OK.to_html(false)))
+	else:
+		pc.add_child(_rich("[color=#%s][b]Still to do[/b] (you can save a draft anyway):\n%s[/color]" % [C_BAD.to_html(false), "\n".join(problems)]))
+
+	var ch := b.build()
+	var s := _card()
+	var race_line := ch.race_name
+	if ch.subrace_name != "":
+		race_line += " (%s)" % ch.subrace_name
+	if ch.clan_name != "":
+		race_line += " — clan %s" % ch.clan_name
+	s.add_child(_heading(race_line if race_line != "" else "No race chosen"))
+	var stats := []
+	for st in RulesConst.MAIN_STATS + RulesConst.SUB_STATS:
+		stats.append("%s [b]%d[/b]" % [st.capitalize(), ch.stat(st)])
+	s.add_child(_rich("   ".join(stats)))
+	s.add_child(_rich("HP [b]%d[/b]   Mana [b]%d[/b]   AP [b]%d[/b]   RP [b]%d[/b]   Evasion [b]%d[/b]   Dodge [b]%d[/b]   Guard [b]%d[/b]   Block Guard [b]%d[/b]   Potency [b]%d[/b]   Save [b]+%d[/b]   Initiative [b]%+d[/b]   Speed [b]%d ft[/b]" % [
+		ch.max_hp(), ch.max_mana(), ch.max_ap(), ch.max_rp(), ch.evasion(), ch.evasion() + 13,
+		ch.guard(), ch.block_guard(), ch.potency(), ch.save_bonus(), ch.initiative(), ch.speed()]))
+	s.add_child(_rich("Spirit Core [b]%d[/b]   Unspent EXP [b]%d[/b]   Interlude Points [b]%d[/b]   Clim [b]%d[/b]" % [ch.spirit_core, ch.exp_unspent, ch.ip, ch.clim]))
+	var sk := []
+	for name_ in RulesConst.SKILLS:
+		var t := ch.skill_total(name_)
+		if ch.skills.has(name_) or ch.expertise_bonus(name_) > 0:
+			sk.append("%s +%d" % [name_, t])
+	s.add_child(_rich("[b]Trained skills:[/b] " + (", ".join(sk) if not sk.is_empty() else "none")))
+	if not ch.expertises.is_empty():
+		s.add_child(_rich("[b]Expertises:[/b] " + ", ".join(ch.expertises.keys().map(func(k): return "%s +%d" % [k, int(ch.expertises[k].points) * 2]))))
+	var cls := b.classes.map(func(c): return "%s %d/8" % [b.class_data(c.id).name, c.steps])
+	s.add_child(_rich("[b]Classes:[/b] " + (", ".join(cls) if not cls.is_empty() else "none")))
+	var bts := b.breakthroughs.map(func(id): return b.breakthrough(id).get("name", id))
+	s.add_child(_rich("[b]Breakthroughs:[/b] " + (", ".join(bts) if not bts.is_empty() else "none")))
+	var its := b.items.keys().map(func(id): return "%d× %s" % [b.items[id], b.item(id).get("name", id)])
+	s.add_child(_rich("[b]Items:[/b] " + (", ".join(its) if not its.is_empty() else "none")))
+	var ab := _card()
+	ab.add_child(_heading("Abilities (%d)" % ch.abilities.size()))
+	for id in ch.abilities:
+		ab.add_child(_rich(_ability_text(id), 14))
+
+
+# ================================================================ save / load
+
+## Saves stay on D: next to the game: <project>/saves/characters while developing,
+## <folder of the exe>/characters in an exported build.
+static func save_dir() -> String:
+	if OS.has_feature("template"):
+		return OS.get_executable_path().get_base_dir().path_join("characters")
+	return ProjectSettings.globalize_path("res://saves/characters")
+
+
+func _slug(t: String) -> String:
+	var s := t.strip_edges().to_lower()
+	var out := ""
+	for ch in s:
+		out += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else "-"
+	while "--" in out:
+		out = out.replace("--", "-")
+	return out.trim_prefix("-").trim_suffix("-")
+
+
+func _save() -> void:
+	if b.name.strip_edges() == "":
+		status_msg = ""
+		error_label.text = "[color=#%s]Give your character a name first.[/color]" % C_BAD.to_html(false)
+		return
+	DirAccess.make_dir_recursive_absolute(save_dir())
+	var path := save_dir().path_join(_slug(b.name) + ".json")
+	var data := b.build().to_dict()
+	data["complete"] = b.is_complete()
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	status_msg = "Saved %s%s → %s" % [b.name, "" if b.is_complete() else " (draft)", path]
+	_refresh()
+
+
+func load_file(path: String) -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY or not d.has("creation"):
+		error_label.text = "[color=#%s]Not a character file.[/color]" % C_BAD.to_html(false)
+		return
+	b = CharacterBuilder.from_dict(d.creation, b.rd)
+	selected_class = ""
+	status_msg = "Opened %s." % b.name
+	_show_step(STEPS.size() - 1)
+
+
+func _open_load_dialog() -> void:
+	DirAccess.make_dir_recursive_absolute(save_dir())
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.current_dir = save_dir()
+	fd.filters = PackedStringArray(["*.json ; Character"])
+	fd.size = Vector2i(800, 500)
+	fd.file_selected.connect(func(p): load_file(p); fd.queue_free())
+	fd.canceled.connect(fd.queue_free)
+	add_child(fd)
+	fd.popup_centered()

@@ -94,8 +94,8 @@ func test_creation_validation() -> void:
 	c.sub = {"fitness": 5, "cunning": 5, "reason": 3, "awareness": 2, "presence": 1}
 	check(c.creation_errors().size() == 1, "sub stats off-array caught")
 	c = sample()
-	c.skills = {"Survival": 8}
-	check(c.creation_errors().size() == 1, "11 skill points caught")
+	c.skills = {"Survival": 16}
+	check(c.creation_errors().size() == 1, "skill over cap 15 caught")
 	c = sample()
 	c.skills = {"Sword Juggling": 1}
 	check(not c.creation_errors().is_empty(), "unknown skill caught")
@@ -243,3 +243,174 @@ func test_rules_data() -> void:
 	var actions := rd.by_index(acolyte.activeActions)
 	check(not actions.is_empty(), "Acolyte action list resolves")
 	eq(rd.get_list("keywords").size(), 92, "92 keywords")
+
+
+# ---------------------------------------------------------------- character builder
+
+func demon() -> CharacterBuilder:
+	var b := CharacterBuilder.new()
+	b.name = "Test Demon"
+	b.set_race("demon")
+	b.clan = "un"          # Maids and Butlers: Maid class unlocked free
+	b.race_skill = "Magic"
+	b.main = {"power": 5, "focus": 4, "agility": 4, "toughness": 3}
+	b.sub = {"fitness": 1, "cunning": 2, "reason": 5, "awareness": 4, "presence": 3}
+	return b
+
+
+func test_builder_race() -> void:
+	var b := demon()
+	eq(b.race_errors().size(), 0, "demon with clan + skill is valid")
+	eq(b.race_stat_bonus(), {"power": 1, "reason": 1}, "Demon +1 Power +1 Reason")
+	check(b.race_skill_options().has("Magic") and not b.race_skill_options().has("Stealth"),
+		"Demon racial skill list")
+	var maid := b.free_class_id()
+	eq(b.class_data(maid).get("name", ""), "Maid", "Un clan unlocks Maid")
+	var ch := b.build()
+	eq(ch.stat("power"), 6, "race bonus applied to built sheet")
+	eq(ch.skills.get("Magic", 0), 5, "racial +5 Magic")
+	eq(ch.abilities.size(), 3, "2 racial abilities + clan ability")
+	b.clan = ""
+	check(not b.race_errors().is_empty(), "demon without clan caught")
+
+	var h := CharacterBuilder.new()
+	h.set_race("human")
+	h.race_skill = "Stealth"
+	check(h.race_errors().size() == 1, "human must pick +1 stats")
+	h.race_main_choice = "agility"
+	h.race_sub_choice = "cunning"
+	eq(h.race_errors().size(), 0, "human with choices valid")
+	eq(h.race_stat_bonus(), {"agility": 1, "cunning": 1}, "human chosen +1s")
+	eq(h.race_skill_options().size(), RulesConst.SKILLS.size(), "human racial skill: any")
+
+	var f := CharacterBuilder.new()
+	f.set_race("fae")
+	f.race_skill = "Magic"
+	check(not f.race_errors().is_empty(), "fae needs a sub-race")
+	f.subrace_id = f.subraces_for("Fae")[0].ancestryId
+	eq(f.race_errors().size(), 0, "fae with sub-race valid")
+	eq(f.build().abilities.size(), 2, "fae: 1 racial ability (Faerie Flash) + sub-race trait")
+
+
+func test_builder_classes() -> void:
+	var b := demon()
+	var maid := b.free_class_id()
+	eq(b.class_cost("adventurer", 1), {"exp": 100, "ip": 1}, "tier 1 unlock = 100 EXP + 1 IP")
+	eq(b.class_cost("adventurer", 8), {"exp": 800, "ip": 1}, "mastered tier 1 = 800 EXP")
+	eq(b.class_cost("abjurer", 1), {"exp": 200, "ip": 1}, "tier 2 unlock = 200 EXP")
+	eq(b.class_cost(maid, 1), {"exp": 0, "ip": 0}, "clan class unlock is free")
+	eq(b.class_cost(maid, 3), {"exp": 200, "ip": 0}, "clan class later steps cost EXP")
+
+	b.set_class_steps("adventurer", 3)
+	b.class_entry("adventurer").req_ok = true
+	check(b.class_errors().size() == 1, "skills step needs its 5 points spent")
+	b.class_entry("adventurer").skills = {"Stealth": 3}
+	b.class_entry("adventurer").expertises = {"Stealth: Urban": {"skill": "Stealth", "points": 2}}
+	eq(b.class_errors().size(), 0, "5 class points spent")
+	eq(b.class_exp_left(), 700, "1000 - 300")
+	eq(b.ip_left(), 2, "one IP used")
+	eq(b.spirit_core(), 300, "spirit core = EXP spent")
+	var ch := b.build()
+	eq(ch.skills.get("Stealth", 0), 3, "class skill points on sheet")
+	eq(ch.skill_total("Stealth"), 2 + 3 + 4, "Cunning 2 + 3 + expertise 2 pts")
+
+	b.set_class_steps("adventurer", 7)
+	check(b.class_errors().size() == 2, "heart and soul must be chosen")
+	b.class_entry("adventurer").heart = "fitness"
+	b.class_entry("adventurer").soul = "toughness"
+	eq(b.class_errors().size(), 0, "heart + soul chosen")
+	ch = b.build()
+	eq([ch.stat("fitness"), ch.stat("toughness")], [2, 4], "heart +1 sub, soul +1 main")
+	eq(ch.max_hp(), 60, "soul Toughness raises HP")
+	b.set_class_steps("adventurer", 2)
+	check(b.class_entry("adventurer").skills.is_empty() and b.class_entry("adventurer").heart == "",
+		"dropping steps clears their choices")
+
+	b.set_class_steps("abjurer", 8)
+	b.class_entry("abjurer").req_ok = true
+	b.set_class_steps("acolyte", 8)
+	b.class_entry("acolyte").req_ok = true
+	check(b.class_exp_left() < 0, "over 1000 EXP")
+	check(b.class_errors().any(func(e): return "EXP" in e), "EXP overspend reported")
+	b.set_class_steps("abjurer", 0)
+	b.set_class_steps("acolyte", 0)
+	b.set_class_steps("aeromancer", 1)
+	b.set_class_steps("agrarian", 1)
+	b.set_class_steps("alchemist", 1)
+	check(b.ip_left() < 0, "four unlocks need 4 IP")
+	b.set_class_steps("aeromancer", 0)
+	b.set_class_steps("agrarian", 0)
+	b.set_class_steps("alchemist", 0)
+
+	b.set_class_steps(maid, 2)
+	# racial 2 + clan 1 + adventurer key + ability 1 + maid key + ability 1
+	eq(b.build().abilities.size(), 3 + 2 + 2, "abilities from race, clan and bought class steps")
+
+
+func test_builder_human_ambition() -> void:
+	var h := CharacterBuilder.new()
+	h.set_race("human")
+	eq(h.ambition_exp(), 100, "Human ambition 100 EXP")
+	eq(h.class_exp_budget(), 1100, "class budget 1100")
+	eq(h.spirit_core(), 100, "ambition counts in spirit core unspent")
+	h.set_class_steps("adventurer", 5)
+	eq(h.spirit_core(), 600, "500 spent + 100 ambition")
+	h.set_class_steps("acolyte", 6)
+	eq(h.class_exp_spent(), 1100, "all 1100 spent")
+	eq(h.spirit_core(), 1100, "ambition not counted twice")
+
+
+func test_builder_breakthroughs_and_items() -> void:
+	var b := demon()
+	var bts: Array = b.rd.get_list("breakthroughs").filter(
+		func(x): return CharacterBuilder.leading_int(x.cost) == 100 			and b.race_requirement_mismatch(CharacterBuilder.text_of(x, "requirements")) == "")
+	b.breakthroughs = [bts[0].breakthroughId, bts[1].breakthroughId, bts[2].breakthroughId]
+	eq(b.breakthrough_exp_left(), 0, "three 100 EXP breakthroughs")
+	eq(b.breakthrough_errors().size(), 0, "exactly 300 ok")
+	b.breakthroughs.append(bts[3].breakthroughId)
+	eq(b.breakthrough_errors().size(), 1, "over 300 caught")
+	eq(b.build().spirit_core, 0, "breakthrough EXP not in spirit core")
+	b.breakthroughs = [b.rd.find("breakthroughs", "name", "8 Eyes (Spiderfolk)").breakthroughId]
+	check(b.breakthrough_errors().any(func(e): return "Spiderfolk" in e), "Spiderfolk-only breakthrough flagged for a Demon")
+	var spider := CharacterBuilder.new(b.rd)
+	spider.set_race("chimera")
+	spider.subrace_id = spider.rd.find("ancestries", "name", "Spiderfolk").get("ancestryId", "")
+	spider.breakthroughs = b.breakthroughs
+	eq(spider.breakthrough_errors().size(), 0, "Spiderfolk can take it")
+
+	var light: String = b.rd.find("items", "name", "Armor (Light)").itemId
+	var heavy: String = b.rd.find("items", "name", "Armor (Heavy)").itemId
+	b.items = {light: 1}
+	eq(b.clim_left(), 2500, "light armour 500 Clim")
+	var ch := b.build()
+	eq(ch.guard(), 1 + 3, "light armour +1 Guard")
+	eq(ch.block_guard(), 2 * 3 + 4, "light armour Block value 4")
+	eq(ch.evasion(), 11 - 2, "light armour -2 Evasion")
+	eq(ch.initiative(), 4 - 1, "light armour -1 Initiative")
+	eq(Checks.defence(ch, "dodge").evasion, 20 + 4 - 2, "armour penalty applies to Dodge")
+	b.items[heavy] = 1
+	check(b.equipment_errors().any(func(e): return "armour" in e), "two armours caught")
+	b.items = {heavy: 2}
+	check(b.equipment_errors().any(func(e): return "Clim" in e), "over 3000 Clim caught")
+
+
+func test_builder_save_load() -> void:
+	var b := demon()
+	b.set_class_steps("adventurer", 3)
+	b.class_entry("adventurer").req_ok = true
+	b.class_entry("adventurer").skills = {"Stealth": 5}
+	b.free_skills = {"Perception": 4}
+	b.free_expertises = {"Magic: Dispel": {"skill": "Magic", "points": 3}}
+	var ch := b.build()
+	var back := Character.from_dict(JSON.parse_string(JSON.stringify(ch.to_dict())))
+	eq(back.max_hp(), ch.max_hp(), "built sheet HP survives save")
+	eq(back.skill_total("Magic"), ch.skill_total("Magic"), "skills survive save")
+	eq(back.abilities, ch.abilities, "abilities survive save")
+	var b2 := CharacterBuilder.from_dict(back.creation)
+	eq(b2.class_exp_left(), b.class_exp_left(), "builder reopens with same budgets")
+	eq(b2.build().skill_total("Stealth"), ch.skill_total("Stealth"), "reopened builder builds same sheet")
+	var b3 := CharacterBuilder.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())))
+	eq(JSON.stringify(b3.build().to_dict()), JSON.stringify(b.build().to_dict()), "JSON round trip gives an identical sheet")
+	eq(b.free_skill_points_spent(), 7, "4 + 3 free points")
+	b.free_skills = {"Perception": 8}
+	check(b.skill_errors().any(func(e): return "10" in e), "over 10 free points caught")
