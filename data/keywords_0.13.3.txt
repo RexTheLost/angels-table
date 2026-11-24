@@ -1,0 +1,286 @@
+Angel's Sword RPG keywords (rules version 0.13.3), 92 total
+Source: https://rpg.angelssword.com/game/0.13.3/keywords
+
+ACTIVE
+You cannot use the Prepare action on this ability.
+
+AID
+Abilities with the Aid keyword can only be used on allies, unless the ability specifically states you can use it on yourself.
+
+ARTILLERY
+The attack can target non-hidden units behind cover (even full cover) and any cover is calculated from above the target rather than from your position to the target.
+
+AUGMENT
+An attack that has been modified by an Augment effect cannot be modified again and given another Augment effect.
+
+BLANKETING
+When you make an attack against multiple targets with this ability, roll one accuracy and damage check that applies against all targets.
+
+BLEEDING
+You take 1d6 true damage at the start of your turn.
+
+BLINDED
+Blinded characters suffer a -X penalty to their accuracy rolls where X is the blinded value. If they are Blinded for 3 or higher, they cannot make any ranged attacks without first locating a target through another means than sight. If they are blinded for 5 or higher, they also cannot gain Sure Hit on their attacks.
+
+BLOCK CRUSH
+Block Crush attacks ignore any additional Guard gained from the Block action.
+
+BROKEN
+Only applies to equipment. Armor and shields that are broken provide no benefit or negatives. Weapons that are broken can only be used as an improvised weapon.
+
+BURNING
+A Burning character takes X damage at the end of their turn. They may spend 1 AP to remove this effect.
+
+CALCIFICATION
+Your agility is lowered by 1.
+
+CHALLENGE
+If a challenged character does not include the challenger as a target when making an attack, they provoke a melee attack of opportunity from the challenger.
+This does not trigger if the challenged target makes an attack of opportunity or if the challenger is not a target due effects such as charm.
+
+CHARM
+You may not willingly target the charmer with attacks unless you have no other valid targets (excluding allies) for the attack. Your AoE abilities that target allies also include the charmer, and your AoE attacks or abilities that exclude allies also exclude the charmer.
+
+CIRCUIT
+The first time each combat you use an ability with this keyword, the mana cost is reduced by 1. Afterwards, this mana cost reduction is removed from all abilities with this keyword.
+
+COMBO
+Combo abilities gain a bonus when used directly after another ability. Combo abilities remain valid until you spend AP on a different ability or action.
+
+CONCENTRATION
+A character can only have 1 Concentration effect active at the same time. They may drop a Concentration effect during their turn for 0 AP. When a character gets Downed, they lose Concentration.
+
+CRUSHING
+On an unblocked hit, this attack deals a minimum damage equal to your Power.
+
+DAZE
+You immediately lose 1 AP. If you do not have any AP, you instead regen 1 less AP at the start of your next turn. A dazed target becomes immune to Daze until the end of their next turn.
+
+DISARM
+When disarmed, you cannot make weapon attacks with the weapon you were wielding when you got disarmed. You must draw the weapon again to use it when the Disarm ends. Unarmed attacks are unaffected by Disarm.
+
+DIVINE
+If you took the Divine's Chosen breakthrough, this ability's damage type becomes your chosen divine's damage type instead of Holy.
+
+DOMAIN
+A domain area spell. Only one domain area may be active at a location at a time.
+
+DUAL WIELD
+This ability counts as your dual wield attack for the turn. You cannot use this ability if you have already made a dual wield attack this turn. After using it, you cannot make another dual wield attack this turn.
+
+ENCHANTMENT
+An enchantment is placed on a weapon. A weapon can only have 1 enchantment at the same time. If an enchantment is placed on a channeling weapon, it transfer the enchantment properties to any spells cast while holding it.
+
+ESOTERIC ART
+You can only use 1 ability with this keyword or with the Secret Art keyword per encounter.
+
+EXPOSE
+The target's crit threshold is reduced by the expose value (base 1, reducing normal crit threshold from 20→19). Stacks with katana's reduced crit threshold and other abilities which lower the crit threshold of the user.
+Expose is removed once the target is critically hit (regardless of if they defend or not)
+
+FIRE
+Spells and attacks that deal Fire damage may ignite flammable, unattended objects.
+
+FLASHBACK
+Flashbacks are abilities that refer to an earlier time in the campaign. They reflect prior planning that the character has made to affect the current situation.
+
+FULL PIERCE
+Full pierce attacks cannot be reduced by guard.
+
+HALF PIERCE
+Half Pierce attacks ignore Guard, unless the target takes the Block action or Dodge action.
+
+HALF RAPID
+This ability may be used once on each creature every round.
+
+HELLFIRE
+Hellfire functions like Burning (You take X damage at the end of your turn), but it can no longer be removed the normal way if not removed before the end of the target’s next turn. It can still be dispelled through the use of abilities.
+Hellfire can be applied to enemies immune to Burning, but it can still be removed like normal even after a turn has passed. Hellfire is automatically removed at the end of the encounter.
+
+HIDING
+While in Hiding, enemies cannot see or target you and even if they are aware of your presence, they cannot pinpoint your exact location. You lose Hiding if you move, attack or use any other ability that does not have the Stealth keyword unless that movement or attack says otherwise.
+
+ILLUMINATION
+The next attack against you gets an X bonus to the accuracy roll (Consumed even on a miss).
+
+IMMOVABLE
+While not flying, effects from other creatures that knock you prone or force you to move such as knockbacks are ineffective.
+
+INSTANT
+Can be used while another action is resolving to temporarily interrupt it. The Instant ability resolves immediately and before any interrupted ability can resolve. The current action is cancelled and refunded if the target becomes invalid.
+
+ISOLATED
+If you have no allies within 10ft of you and at least 2 enemies (or 1 boss type enemy) within 10ft of you, you are considered Isolated.
+
+KILLING BLOW
+Killing Blow effects trigger when reducing the HP of enemy to 0 or lower.
+You cannot benefit from the same Killing Blow effect against the same target more than once.
+
+LOCK ON
+Lock On attacks ignore the bonus from dodge.
+
+LOCKSTEP
+This attack always matches the target's base evasion (including bonuses etc, but they may still dodge it like normal).
+
+MANDATE
+You must target the inflicter of this debuff with your next single-target attack. If you don’t, you have defied the mandate. The Challenge effect is suppressed while Mandate is on you.
+
+MIRACLE
+A character may only cast 1 Miracle per encounter.
+
+MYSTIC EYE
+This ability is made with a Mystic Eye.
+
+NINJUTSU
+This ability requires two free hands. You may wield Small weapon, Saboteur threaded dagger, One-handed thrown and Sets of Missiles weapons and still count as having your hand free.
+
+OFFSTEP
+Attacks against you always meet your base evasion (Including bonuses etc, but you may still dodge them like normal).
+
+OPENER
+This ability can only be used as the first action in a turn. (Paying upkeep does not count as an action)
+
+OPPORTUNISTIC
+You may use this ability instead of making a regular of attack of opportunity. This ability is counted as making an attack of opportunity and you don't get your regular one if you use it.
+
+OVERCHARGE
+You may spend additional AP and/or Mana to increase the power of the ability.
+
+PASS
+You can move through enemy units for this movement.
+
+PERSIST
+This effect costs +X mana to dispel. If the creature dispelling it does not use mana, it takes +X AP (or +X RP) instead.
+Does not apply when they use the natural way of removing it, if possible (For example by spending 1 AP to remove a Burn).
+
+PETRIFY
+You gain +10 guard, but all attacks against you automatically hit and you cannot take any actions. You may be used as cover and any attack missing due to cover bonus you give hits you instead. Petrify cannot be removed by normal effects that remove debuffs, only by things that explicitly state it removes Petrify.
+
+PINPOINT
+You ignore points of the target's guard equal to your Focus. Cannot reduce guard below 0.
+
+PRESENCE CONCEALMENT
+You hide your mana output and aura, making it harder to detect you by magical means—Causing your spirit core to be considered 0 for the purposes of detection and aura abilities. In addition you gain a +5 bonus to stealth.
+
+PRONE
+An ability with this keyword can be used while Prone with no penalty. All attacks without the Prone keyword cost +1 AP and RP while prone.
+
+QUICK
+The first time after using an ability with Quick, other abilities with Quick used in same turn cost +1 AP.
+
+RAGE
+This ability can be used while in Rage Stance.
+
+RAPID
+This ability can be used more than once per turn.
+
+REGROWTH
+You heal for 3+Focus (of the one who applied it) at the start of your turn.
+
+ROOT
+You cannot move and your evasion when taking the Dodge reaction is changed to 13 + Agility (rounded down)
+
+SAFE
+This spell and/or attack does not provoke attacks of opportunity as result of being a spell or ranged attack.
+
+SALVO
+All attacks in a Salvo attack are rolled at the same time. An enemy reacting to 1 of the attacks with a basic Dodge or Block may use that same reaction against the other attacks in the salvo at no additional cost. Any effects tied to these reactions (such as healing on block) only applies once, and salvo attacks only provoke 1 attack of opportunity.
+
+SANCTIFY
+Attacks against you that hit heal an enemy attacker by 3+the applier's focus. After this triggers, the stacks of this debuff are reduced by 1.
+An attacker at full HP may choose not to trigger the effect.
+
+SCATTER
+When you make an attack against multiple targets with this ability, roll a separate accuracy and damage check against each target.
+
+SECRET ART
+You can only use 1 ability with this keyword or with the Esoteric Art keyword per encounter.
+
+SETUP
+Setup attacks can be completed by spending AP in the following turn. While charging the attack, no other AP actions can be taken and attacks against you gain the Trick Attack keyword. You may cancel a setup attack instead of finishing it and don't need to spend the remaining AP. Setup attacks cannot activate before the start of your next turn and you cannot use the Prepare action on Setup abilities. You may cancel a setup attack at any time by spending 0 RP. You must spend at least 1 AP to begin charging a setup attack.
+
+SHAKEN
+The target's maximum AP is reduced by 1.
+
+SHIELDBREAKER
+This attack deals double damage to the HP of Shields and Temporary HP. Any carryover damage is not doubled.
+
+SICKENED
+When making a roll that uses Focus, Power, Agility or Toughness, they are treated as 1 lower.
+
+SIDESTEP
+Your movement does not provoke attacks of opportunities.
+
+SLOW
+Your movement speed is halved.
+
+SOAKED
+A soaked target takes X additional damage when taking Lighting damage.
+
+SONG
+A character can only have 1 Song active at the same time.
+
+SOUND
+This ability's effect is based around sound. Those who can't hear it are unaffected.
+
+SPELL
+This ability is considered a spell. Unless stated otherwise, it will provoke attacks of opportunity.
+
+STACKING
+Abilities with this keyword give stacks of something. You can only gain stacks of 1 thing with this keyword a the same time. Upon gaining a stack of a different kind, your original stacks are lost.
+
+STAGGER
+A character inflicted with Stagger has their evasion reduced by X, where X is the Stagger value.
+
+STANCE
+Only 1 Stance ability can be active at the same time.
+
+STATIC
+At the end of your next turn, you deal X lightning damage to all allies within 5ft of you.
+
+STEALTH
+This ability does not pull you out of Hiding. You must still be in low cover or concealment after using this ability to remain in Hiding.
+
+STRAFE
+You must have moved at least the Strafe distance towards the target before making an attack with this keyword.
+
+STUN
+Your AP, AP recovery and RP is set to 0 when afflicted by this. When it ends, you regain any unused RP lost from this effect.
+
+SUMMON
+This ability counts towards your maximum summon limit. You can only have 2 summons active at the same time.
+A summon does not count as a valid target for abilities that require a ‘willing’ ally.
+
+SUNDER
+A character inflicted with Sunder has their guard reduced by X, where X is the Sunder value.
+
+SURE HIT
+Sure hit attacks always hit and do not require an accuracy roll, but they automatically miss against targets with full cover.
+
+TELEPORT
+You teleport instead of moving normally. Teleportation does not provoke Attacks of Opportunity and ignores most forms of roots and grapples. You need to see where you teleport to, but can otherwise ignore difficult terrain and solid objects in the way. Unless stated otherwise, you only move yourself and your belongings when teleporting, not other creatures you might be touching.
+
+TOXIC
+A character suffering from Toxic takes 1d6 Full Pierce Poison damage at the start of their turn.
+
+TRANSFORMATION
+You can only have one transformation effect active at one time.
+
+TRICK ATTACK
+The target of the attack must spend double RP to react to a Trick Attack.
+
+TYPE
+You can only be 1 ‘type’ at the same time.
+
+UNARMED STRIKE
+This ability must be made with an unarmed attack.
+
+UNBALANCED
+Your next attack that costs AP (even 0 AP) costs 1 extra AP.
+
+UPKEEP
+You may choose to pay the cost at the beginning of your turn. If you don't, the effect is terminated.
+While downed, you cannot pay upkeep.
+
+WEAKENED
+Your maximum AP goes down to 2 and maximum RP goes down to 1. When it ends, you regain any unused RP lost from this effect.

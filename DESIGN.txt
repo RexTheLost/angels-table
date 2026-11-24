@@ -1,0 +1,132 @@
+ANGEL'S TABLE - design doc (source of truth)
+============================================
+Started 2026-11-24. Personal use until the user decides it is ready to release.
+
+WHAT IT IS
+----------
+A standalone 3D virtual tabletop for the Angel's Sword RPG (The Lyrian Chronicles).
+Online multiplayer, played as a campaign. The game is run by a human GM or by a local AI GM.
+The rules come from the official website and are re-imported whenever the game patches.
+
+Licence: per the user, Leaflit said on stream that the game is under an Open Game Licence.
+Rules mechanics are the open part, and the setting's names and lore may be Product Identity.
+Before any public release, check this again (DESIGN TODO at the bottom).
+
+DECISIONS (from the user, 2026-11-24)
+-------------------------------------
+- Type: full virtual tabletop, campaign play, online multiplayer.
+- GM: either a human GM (the user) or a local AI GM, chosen per campaign.
+- Platforms: Windows PC and Quest VR. Same look, effects and rules on both (platform parity),
+  designed to fit the weaker device, the Quest.
+- Networking: one player hosts, and a small Cloudflare relay connects everyone without port
+  forwarding (free tier, same pattern as the other projects' workers).
+- Art: simple tokens first (portrait standees on 3D terrain). Full 3D minis come later.
+- Rule updates: a tool on the user's PC reads the website in a hidden browser, converts it to game
+  data, and the data ships with the next build. The app itself never touches the website.
+- Engine: Godot 4 (the user's standard; OpenXR for Quest).
+
+RULES SOURCE AND UPDATER
+------------------------
+- The official rules site, rpg.angelssword.com, is a JavaScript app. Its data API
+  (api.angelssword.com/ttrpg/<version>/<section>) refuses direct requests, so we never call it.
+- The updater (tools/import_rules.py) opens the pages in a hidden Edge window, the same way a
+  person reads them, and records the data those pages receive: 11 section pages plus every class
+  and monster page (~285 visits, ~12 minutes). Shared files are loaded once.
+- Run it:  .venv\Scripts\python tools\import_rules.py   (quits at once if nothing is new;
+  --force redoes a version; --paste <endpoint> <file> stores data the user pasted).
+- Output: data/rules/<version>/raw (as sent) + cleaned JSON per collection (base64 text decoded
+  into html + _text fields) + rulebook/settings_guide/patch_notes .txt + manifest.json.
+- Links: class keyAbility -> key_abilities.indexId; ability1-3/ultimateAbility ->
+  abilities.indexId; monster abilities/activeActions -> monster_ability_lists /
+  monster_action_lists.indexId, whose entries point at monster_abilities / monster_actions.
+- 0.13.3 imported 2026-11-24: 188 classes, 973 abilities, 182 key abilities, 90 breakthroughs,
+  208 items, 92 keywords, 5 races + 44 ancestries, 84 monsters, 144 monster abilities,
+  163 monster actions; all cross-references resolve. Images are linked by URL only, not downloaded.
+- It only runs when a new version is out (/game/latest redirects to /game/<version>/), reads
+  each page once, slowly, and stores the result as data/rules/<version>/*.json.
+- Anything the hidden browser can't read, the user pastes in, and the tool parses the paste.
+- Each import produces a diff report (new/changed/removed classes, abilities, items, monsters) so
+  rule-code changes are easy to spot. Data changes need no code; new mechanics need code.
+- Saves and characters record the ruleset version. A character made on an old version is
+  migrated, or flagged where a class or ability no longer exists.
+
+CORE PRINCIPLE: CODE ENFORCES THE RULES, THE GM DECIDES
+-------------------------------------------------------
+All dice, sheets, derived stats, AP/RP/Mana, to-hit, Guard, crits, downed states, injuries and
+skill-encounter counters are code. The GM (human or AI) sets target numbers, runs NPCs and
+monsters, narrates, awards EXP/IP/loot, and approves stunts. Every roll is shown in a shared log.
+
+RULES TO REPLICATE (version 0.13.3; full notes: D:\AI\backroom\docs\angels-sword-research.md)
+-----------------------------------------------------------------------------------------
+Character creation wizard (enforced step by step):
+  1. Race: Human, Demon (clan), Chimera / Fae / Youkai (44 sub-races).
+  2. Main stats array 5,4,4,3 -> Power, Focus, Agility, Toughness.
+     Sub stats array 5,4,3,2,1 -> Fitness, Cunning, Reason, Awareness, Presence.
+  3. Derived (code): HP 20+10*Tough, Mana 6+Power, RP 2+Agility, Evasion 7+Agility,
+     Guard armour+Tough, Initiative Agility, Potency 11+Focus, Speed 20 ft.
+  4. Breakthroughs: 300 EXP, only for breakthroughs, unspent is lost.
+  5. Classes: 1000 EXP + 3 IP. Unlock = 1 IP + 100 EXP x tier; 7 more steps at 100 EXP each,
+     in order; all steps = Mastered; higher tiers have requirements.
+  6. Skills: 10 points; an expertise point counts as 2; only the best expertise applies; cap 15.
+  7. Equipment: 3000 Clim, burden limit 10.
+Play:
+  - Skill checks d20 + sub-stat + skill + best expertise vs 10/15/20/25/30.
+  - Saves 2d10 + Toughness vs Potency.
+  - Skill encounters: events with HP and a hazard counter, each base skill once per event.
+  - Combat: 1d4 + Initiative, AP refills each turn (4), RP once per combat, reactions resolve
+    last-in-first-out, Dodge/Block chosen after the damage roll, Guard minimum 1, cover, crits
+    on natural 20, downed / mortally wounded, encounter conclusion actions, d10 injury table.
+  - Interludes: IP actions, crafting dice, gathering, rests, food restores mana.
+  - Progression: EXP into classes / steps / breakthroughs = Spirit Core.
+
+THE TABLE (WHAT YOU SEE)
+------------------------
+- A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
+  dice that roll physically but whose results come from the seeded rules RNG, and a chat/roll log.
+- Character sheet panel, ability cards (name, cost, keywords, range, requirement, text), initiative
+  tracker, AP/RP/Mana/HP bars on each token.
+- GM panel: spawn monsters from the bestiary, build encounters from the grunt/heroic/boss tables,
+  create skill-encounter events, set target numbers, fog of war, hand out EXP/IP/loot.
+- PC: mouse and keyboard over a tilted table view. Quest: seated at the table, hands move tokens,
+  sheets float as wrist/table panels. Same scene, same UI content.
+
+MULTIPLAYER
+-----------
+- The host runs the authoritative game state. Clients send intents ("move token to C4", "use
+  Firebolt on goblin_2", "Dodge"), the host validates against the rules and broadcasts results.
+- The Cloudflare relay only passes messages between players (WebSocket rooms with a join code).
+  It stores nothing. Campaign saves live on the host's PC.
+- Rejoin after a drop: the host resends the full state snapshot.
+
+AI GM
+-----
+- Runs on the host PC through the local Ollama install (D:, RX 580 Vulkan). Quest players never
+  run the model; they just receive what it writes.
+- The model narrates and chooses. It never rolls and never edits numbers. It answers in a fixed
+  tagged/JSON format (e.g. CHECK Perception 15, ENEMY_ACTION bandit_1 heavy_attack pc_2), and the
+  host rejects anything the rules don't allow and asks again.
+- Context per turn: GM persona, a compact state block, only the rule cards relevant to the current
+  mode, a rolling story summary, and the last few turns.
+- The human GM can take over mid-session at any time.
+
+BUILD ORDER (each step playable before the next)
+------------------------------------------------
+ 1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
+ 2. Rules core (pure code + tests): stats, derived stats, dice, checks, saves.   [ ]
+ 3. Character creation wizard on PC, saving a sheet as JSON.                     [ ]
+ 4. Table scene: map grid, tokens, camera, roll log (single player).             [ ]
+ 5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [ ]
+ 6. Abilities and keywords from the data, starting with tier 1 classes.          [ ]
+ 7. Human GM tools: monsters, encounters, skill-encounter events.                [ ]
+ 8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [ ]
+ 9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [ ]
+10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [ ]
+11. AI GM via Ollama with constrained output.                                    [ ]
+12. Remaining content: tier 2/3 classes, mounts, airships, crafting, housing.    [ ]
+
+DESIGN TODO
+-----------
+- Before any public release: find a written OGL notice, or ask Angel's Sword Studios,
+  and keep Product Identity (names, lore, logos) out of a public build if needed.
+- Token art source (artgen.py portraits vs user-made).
+- Max players per session (default plan: 1 GM + up to 6 players).

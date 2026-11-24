@@ -1,0 +1,24 @@
+{
+ "version": "0.13.3",
+ "latest_on_site": "0.13.3",
+ "source": "https://rpg.angelssword.com",
+ "imported": "2026-11-24T11:13:27+00:00",
+ "seconds": 695,
+ "counts": {
+  "keywords": 92,
+  "primary_races": 5,
+  "ancestries": 44,
+  "key_abilities": 182,
+  "abilities": 973,
+  "breakthroughs": 90,
+  "items": 208,
+  "monster_abilities": 144,
+  "monster_actions": 163,
+  "monster_ability_lists": 85,
+  "monster_action_lists": 82,
+  "classes": 188,
+  "monsters": 84
+ },
+ "raw_endpoints": 293,
+ "failed_pages": []
+}
