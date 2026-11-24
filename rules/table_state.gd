@@ -12,6 +12,10 @@ var roll_log: Array = []     # {"text": bbcode, "time": unix}
 var next_id := 1
 ## Combat engine state (rules/combat.gd); empty when no fight is running.
 var combat := {}
+## Skill-encounter events (rules/combat.gd) and the GM's fog of war ("x,y" -> true).
+var events: Array = []
+var next_event_id := 1
+var fog := {}
 var rng_seed := 0
 
 
@@ -129,7 +133,7 @@ func add_log(text: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
-		"combat": combat}
+		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys()}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -146,9 +150,39 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.next_id = int(d.get("next_id", s.tokens.size() + 1))
 	s.rng_seed = int(d.get("seed", 0))
 	s.combat = d.get("combat", {})
+	s.events = d.get("events", [])
+	for ev in s.events:
+		for k in ["id", "hp", "max_hp", "hazard", "max_hazard", "dc", "initiative"]:
+			ev[k] = int(ev.get(k, 0))
+	s.next_event_id = int(d.get("next_event_id", s.events.size() + 1))
+	for k in d.get("fog", []):
+		s.fog[str(k)] = true
 	if s.combat.has("order"):
 		s.combat.order = (s.combat.order as Array).map(func(x): return int(x))
+		s.combat.mode = str(s.combat.get("mode", "combat"))
 		s.combat.concluded = (s.combat.get("concluded", []) as Array).map(func(x): return int(x))
 		s.combat.turn = int(s.combat.turn)
 		s.combat.round = int(s.combat.round)
 	return s
+
+
+func fogged(c: Vector2i) -> bool:
+	return fog.has("%d,%d" % [c.x, c.y])
+
+
+func set_fog(c: Vector2i, on: bool) -> void:
+	var k := "%d,%d" % [c.x, c.y]
+	if on:
+		fog[k] = true
+	else:
+		fog.erase(k)
+
+
+## Hidden from players: the GM ticked it, or every square it stands on is under fog.
+func hidden_from_players(t: Dictionary) -> bool:
+	if bool(t.get("hidden", false)):
+		return true
+	for c in cells_of(t):
+		if not fogged(c):
+			return false
+	return true

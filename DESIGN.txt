@@ -282,6 +282,39 @@ ABILITIES AND KEYWORDS (step 6, done 2026-11-24)
   and resistances, mounts, Manifestation / summons as tokens, enemy use of reaction abilities,
   tier 2-3 effect entries (step 12 adds them class by class).
 
+HUMAN GM TOOLS (step 7, done 2026-11-24)
+----------------------------------------
+- "GM tools" in the table's top bar opens a window (ui/table/gm_tools.gd) with tabs:
+  Encounter: party size, average Spirit Core and the matching danger level; the bestiary with
+    search / danger / rank filters, Info cards (stats, actions, abilities, strategy), a planned
+    encounter rated against the party, "Place on the map". Rating (rules/encounter.gd): 1 player
+    = 1 heroic = 4 grunts, boss = 4 players; ratio < 0.6 easy, < 0.9 moderate, <= 1.25 the
+    rulebook's even ("challenging") fight, < 2 hard, else deadly (our bands around the rulebook's
+    guideline). Danger F 800-2000 SC, E 2000-3000, D 3000-4000, C 4000-5000.
+  Make enemy: rank, HP level (Very Low .. Very High from the rulebook tables), style (where the
+    points go), kind; main stats total 13 / 18 / 23 for grunt / heroic / boss, +1 per 800 SC of
+    the party above 800; AP / RP 2/1, 4/2+Agility, 6/4+Agility (bosses get more, as the
+    rulebook advises). Place copies, or save to "my bestiary" (saves/monsters, or <exe>/monsters).
+  Events (skill encounters, rulebook "Skill Encounters"): name, HP, hazard counter, DC,
+    initiative, On Turn / Fail / On Player Crit Fail / description texts. Events join the
+    initiative order (⚑ in the tracker) and get turns; the hazard counter drops by 1 at the end
+    of each event turn (can be switched off per event); 0 = failed, HP 0 = cleared. Skill Check
+    (one action per turn in a skill encounter) / Skill Engage (2 AP in combat): d20 + skill vs
+    the DC, success = 1 damage, the skill is exhausted for that character against that event, a
+    natural 1 triggers the crit-fail text (and lowers the hazard if it says so). Monsters use
+    their stat block's sub stat. "Start skill encounter" runs the same turn engine in skill mode.
+    Skill Engage with an ability: use the ability, then the GM applies HP -1 here.
+  Checks: call for a check (skill + DC) or saves for the ticked characters.
+  Awards: EXP, IP, Clim and loot items to the ticked characters. Written into the sheet AND into
+    its creation data (CharacterBuilder.awards), so the wizard keeps them when reopened.
+  Map: fog of war brushes (also in the Paint list: "Fog: hide / reveal"), fog everything / clear,
+    "hidden from players" per token, and Player view (fog black, hidden tokens gone) to preview
+    what clients will see in multiplayer (step 8).
+- GM-made enemies are tokens carrying their own stat block ("custom"); Combat reads it like a
+  bestiary entry.
+- Tests: run_tests.gd 1655 checks (events, encounter rating, enemy generator, awards);
+  tests/capture_gm.gd drives every tab on the real table.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -320,7 +353,7 @@ BUILD ORDER (each step playable before the next)
  4. Table scene: map grid, tokens, camera, roll log (single player).             [x]
  5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [x]
  6. Abilities and keywords from the data, starting with tier 1 classes.          [x]
- 7. Human GM tools: monsters, encounters, skill-encounter events.                [ ]
+ 7. Human GM tools: monsters, encounters, skill-encounter events.                [x]
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [ ]
  9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [ ]
 10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [ ]

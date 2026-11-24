@@ -66,9 +66,16 @@ var status_label: Label
 var monster_search := ""
 
 
+var gm: GmTools
+var player_view := false         # GM preview of what the players see (fog, hidden tokens)
+var fog_overlay: MultiMeshInstance3D
+
+
 func _ready() -> void:
 	rd = RulesData.open()
 	dice = Dice.new()
+	gm = GmTools.new(self)
+	add_child(gm)
 	_build_world()
 	_build_ui()
 	_rebuild_map()
@@ -202,6 +209,29 @@ func _rebuild_map() -> void:
 		map_root.add_child(mmi)
 		block_meshes.append(mmi)
 	cam_pivot.position = Vector3(m.width * 0.5, 0, m.height * 0.5)
+	_rebuild_fog()
+
+
+## Fog of war: shaded for the GM, solid black in player view.
+func _rebuild_fog() -> void:
+	if fog_overlay == null:
+		fog_overlay = _flat_multimesh(1.0, Color.WHITE, true)
+		(fog_overlay.material_override as StandardMaterial3D).render_priority = 10   # over the move bands
+	var mm := fog_overlay.multimesh
+	var cells := []
+	for k in state.fog:
+		var p := str(k).split(",")
+		var c := Vector2i(int(p[0]), int(p[1]))
+		if state.map.in_bounds(c):
+			cells.append(c)
+	mm.instance_count = cells.size()
+	var col := Color(0.03, 0.03, 0.05, 1.0) if player_view else Color(0.05, 0.05, 0.12, 0.55)
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, 1.25 if player_view else 0.05, c.y + 0.5)))
+		mm.set_instance_color(i, col)
+	for t in state.tokens:
+		_update_token_label(t)
 
 
 # ================================================================ tokens
@@ -363,8 +393,9 @@ func _update_token_label(t: Dictionary) -> void:
 	if t.has("hp"):
 		hp = "\n%d / %d HP" % [t.hp, t.get("max_hp", t.hp)]
 	var tags := _conditions(t)
-	label.text = str(t.name) + hp + ("
-" + ", ".join(tags) if not tags.is_empty() else "")
+	var hidden := state.hidden_from_players(t)
+	node.visible = not (player_view and hidden)
+	label.text = str(t.name) + (" (hidden)" if hidden else "") + hp + ("\n" + ", ".join(tags) if not tags.is_empty() else "")
 	label.modulate = C_BAD if t.has("hp") and int(t.hp) <= 0 else Color.WHITE
 	node.get_node("TurnRing").visible = in_combat() and int(t.id) == cmb().current_id()
 	# prone / downed standees lean back, the dead lie flat and fade
@@ -532,6 +563,11 @@ func _left_click(c: Vector2i) -> void:
 
 
 func _paint(c: Vector2i) -> void:
+	if paint_terrain >= BattleMap.NAMES.size():
+		if state.map.in_bounds(c):
+			state.set_fog(c, paint_terrain == BattleMap.NAMES.size())
+			_rebuild_fog()
+		return
 	if not state.map.in_bounds(c) or state.map.terrain(c) == paint_terrain:
 		return
 	if paint_terrain in BattleMap.BLOCKING and not state.token_at(c).is_empty():
@@ -603,7 +639,7 @@ func _input(ev: InputEvent) -> void:
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			var dir := -1 if b == JOY_BUTTON_LEFT_SHOULDER else 1
 			if painting:
-				paint_terrain = posmod(paint_terrain + dir, BattleMap.NAMES.size())
+				paint_terrain = posmod(paint_terrain + dir, BattleMap.NAMES.size() + 2)
 				paint_opt.select(paint_terrain)
 				_show_hover()
 			else:
@@ -666,7 +702,7 @@ func _cycle_token(dir: int) -> void:
 func _set_pad_panel(on: bool) -> void:
 	pad_panel = on
 	if on:
-		var first := _first_focusable(info_box)
+		var first := _first_focusable(gm.body) if gm and gm.is_open() else _first_focusable(info_box)
 		if first == null:
 			first = token_list
 		first.grab_focus()
@@ -794,7 +830,7 @@ func _show_hover() -> void:
 	var pmm := path_overlay.multimesh
 	pmm.instance_count = 0
 	if painting:
-		status_label.text = "Painting %s — click or drag on the map. Turn Paint off to move tokens." % BattleMap.NAMES[paint_terrain]
+		status_label.text = "Painting %s — click or drag on the map. Turn Paint off to move tokens." % paint_opt.get_item_text(paint_opt.get_item_index(paint_terrain))
 		return
 	if selected < 0:
 		status_label.text = "Select a token." if m.in_bounds(hover_cell) else ""
@@ -875,6 +911,7 @@ func _build_ui() -> void:
 	bar.add_child(_button("Save table", _save_table))
 	bar.add_child(_button("Load table", _load_table_dialog))
 	bar.add_child(_button("New map", _new_map_dialog))
+	bar.add_child(_button("GM tools", func(): gm.toggle()))
 	bar.add_child(VSeparator.new())
 	var paint := CheckButton.new()
 	paint.text = "Paint"
@@ -888,6 +925,8 @@ func _build_ui() -> void:
 	var po := OptionButton.new()
 	for i in BattleMap.NAMES.size():
 		po.add_item(BattleMap.NAMES[i], i)
+	po.add_item("Fog: hide", BattleMap.NAMES.size())
+	po.add_item("Fog: reveal", BattleMap.NAMES.size() + 1)
 	po.select(paint_terrain)
 	po.item_selected.connect(func(i): paint_terrain = i; _show_hover())
 	bar.add_child(po)
@@ -1103,7 +1142,9 @@ func _stat_text(t: Dictionary) -> String:
 			ch.max_mana(), ch.max_ap(), ch.max_rp(), ch.evasion(), ch.evasion() + 13, ch.guard(),
 			ch.block_guard(), ch.potency(), ch.save_bonus(), ch.initiative(), ch.speed(), ch.size]
 	if t.kind == "monster":
-		var m := rd.find("monsters", "monsterId", str(t.get("monster", "")))
+		var m: Dictionary = t.get("custom", {})
+		if m.is_empty():
+			m = rd.find("monsters", "monsterId", str(t.get("monster", "")))
 		if not m.is_empty():
 			return "[color=#%s]%s · danger %s[/color]\nAP [b]%s[/b]  RP [b]%s[/b]  Mana [b]%s[/b]\nEvasion / Dodge [b]%s[/b]\nGuard / Block [b]%s[/b]\nInitiative [b]%s[/b]  Speed [b]%s[/b]\nLight: %s\nHeavy: %s" % [
 				C_DIM.to_html(false), m.type, m.dangerLevel, m.ap, m.rp, m.mana, m.evasion, m.guard,
@@ -1202,6 +1243,28 @@ func add_monster(monster_id: String, side := "enemy") -> Dictionary:
 	_select(int(t.id))
 	_log("[b]%s[/b] (%s, danger %s) placed." % [nm, m.type, m.dangerLevel])
 	return t
+
+
+## A GM-made enemy (Encounter.make_enemy) as a token; its stat block rides along on the token.
+func add_custom_enemy(m: Dictionary, side := "enemy") -> Dictionary:
+	var count := state.tokens.filter(func(x): return x.get("custom", {}).get("name", "") == m.name).size()
+	var nm: String = str(m.name) + ("" if count == 0 else " %d" % (count + 1))
+	var cell := state.free_cell_near(Vector2i(state.map.width - 4, state.map.height / 2))
+	var hp := CharacterBuilder.leading_int(str(m.get("hp", "20")))
+	var t := state.add_token({"name": nm, "kind": "monster", "side": side, "cell": [cell.x, cell.y],
+		"size": "Medium", "hp": hp, "max_hp": hp, "speed": maxi(5, CharacterBuilder.leading_int(str(m.get("movementSpeed", "20")))),
+		"custom": m})
+	_make_token(t)
+	_select(int(t.id))
+	_log("[b]%s[/b] (%s, made by the GM) placed." % [nm, m.get("type", "")])
+	return t
+
+
+func set_paint_brush(i: int) -> void:
+	paint_terrain = i
+	paint_opt.select(paint_opt.get_item_index(i))
+	paint_btn.button_pressed = true
+	_show_hover()
 
 
 func _add_character_dialog() -> void:
@@ -1456,11 +1519,30 @@ func _refresh_combat_panel() -> void:
 				_log(l)
 			_after_combat_change()))
 		return
+	var mode_txt := "Skill encounter — " if c.mode() == "skill" else ""
 	if c.phase() == "start":
-		combat_box.add_child(_rich("[b]Encounter Start[/b] — Encounter Start abilities, then begin."))
+		combat_box.add_child(_rich("%s[b]Encounter Start[/b] — Encounter Start abilities, then begin." % mode_txt))
 	else:
-		combat_box.add_child(_rich("Round [b]%d[/b]" % int(state.combat.round)))
+		combat_box.add_child(_rich("%sRound [b]%d[/b]" % [mode_txt, int(state.combat.round)]))
+	var cev := c.current_event()
+	if not cev.is_empty():
+		combat_box.add_child(_rich("[color=#e6b450]Event turn: %s. Resolve its On Turn effect, then End turn (the hazard counter drops then).[/color]" % cev.name))
 	for id in state.combat.order:
+		if int(id) <= Combat.EVENT_ID_BASE:
+			var ev := c.event_by_order_id(int(id))
+			if ev.is_empty():
+				continue
+			var eb := Button.new()
+			var ecur := int(id) == c.current_id()
+			var st := " cleared" if ev.cleared else (" FAILED" if ev.failed else "")
+			eb.text = "%s ⚑ %s  [%d]  HP %d/%d  hazard %d/%d%s" % ["▶" if ecur else "  ", ev.name, int(ev.initiative), int(ev.hp), int(ev.max_hp), int(ev.hazard), int(ev.max_hazard), st]
+			eb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			eb.clip_text = true
+			eb.custom_minimum_size.x = 270
+			eb.add_theme_color_override("font_color", C_TURN if ecur else Color("e6b450"))
+			eb.pressed.connect(func(): gm.tab = "Events"; if not gm.is_open(): gm.toggle() else: gm.refresh())
+			combat_box.add_child(eb)
+			continue
 		var t := state.token(int(id))
 		if t.is_empty():
 			continue
@@ -1510,6 +1592,8 @@ func _after_combat_change() -> void:
 	_refresh_combat_panel()
 	_recompute_reach()
 	_show_info()
+	if gm and gm.is_open() and gm.tab in ["Events", "Encounter"]:
+		gm.refresh()
 
 
 func _start_combat_dialog() -> void:
@@ -1548,8 +1632,8 @@ func _start_combat_dialog() -> void:
 
 
 ## Rolls initiative and opens the Encounter Start phase; begin_round() gives the first turn.
-func start_combat(surprised: Array = [], first_shot := -1) -> void:
-	for l in cmb().start(surprised, first_shot, true):
+func start_combat(surprised: Array = [], first_shot := -1, mode := "combat") -> void:
+	for l in cmb().start(surprised, first_shot, true, mode):
 		_log(l)
 	move_mode = "move"
 	_after_combat_change()
@@ -1599,6 +1683,12 @@ func _combat_tools(t: Dictionary) -> void:
 	if bool(t.get("mortal", false)):
 		info_box.add_child(_rich("Mortally wounded: no actions."))
 		info_box.add_child(_button("End turn", _end_turn))
+		return
+	if c.mode() == "skill":
+		info_box.add_child(_rich("[color=#%s]Skill encounter: one action this turn — a Skill Check against an event, or an ability (Skill Engage).[/color]" % C_DIM.to_html(false)))
+		_event_tools(t)
+		info_box.add_child(_button("End turn", _end_turn))
+		_ability_list(t)
 		return
 	# weapon
 	var weapons: Array = p.weapons
@@ -1671,6 +1761,7 @@ func _combat_tools(t: Dictionary) -> void:
 		b.disabled = not a.ok
 		b.tooltip_text = str(a.why)
 		ag.add_child(_fit(b))
+	_event_tools(t)
 	var eb := _button("End turn", _end_turn)
 	info_box.add_child(eb)
 
@@ -2417,3 +2508,44 @@ func _condition_tools(t: Dictionary) -> void:
 		gm_move = on
 		_recompute_reach())
 	info_box.add_child(gm)
+
+
+# ================================================================ skill encounters (step 7)
+
+var event_skill := {}   # event id -> chosen skill
+
+
+## Skill Check (skill encounter) / Skill Engage (combat, 2 AP) against each active event.
+func _event_tools(t: Dictionary) -> void:
+	var c := cmb()
+	var live := state.events.filter(func(e): return not e.cleared and not e.failed)
+	if live.is_empty():
+		return
+	info_box.add_child(_heading("Events"))
+	for ev in live:
+		info_box.add_child(_rich("[b]%s[/b]  HP %d/%d · hazard %d/%d · DC %d" % [ev.name, int(ev.hp), int(ev.max_hp), int(ev.hazard), int(ev.max_hazard), int(ev.dc)]))
+		var row := HBoxContainer.new()
+		info_box.add_child(row)
+		var so := OptionButton.new()
+		var skills := RulesConst.SKILLS.keys()
+		var cur: String = event_skill.get(int(ev.id), "")
+		for sk in skills:
+			var used := c.skill_used_on(t, ev, sk)
+			so.add_item("%s %+d%s" % [sk, c.skill_bonus(t, sk), "  (used)" if used else ""])
+			so.set_item_metadata(so.item_count - 1, sk)
+			so.set_item_disabled(so.item_count - 1, used)
+			if sk == cur:
+				so.select(so.item_count - 1)
+		so.item_selected.connect(func(i): event_skill[int(ev.id)] = so.get_item_metadata(i))
+		_fit(so)
+		so.fit_to_longest_item = false
+		row.add_child(so)
+		var label := "Skill Check" if c.mode() == "skill" or not c.active() else "Skill Engage (2 AP)"
+		row.add_child(_button(label, func():
+			var sk: String = so.get_item_metadata(so.selected)
+			var r := c.skill_check_event(t, ev, sk)
+			if not r.ok:
+				_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.why])
+			for l in r.lines:
+				_log(l)
+			_after_combat_change()))

@@ -90,6 +90,8 @@ func profile(t: Dictionary) -> Dictionary:
 	var ch: Character = characters.get(int(t.id))
 	if ch != null:
 		return character_profile(ch, rd)
+	if t.has("custom"):
+		return monster_profile(t.custom)
 	var m := rd.find("monsters", "monsterId", str(t.get("monster", ""))) if rd else {}
 	if not m.is_empty():
 		return monster_profile(m)
@@ -452,7 +454,8 @@ func potency_of(t: Dictionary) -> int:
 ## Start an encounter. Everyone on the map rolls 1d4 + initiative (never below 0); unsurprised
 ## characters get +1 if anyone is surprised; `first_shot` goes to the top of the order.
 ## Ties: player characters act before grunts / heroics / bosses; other ties roll a d20.
-func start(surprised: Array = [], first_shot := -1, start_phase := false) -> Array[String]:
+## mode: "combat" or "skill" (a skill encounter: one action per turn, events take turns).
+func start(surprised: Array = [], first_shot := -1, start_phase := false, mode := "combat") -> Array[String]:
 	var lines: Array[String] = []
 	var any_surprised := not surprised.is_empty()
 	var entries := []
@@ -480,6 +483,12 @@ func start(surprised: Array = [], first_shot := -1, start_phase := false) -> Arr
 			"first": int(t.id) == first_shot})
 		lines.append("[b]%s[/b] initiative: 1d4 [%d] %+d = [b]%d[/b]%s" % [t.name, d4.total, bonus, total,
 			"  (surprised)" if is_surprised else ""])
+	for ev in state.events:
+		if ev.get("cleared", false) or ev.get("failed", false):
+			continue
+		entries.append({"id": event_order_id(ev), "init": int(ev.get("initiative", 0)), "pc": false,
+			"tie": dice.d20(), "first": false})
+		lines.append("Event [b]%s[/b] initiative %d." % [ev.name, int(ev.get("initiative", 0))])
 	entries.sort_custom(func(a, b):
 		if a.first != b.first:
 			return a.first
@@ -489,8 +498,8 @@ func start(surprised: Array = [], first_shot := -1, start_phase := false) -> Arr
 			return a.pc
 		return a.tie > b.tie)
 	state.combat = {"active": true, "phase": "start" if start_phase else "turns", "round": 1,
-		"order": entries.map(func(e): return e.id), "turn": -1, "concluded": []}
-	lines.append("[b]Combat starts.[/b] Order: " + ", ".join(entries.map(func(e): return str(state.token(e.id).name))))
+		"order": entries.map(func(e): return e.id), "turn": -1, "concluded": [], "mode": mode}
+	lines.append("[b]%s starts.[/b] Order: " % ("Skill encounter" if mode == "skill" else "Combat") + ", ".join(entries.map(func(e): return order_name(int(e.id)))))
 	if start_phase:
 		lines.append("Encounter Start: each character may use one Encounter Start ability, then begin round 1.")
 	else:
@@ -518,6 +527,8 @@ func next_turn() -> Array[String]:
 	var cur := current_id()
 	if cur >= 0:
 		lines.append_array(_end_of_turn(state.token(cur)))
+	elif cur <= EVENT_ID_BASE:
+		lines.append_array(_end_event_turn(event_by_order_id(cur)))
 	for _i in order.size() + 1:
 		var nxt := int(state.combat.turn) + 1
 		if nxt >= order.size():
@@ -525,6 +536,12 @@ func next_turn() -> Array[String]:
 			state.combat.round = int(state.combat.round) + 1
 			lines.append("[b]Round %d[/b]" % int(state.combat.round))
 		state.combat.turn = nxt
+		if int(order[nxt]) <= EVENT_ID_BASE:
+			var ev := event_by_order_id(int(order[nxt]))
+			if ev.is_empty() or ev.get("cleared", false) or ev.get("failed", false):
+				continue
+			lines.append_array(_begin_event_turn(ev))
+			return lines
 		var t := state.token(int(order[nxt]))
 		if t.is_empty() or not alive(t):
 			continue
@@ -581,9 +598,184 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 
 
 func end_turn() -> Array[String]:
-	if current_id() < 0:
+	if current_id() == -1:
 		return []
 	return next_turn()
+
+
+func mode() -> String:
+	return str(state.combat.get("mode", "combat"))
+
+
+func order_name(id: int) -> String:
+	if id <= EVENT_ID_BASE:
+		return "⚑ " + str(event_by_order_id(id).get("name", "event"))
+	return str(state.token(id).get("name", "?"))
+
+
+# ================================================================ skill encounters
+
+## Event ids in the initiative order are EVENT_ID_BASE - event id (never clash with tokens or -1).
+const EVENT_ID_BASE := -1000
+
+
+func event_order_id(ev: Dictionary) -> int:
+	return EVENT_ID_BASE - int(ev.id)
+
+
+func event_by_order_id(oid: int) -> Dictionary:
+	return event(EVENT_ID_BASE - oid)
+
+
+func event(id: int) -> Dictionary:
+	for ev in state.events:
+		if int(ev.id) == id:
+			return ev
+	return {}
+
+
+func current_event() -> Dictionary:
+	var cur := current_id()
+	return event_by_order_id(cur) if cur <= EVENT_ID_BASE else {}
+
+
+## A new event: {name, hp, hazard, dc, initiative, on_turn, fail, crit_fail, description,
+## auto_hazard (the counter drops by 1 at the end of each of its turns)}.
+func add_event(d: Dictionary) -> Dictionary:
+	var ev := d.duplicate(true)
+	ev.id = int(state.next_event_id)
+	state.next_event_id = int(state.next_event_id) + 1
+	ev.hp = int(ev.get("hp", 3))
+	ev.max_hp = int(ev.get("max_hp", ev.hp))
+	ev.hazard = int(ev.get("hazard", 3))
+	ev.max_hazard = int(ev.get("max_hazard", ev.hazard))
+	ev.dc = int(ev.get("dc", 15))
+	ev.initiative = int(ev.get("initiative", 0))
+	ev.auto_hazard = bool(ev.get("auto_hazard", true))
+	ev.exhausted = ev.get("exhausted", {})
+	ev.cleared = false
+	ev.failed = false
+	state.events.append(ev)
+	# joining a running encounter: it takes its place in the order
+	if active():
+		var order: Array = state.combat.order
+		var cur := current_id()
+		var pos := order.size()
+		for i in order.size():
+			var o := int(order[i])
+			var ini := int(event_by_order_id(o).get("initiative", 0)) if o <= EVENT_ID_BASE else int(state.token(o).get("initiative", 0))
+			if ev.initiative > ini:
+				pos = i
+				break
+		order.insert(pos, event_order_id(ev))
+		state.combat.turn = order.find(cur)
+	return ev
+
+
+func _begin_event_turn(ev: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("— Event [b]%s[/b]'s turn (HP %d / %d, hazard %d / %d)." % [ev.name, int(ev.hp), int(ev.max_hp), int(ev.hazard), int(ev.max_hazard)])
+	if str(ev.get("on_turn", "")) != "":
+		lines.append("   [color=#e6b450]On turn: %s[/color]" % ev.on_turn)
+	return lines
+
+
+func _end_event_turn(ev: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if ev.is_empty() or ev.cleared or ev.failed:
+		return lines
+	if ev.auto_hazard:
+		lines.append_array(change_hazard(ev, -1))
+	return lines
+
+
+func change_hazard(ev: Dictionary, delta: int) -> Array[String]:
+	var lines: Array[String] = []
+	ev.hazard = maxi(0, int(ev.hazard) + delta)
+	lines.append("   %s: hazard counter %d / %d." % [ev.name, int(ev.hazard), int(ev.max_hazard)])
+	if int(ev.hazard) <= 0 and not ev.failed and not ev.cleared:
+		ev.failed = true
+		lines.append("   [color=#ee7a6e][b]%s fails![/b] %s[/color]" % [ev.name, str(ev.get("fail", ""))])
+	return lines
+
+
+func damage_event(ev: Dictionary, n := 1) -> Array[String]:
+	var lines: Array[String] = []
+	if ev.cleared or ev.failed:
+		return lines
+	ev.hp = maxi(0, int(ev.hp) - n)
+	lines.append("   %s takes %d: %d / %d left." % [ev.name, n, int(ev.hp), int(ev.max_hp)])
+	if int(ev.hp) <= 0:
+		ev.cleared = true
+		lines.append("   [color=#7fcf8a][b]%s is cleared![/b][/color]" % ev.name)
+	return lines
+
+
+## Skill bonus for anyone: a character's sheet, else the stat block's sub stat for that skill.
+func skill_bonus(t: Dictionary, skill: String) -> int:
+	var ch: Character = characters.get(int(t.id))
+	if ch != null:
+		return ch.skill_total(skill)
+	var sub: String = RulesConst.SKILLS.get(skill, "")
+	var m: Dictionary = t.get("custom", {})
+	if m.is_empty() and rd:
+		m = rd.find("monsters", "monsterId", str(t.get("monster", "")))
+	return CharacterBuilder.leading_int(str(m.get(sub, "0"))) if not m.is_empty() else 0
+
+
+func skill_used_on(t: Dictionary, ev: Dictionary, skill: String) -> bool:
+	return (ev.exhausted.get(str(int(t.id)), []) as Array).has(skill)
+
+
+## Skill Check (skill encounter, the turn's action) or Skill Engage (combat, 2 AP) against an event.
+## Meeting the DC deals 1 damage; the skill is exhausted against that event; a natural 1 is a crit
+## fail (the event's "On Player Crit Fail" happens; "reduce the hazard counter" is applied).
+func skill_check_event(t: Dictionary, ev: Dictionary, skill: String) -> Dictionary:
+	var out := {"ok": false, "why": "", "lines": []}
+	if ev.is_empty() or ev.cleared or ev.failed:
+		out.why = "that event is over"
+		return out
+	if skill_used_on(t, ev, skill):
+		out.why = "%s already used %s on %s" % [t.name, skill, ev.name]
+		return out
+	var in_combat := active() and mode() == "combat"
+	if active():
+		if not is_current(t):
+			out.why = "only on %s's turn" % t.name
+			return out
+		if in_combat:
+			if int(t.get("ap", 0)) < 2:
+				out.why = "Skill Engage needs 2 AP"
+				return out
+			spend_ap(t, 2)
+			t.acted = true
+		else:
+			if flag(t, "acted"):
+				out.why = "one action per turn in a skill encounter"
+				return out
+			t.acted = true
+	var ex: Array = ev.exhausted.get(str(int(t.id)), [])
+	ex.append(skill)
+	ev.exhausted[str(int(t.id))] = ex
+	var d := dice.d20()
+	var b := skill_bonus(t, skill)
+	var total := d + b
+	var ok := total >= int(ev.dc)
+	var lines: Array[String] = []
+	lines.append("[b]%s[/b] %s %s with %s (DC %d): d20 [%d] %+d = [b]%d[/b] %s" % [t.name,
+		"Skill Engages" if in_combat else "uses", ev.name, skill, int(ev.dc), d, b, total,
+		"[color=#7fcf8a]✓[/color]" if ok else "[color=#ee7a6e]✗[/color]"])
+	if ok:
+		lines.append_array(damage_event(ev, 1))
+	if d == 1:
+		var cf := str(ev.get("crit_fail", ""))
+		lines.append("   [color=#ee7a6e]Critical fail![/color] %s" % cf)
+		if "hazard" in cf.to_lower() and "reduce" in cf.to_lower():
+			lines.append_array(change_hazard(ev, -1))
+	out.ok = true
+	out.success = ok
+	out.lines = lines
+	return out
 
 
 func spend_ap(t: Dictionary, n: int) -> bool:

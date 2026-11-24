@@ -63,6 +63,9 @@ var extra_languages: Array = []
 ## {"main": stat, "sub": stat, "skills": {skill: pts}, "expertises": {...}, "language": name}
 var bt_choices: Array = []
 var notes := ""
+## Given by the GM after creation (step 7 awards): kept apart from the creation budgets so
+## reopening the character in the wizard never loses them.
+var awards := {"exp": 0, "ip": 0, "clim": 0, "items": {}}
 
 
 func _init(rules: RulesData = null) -> void:
@@ -1028,9 +1031,11 @@ func build() -> Character:
 	for c in classes:
 		ch.class_steps[c.id] = int(c.steps)
 	ch.items = items.duplicate()
-	ch.clim = clim_left()
-	ch.exp_unspent = class_exp_left()
-	ch.ip = ip_left()
+	for k in awards.get("items", {}):
+		ch.items[k] = int(ch.items.get(k, 0)) + int(awards.items[k])
+	ch.clim = clim_left() + int(awards.get("clim", 0))
+	ch.exp_unspent = class_exp_left() + int(awards.get("exp", 0))
+	ch.ip = ip_left() + int(awards.get("ip", 0))
 	ch.creation = to_dict()
 	return ch
 
@@ -1043,7 +1048,7 @@ func to_dict() -> Dictionary:
 		"items": items, "item_meta": item_meta, "demon_bonus": demon_bonus,
 		"demon_bonus_skill": demon_bonus_skill, "prof_choices": prof_choices,
 		"manual_profs": manual_profs, "extra_languages": extra_languages, "bt_choices": bt_choices,
-		"notes": notes, "ruleset": rd.version}
+		"notes": notes, "awards": awards, "ruleset": rd.version}
 
 
 static func from_dict(d: Dictionary, rules: RulesData = null) -> CharacterBuilder:
@@ -1069,6 +1074,12 @@ static func from_dict(d: Dictionary, rules: RulesData = null) -> CharacterBuilde
 			c.skills[k] = int(c.skills[k])
 		for k in c.get("expertises", {}):
 			c.expertises[k].points = int(c.expertises[k].points)
+	for k in ["exp", "ip", "clim"]:
+		b.awards[k] = int(b.awards.get(k, 0))
+	var ai: Dictionary = b.awards.get("items", {})
+	for k in ai:
+		ai[k] = int(ai[k])
+	b.awards.items = ai
 	for k in b.free_skills:
 		b.free_skills[k] = int(b.free_skills[k])
 	for k in b.free_expertises:

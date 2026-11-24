@@ -1153,3 +1153,86 @@ func test_ability_targets_and_reactions() -> void:
 	var opts := a.reaction_options(pc, false)
 	check(opts.any(func(o): return o.ab.id == "arcane-barrier" and o.kind == "barrier"), "Arcane Barrier offered when attacked")
 	check(a.provokes(card_of(a, pc, "magic-missile"), pc, w), "spells provoke")
+
+
+# ================================================================ GM tools (step 7)
+
+func test_skill_encounter_events() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ev := c.add_event({"name": "Cave Collapse", "hp": 2, "hazard": 2, "dc": 5, "initiative": 99,
+		"on_turn": "A rock falls.", "fail": "Everyone takes an injury.", "crit_fail": "Reduce the Hazard Counter by 1."})
+	c.start([], -1, false, "skill")
+	eq(c.mode(), "skill", "skill encounter mode")
+	eq(c.current_id(), c.event_order_id(ev), "the event (initiative 99) goes first")
+	check(not c.current_event().is_empty(), "current_event() during its turn")
+	c.end_turn()
+	eq(int(ev.hazard), 1, "hazard counter drops at the end of the event's turn")
+	make_current(c, pc)
+	var r := c.skill_check_event(pc, ev, "Survival")
+	check(r.ok, "skill check against the event")
+	eq(c.skill_check_event(pc, ev, "Survival").ok, false, "one action per turn in a skill encounter")
+	pc.erase("acted")
+	eq(c.skill_check_event(pc, ev, "Survival").why.contains("already used"), true, "the skill is exhausted against that event")
+	# force outcomes
+	var ev2 := c.add_event({"name": "Door", "hp": 1, "hazard": 3, "dc": 1})
+	pc.erase("acted")
+	c.skill_check_event(pc, ev2, "Athletics")
+	check(ev2.cleared or ev2.hazard < 3, "DC 1: cleared (or a natural 1 crit fail)")
+	c.change_hazard(ev, -5)
+	check(ev.failed, "hazard 0: the event fails")
+	# combat: Skill Engage costs 2 AP
+	var c2 := combat_setup()
+	var pc2: Dictionary = c2.state.tokens[0]
+	var ev3 := c2.add_event({"name": "Lever", "hp": 3, "hazard": 5, "dc": 10})
+	c2.start()
+	make_current(c2, pc2)
+	c2.skill_check_event(pc2, ev3, "Athletics")
+	eq(int(pc2.ap), 2, "Skill Engage in combat: 2 AP")
+	eq(c2.skill_bonus(c2.state.tokens[1], "Religion"), 3, "monsters use the stat block's sub stat (Acolyte Reason 3)")
+	var copy := TableState.from_dict(JSON.parse_string(JSON.stringify(c2.state.to_dict())))
+	eq(copy.events.size(), 1, "events survive save / load")
+	eq(int(copy.events[0].hp), int(ev3.hp), "event HP survives save / load")
+
+
+func test_encounter_rating_and_enemies() -> void:
+	eq(Encounter.danger_for(1500), "F", "SC 1500: danger F")
+	eq(Encounter.danger_for(3500), "D", "SC 3500: danger D")
+	var players := [{"sc": 700}, {"sc": 900}, {"sc": 800}, {"sc": 800}]
+	var r := Encounter.rate(players, [{"rank": "heroic", "count": 2}, {"rank": "grunt", "count": 8}])
+	check(is_equal_approx(r.weight, 4.0) and r.label.begins_with("challenging"), "4 players vs 2 heroics + 8 grunts = even (%s)" % r.label)
+	eq(Encounter.rate(players, [{"rank": "boss", "count": 2}]).label, "deadly", "2 bosses vs 4 players")
+	var g := Encounter.make_enemy("Thug", "grunt", 2, 800)
+	var p := Combat.monster_profile(g)
+	eq(p.rank, "grunt", "made a grunt")
+	eq(int(p.power) + int(p.focus) + int(p.agility) + int(p.toughness), 13, "grunt main stats total 13")
+	eq([int(p.max_ap), int(p.max_rp)], [2, 1], "grunts: 2 AP, 1 RP")
+	eq(CharacterBuilder.leading_int(g.hp), 25, "average grunt HP 25")
+	var h := Combat.monster_profile(Encounter.make_enemy("Knight", "heroic", 2, 2400, "Tank (Toughness)"))
+	eq(int(h.power) + int(h.focus) + int(h.agility) + int(h.toughness), 20, "heroic vs SC 2400: 18 + 2")
+	check(int(h.toughness) >= int(h.power), "tank style puts points into Toughness")
+	var b := Combat.monster_profile(Encounter.make_enemy("Ogre King", "boss", 4, 800))
+	eq([b.rank, int(b.max_ap)], ["boss", 6], "boss: 6 AP")
+	# a custom enemy token uses its own stat block
+	var c := combat_setup()
+	var t := c.state.add_token({"name": "Thug", "kind": "monster", "side": "enemy", "cell": [6, 6], "hp": 25, "max_hp": 25, "custom": g})
+	eq(c.profile(t).rank, "grunt", "custom token profile from its stat block")
+
+
+func test_awards() -> void:
+	var rd := RulesData.open()
+	var b := demon()
+	b.name = "Award Test"
+	var path := ProjectSettings.globalize_path("res://saves/award-test.json")
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(b.build().to_dict()))
+	f.close()
+	var before := b.build()
+	var potion: String = rd.find("items", "name", "Shielding Potion").itemId
+	var out := Encounter.award(rd, path, 200, 1, 500, {potion: 2})
+	var ch := Character.from_dict(out)
+	eq([ch.exp_unspent, ch.ip, ch.clim], [before.exp_unspent + 200, before.ip + 1, before.clim + 500], "EXP / IP / Clim added")
+	eq(int(ch.items.get(potion, 0)), 2, "items added")
+	var reopened := CharacterBuilder.from_dict(ch.creation, rd).build()
+	eq(reopened.exp_unspent, ch.exp_unspent, "reopening in the wizard keeps the awards")
+	DirAccess.remove_absolute(path)
