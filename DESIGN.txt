@@ -88,7 +88,7 @@ RULES CORE (step 2, done 2026-11-24)
                          Guard / pierce / pinpoint / reduction, temp HP, full attack resolution
 - rules/rules_data.gd    loads data/rules/<version>/ and resolves indexId links
 - tests/run_tests.gd     1294 checks, hand-worked from the rulebook. Run headless:
-  D:\AI	ools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\AIngels-table --script res://tests/run_tests.gd
+  D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\AI\angels-table --script res://tests/run_tests.gd
 Checked against the rulebook text: a precise attack has Pinpoint (ignores Guard = Focus), not
 general armour-piercing. A crit is a natural 20 that hits: max damage + half-pierce (Guard still
 applies if the target Dodged or Blocked); Block always hits and can't be crit. Dodge = Evasion +13.
