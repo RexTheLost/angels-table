@@ -15,7 +15,7 @@ extends RefCounted
 
 const AP_COST := {"light": 1, "heavy": 2, "precise": 2, "thrown_light": 1, "thrown_heavy": 2,
 	"rock": 2, "push": 2, "stand": 1, "defend": 3, "disengage": 2, "hunker": 2, "grit": 2,
-	"play_dead": 4, "interact": 1, "retreat": 1, "crawl": 2, "stride": 1}
+	"play_dead": 4, "interact": 1, "extinguish": 1, "retreat": 1, "crawl": 2, "stride": 1}
 const ATTACK_NAMES := {"light": "Light Attack", "heavy": "Heavy Attack", "precise": "Precise Attack",
 	"thrown_light": "Thrown Attack (light)", "thrown_heavy": "Thrown Attack (heavy)",
 	"rock": "Throw Rock", "opp_light": "Opportunity Attack (light)",
@@ -39,7 +39,33 @@ const INJURY_TEXT := {
 	"Foot Injury": "speed -5 ft"}
 const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "surprised", "defend",
 	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count",
-	"temp_hp"]
+	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
+	"effects", "free_move", "mana_discount", "daze_next"]
+
+## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
+## rules on (charm, fear, challenge...).
+const CONDITIONS := {
+	"stagger": "Stagger X (Evasion -X)", "sunder": "Sunder X (Guard -X)",
+	"blinded": "Blinded X (accuracy -X)", "slow": "Slow (speed halved)",
+	"root": "Root (can't move; Dodge = 13 + Agility)",
+	"burning": "Burning X (X damage at the end of its turn; 1 AP removes it)",
+	"bleeding": "Bleeding (1d6 true damage at the start of its turn)",
+	"toxic": "Toxic (1d6 full-pierce damage at the start of its turn)",
+	"regrowth": "Regrowth X (heals X at the start of its turn)",
+	"stun": "Stun (AP, AP recovery and RP are 0)", "weakened": "Weakened (max 2 AP, 1 RP)",
+	"shaken": "Shaken (max AP -1)", "daze": "Dazed (immune to Daze)",
+	"illumination": "Illumination X (next attack against it gets +X accuracy)",
+	"expose": "Expose X (crits against it on 20 - X)", "unbalanced": "Unbalanced (next attack +1 AP)",
+	"guard_up": "Guard +X", "evasion_up": "Evasion +X",
+	"aim": "Aim X (next accuracy +X, doubled on Precise)",
+	"barrier": "Barrier X (absorbs X damage)", "soaked": "Soaked X (+X Lightning damage)",
+	"challenge": "Challenged", "charm": "Charmed", "fear": "Feared", "mandate": "Mandate",
+	"hiding": "Hiding", "presence_concealment": "Presence Concealment",
+	"feinted": "Feinted (no attacks of opportunity against the feinter)",
+	"mana_razor": "Mana Razor (basic melee attacks +X ft range, ranged)",
+	"no_power": "Sapped (no Power on its next attack's damage)",
+	"airborne": "Airborne", "sickened": "Sickened", "steel_aura": "Steel Aura (only Block / Rage reactions)",
+	"first_aid": "First Aid X", "play_dead": "Playing dead"}
 
 var state: TableState
 var dice: Dice
@@ -238,7 +264,11 @@ func can_act(t: Dictionary) -> bool:
 
 ## RP usable now: a surprised character has 0 RP until its first turn or it is attacked.
 func rp_now(t: Dictionary) -> int:
-	return 0 if flag(t, "surprised") else int(t.get("rp", 0))
+	if flag(t, "surprised") or has_cond(t, "stun"):
+		return 0
+	if has_cond(t, "weakened"):
+		return mini(1, int(t.get("rp", 0)))
+	return int(t.get("rp", 0))
 
 
 static func hostile(a: Dictionary, b: Dictionary) -> bool:
@@ -246,7 +276,8 @@ static func hostile(a: Dictionary, b: Dictionary) -> bool:
 
 
 func speed_of(t: Dictionary) -> int:
-	return int(t.get("speed", profile(t).get("speed", 20)))
+	var s := int(t.get("speed", profile(t).get("speed", 20)))
+	return s / 2 if has_cond(t, "slow") else s
 
 
 ## Feet between two tokens' nearest squares (adjacent = 5 ft, same square = 0).
@@ -260,12 +291,168 @@ func distance_ft(a: Dictionary, b: Dictionary, a_cell = null) -> int:
 	return maxi(gx, gy) * BattleMap.FEET
 
 
+# ================================================================ conditions
+
+func conds(t: Dictionary) -> Dictionary:
+	return t.get("conditions", {})
+
+
+func has_cond(t: Dictionary, n: String) -> bool:
+	return conds(t).has(n)
+
+
+func cond_value(t: Dictionary, n: String) -> int:
+	return int(conds(t).get(n, {}).get("value", 0))
+
+
+static func cond_label(n: String, value: int) -> String:
+	var l: String = CONDITIONS.get(n, n.capitalize())
+	return l.replace("X", str(value))
+
+
+## Durations. {} = until removed or the end of the encounter.
+func until_start_of(id: int) -> Dictionary:
+	return {"when": "start", "who": id, "count": 1}
+
+
+func until_end_of_this(id: int) -> Dictionary:
+	return {"when": "end", "who": id, "count": 1}
+
+
+## "until the end of the target's next turn": if it is the target's turn now, that's two ends away.
+func until_end_of_next(id: int) -> Dictionary:
+	return {"when": "end", "who": id, "count": 2 if current_id() == id else 1}
+
+
+func until_text(u: Dictionary) -> String:
+	if u.is_empty():
+		return ""
+	var who := str(state.token(int(u.who)).get("name", "?"))
+	var nxt: bool = int(u.count) > 1 or u.when == "start" or int(u.who) != current_id()
+	return " until the %s of %s's %sturn" % [u.when, who, "next " if nxt else ""]
+
+
+func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := -1) -> Array[String]:
+	var lines: Array[String] = []
+	var c: Dictionary = t.get("conditions", {})
+	if n == "daze":
+		if c.has("daze"):
+			lines.append("   %s is immune to Daze right now." % t.name)
+			return lines
+		if int(t.get("ap", 0)) > 0:
+			t.ap = int(t.ap) - 1
+			lines.append("   %s is Dazed and loses 1 AP." % t.name)
+		else:
+			t.daze_next = true
+			lines.append("   %s is Dazed: 1 less AP at the start of their next turn." % t.name)
+		if until.is_empty():
+			until = until_end_of_next(int(t.id))
+	if n == "stun":
+		t.ap = 0
+	if n == "prone":
+		t.prone = true
+		lines.append("   %s falls prone." % t.name)
+		return lines
+	if n == "play_dead":
+		t.play_dead = true
+	c[n] = {"value": value, "until": until, "source": source}
+	t.conditions = c
+	if n != "daze":
+		lines.append("   %s: %s%s." % [t.name, cond_label(n, value), until_text(until)])
+	return lines
+
+
+func remove_condition(t: Dictionary, n: String) -> void:
+	var c: Dictionary = t.get("conditions", {})
+	c.erase(n)
+	if n == "play_dead":
+		t.erase("play_dead")
+	t.conditions = c
+
+
+## Count down durations tied to the start / end of token `id`'s turn.
+func _tick(id: int, when: String) -> Array[String]:
+	var lines: Array[String] = []
+	for t in state.tokens:
+		var c: Dictionary = t.get("conditions", {})
+		for n in c.keys():
+			var u: Dictionary = c[n].get("until", {})
+			if u.is_empty() or int(u.who) != id or str(u.when) != when:
+				continue
+			u.count = int(u.count) - 1
+			if int(u.count) <= 0:
+				var label := cond_label(n, int(c[n].get("value", 0))).get_slice(" (", 0)
+				remove_condition(t, n)
+				lines.append("   [color=#9aa0b4]%s: %s ends.[/color]" % [t.name, label])
+	return lines
+
+
+## Song / aura bonuses reaching `t` from active effects on its side (the singer included).
+func aura_bonus(t: Dictionary, stat: String) -> int:
+	var total := 0
+	for a in state.tokens:
+		if not alive(a) or flag(a, "downed") or a.side != t.side:
+			continue
+		for e in a.get("effects", []):
+			var au: Dictionary = e.get("aura", {})
+			if au.get("stat", "") == stat and distance_ft(a, t) <= int(au.get("radius", 0)):
+				total += int(au.get("value", 0))
+	return total
+
+
+func evasion_of(t: Dictionary) -> int:
+	var p := profile(t)
+	var w := 2 if (t.get("injuries", []) as Array).has("Wound Injury") else 0
+	return int(p.evasion) - cond_value(t, "stagger") + cond_value(t, "evasion_up") + aura_bonus(t, "evasion") - w
+
+
+func dodge_of(t: Dictionary) -> int:
+	var p := profile(t)
+	if has_cond(t, "root"):
+		return 13 + int(p.agility) - cond_value(t, "stagger")
+	return evasion_of(t) + int(p.dodge) - int(p.evasion)
+
+
+func guard_of(t: Dictionary) -> int:
+	return maxi(0, int(profile(t).guard) - cond_value(t, "sunder") + cond_value(t, "guard_up"))
+
+
+func block_of(t: Dictionary) -> int:
+	return maxi(0, int(profile(t).block) - cond_value(t, "sunder") + cond_value(t, "guard_up"))
+
+
+func max_ap_now(t: Dictionary) -> int:
+	var m := int(profile(t).max_ap) - (1 if (t.get("injuries", []) as Array).has("Head Injury") else 0)
+	if has_cond(t, "stun"):
+		return 0
+	if has_cond(t, "weakened"):
+		m = mini(m, 2)
+	if has_cond(t, "shaken"):
+		m -= 1
+	return maxi(0, m)
+
+
+## Save: 2d10 + Toughness against a Potency (ties pass, as Checks.save).
+func save_roll(t: Dictionary, potency: int) -> Dictionary:
+	var r := dice.roll(2, 10)
+	var bonus := int(profile(t).toughness)
+	var total: int = int(r.total) + bonus
+	var ok := total >= potency
+	return {"rolls": r.rolls, "bonus": bonus, "total": total, "potency": potency, "success": ok,
+		"text": "   %s saves vs Potency %d: 2d10 %s %+d = [b]%d[/b] %s" % [t.name, potency, str(r.rolls), bonus, total,
+			"[color=#7fcf8a]passes[/color]" if ok else "[color=#ee7a6e]fails[/color]"]}
+
+
+func potency_of(t: Dictionary) -> int:
+	return RulesConst.BASE_POTENCY + int(profile(t).focus)
+
+
 # ================================================================ encounter start
 
 ## Start an encounter. Everyone on the map rolls 1d4 + initiative (never below 0); unsurprised
 ## characters get +1 if anyone is surprised; `first_shot` goes to the top of the order.
 ## Ties: player characters act before grunts / heroics / bosses; other ties roll a d20.
-func start(surprised: Array = [], first_shot := -1) -> Array[String]:
+func start(surprised: Array = [], first_shot := -1, start_phase := false) -> Array[String]:
 	var lines: Array[String] = []
 	var any_surprised := not surprised.is_empty()
 	var entries := []
@@ -274,7 +461,7 @@ func start(surprised: Array = [], first_shot := -1) -> Array[String]:
 			continue
 		var p := profile(t)
 		for k in RUNTIME_KEYS:
-			if k != "prone":
+			if k != "prone" and k != "conditions":
 				t.erase(k)
 		t.ap = int(p.max_ap)
 		t.rp = int(p.max_rp)
@@ -301,11 +488,23 @@ func start(surprised: Array = [], first_shot := -1) -> Array[String]:
 		if a.pc != b.pc:
 			return a.pc
 		return a.tie > b.tie)
-	state.combat = {"active": true, "phase": "turns", "round": 1, "order": entries.map(func(e): return e.id),
-		"turn": -1, "concluded": []}
+	state.combat = {"active": true, "phase": "start" if start_phase else "turns", "round": 1,
+		"order": entries.map(func(e): return e.id), "turn": -1, "concluded": []}
 	lines.append("[b]Combat starts.[/b] Order: " + ", ".join(entries.map(func(e): return str(state.token(e.id).name))))
-	lines.append_array(next_turn())
+	if start_phase:
+		lines.append("Encounter Start: each character may use one Encounter Start ability, then begin round 1.")
+	else:
+		lines.append_array(next_turn())
 	return lines
+
+
+## Leave the Encounter Start phase and give the first character its turn.
+func begin_turns() -> Array[String]:
+	if phase() != "start":
+		return []
+	state.combat.phase = "turns"
+	state.combat.turn = -1
+	return next_turn()
 
 
 # ================================================================ turns
@@ -316,6 +515,9 @@ func next_turn() -> Array[String]:
 	var order: Array = state.combat.order
 	if order.is_empty():
 		return lines
+	var cur := current_id()
+	if cur >= 0:
+		lines.append_array(_end_of_turn(state.token(cur)))
 	for _i in order.size() + 1:
 		var nxt := int(state.combat.turn) + 1
 		if nxt >= order.size():
@@ -331,13 +533,40 @@ func next_turn() -> Array[String]:
 	return lines
 
 
+func _end_of_turn(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if t.is_empty():
+		return lines
+	if has_cond(t, "burning") and alive(t):
+		var b := cond_value(t, "burning")
+		lines.append("   %s burns for %d." % [t.name, b])
+		lines.append_array(apply_damage(t, b, true))
+	lines.append_array(_tick(int(t.id), "end"))
+	return lines
+
+
 func _begin_turn(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
-	var p := profile(t)
-	t.ap = int(p.max_ap) - (1 if (t.get("injuries", []) as Array).has("Head Injury") else 0)
+	lines.append_array(_tick(int(t.id), "start"))
+	t.ap = max_ap_now(t)
+	if flag(t, "daze_next"):
+		t.ap = maxi(0, int(t.ap) - 1)
+		t.erase("daze_next")
 	# effects that last "until the start of your next turn"
-	for k in ["defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used"]:
+	for k in ["defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used",
+			"quick_used", "acted", "free_move"]:
 		t.erase(k)
+	if alive(t):
+		if has_cond(t, "bleeding"):
+			var r := dice.roll(1, 6)
+			lines.append("   %s bleeds: 1d6 %s true damage." % [t.name, str(r.rolls)])
+			lines.append_array(apply_damage(t, int(r.total), true))
+		if has_cond(t, "toxic"):
+			var r := dice.roll(1, 6)
+			lines.append("   %s takes 1d6 %s toxic damage (full pierce)." % [t.name, str(r.rolls)])
+			lines.append_array(apply_damage(t, int(r.total)))
+		if has_cond(t, "regrowth"):
+			lines.append_array(heal(t, cond_value(t, "regrowth")))
 	if flag(t, "mortal"):
 		lines.append("[b]%s[/b] is mortally wounded and can't act; their effects end." % t.name)
 		t.ap = 0
@@ -374,6 +603,10 @@ func move_budget(t: Dictionary, mode := "move") -> int:
 		return speed_of(t) * RulesConst.MAX_AP
 	if not is_current(t) or not can_act(t):
 		return 0
+	if mode == "free":
+		return int(t.get("free_move", {}).get("feet", 0))
+	if has_cond(t, "root"):
+		return 0
 	var ap := int(t.get("ap", 0))
 	match mode:
 		"crawl":
@@ -388,6 +621,8 @@ func move_budget(t: Dictionary, mode := "move") -> int:
 
 func move_cost_ap(t: Dictionary, feet: int, mode := "move") -> int:
 	match mode:
+		"free":
+			return 0
 		"crawl":
 			return AP_COST.crawl
 		"stride":
@@ -404,6 +639,8 @@ func opportunity_attackers(mover: Dictionary, from: Vector2i, to: Vector2i) -> A
 		return out
 	for e in state.tokens:
 		if int(e.id) == int(mover.id) or not hostile(e, mover) or not can_act(e) or flag(e, "downed"):
+			continue
+		if has_cond(e, "feinted") and int(conds(e).feinted.get("source", -1)) == int(mover.id):
 			continue
 		var p := profile(e)
 		if p.light.get("none", false) and p.heavy.get("none", false):
@@ -425,6 +662,8 @@ func pay_move(t: Dictionary, feet: int, mode := "move") -> int:
 	spend_ap(t, cost)
 	if mode == "stride":
 		t.stride_used = true
+	if mode == "free":
+		t.erase("free_move")
 	return cost
 
 
@@ -495,10 +734,20 @@ func is_opportunity(kind: String) -> bool:
 
 ## Can `att` make this attack on `def` with weapon `w` right now?
 ## Returns {ok, why, cover, distance, ranged, cost_ap, cost_rp}.
-func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary) -> Dictionary:
+## mods (from abilities): free (the ability already paid), range_ft, ranged, prone_ok, downed_ok,
+## artillery.
+func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary, mods := {}) -> Dictionary:
 	var r := {"ok": false, "why": "", "cover": "none", "distance": 0, "ranged": false,
-		"cost_ap": int(AP_COST.get(kind, 0)), "cost_rp": int(OPP_RP.get(kind, 0))}
+		"cost_ap": 0 if mods.get("free", false) else int(AP_COST.get(kind, 0)), "cost_rp": int(OPP_RP.get(kind, 0))}
 	var p := profile(att)
+	if flag(att, "prone") and not mods.get("prone_ok", false) and kind != "rock":
+		# "All attacks without the Prone keyword cost +1 AP and RP while prone"
+		if is_opportunity(kind):
+			r.cost_rp += 1
+		elif not mods.get("free", false):
+			r.cost_ap += 1
+	if has_cond(att, "unbalanced") and not is_opportunity(kind) and not mods.get("free", false):
+		r.cost_ap += 1
 	if int(att.id) == int(def.id):
 		r.why = "can't attack itself"
 		return r
@@ -510,7 +759,7 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary)
 			if rp_now(att) < r.cost_rp:
 				r.why = "needs %d RP" % r.cost_rp
 				return r
-		else:
+		elif not mods.get("free", false):
 			if not is_current(att):
 				r.why = "not %s's turn" % att.name
 				return r
@@ -520,7 +769,7 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary)
 		if flag(att, "mortal") or not can_act(att):
 			r.why = "%s can't act" % att.name
 			return r
-		if flag(att, "downed") and kind != "rock":
+		if flag(att, "downed") and kind != "rock" and not mods.get("downed_ok", false):
 			r.why = "downed: only Throw Rock"
 			return r
 		if kind == "rock" and not flag(att, "downed"):
@@ -534,7 +783,11 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary)
 	r.distance = d
 	var max_range := int(w.get("reach", 5))
 	var min_range := int(w.get("reach_min", 5))
-	if kind == "rock":
+	if mods.has("range_ft"):
+		max_range = int(mods.range_ft)
+		min_range = 0
+		r.ranged = bool(mods.get("ranged", max_range > 5 and d > 5))
+	elif kind == "rock":
 		max_range = ROCK_RANGE
 		min_range = 0
 		r.ranged = true
@@ -551,10 +804,15 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary)
 		min_range = 0
 	else:
 		min_range = 0
+		if has_cond(att, "mana_razor") and kind in ["light", "heavy", "precise"]:
+			max_range += cond_value(att, "mana_razor")
+			r.ranged = d > int(w.get("reach", 5))
 	if d > max_range or d < min_range:
 		r.why = "out of range (%d ft, range %d ft)" % [d, max_range]
 		return r
 	r.cover = cover_between(att, def)
+	if mods.get("artillery", false) and r.cover != "none":
+		r.cover = "none"
 	if r.cover == "full":
 		r.why = "no line of sight (full cover)"
 		return r
@@ -564,7 +822,9 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary)
 
 ## Roll accuracy and damage up front (the rulebook's recommended order; the defender sees both
 ## before choosing a reaction). The natural 20 is kept even if Block later cancels the crit.
-func roll_attack(att: Dictionary, kind: String, w: Dictionary) -> Dictionary:
+## mods (from abilities): name, acc_mod, no_focus, expr (damage override), dmg_bonus, sure_hit,
+## full_pierce, half_pierce, lock_on, block_crush, crushing, trick, no_pinpoint, free, prone_ok.
+func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Dictionary:
 	var p := profile(att)
 	var base := kind.trim_prefix("opp_").trim_prefix("thrown_")
 	var acc_bonus := 0
@@ -584,22 +844,47 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary) -> Dictionary:
 			expr = str(p.light.dmg)
 	if (att.get("injuries", []) as Array).has("Eye Injury"):
 		acc_bonus -= 3
+	if mods.get("no_focus", false):
+		acc_bonus -= int(p.focus) * (2 if base == "precise" else 1)
+	acc_bonus += int(mods.get("acc_mod", 0)) - cond_value(att, "blinded")
+	acc_bonus += aura_bonus(att, "accuracy") * (2 if base == "precise" else 1)
+	if has_cond(att, "aim"):
+		acc_bonus += cond_value(att, "aim") * (2 if base == "precise" else 1)
+		remove_condition(att, "aim")
+	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1)
+	if has_cond(att, "no_power"):
+		dmg_bonus -= int(p.power) * (2 if base == "heavy" else 1)
+		remove_condition(att, "no_power")
+	if mods.has("expr"):
+		expr = str(mods.expr)
+	if not is_opportunity(kind) and not mods.get("free", false):
+		remove_condition(att, "unbalanced")
 	var d20 := dice.d20()
 	var dmg := dice.roll_expr(expr)
 	return {"kind": kind, "weapon": str(w.get("name", "")), "d20": d20, "acc_bonus": acc_bonus,
-		"accuracy": d20 + acc_bonus, "expr": expr, "damage": int(dmg.total), "dice": dmg.rolls,
-		"sure_hit": kind == "rock", "full_pierce": kind == "rock",
-		"pinpoint": int(p.focus) if base == "precise" else 0}
+		"accuracy": d20 + acc_bonus, "expr": expr, "damage": maxi(0, int(dmg.total) + dmg_bonus), "dice": dmg.rolls,
+		"dmg_bonus": dmg_bonus, "name": str(mods.get("name", "")),
+		"sure_hit": kind == "rock" or mods.get("sure_hit", false),
+		"full_pierce": kind == "rock" or mods.get("full_pierce", false),
+		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false),
+		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
+		"trick": mods.get("trick", false), "free": mods.get("free", false),
+		"prone_ok": mods.get("prone_ok", false),
+		"pinpoint": int(p.focus) if base == "precise" and not mods.get("no_pinpoint", false) else 0}
 
 
 ## What the defender may do: [{id: "none"|"dodge"|"block", rp, ok, why}].
 ## Downed defenders can't react (sure hit, full pierce). Defend makes the next one cost 0 RP.
-func reactions_for(def: Dictionary) -> Array:
+func reactions_for(def: Dictionary, roll := {}) -> Array:
 	var cost := 0 if flag(def, "defend") else 1
+	if roll.get("trick", false):
+		cost *= 2   # Trick Attack: double RP to react
 	var out := [{"id": "none", "rp": 0, "ok": true, "why": ""}]
 	var can := alive(def) and not flag(def, "downed") and not flag(def, "mortal")
 	for id in ["dodge", "block"]:
 		var ok := can and (not active() or rp_now(def) >= cost)
+		if id == "dodge" and has_cond(def, "steel_aura"):
+			ok = false
 		out.append({"id": id, "rp": cost, "ok": ok,
 			"why": "" if ok else ("downed" if not can else "no RP left")})
 	return out
@@ -607,65 +892,98 @@ func reactions_for(def: Dictionary) -> Array:
 
 ## Work out an attack for one reaction without changing anything (used for the reaction prompt
 ## previews and by resolve()).
-func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: String, cover: String) -> Dictionary:
+## extra (reaction abilities): shield (damage blocked after Guard, this attack only),
+## auto_miss (the attack misses).
+func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: String, cover: String, extra := {}) -> Dictionary:
 	var pa := profile(att)
-	var pd := profile(def)
 	var cv: Dictionary = RulesConst.COVER.get(cover, RulesConst.COVER.none)
 	var downed := flag(def, "downed")
-	var evasion := int(pd.evasion) + int(cv.evasion)
-	var guard := int(pd.guard) + int(cv.guard)
+	var evasion := evasion_of(def) + int(cv.evasion)
+	var guard := guard_of(def) + int(cv.guard)
 	var wound := (def.get("injuries", []) as Array).has("Wound Injury")
-	if wound:
-		evasion -= 2
-	if reaction == "dodge":
-		evasion = int(pd.dodge) + int(cv.evasion) - (2 if wound else 0)
-	elif reaction == "block":
-		guard = int(pd.block) + int(cv.guard)
+	if reaction == "dodge" and not roll.get("lock_on", false):
+		evasion = dodge_of(def) + int(cv.evasion)   # Lock On ignores the Dodge bonus
+	elif reaction == "block" and not roll.get("block_crush", false):
+		guard = block_of(def) + int(cv.guard)       # Block Crush ignores Block's extra Guard
+	var accuracy := int(roll.accuracy) + cond_value(def, "illumination")
 	var blocked := reaction == "block"
 	var sure: bool = roll.sure_hit or downed
-	var hit: bool = blocked or sure or int(roll.accuracy) >= evasion
-	var crit: bool = hit and not blocked and int(roll.d20) == 20 and not roll.sure_hit
-	var raw: int = Dice.max_expr(roll.expr) if crit else int(roll.damage)
+	var hit: bool = blocked or sure or accuracy >= evasion
+	if extra.get("auto_miss", false):
+		hit = false
+	var crit_on := 20 - cond_value(def, "expose")
+	var crit: bool = hit and not blocked and int(roll.d20) >= crit_on and not roll.sure_hit
+	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
 	var opts := {"blocked": blocked, "dodged": reaction == "dodge", "pinpoint": int(roll.pinpoint),
-		"half_pierce": crit, "full_pierce": roll.full_pierce or downed}
-	var dmg := Checks.apply_guard(raw, guard, opts) if hit else 0
-	# Opportunity attacks deal at least Power on a hit unless the target blocks.
-	if hit and is_opportunity(str(roll.kind)) and not blocked:
+		"half_pierce": crit or roll.get("half_pierce", false), "full_pierce": roll.full_pierce or downed}
+	var dmg := 0
+	var absorbed := 0
+	if hit:
+		var barrier := cond_value(def, "barrier")
+		if barrier > 0:
+			# ASSUMPTION: a barrier (Guard 0) takes the raw damage; what's left goes straight to HP
+			absorbed = mini(barrier, raw)
+			dmg = raw - absorbed
+		else:
+			dmg = Checks.apply_guard(raw, guard, opts)
+	# Opportunity attacks and Crushing deal at least Power on an unblocked hit.
+	if hit and (is_opportunity(str(roll.kind)) or roll.get("crushing", false)) and not blocked and absorbed == 0:
 		dmg = maxi(dmg, int(pa.power))
+	var shield := int(extra.get("shield", 0))
+	if hit and shield > 0:
+		dmg = maxi(0, dmg - shield)
 	if hit and dmg > 0 and wound:
 		dmg += 1
 	return {"hit": hit, "crit": crit, "nat20": int(roll.d20) == 20, "evasion": evasion,
 		"guard": guard, "raw": raw, "damage": dmg, "reaction": reaction, "cover": cover,
-		"sure_hit": sure, "downed_target": downed}
+		"sure_hit": sure, "downed_target": downed, "absorbed": absorbed, "shield": shield,
+		"accuracy": accuracy}
 
 
 ## Resolve an attack once the defender has chosen. Pays the attacker's AP / RP and the
 ## defender's RP, applies the damage, and returns the result plus log lines.
-func resolve(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: String, cover: String) -> Dictionary:
+func resolve(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: String, cover: String, extra := {}) -> Dictionary:
 	var kind := str(roll.kind)
 	if active():
+		var prone_extra := 1 if flag(att, "prone") and kind != "rock" and not roll.get("prone_ok", false) else 0
 		if is_opportunity(kind):
-			att.rp = int(att.get("rp", 0)) - int(OPP_RP.get(kind, 0))
-		else:
-			spend_ap(att, int(AP_COST.get(kind, 0)))
+			att.rp = int(att.get("rp", 0)) - int(OPP_RP.get(kind, 0)) - prone_extra
+		elif not roll.get("free", false):
+			spend_ap(att, int(AP_COST.get(kind, 0)) + prone_extra)
+			att.acted = true
 	var react := reaction
 	var opts_ok := false
-	for o in reactions_for(def):
+	var react_cost := 0
+	for o in reactions_for(def, roll):
 		if o.id == react and o.ok:
 			opts_ok = true
+			react_cost = int(o.rp)
 	if not opts_ok:
 		react = "none"
 	if react != "none" and active():
 		if flag(def, "defend"):
 			def.erase("defend")
 		else:
-			def.rp = int(def.get("rp", 0)) - 1
-	var res := preview(att, def, roll, react, cover)
+			def.rp = int(def.get("rp", 0)) - react_cost
+	var res := preview(att, def, roll, react, cover, extra)
+	if has_cond(def, "illumination"):
+		remove_condition(def, "illumination")   # consumed even on a miss
+	if int(res.absorbed) > 0:
+		var left := cond_value(def, "barrier") - int(res.absorbed)
+		if left <= 0:
+			remove_condition(def, "barrier")
+		else:
+			conds(def).barrier.value = left
+	if res.crit and has_cond(def, "expose"):
+		remove_condition(def, "expose")
 	def.erase("surprised")   # "until they take their first turn or are attacked once"
 	def.erase("play_dead")
 	var lines: Array[String] = []
 	var wname := ("" if str(roll.weapon) == "" or kind == "rock" else " (%s)" % roll.weapon)
-	var head := "[b]%s[/b] → [b]%s[/b]: %s%s" % [att.name, def.name, ATTACK_NAMES.get(kind, kind), wname]
+	var aname: String = ATTACK_NAMES.get(kind, kind)
+	if str(roll.get("name", "")) != "":
+		aname = "%s (%s)" % [roll.name, aname]
+	var head := "[b]%s[/b] → [b]%s[/b]: %s%s" % [att.name, def.name, aname, wname]
 	var acc_txt := "accuracy d20 [%d] %+d = [b]%d[/b]" % [roll.d20, roll.acc_bonus, roll.accuracy]
 	if roll.sure_hit:
 		acc_txt = "sure hit"
@@ -681,7 +999,12 @@ func resolve(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 		var crit_txt := "  [color=#e2b55a]CRITICAL — max damage %d, half-pierce[/color]" % res.raw if res.crit else ""
 		if res.nat20 and react == "block":
 			crit_txt = "  [color=#e2b55a](natural 20, blocked: no crit)[/color]"
-		lines.append("   Hit%s: %d damage after Guard %d." % [crit_txt, res.damage, res.guard])
+		var notes := ""
+		if int(res.absorbed) > 0:
+			notes += ", barrier absorbs %d" % res.absorbed
+		if int(res.shield) > 0:
+			notes += ", shield blocks up to %d" % res.shield
+		lines.append("   Hit%s: %d damage after Guard %d%s." % [crit_txt, res.damage, res.guard, notes])
 		lines.append_array(apply_damage(def, res.damage))
 	res.lines = lines
 	res.roll = roll
@@ -716,6 +1039,11 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.prone = true
 		t.downed_count = int(t.get("downed_count", 0)) + 1
 		lines.append("   [color=#ee7a6e][b]%s is downed[/b] and falls prone.[/color]" % t.name)
+		# Concentration ends when downed, and upkeep can't be paid while downed
+		for ef in (t.get("effects", []) as Array).duplicate():
+			if str(ef.get("kind", "")) == "concentration" or not (ef.get("upkeep", {}) as Dictionary).is_empty():
+				(t.effects as Array).erase(ef)
+				lines.append("   %s's %s ends." % [t.name, ef.get("name", "effect")])
 	if int(t.hp) <= -max_hp and not flag(t, "mortal"):
 		t.mortal = true
 		lines.append("   [color=#ee7a6e][b]%s is mortally wounded[/b] — dies at the end of the encounter unless healed.[/color]" % t.name)
@@ -762,6 +1090,8 @@ func actions_for(t: Dictionary) -> Array:
 	add.call("hunker", "Hunker Down", has_low_cover_nearby(t) and not flag(t, "hunker"), "no low cover next to it")
 	add.call("push", "Push 5 ft", not flag(t, "prone"), "prone", true)
 	add.call("interact", "Interact (1 AP)", true, "")
+	if has_cond(t, "burning"):
+		add.call("extinguish", "Put out Burning", true, "")
 	if p.rank == "grunt":
 		add.call("retreat", "Retreat (no opportunity attacks)", not flag(t, "retreat_used"), "once per turn")
 	return out
@@ -792,6 +1122,9 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 			lines.append("[b]%s[/b] Hunkers Down (2 AP): low cover next to them counts as high cover until their next turn." % t.name)
 		"interact":
 			lines.append("[b]%s[/b] interacts with an object (1 AP)." % t.name)
+		"extinguish":
+			remove_condition(t, "burning")
+			lines.append("[b]%s[/b] puts out the flames (1 AP)." % t.name)
 		"retreat":
 			t.retreat = true
 			t.retreat_used = true

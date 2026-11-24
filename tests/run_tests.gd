@@ -926,3 +926,230 @@ func test_combat_conclusion_and_save() -> void:
 	eq((pc.injuries as Array).size(), 1, "one injury roll for being downed")
 	check(Combat.INJURIES.has(pc.injuries[0]), "injury from the table")
 	check(c.state.combat.is_empty() and not pc.has("ap"), "fight state cleared")
+
+
+# ================================================================ abilities and keywords (step 6)
+
+func ab_id(rd: RulesData, true_id: String) -> String:
+	return str(rd.find("abilities", "trueAbilityId", true_id).get("indexId", ""))
+
+
+## The combat setup with the Hero knowing some tier-1 abilities.
+func ability_setup(ids: Array) -> Abilities:
+	var c := combat_setup()
+	var ch: Character = c.characters.values()[0]
+	ch.abilities = ids.map(func(i): return ab_id(c.rd, i))
+	return Abilities.new(c)
+
+
+func card_of(a: Abilities, t: Dictionary, true_id: String) -> Dictionary:
+	for cd in a.list_for(t):
+		if cd.id == true_id:
+			return cd
+	return {}
+
+
+func test_ability_cards() -> void:
+	var rd := RulesData.open()
+	var mm := Abilities.card(rd.find("abilities", "trueAbilityId", "magic-missile"))
+	eq([mm.mana, mm.ap, mm.range_ft, mm.kind], [1, 1, 60, "action"], "Magic Missile: 1 mana, 1 AP, 60 ft")
+	check(mm.keywords.has("Lock On") and mm.keywords.has("Rapid"), "Magic Missile keywords")
+	var vd := Abilities.card(rd.find("abilities", "trueAbilityId", "vital-drive"))
+	check(vd.x_mana and vd.ap == 0 and vd.has_ap, "Vital Drive: X mana, 0 AP")
+	eq(Abilities.card(rd.find("abilities", "trueAbilityId", "angel-s-embrace")).kind, "reaction", "Angel's Embrace is a reaction")
+	eq(Abilities.card(rd.find("abilities", "trueAbilityId", "light-s-care")).kind, "conclusion", "Light's Care: Encounter Conclusion")
+	eq(Abilities.card(rd.find("abilities", "trueAbilityId", "repair-armor")).kind, "interlude", "Repair Armor: interlude")
+	eq(Abilities.card(rd.find("abilities", "trueAbilityId", "rider---mount-as-one")).kind, "passive", "Rider & Mount As One: passive")
+	eq(Abilities.range_ft("Melee Weapon Range"), Abilities.R_WEAPON_MELEE, "melee weapon range code")
+	eq(Abilities.range_ft("5ft radius centered on self"), 0, "radius on self = self")
+	eq(Abilities.parse_upkeep("Upkeep: 1 AP, 2 Mana. When you pay"), {"ap": 1, "mana": 2}, "upkeep 1 AP, 2 Mana")
+	eq(Abilities.parse_upkeep("unless you pay Upkeep (1 Mana)."), {"mana": 1}, "upkeep (1 Mana)")
+	# every hand-written effect points at a real ability
+	var missing := []
+	for k in Abilities.effects_table():
+		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", k).is_empty():
+			missing.append(k)
+	eq(missing, [], "ability_effects.json ids all exist in the rules")
+	# monsters get their actions as cards
+	var c := combat_setup()
+	var a := Abilities.new(c)
+	var mon := a.list_for(c.state.tokens[1])
+	check(not mon.is_empty(), "the Acolyte has action / ability cards (%d)" % mon.size())
+
+
+func test_ability_costs_and_limits() -> void:
+	var a := ability_setup(["magic-missile", "arcane-blast", "mana-razor", "imaginary-weapon", "vital-drive", "leg-sweep"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	c.start()
+	make_current(c, pc)
+	pc.mana = 11
+	var ab := card_of(a, pc, "arcane-blast")
+	eq(a.check(pc, ab).mana, 2, "Circuit: first use 1 mana cheaper (3 -> 2)")
+	a.pay(pc, ab)
+	eq([int(pc.mana), int(pc.ap)], [9, 3], "paid 2 mana, 1 AP")
+	eq(a.check(pc, ab).ok, false, "once per round without Rapid")
+	var mm := card_of(a, pc, "magic-missile")
+	a.pay(pc, mm)
+	check(a.check(pc, mm).ok, "Rapid: Magic Missile again")
+	pc.ap = 4
+	var mr := card_of(a, pc, "mana-razor")
+	var iw := card_of(a, pc, "imaginary-weapon")
+	eq(a.check(pc, mr).ap, 0, "Mana Razor 0 AP")
+	a.pay(pc, mr)
+	eq(a.check(pc, iw).ap, 1, "Quick: the second Quick ability costs +1 AP")
+	var vd := card_of(a, pc, "vital-drive")
+	eq(a.check(pc, vd).ok, false, "X cost needs an X")
+	eq(a.check(pc, vd, {"x": 3}).mana, 3, "X = 3 mana")
+	pc.prone = true
+	eq(a.check(pc, card_of(a, pc, "leg-sweep")).ap, 3, "prone: attacks without the Prone keyword +1 AP")
+	pc.erase("prone")
+	make_current(c, c.state.tokens[1])
+	eq(a.check(pc, mm).ok, false, "actions only on your own turn")
+	make_current(c, pc)
+	pc.downed = true
+	eq(a.check(pc, mm).ok, false, "downed: only Downed abilities")
+
+
+func test_ability_effects() -> void:
+	var a := ability_setup(["cure-touch", "crippling-attack", "slam", "vampire-bite", "steel-aura", "guided-aim"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	eq(a.eval_expr("11+power*2", pc).value, 21, "11 + Power x 2 with Power 5")
+	eq(a.eval_expr("focus*x", pc, {"x": 3}).value, 12, "Focus x X")
+	var r := a.eval_expr("2d6+focus", pc)
+	check(int(r.value) >= 6 and int(r.value) <= 16 and r.rolls.size() == 2, "dice in expressions")
+	c.start()
+	make_current(c, pc)
+	pc.hp = 20
+	a.apply_effects(pc, pc, a.spec(card_of(a, pc, "cure-touch")).effects)
+	eq(int(pc.hp), 41, "Cure Touch heals 21")
+	a.apply_effects(pc, ac, a.spec(card_of(a, pc, "crippling-attack")).on_damage)
+	check(c.has_cond(ac, "slow") and c.speed_of(ac) == 10, "Slow halves speed")
+	c.end_turn()   # the acolyte's turn starts
+	check(c.has_cond(ac, "slow"), "Slow lasts through the target's next turn")
+	c.end_turn()
+	check(not c.has_cond(ac, "slow"), "...and ends when that turn ends")
+	make_current(c, pc)
+	a.apply_effects(pc, ac, [{"push": 5}])
+	eq(TableState.cell_of(ac), Vector2i(4, 2), "Slam knocks back 5 ft")
+	ac.mana = 2
+	pc.mana = 0
+	a.apply_effects(pc, ac, [{"drain_mana": 1}])
+	check(int(ac.mana) == 1 and int(pc.mana) == 1, "Vampire Bite drains 1 mana")
+	a.apply_effects(pc, pc, a.spec(card_of(a, pc, "steel-aura")).self)
+	eq(c.guard_of(pc), 8, "Steel Aura: Guard 5 + 3")
+	eq(c.reactions_for(pc)[1].ok, false, "Steel Aura: no Dodge")
+	a.apply_effects(pc, pc, a.spec(card_of(a, pc, "guided-aim")).self, {"x": 2})
+	var roll := c.roll_attack(pc, "precise", {"reach": 5})
+	eq(int(roll.acc_bonus), 8 + 4, "Guided Aim 2 doubled on a Precise attack (+8 base)")
+	check(not c.has_cond(pc, "aim"), "aim used up")
+
+
+func test_conditions_rules() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	c.add_condition(ac, "stagger", 3)
+	c.add_condition(ac, "sunder", 2)
+	eq([c.evasion_of(ac), c.dodge_of(ac), c.guard_of(ac), c.block_of(ac)], [4, 17, 3, 14], "Stagger 3 / Sunder 2")
+	c.remove_condition(ac, "stagger")
+	c.add_condition(ac, "root")
+	eq(c.dodge_of(ac), 15, "Root: Dodge = 13 + Agility 2")
+	c.add_condition(ac, "expose", 1)
+	var r := c.preview(pc, ac, roll_of("light", 19, 4, "2d4+5", 9), "none", "none")
+	check(r.crit, "Expose 1: a 19 crits")
+	c.add_condition(ac, "illumination", 4)
+	r = c.preview(pc, ac, roll_of("light", 1, 0, "2d4+5", 9), "dodge", "none")
+	eq(int(r.accuracy), 5, "Illumination +4 accuracy")
+	c.resolve(pc, ac, roll_of("light", 1, 0, "2d4+5", 9), "none", "none")
+	check(not c.has_cond(ac, "illumination"), "Illumination is used up even on a miss")
+	var tr := roll_of("heavy", 5, 4, "4d6+10", 20)
+	tr.trick = true
+	eq(c.reactions_for(pc, tr)[1].rp, 2, "Trick Attack: reacting costs 2 RP")
+	var lo := roll_of("precise", 10, 8, "2d4+5", 8)
+	lo.lock_on = true
+	c.remove_condition(ac, "root")
+	eq(c.preview(pc, ac, lo, "dodge", "none").evasion, 7, "Lock On ignores the Dodge bonus")
+	var bc := roll_of("heavy", 10, 4, "4d6+10", 24)
+	bc.block_crush = true
+	eq(c.preview(pc, ac, bc, "block", "none").guard, 3, "Block Crush ignores Block's Guard")
+	# burning at the end of the turn, stun
+	make_current(c, ac)
+	c.add_condition(ac, "burning", 3)
+	var hp := int(ac.hp)
+	c.end_turn()
+	eq(int(ac.hp), hp - 3, "Burning 3 at the end of its turn")
+	c.add_condition(pc, "stun", 0, c.until_end_of_next(int(pc.id)))
+	eq([int(pc.ap), c.rp_now(pc)], [0, 0], "Stun: 0 AP and RP")
+	# barrier and shields
+	c.remove_condition(ac, "sunder")
+	c.add_condition(ac, "barrier", 10)
+	var b := c.resolve(pc, ac, roll_of("heavy", 15, 4, "4d6+10", 24), "none", "none")
+	check(int(b.absorbed) == 10 and int(b.damage) == 14 and not c.has_cond(ac, "barrier"), "Barrier absorbs 10, the rest goes through")
+	eq(c.preview(pc, ac, roll_of("heavy", 15, 4, "4d6+10", 24), "none", "none", {"shield": 9}).damage, 10, "a shield blocks 9 after Guard (19 -> 10)")
+	eq(c.preview(pc, ac, roll_of("heavy", 15, 4, "4d6+10", 24), "none", "none", {"auto_miss": true}).hit, false, "Cloak of Bats: auto miss")
+
+
+func test_songs_and_upkeep() -> void:
+	var a := ability_setup(["one-beat--one-heart", "stay-here-with-me-"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ally := c.state.add_token({"name": "Ally", "kind": "npc", "side": "party", "cell": [2, 4], "hp": 30, "max_hp": 30})
+	c.start()
+	make_current(c, pc)
+	var song := card_of(a, pc, "one-beat--one-heart")
+	a.pay(pc, song)
+	a.start_effect(pc, song)
+	eq(c.aura_bonus(ally, "accuracy"), 1, "One Beat, One Heart: +1 accuracy to allies in 30 ft")
+	eq(c.aura_bonus(c.state.tokens[1], "accuracy"), 0, "not to enemies")
+	var heal := card_of(a, pc, "stay-here-with-me-")
+	a.start_effect(pc, heal)
+	eq((pc.effects as Array).size(), 1, "one Song at a time: the new one replaces the old")
+	eq(a.upkeep_due(pc).size(), 1, "the song needs upkeep")
+	pc.ap = 4
+	pc.mana = 5
+	ally.hp = 10
+	a.pay_upkeep(pc, a.upkeep_due(pc)[0])
+	check(int(pc.ap) == 3 and int(pc.mana) == 3 and int(ally.hp) == 18, "upkeep paid: 1 AP, 2 mana, allies heal 8")
+	c.apply_damage(pc, 80)
+	eq((pc.get("effects", []) as Array).size(), 0, "downed: upkeep effects end")
+
+
+func test_encounter_start_phase() -> void:
+	var a := ability_setup(["pie-toss", "magic-missile"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	c.start([], -1, true)
+	eq(c.phase(), "start", "Encounter Start phase first")
+	eq(c.current_id(), -1, "no turns yet")
+	var pie := card_of(a, pc, "pie-toss")
+	check(a.check(pc, pie).ok and a.check(pc, pie).ap == 0, "Pie Toss as Encounter Start, no AP")
+	eq(a.check(pc, card_of(a, pc, "magic-missile")).ok, false, "normal abilities wait for the turns")
+	a.pay(pc, pie)
+	eq(a.check(pc, pie).ok, false, "one Encounter Start ability each")
+	c.begin_turns()
+	check(c.phase() == "turns" and c.current_id() >= 0, "round 1 begins")
+
+
+func test_ability_targets_and_reactions() -> void:
+	var a := ability_setup(["magic-missile", "cure-touch", "arcane-barrier", "devastating-strike"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var w := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	check(a.valid_target(pc, ac, card_of(a, pc, "magic-missile"), w).ok, "Magic Missile on an enemy")
+	eq(a.valid_target(pc, pc, card_of(a, pc, "magic-missile"), w).ok, false, "not on yourself")
+	check(a.valid_target(pc, pc, card_of(a, pc, "cure-touch"), w).ok, "Cure Touch on yourself")
+	eq(a.valid_target(pc, ac, card_of(a, pc, "cure-touch"), w).ok, false, "Cure Touch not on enemies")
+	eq(a.valid_target(pc, ac, card_of(a, pc, "devastating-strike"), w).ok, false, "Devastating Strike needs 0 RP")
+	ac.rp = 0
+	check(a.valid_target(pc, ac, card_of(a, pc, "devastating-strike"), w).ok, "...and works at 0 RP")
+	var mods := a.attack_mods(pc, card_of(a, pc, "devastating-strike"), w)
+	check(mods.sure_hit and mods.full_pierce and mods.free, "Sure Hit + Full Pierce from the keywords")
+	var opts := a.reaction_options(pc, false)
+	check(opts.any(func(o): return o.ab.id == "arcane-barrier" and o.kind == "barrier"), "Arcane Barrier offered when attacked")
+	check(a.provokes(card_of(a, pc, "magic-missile"), pc, w), "spells provoke")

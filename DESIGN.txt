@@ -233,6 +233,55 @@ COMBAT ENGINE (step 5, done 2026-11-24)
   Hide / Sneak / Search / Overwatch / Prepare / Grapple / Grab Ally, Delay, jumping and falling,
   mounts, monster sizes from data.
 
+ABILITIES AND KEYWORDS (step 6, done 2026-11-24)
+------------------------------------------------
+- rules/abilities.gd (Abilities): every ability a token has becomes a card (name, mana / AP /
+  RP, keywords, range, requirement, text). Characters: race, clan, sub-race, breakthrough and
+  class abilities (a key ability gives its associated ability). Monsters: their active actions and
+  passive abilities from the bestiary lists.
+- Enforced for EVERY card: costs (X costs ask for X), when it can be used (AP = own turn, RP
+  only = reaction any time, Encounter Start / Conclusion only in those phases, Downed keyword
+  while downed, Interlude / Errand not in combat), once per round unless Rapid (Half Rapid once
+  per target), Opener, Quick (+1 AP after the first Quick), Prone (+1 AP for attacks without the
+  keyword), Circuit (1 mana cheaper the first time; Circuit Reset / Efficient Spirit Control
+  reset it), Miracle and Secret / Esoteric Art once per encounter, one Concentration / Song /
+  Stance / Transformation at a time, Upkeep asked for at the start of the owner's turn (enemies
+  pay automatically), Concentration and upkeep effects end when downed, Presence Concealment
+  blocks mana abilities. Spells (and ranged ability attacks) provoke opportunity attacks unless
+  Safe.
+- Effects: data/ability_effects.json, hand-written per ability id (67 entries: the tier-1 combat
+  abilities). Kinds: attacks (light / heavy / precise / choose, count, X attacks, weapon or
+  none, keywords Sure Hit, Full / Half Pierce, Lock On, Block Crush, Crushing, Trick Attack,
+  Artillery, Blanketing; on hit / on damage effects), saves vs the user's Potency with effects
+  on failure, heals, temporary HP, conditions with durations, knockback, prone, kill, mana drain
+  / gain, self buffs, songs as auras (accuracy / damage / evasion to allies in range), ability
+  movement (sidestep = no opportunity attacks), reaction abilities offered in the attack box
+  (shield for this attack: Angel's Embrace, Transmute Wall per mana; barrier: Arcane Barrier;
+  auto-miss: Cloak of Bats). Monster actions with the same id (e.g. the Acolyte's Cure Touch) use
+  the same entry. Everything else: card shown, costs paid, the GM resolves the text.
+  Crafting / gathering / interlude abilities wait for the campaign layer (step 9).
+- Conditions (combat.gd): Stagger, Sunder, Blinded, Slow, Root, Burning (1 AP "Put out
+  Burning"), Bleeding, Toxic, Regrowth, Stun, Weakened, Shaken, Daze, Illumination (used up by
+  the next attack, even a miss), Expose (crit range; ends on a crit), Unbalanced, Guard / Evasion
+  up, Aim, Barrier, plus labels (Charm, Fear, Challenge, Mandate, Hiding, Soaked...). Durations:
+  until the start of the user's next turn, the end of the target's next turn, the end of this
+  turn, or until removed / the end of the encounter.
+  ASSUMPTION: a barrier (Guard 0) takes the raw damage and the rest goes straight to HP.
+- Encounter Start phase: after initiative, each character may use one Encounter Start ability
+  (no AP), then "Begin round 1".
+- Table UI: Abilities section on each token (usable ones as buttons with costs, ✦ = automated,
+  ? = full card; passive / interlude ones folded), target mode for abilities (red = valid,
+  multi-target abilities pick several then Confirm / Enter / Y), X prompts, upkeep prompts,
+  reaction-ability step in the attack box, a Conditions tool on every token (add with value and
+  duration, remove, end active effects) and "GM move" (place a token freely, no AP or
+  opportunity attacks) for abilities that leap, teleport or shove.
+- Tests: run_tests.gd 1627 checks (cards, costs and limits, effects, conditions, songs / upkeep,
+  Encounter Start, targets and reactions); tests/capture_abilities.gd uses abilities on the real
+  table (Magic Missile, Leg Sweep, a song, Scarecrow's Gaze saves, Arcane Barrier prompt).
+- Not yet: area templates on the map (lines / cubes are picked as targets by hand), damage types
+  and resistances, mounts, Manifestation / summons as tokens, enemy use of reaction abilities,
+  tier 2-3 effect entries (step 12 adds them class by class).
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -270,7 +319,7 @@ BUILD ORDER (each step playable before the next)
  3. Character creation wizard on PC, saving a sheet as JSON.                     [x]
  4. Table scene: map grid, tokens, camera, roll log (single player).             [x]
  5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [x]
- 6. Abilities and keywords from the data, starting with tier 1 classes.          [ ]
+ 6. Abilities and keywords from the data, starting with tier 1 classes.          [x]
  7. Human GM tools: monsters, encounters, skill-encounter events.                [ ]
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [ ]
  9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [ ]

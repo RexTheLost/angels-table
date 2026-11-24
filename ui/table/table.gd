@@ -465,6 +465,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and target_mode != "":
 		_cancel_target()
 		return
+	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER] and target_mode == "ab_multi":
+		_confirm_multi()
+		return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		match mb.button_index:
@@ -606,6 +609,9 @@ func _input(ev: InputEvent) -> void:
 			else:
 				_cycle_token(dir)
 		JOY_BUTTON_Y:
+			if target_mode == "ab_multi":
+				_confirm_multi()
+				return
 			if pitch > 1.3:
 				pitch = 0.95
 				yaw = -0.5
@@ -749,12 +755,18 @@ func _recompute_reach() -> void:
 	var t := state.token(selected)
 	var speed := _token_speed(t)
 	var budget := speed * RulesConst.MAX_AP
-	if in_combat():
+	if gm_move:
+		budget = 400
+	elif in_combat():
+		if move_mode == "free" and not t.has("free_move"):
+			move_mode = "move"
 		if move_mode == "move" and (bool(t.get("prone", false)) or bool(t.get("downed", false))):
 			move_mode = "crawl"   # prone / downed characters can only crawl
 		budget = cmb().move_budget(t, move_mode)
 		if move_mode == "stride":
 			speed *= 2
+		elif move_mode == "free":
+			speed = maxi(5, budget)
 		elif move_mode == "crawl":
 			speed = BattleMap.FEET
 	if budget <= 0:
@@ -818,16 +830,19 @@ func _move_selected(path: Array[Vector2i]) -> void:
 	var moves := BattleMap.move_actions(ft, _token_speed(t))
 	moving = true
 	var mode := move_mode if in_combat() else "move"
-	var cost := cmb().pay_move(t, ft, mode) if in_combat() else moves
-	var end := await _walk_path(t, path)
+	if gm_move:
+		mode = "gm"
+	var sidestep := gm_move or (mode == "free" and bool(t.get("free_move", {}).get("sidestep", false)))
+	var cost := 0 if gm_move else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
+	var end := await _walk_path(t, path, sidestep)
 	moving = false
-	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides"}[mode]
+	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
 	if mode == "move":
 		_log("[b]%s[/b] %s %d ft (%d Move action%s, %d AP)%s." % [t.name, what, ft, moves, "" if moves == 1 else "s", cost, stopped])
 	else:
 		_log("[b]%s[/b] %s %d ft (%d AP)%s." % [t.name, what, ft, cost, stopped])
-	if mode != "move":
+	if mode != "move" and mode != "gm":
 		move_mode = "move"
 	_after_combat_change()
 
@@ -1073,6 +1088,7 @@ func _show_info() -> void:
 	_combat_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
+	_condition_tools(t)
 	info_box.add_child(_button("Remove token", func():
 		state.remove_token(int(t.id))
 		selected = -1
@@ -1377,6 +1393,10 @@ func _conditions(t: Dictionary) -> Array:
 	for k in CONDITION_NAMES:
 		if bool(t.get(k, false)):
 			out.append(CONDITION_NAMES[k])
+	for n in (t.get("conditions", {}) as Dictionary):
+		if n == "play_dead":
+			continue
+		out.append(Combat.cond_label(n, int(t.conditions[n].get("value", 0))).get_slice(" (", 0))
 	return out
 
 
@@ -1436,7 +1456,10 @@ func _refresh_combat_panel() -> void:
 				_log(l)
 			_after_combat_change()))
 		return
-	combat_box.add_child(_rich("Round [b]%d[/b]" % int(state.combat.round)))
+	if c.phase() == "start":
+		combat_box.add_child(_rich("[b]Encounter Start[/b] — Encounter Start abilities, then begin."))
+	else:
+		combat_box.add_child(_rich("Round [b]%d[/b]" % int(state.combat.round)))
 	for id in state.combat.order:
 		var t := state.token(int(id))
 		if t.is_empty():
@@ -1460,7 +1483,10 @@ func _refresh_combat_panel() -> void:
 		combat_box.add_child(b)
 	var row := HBoxContainer.new()
 	combat_box.add_child(row)
-	row.add_child(_button("End turn", _end_turn))
+	if c.phase() == "start":
+		row.add_child(_button("Begin round 1", begin_round))
+	else:
+		row.add_child(_button("End turn", _end_turn))
 	row.add_child(_button("End combat", func():
 		_cancel_target()
 		for l in cmb().begin_conclusion():
@@ -1521,12 +1547,14 @@ func _start_combat_dialog() -> void:
 	go.grab_focus.call_deferred()
 
 
+## Rolls initiative and opens the Encounter Start phase; begin_round() gives the first turn.
 func start_combat(surprised: Array = [], first_shot := -1) -> void:
-	for l in cmb().start(surprised, first_shot):
+	for l in cmb().start(surprised, first_shot, true):
 		_log(l)
 	move_mode = "move"
 	_after_combat_change()
-	_focus_token(cmb().current_id())
+	var first: int = state.combat.order[0] if not (state.combat.order as Array).is_empty() else -1
+	_focus_token(first)
 
 
 func _end_turn() -> void:
@@ -1538,6 +1566,7 @@ func _end_turn() -> void:
 		_log(l)
 	_after_combat_change()
 	_focus_token(cmb().current_id())
+	_upkeep_prompts()
 
 
 # ---------------------------------------------------------------- side panel: the turn
@@ -1549,14 +1578,23 @@ func _combat_tools(t: Dictionary) -> void:
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_BAD.to_html(false), ", ".join(tags)]))
 	if t.has("injuries") and not (t.injuries as Array).is_empty():
 		info_box.add_child(_rich("[color=#%s]Injuries: %s[/color]" % [C_DIM.to_html(false), ", ".join(t.injuries)]))
+	if target_mode == "ab_multi":
+		info_box.add_child(_rich("[b]%s[/b]: click targets on the map (%d picked)." % [pending_ab.get("name", ""), multi_targets.size()]))
+		var cb := _button("Confirm targets", _confirm_multi)
+		info_box.add_child(cb)
+		info_box.add_child(_button("Cancel", _cancel_target))
 	if not c.active() or c.phase() != "turns":
+		if c.active() and c.phase() == "start":
+			info_box.add_child(_rich("[color=#%s]Encounter Start: this character may use one Encounter Start ability.[/color]" % C_DIM.to_html(false)))
+		_ability_list(t)
 		return
 	var p := c.profile(t)
 	info_box.add_child(_heading("Turn" if c.is_current(t) else "Waiting"))
 	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana [b]%d[/b] / %d" % [int(t.get("ap", 0)), int(p.max_ap),
 		c.rp_now(t), int(p.max_rp), int(t.get("mana", p.max_mana)), int(p.max_mana)]))
 	if not c.is_current(t):
-		info_box.add_child(_rich("[color=#%s]Not their turn. Reactions (Dodge, Block, opportunity attacks) are asked for when they come up.[/color]" % C_DIM.to_html(false)))
+		info_box.add_child(_rich("[color=#%s]Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up.[/color]" % C_DIM.to_html(false)))
+		_ability_list(t)
 		return
 	if bool(t.get("mortal", false)):
 		info_box.add_child(_rich("Mortally wounded: no actions."))
@@ -1594,6 +1632,7 @@ func _combat_tools(t: Dictionary) -> void:
 				b.disabled = true
 				b.tooltip_text = "Not in its stat block"
 			grid.add_child(_fit(b))
+	_ability_list(t)
 	# movement kind
 	var mrow := HBoxContainer.new()
 	info_box.add_child(mrow)
@@ -1608,6 +1647,8 @@ func _combat_tools(t: Dictionary) -> void:
 		move_mode = "crawl"
 	if p.rank == "grunt" and not downed:
 		modes.append(["stride", "Stride ×2 (1 AP)"])
+	if t.has("free_move"):
+		modes.append(["free", "Ability move %d ft (free)" % int(t.free_move.get("feet", 0))])
 	var mo := OptionButton.new()
 	_fit(mo)
 	mo.fit_to_longest_item = false
@@ -1683,6 +1724,11 @@ func _valid_targets() -> Array:
 	var att := state.token(selected)
 	if att.is_empty():
 		return out
+	if target_mode == "ab" or target_mode == "ab_multi":
+		for t in state.tokens:
+			if abl().valid_target(att, t, pending_ab, _weapon_of(att)).ok:
+				out.append(t)
+		return out
 	for t in state.tokens:
 		if int(t.id) == int(att.id) or not cmb().alive(t):
 			continue
@@ -1704,11 +1750,20 @@ func _show_targets() -> void:
 	for i in cells.size():
 		var c: Vector2i = cells[i]
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, 0.015, c.y + 0.5)))
-		mm.set_instance_color(i, C_TARGET)
+		var tk := state.token_at(c)
+		var picked := target_mode == "ab_multi" and multi_targets.has(int(tk.get("id", -1)))
+		mm.set_instance_color(i, Color(1.0, 0.8, 0.2, 0.7) if picked else C_TARGET)
 
 
 func _target_status() -> String:
 	var att := state.token(selected)
+	if target_mode == "ab" or target_mode == "ab_multi":
+		var base2 := "%s: choose %s (red). Esc / B cancels." % [pending_ab.get("name", ""), "targets, then Confirm (Enter / Y)" if target_mode == "ab_multi" else "a target"]
+		var ht := state.token_at(hover_cell) if state.map.in_bounds(hover_cell) else {}
+		if ht.is_empty() or att.is_empty():
+			return base2
+		var vt := abl().valid_target(att, ht, pending_ab, _weapon_of(att))
+		return "%s → %s%s" % [pending_ab.get("name", ""), ht.name, "" if vt.ok else ": " + str(vt.why)]
 	var name: String = "Push" if target_mode == "push" else Combat.ATTACK_NAMES.get(target_mode, target_mode)
 	var base := "%s: choose a target (red). Esc / B or a click on empty ground cancels." % name
 	var t := state.token_at(hover_cell) if state.map.in_bounds(hover_cell) else {}
@@ -1726,6 +1781,24 @@ func _target_status() -> String:
 func _target_click(c: Vector2i) -> void:
 	var t := state.token_at(c) if state.map.in_bounds(c) else {}
 	var att := state.token(selected)
+	if target_mode == "ab" or target_mode == "ab_multi":
+		if t.is_empty() or att.is_empty():
+			if target_mode == "ab":
+				_cancel_target()
+			return
+		if not abl().valid_target(att, t, pending_ab, _weapon_of(att)).ok:
+			return
+		if target_mode == "ab_multi":
+			if multi_targets.has(int(t.id)):
+				multi_targets.erase(int(t.id))
+			else:
+				multi_targets.append(int(t.id))
+			_recompute_reach()
+			_show_info()
+			return
+		target_mode = ""
+		await _execute_ability(att, pending_ab, [t], pending_x)
+		return
 	if t.is_empty() or att.is_empty() or int(t.id) == int(att.id):
 		_cancel_target()
 		return
@@ -1771,8 +1844,8 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 				_after_combat_change()
 				return
 	var roll := cmb().roll_attack(att, kind, w)
-	var reaction := await _choose_reaction(att, def, roll, str(chk.cover))
-	var res := cmb().resolve(att, def, roll, reaction, str(chk.cover))
+	var rr := await _choose_reaction(att, def, roll, str(chk.cover))
+	var res := cmb().resolve(att, def, roll, str(rr.reaction), str(chk.cover), rr.extra)
 	for l in res.lines:
 		_log(l)
 	busy = false
@@ -1809,8 +1882,8 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
 		_log("   %s lets %s go." % [att.name, def.name])
 		return
 	var roll := c.roll_attack(att, pick, {"two_handed": false})
-	var reaction := await _choose_reaction(att, def, roll, "none")
-	var res := c.resolve(att, def, roll, reaction, "none")
+	var rr := await _choose_reaction(att, def, roll, "none")
+	var res := c.resolve(att, def, roll, str(rr.reaction), "none", rr.extra)
 	for l in res.lines:
 		_log(l)
 	_after_combat_change()
@@ -1821,17 +1894,24 @@ func _auto_for(t: Dictionary) -> bool:
 
 
 ## The defender's choice after seeing the accuracy and damage rolls.
-func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover: String) -> String:
+func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover: String) -> Dictionary:
 	var c := cmb()
-	var opts := c.reactions_for(def)
+	if bool(def.get("downed", false)):
+		return {"reaction": "none", "extra": {}}
+	var extra := await _reaction_abilities(att, def)
+	if extra.get("auto_miss", false):
+		return {"reaction": "none", "extra": extra}
+	var opts := c.reactions_for(def, roll)
 	var prev := {}
 	for o in opts:
-		prev[o.id] = c.preview(att, def, roll, o.id, cover)
-	if bool(def.get("downed", false)):
-		return "none"
+		prev[o.id] = c.preview(att, def, roll, o.id, cover, extra)
 	if _auto_for(def):
-		return _auto_reaction(def, opts, prev)
-	var lines := ["[b]%s[/b] attacks [b]%s[/b] with a %s." % [att.name, def.name, Combat.ATTACK_NAMES.get(roll.kind, roll.kind)],
+		return {"reaction": _auto_reaction(def, opts, prev), "extra": extra}
+	var aname: String = Combat.ATTACK_NAMES.get(roll.kind, roll.kind)
+	if str(roll.get("name", "")) != "":
+		aname = "%s (%s)" % [roll.name, aname]
+	var lines := ["[b]%s[/b] attacks [b]%s[/b] with %s%s." % [att.name, def.name, aname,
+		"  [color=#e2b55a]Trick Attack: reactions cost double RP[/color]" if roll.get("trick", false) else ""],
 		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#e2b55a]natural 20![/color]" if int(roll.d20) == 20 else ""],
 		"Damage: %s %s = [b]%d[/b]" % [roll.expr, str(roll.dice), roll.damage]]
 	if cover != "none":
@@ -1843,8 +1923,10 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 		var outcome := "miss" if not pv.hit else ("%d damage%s" % [pv.damage, " (crit)" if pv.crit else ""])
 		var cost := "" if o.id == "none" else (" (%d RP)" % o.rp)
 		buttons.append({"id": o.id, "label": "%s%s → %s" % [names[o.id], cost, outcome], "ok": o.ok, "why": o.why})
+	if int(extra.get("shield", 0)) > 0:
+		lines.append("Shield: blocks %d damage." % int(extra.shield))
 	lines.append("%s has %d RP. Choose a reaction:" % [def.name, c.rp_now(def)])
-	return await _ask("%s is attacked" % def.name, "\n".join(lines), buttons)
+	return {"reaction": await _ask("%s is attacked" % def.name, "\n".join(lines), buttons), "extra": extra}
 
 
 ## Simple enemy logic: Dodge if that makes it miss, else Block if it saves a lot, else nothing.
@@ -1928,13 +2010,13 @@ func _ask(title: String, body: String, options: Array) -> String:
 
 ## Walk a path square by square; leaving an enemy's reach gives it an opportunity attack first.
 ## Returns the cell the token actually ended on.
-func _walk_path(t: Dictionary, path: Array[Vector2i]) -> Vector2i:
+func _walk_path(t: Dictionary, path: Array[Vector2i], sidestep := false) -> Vector2i:
 	var node: Node3D = token_nodes[int(t.id)]
 	var n := BattleMap.size_cells(t.size)
 	var at := path[0]
 	for i in range(1, path.size()):
 		var nxt := path[i]
-		if in_combat():
+		if in_combat() and not sidestep:
 			for eid in cmb().opportunity_attackers(t, at, nxt):
 				t.cell = [at.x, at.y]
 				await _opportunity(state.token(eid), t, "moves away")
@@ -1947,3 +2029,391 @@ func _walk_path(t: Dictionary, path: Array[Vector2i]) -> Vector2i:
 		at = nxt
 	t.cell = [at.x, at.y]
 	return at
+
+
+# ================================================================ abilities (step 6)
+
+var abil: Abilities
+var pending_ab := {}            # ability waiting for a target
+var pending_x := 0
+var multi_targets: Array = []   # ids picked for a multi-target ability
+var gm_move := false            # place tokens freely (no AP, no opportunity attacks)
+var show_passives := {}         # token id -> bool
+
+
+func abl() -> Abilities:
+	if abil == null or abil.c != cmb():
+		abil = Abilities.new(cmb())
+	return abil
+
+
+func _cost_text(ab: Dictionary) -> String:
+	var parts := []
+	for k in ["mana", "ap", "rp"]:
+		if ab["has_" + k]:
+			var v: String = "X" if ab["x_" + k] else str(int(ab[k]))
+			parts.append("%s %s" % [v, "mana" if k == "mana" else k.to_upper()])
+	return " · ".join(parts)
+
+
+func _card_bb(ab: Dictionary) -> String:
+	var bits := ["[b]%s[/b]" % ab.name]
+	var meta := []
+	if _cost_text(ab) != "":
+		meta.append(_cost_text(ab))
+	if not (ab.keywords as Array).is_empty():
+		meta.append(", ".join(ab.keywords))
+	if str(ab.range_text) != "":
+		meta.append("Range: %s" % ab.range_text)
+	if not meta.is_empty():
+		bits.append("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "   ".join(meta)])
+	if str(ab.requirement) != "" and str(ab.requirement) != "None":
+		bits.append("[color=#%s]Requirement: %s[/color]" % [Color("e6b450").to_html(false), ab.requirement])
+	bits.append(str(ab.text))
+	var sp := abl().spec(ab)
+	if sp.is_empty() and ab.kind != "passive":
+		bits.append("[color=#%s]Not automated: costs and limits are checked, you resolve the effect (condition tool, GM move).[/color]" % C_DIM.to_html(false))
+	elif sp.has("note"):
+		bits.append("[color=#%s]%s[/color]" % [C_DIM.to_html(false), sp.note])
+	return "\n".join(bits)
+
+
+func _show_card(ab: Dictionary) -> void:
+	var v := _open_modal(str(ab.name))
+	v.add_child(_rich(_card_bb(ab)))
+	var b := _button("Close", _close_modal)
+	v.add_child(b)
+	b.grab_focus.call_deferred()
+
+
+## The Abilities section of a token's side panel.
+func _ability_list(t: Dictionary) -> void:
+	var a := abl()
+	var cards := a.list_for(t)
+	if cards.is_empty():
+		return
+	var usable := cards.filter(func(cd): return not (cd.kind in ["passive", "interlude"]))
+	var other := cards.filter(func(cd): return cd.kind in ["passive", "interlude"])
+	info_box.add_child(_heading("Abilities"))
+	for ab in usable:
+		var row := HBoxContainer.new()
+		info_box.add_child(row)
+		var chk := a.check(t, ab, {"x": 1} if (ab.x_ap or ab.x_mana or ab.x_rp) else {})
+		var auto := "" if a.spec(ab).is_empty() else "  ✦"
+		var b := _button("%s%s  (%s)" % [ab.name, auto, _cost_text(ab) if _cost_text(ab) != "" else "free"], _use_ability.bind(int(t.id), ab))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = not chk.ok
+		b.tooltip_text = (str(chk.why) + "\n\n" if not chk.ok else "") + str(ab.text)
+		row.add_child(_fit(b))
+		var q := _button("?", _show_card.bind(ab))
+		q.tooltip_text = "Show the card"
+		row.add_child(q)
+	if not other.is_empty():
+		var open: bool = show_passives.get(int(t.id), false)
+		info_box.add_child(_button(("Hide" if open else "Show") + " passive / interlude abilities (%d)" % other.size(), func():
+			show_passives[int(t.id)] = not open
+			_show_info()))
+		if open:
+			for ab in other:
+				var b2 := _button("%s  [%s]" % [ab.name, ab.kind], _show_card.bind(ab))
+				b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				info_box.add_child(_fit(b2))
+	info_box.add_child(_rich("[color=#%s]✦ = effect automated. Others: costs and limits checked, you resolve the text.[/color]" % C_DIM.to_html(false)))
+
+
+func _ask_x(t: Dictionary, ab: Dictionary) -> int:
+	var what := "mana" if ab.x_mana else ("AP" if ab.x_ap else "RP")
+	var have := int(t.get("mana", 0)) if ab.x_mana else (int(t.get("ap", 0)) if ab.x_ap else cmb().rp_now(t))
+	if not in_combat() and not ab.x_mana:
+		have = 6
+	var opts := [{"id": "0", "label": "Cancel"}]
+	for i in range(1, mini(have, 8) + 1):
+		opts.append({"id": str(i), "label": "X = %d (%d %s)" % [i, i, what]})
+	if have <= 0:
+		_log("[color=#%s]%s has no %s for %s.[/color]" % [C_BAD.to_html(false), t.name, what, ab.name])
+		return 0
+	return int(await _ask(str(ab.name), "Choose X for [b]%s[/b]:\n%s" % [ab.name, ab.text], opts))
+
+
+func _use_ability(id: int, ab: Dictionary) -> void:
+	if busy:
+		return
+	var t := state.token(id)
+	var a := abl()
+	if selected != id:
+		_select(id)
+	var x := 0
+	if ab.x_ap or ab.x_mana or ab.x_rp:
+		x = await _ask_x(t, ab)
+		if x <= 0:
+			return
+	var chk := a.check(t, ab, {"x": x})
+	if not chk.ok:
+		_log("[color=#%s]%s: %s[/color]" % [C_BAD.to_html(false), ab.name, chk.why])
+		return
+	match a.target_kind(ab):
+		"self", "none":
+			await _execute_ability(t, ab, [t], x)
+		"enemies_in_range", "allies_in_range":
+			await _execute_ability(t, ab, a.area_targets(t, ab, _weapon_of(t)), x)
+		"multi":
+			pending_ab = ab
+			pending_x = x
+			multi_targets = []
+			_begin_target("ab_multi")
+			_show_info()
+		_:
+			pending_ab = ab
+			pending_x = x
+			_begin_target("ab")
+
+
+func _confirm_multi() -> void:
+	if target_mode != "ab_multi":
+		return
+	var user := state.token(selected)
+	var ts := multi_targets.map(func(i): return state.token(int(i))).filter(func(o): return not o.is_empty())
+	target_mode = ""
+	await _execute_ability(user, pending_ab, ts, pending_x)
+
+
+## Use an ability on its targets: pay, opportunity attacks for spells / ranged, then the effects
+## from data/ability_effects.json (attacks with reactions, saves, conditions, heals, moves).
+func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
+	var a := abl()
+	var c := cmb()
+	var sp := a.spec(ab)
+	var w := _weapon_of(user)
+	var vars := {"x": x}
+	busy = true
+	var names := targets.filter(func(o): return int(o.id) != int(user.id)).map(func(o): return str(o.name))
+	for l in a.pay(user, ab, {"x": x}):
+		_log(l + ((" → " + ", ".join(names)) if not names.is_empty() else ""))
+	if sp.is_empty():
+		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), _short_text(str(ab.text), 300)])
+		_log("   [color=#%s](Not automated — resolve it with the condition tool / GM move.)[/color]" % C_DIM.to_html(false))
+	if c.active() and c.phase() == "turns" and c.is_current(user) and a.provokes(ab, user, w) and not names.is_empty():
+		for eid in _adjacent_threats(user):
+			await _opportunity(state.token(eid), user, "uses %s" % ab.name)
+			if not c.can_act(user) or bool(user.get("downed", false)):
+				_log("   %s's %s is interrupted." % [user.name, ab.name])
+				busy = false
+				_after_combat_change()
+				return
+	if sp.has("self"):
+		for l in a.apply_effects(user, user, sp.self, vars):
+			_log(l)
+	for l in a.start_effect(user, ab, vars):
+		_log(l)
+	var atk: Dictionary = sp.get("attack", {})
+	if not atk.is_empty():
+		var akind := str(atk.get("kind", "light"))
+		if akind == "choose":
+			var opts := [{"id": "light", "label": "Light"}, {"id": "heavy", "label": "Heavy (+1 AP)" if int(ab.ap) == 1 else "Heavy"},
+				{"id": "precise", "label": "Precise (+1 AP)" if int(ab.ap) == 1 else "Precise"}]
+			if int(ab.ap) == 1 and int(user.get("ap", 0)) < 1:
+				opts[1].ok = false
+				opts[2].ok = false
+			akind = await _ask(str(ab.name), "Which attack?", opts) if not _auto_for(user) else "light"
+			if akind != "light" and int(ab.ap) == 1 and c.active():
+				user.ap = int(user.ap) - 1
+		var count := x if str(atk.get("count", "1")) == "x" else int(atk.get("count", "1"))
+		var wpn := a.weapon_for(user, ab, w)
+		var mods := a.attack_mods(user, ab, w)
+		var shared := {}
+		for tgt in targets:
+			if atk.has("sunder_first"):
+				for l in c.add_condition(tgt, "sunder", int(atk.sunder_first), c.until_start_of(int(user.id)), int(user.id)):
+					_log(l)
+			for i in maxi(1, count):
+				if not c.alive(tgt):
+					break
+				var roll: Dictionary = shared if not shared.is_empty() else c.roll_attack(user, akind, wpn, mods)
+				if a.has_kw(ab, "Blanketing"):
+					shared = roll
+				var cover := "none" if mods.get("artillery", false) else c.cover_between(user, tgt)
+				if cover == "full":
+					_log("   %s has full cover." % tgt.name)
+					break
+				var rr := await _choose_reaction(user, tgt, roll, cover)
+				var res := c.resolve(user, tgt, roll, str(rr.reaction), cover, rr.extra)
+				for l in res.lines:
+					_log(l)
+				if res.hit and sp.has("on_hit"):
+					for l in a.apply_effects(user, tgt, sp.on_hit, vars):
+						_log(l)
+				if res.hit and int(res.damage) > 0 and sp.has("on_damage"):
+					var v2 := vars.duplicate()
+					v2.damage = int(res.damage)
+					for l in a.apply_effects(user, tgt, sp.on_damage, v2):
+						_log(l)
+			var uo: Dictionary = user.get("used_on", {})
+			uo["%s:%d" % [ab.id, int(tgt.id)]] = int(state.combat.get("round", 0))
+			user.used_on = uo
+	if sp.has("save"):
+		var pot := c.potency_of(user)
+		for tgt in targets:
+			var s := c.save_roll(tgt, pot)
+			_log(s.text)
+			if not s.success:
+				for l in a.apply_effects(user, tgt, sp.save.get("on_fail", []), vars):
+					_log(l)
+	if sp.has("effects"):
+		for tgt in targets:
+			for l in a.apply_effects(user, tgt, sp.effects, vars):
+				_log(l)
+	if sp.has("move") and not sp.has("reaction"):
+		var feet := int(a.eval_expr(str(sp.move.feet), user, vars).value)
+		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false))}
+		move_mode = "free"
+		_log("   %s may now move up to %d ft%s (pick a square)." % [user.name, feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) else ""])
+	if sp.has("note"):
+		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), sp.note])
+	busy = false
+	_after_combat_change()
+
+
+static func _short_text(s: String, n: int) -> String:
+	return s if s.length() <= n else s.substr(0, n) + "…"
+
+
+## Reaction abilities (Arcane Barrier, Angel's Embrace, Cloak of Bats, Transmute Wall) offered
+## before the basic reaction. Returns the extra numbers for Combat.resolve.
+func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
+	var extra := {}
+	var c := cmb()
+	if not c.active():
+		return extra
+	var ranged := c.distance_ft(att, def) > 5
+	var ropts := abl().reaction_options(def, ranged).filter(func(o): return o.ok)
+	if ropts.is_empty():
+		return extra
+	var party := not _auto_for(def)
+	if not party:
+		return extra   # enemies don't use reaction abilities on their own (yet)
+	var buttons := [{"id": "-1", "label": "No reaction ability"}]
+	for i in ropts.size():
+		var o: Dictionary = ropts[i]
+		var what: String = {"shield": "shield %s", "barrier": "barrier %s HP", "per_x": "-%s damage per mana",
+			"auto_miss": "the attack misses"}.get(o.kind, "")
+		if "%s" in what:
+			what = what % str(abl().eval_expr(str(o.value), o.user).value)
+		buttons.append({"id": str(i), "label": "%s: %s (%s) — %s" % [o.user.name, o.ab.name, _cost_text(o.ab), what]})
+	var pick := int(await _ask("%s is attacked" % def.name, "Use a reaction ability first?", buttons))
+	if pick < 0:
+		return extra
+	var o: Dictionary = ropts[pick]
+	var x := 0
+	if o.ab.x_mana:
+		x = await _ask_x(o.user, o.ab)
+		if x <= 0:
+			return extra
+	for l in abl().pay(o.user, o.ab, {"x": x}):
+		_log(l)
+	var val := int(abl().eval_expr(str(o.value), o.user, {"x": x}).value)
+	match str(o.kind):
+		"shield":
+			extra.shield = int(extra.get("shield", 0)) + val
+		"per_x":
+			extra.shield = int(extra.get("shield", 0)) + val * x
+		"barrier":
+			for l in c.add_condition(def, "barrier", val, c.until_start_of(int(def.id)), int(o.user.id)):
+				_log(l)
+		"auto_miss":
+			extra.auto_miss = true
+			_log("   %s vanishes — the attack misses. (Place the token with GM move, up to 40 ft.)" % def.name)
+	return extra
+
+
+func _upkeep_prompts() -> void:
+	var t := state.token(cmb().current_id())
+	if t.is_empty():
+		return
+	for ef in abl().upkeep_due(t).duplicate():
+		var keep := false
+		if abl().can_pay_upkeep(t, ef):
+			if _auto_for(t):
+				keep = true
+			else:
+				keep = (await _ask("Upkeep", "Keep [b]%s[/b] going? Upkeep: %s" % [ef.name, Abilities.upkeep_text(ef)],
+					[{"id": "pay", "label": "Pay %s" % Abilities.upkeep_text(ef)}, {"id": "drop", "label": "Let it end"}])) == "pay"
+		var lines := abl().pay_upkeep(t, ef) if keep else abl().drop_effect(t, ef)
+		for l in lines:
+			_log(l)
+	_after_combat_change()
+
+
+func begin_round() -> void:
+	for l in cmb().begin_turns():
+		_log(l)
+	_after_combat_change()
+	_focus_token(cmb().current_id())
+
+
+# ---------------------------------------------------------------- condition tool + GM move
+
+func _condition_tools(t: Dictionary) -> void:
+	var c := cmb()
+	info_box.add_child(_heading("Conditions"))
+	for n in c.conds(t).keys():
+		var e: Dictionary = c.conds(t)[n]
+		var row := HBoxContainer.new()
+		info_box.add_child(row)
+		var l := _rich("%s%s" % [Combat.cond_label(n, int(e.get("value", 0))), c.until_text(e.get("until", {}))])
+		row.add_child(l)
+		var x := _button("×", func():
+			c.remove_condition(t, n)
+			_log("[b]%s[/b]: %s removed." % [t.name, str(n).capitalize()])
+			_after_combat_change())
+		x.tooltip_text = "Remove"
+		row.add_child(x)
+	for ef in t.get("effects", []):
+		var row2 := HBoxContainer.new()
+		info_box.add_child(row2)
+		var up := Abilities.upkeep_text(ef)
+		row2.add_child(_rich("Active: [b]%s[/b]%s" % [ef.name, (" (upkeep %s)" % up) if up != "" else ""]))
+		row2.add_child(_button("End", func():
+			for ln in abl().drop_effect(t, ef):
+				_log(ln)
+			_after_combat_change()))
+	var add := HBoxContainer.new()
+	info_box.add_child(add)
+	var co := OptionButton.new()
+	var keys := Combat.CONDITIONS.keys()
+	keys.sort()
+	for k in keys:
+		co.add_item(Combat.cond_label(k, 0).get_slice(" (", 0).replace(" 0", " X"))
+		co.set_item_metadata(co.item_count - 1, k)
+	add.add_child(_fit(co))
+	var val := SpinBox.new()
+	val.min_value = 0
+	val.max_value = 99
+	val.value = 1
+	val.custom_minimum_size.x = 70
+	add.add_child(val)
+	var du := OptionButton.new()
+	for d in ["until removed", "end of its next turn", "start of the acting one's next turn"]:
+		du.add_item(d)
+	_fit(du)
+	du.fit_to_longest_item = false
+	var add2 := HBoxContainer.new()
+	info_box.add_child(add2)
+	add2.add_child(du)
+	add2.add_child(_button("Add", func():
+		var n: String = co.get_item_metadata(co.selected)
+		var until := {}
+		if du.selected == 1:
+			until = c.until_end_of_next(int(t.id))
+		elif du.selected == 2 and c.current_id() >= 0:
+			until = c.until_start_of(c.current_id())
+		for ln in c.add_condition(t, n, int(val.value), until, c.current_id()):
+			_log("[b]GM[/b]:" + ln)
+		_after_combat_change()))
+	var gm := CheckButton.new()
+	gm.text = "GM move: place tokens freely"
+	gm.button_pressed = gm_move
+	gm.tooltip_text = "Move any token anywhere it fits, without AP or opportunity attacks (for abilities that leap, teleport or shove)."
+	gm.toggled.connect(func(on):
+		gm_move = on
+		_recompute_reach())
+	info_box.add_child(gm)

@@ -1,0 +1,652 @@
+class_name Abilities
+extends RefCounted
+## Abilities and keywords (step 6). Works on top of Combat.
+##
+## Every ability a token has becomes a "card" (name, costs, keywords, range, requirement, text).
+## Costs and keyword limits are enforced for all of them: AP / RP / mana, X costs, when it can be
+## used (own turn, reaction, Encounter Start, Encounter Conclusion, while downed), once per round
+## unless Rapid, Opener, Quick, Circuit, Miracle / Secret Art once per encounter, one
+## Concentration / Song / Stance / Transformation at a time, Upkeep.
+## What an ability *does* comes from data/ability_effects.json (hand-written per ability id);
+## abilities without an entry are shown as cards and the GM resolves the text.
+
+const EFFECTS_PATH := "res://data/ability_effects.json"
+const ONE_AT_A_TIME := ["Concentration", "Song", "Stance", "Transformation", "Domain"]
+## range_ft codes for non-numeric ranges
+const R_WEAPON_MELEE := -1
+const R_WEAPON := -2
+const R_WEAPON_RANGED := -3
+const R_SIGHT := 999
+
+static var _effects := {}
+
+var c: Combat
+
+
+func _init(combat: Combat) -> void:
+	c = combat
+
+
+static func effects_table() -> Dictionary:
+	if _effects.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string(EFFECTS_PATH))
+		_effects = d if typeof(d) == TYPE_DICTIONARY else {"_none": {}}
+	return _effects
+
+
+# ================================================================ cards
+
+## A normalised card from an abilities / monster_actions / monster_abilities entry.
+static func card(e: Dictionary) -> Dictionary:
+	var id := str(e.get("trueAbilityId", e.get("monsterActiveActionsId", e.get("monsterAbilityId", e.get("abilityId", "")))))
+	var kws := []
+	for k in str(e.get("keywords", "")).split(","):
+		var kk := k.strip_edges()
+		if kk != "" and kk != "-" and kk != "–":
+			kws.append(kk)
+	var text := str(e.get("description_text", e.get("descriptions_text", "")))
+	var req := str(e.get("requirement_text", e.get("requirements_text", e.get("requirements", "")))).strip_edges()
+	var cd := {"id": id, "index": str(e.get("indexId", "")), "name": str(e.get("name", id)),
+		"keywords": kws, "range_text": str(e.get("range", "")).strip_edges(), "requirement": req, "text": text,
+		"monster_passive": e.has("monsterAbilityId")}
+	for k in ["mana", "ap", "rp"]:
+		var raw := str(e.get(k + "Cost", "")).strip_edges()
+		cd["has_" + k] = raw != ""
+		if raw == "-1" or raw.to_upper() == "X":
+			cd[k] = 0
+			cd["x_" + k] = true
+		else:
+			cd[k] = maxi(0, CharacterBuilder.leading_int(raw)) if raw != "" else 0
+			cd["x_" + k] = false
+	cd.range_ft = range_ft(cd.range_text)
+	cd.kind = _kind(cd)
+	return cd
+
+
+static func range_ft(s: String) -> int:
+	var l := s.to_lower()
+	if l == "" or l.begins_with("self"):
+		return 0
+	if "ranged weapon" in l:
+		return R_WEAPON_RANGED
+	if "melee weapon" in l:
+		return R_WEAPON_MELEE
+	if "weapon range" in l:
+		return R_WEAPON
+	if "touch" in l:
+		return 5
+	if "sight" in l:
+		return R_SIGHT
+	var m := RegEx.create_from_string("(\\d+)\\s*ft").search(l)
+	if m:
+		if "radius centered on self" in l or "radius centred on self" in l:
+			return 0
+		return int(m.get_string(1))
+	return 0
+
+
+## action | reaction | start | conclusion | interlude | passive
+static func _kind(cd: Dictionary) -> String:
+	var k: Array = cd.keywords
+	if cd.monster_passive:
+		return "passive"
+	if k.has("Interlude") or k.has("Errand"):
+		return "interlude"
+	if cd.has_ap:
+		return "action"
+	if cd.has_rp:
+		return "reaction"
+	if k.has("Encounter Conclusion"):
+		return "conclusion"
+	if k.has("Encounter Start"):
+		return "start"
+	if cd.has_mana:
+		return "action"
+	return "passive"
+
+
+func has_kw(ab: Dictionary, k: String) -> bool:
+	return (ab.keywords as Array).has(k)
+
+
+func spec(ab: Dictionary) -> Dictionary:
+	return effects_table().get(str(ab.id), {})
+
+
+## Every ability card a token has: a character's race / class / breakthrough abilities (key
+## abilities give their associated ability), or a monster's active actions and passive abilities.
+func list_for(t: Dictionary) -> Array:
+	var out := []
+	var seen := {}
+	var ch: Character = c.characters.get(int(t.id))
+	var entries := []
+	if ch != null:
+		for idx in ch.abilities:
+			var e := c.rd.by_index(str(idx))
+			if e.has("associatedAbility"):
+				e = c.rd.by_index(str(e.associatedAbility))
+			if not e.is_empty():
+				entries.append(e)
+	else:
+		var m := c.rd.find("monsters", "monsterId", str(t.get("monster", ""))) if c.rd else {}
+		if not m.is_empty():
+			for pair in [["activeActions", "action"], ["abilities", "ability"]]:
+				var lst := c.rd.by_index(str(m.get(pair[0], "")))
+				for i in range(1, 7):
+					var ref := str(lst.get("%s%d" % [pair[1], i], ""))
+					if ref != "":
+						var e2 := c.rd.by_index(ref)
+						if not e2.is_empty():
+							entries.append(e2)
+	for e in entries:
+		var cd := card(e)
+		if cd.id == "" or seen.has(cd.id):
+			continue
+		seen[cd.id] = true
+		out.append(cd)
+	return out
+
+
+# ================================================================ can it be used?
+
+## Is `ab` usable by `t` right now? ctx: {x: int (X cost)}.
+## Returns {ok, why, ap, rp, mana} (the costs that would be paid).
+func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
+	var r := {"ok": false, "why": "", "ap": 0, "rp": 0, "mana": 0}
+	var x := int(ctx.get("x", 0))
+	var kind := str(ab.kind)
+	if kind in ["passive", "interlude"]:
+		r.why = "passive" if kind == "passive" else "interlude / errand only"
+		return r
+	var ph := c.phase() if c.active() else ""
+	var sp := spec(ab)
+	# AP / RP / mana
+	r.ap = x if ab.x_ap else int(ab.ap)
+	r.rp = x if ab.x_rp else int(ab.rp)
+	r.mana = x if ab.x_mana else int(ab.mana)
+	if has_kw(ab, "Circuit") and not c.flag(t, "circuit_used"):
+		r.mana = maxi(0, r.mana - 1)
+	if int(t.get("mana_discount", 0)) > 0 and not has_kw(ab, "Healing") and r.mana > 0:
+		r.mana = maxi(0, r.mana - int(t.mana_discount))
+	if has_kw(ab, "Quick") and c.flag(t, "quick_used") and ab.has_ap:
+		r.ap += 1
+	if not sp.get("attack", {}).is_empty() and c.flag(t, "prone") and not has_kw(ab, "Prone") and ab.has_ap:
+		r.ap += 1
+	if (ab.x_ap or ab.x_mana or ab.x_rp) and x <= 0:
+		r.why = "choose X first"
+		return r
+	if not c.active():
+		# out of combat: only mana matters
+		r.ap = 0
+		r.rp = 0
+	else:
+		if not c.can_act(t):
+			r.why = "%s can't act" % t.name
+			return r
+		if c.flag(t, "downed") and not has_kw(ab, "Downed"):
+			r.why = "downed: only abilities with the Downed keyword"
+			return r
+		if ph == "start":
+			if not has_kw(ab, "Encounter Start"):
+				r.why = "Encounter Start: only Encounter Start abilities"
+				return r
+			if (t.get("enc_used", []) as Array).has("start"):
+				r.why = "already used an Encounter Start ability"
+				return r
+			r.ap = 0
+			r.rp = 0
+		elif ph == "conclusion":
+			if not has_kw(ab, "Encounter Conclusion"):
+				r.why = "only Encounter Conclusion abilities now"
+				return r
+			if (c.state.combat.get("concluded", []) as Array).has(int(t.id)):
+				r.why = "already used their conclusion action"
+				return r
+			r.ap = 0
+			r.rp = 0
+		else:
+			if kind == "start" or kind == "conclusion":
+				r.why = "only at the %s of the encounter" % ("start" if kind == "start" else "end")
+				return r
+			if kind == "action" and not c.is_current(t):
+				r.why = "only on %s's turn" % t.name
+				return r
+			if r.ap > int(t.get("ap", 0)):
+				r.why = "needs %d AP" % r.ap
+				return r
+			if r.rp > c.rp_now(t):
+				r.why = "needs %d RP" % r.rp
+				return r
+			if has_kw(ab, "Opener") and c.flag(t, "acted"):
+				r.why = "Opener: must be the first action of the turn"
+				return r
+			var used: Dictionary = t.get("used", {})
+			if not has_kw(ab, "Rapid") and not has_kw(ab, "Half Rapid") and int(used.get(ab.id, -1)) == int(c.state.combat.round):
+				r.why = "once per round (not Rapid)"
+				return r
+		var enc: Array = t.get("enc_used", [])
+		if has_kw(ab, "Miracle") and enc.has("miracle"):
+			r.why = "one Miracle per encounter"
+			return r
+		if (has_kw(ab, "Secret Art") or has_kw(ab, "Esoteric Art")) and enc.has("secret"):
+			r.why = "one Secret / Esoteric Art per encounter"
+			return r
+	if r.mana > 0 and c.has_cond(t, "presence_concealment"):
+		r.why = "can't use mana abilities in Presence Concealment"
+		return r
+	if r.mana > int(t.get("mana", 0)) and t.has("mana"):
+		r.why = "needs %d mana (has %d)" % [r.mana, int(t.mana)]
+		return r
+	r.ok = true
+	return r
+
+
+## Pay for an ability and record its use. Call after check() said ok.
+func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
+	var r := check(t, ab, ctx)
+	var lines: Array[String] = []
+	if not r.ok:
+		return lines
+	if c.active():
+		t.ap = int(t.get("ap", 0)) - int(r.ap)
+		t.rp = int(t.get("rp", 0)) - int(r.rp)
+		var used: Dictionary = t.get("used", {})
+		used[ab.id] = int(c.state.combat.get("round", 0))
+		t.used = used
+		if int(r.ap) > 0:
+			t.acted = true
+		if has_kw(ab, "Quick"):
+			t.quick_used = true
+		var enc: Array = t.get("enc_used", [])
+		if has_kw(ab, "Miracle"):
+			enc.append("miracle")
+		if has_kw(ab, "Secret Art") or has_kw(ab, "Esoteric Art"):
+			enc.append("secret")
+		if c.phase() == "start":
+			enc.append("start")
+		t.enc_used = enc
+		if c.phase() == "conclusion":
+			(c.state.combat.concluded as Array).append(int(t.id))
+	if has_kw(ab, "Circuit") and not c.flag(t, "circuit_used"):
+		t.circuit_used = true
+	if int(r.mana) > 0 or (int(t.get("mana_discount", 0)) > 0 and not has_kw(ab, "Healing") and int(ab.mana) > 0):
+		t.erase("mana_discount")
+	if t.has("mana"):
+		t.mana = int(t.mana) - int(r.mana)
+	var costs := []
+	if int(r.ap) > 0:
+		costs.append("%d AP" % r.ap)
+	if int(r.rp) > 0:
+		costs.append("%d RP" % r.rp)
+	if int(r.mana) > 0:
+		costs.append("%d mana" % r.mana)
+	var xs := (" (X = %d)" % int(ctx.get("x", 0))) if (ab.x_ap or ab.x_mana or ab.x_rp) else ""
+	lines.append("[b]%s[/b] uses [color=#e2b55a]%s[/color]%s%s." % [t.name, ab.name, xs,
+		(" — " + ", ".join(costs)) if not costs.is_empty() else ""])
+	return lines
+
+
+# ================================================================ targets
+
+func target_kind(ab: Dictionary) -> String:
+	var sp := spec(ab)
+	if sp.has("target"):
+		return str(sp.target)
+	if int(ab.range_ft) == 0:
+		return "self"
+	if has_kw(ab, "Aid"):
+		return "ally"
+	return "any"
+
+
+## Range in feet for this user (weapon-based ranges use the chosen weapon).
+func range_for(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
+	var sp := spec(ab)
+	if sp.has("range"):
+		return int(sp.range)
+	var atk: Dictionary = sp.get("attack", {})
+	if atk.has("range"):
+		return int(atk.range)
+	match int(ab.range_ft):
+		R_WEAPON_MELEE:
+			return int(w.get("reach", 5)) if not w.get("ranged", false) else 5
+		R_WEAPON:
+			return int(w.range) if w.get("ranged", false) else int(w.get("reach", 5))
+		R_WEAPON_RANGED:
+			return int(w.range) if w.get("ranged", false) else 0
+	return int(ab.range_ft)
+
+
+func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
+	var kind := target_kind(ab)
+	var sp := spec(ab)
+	var req: Dictionary = sp.get("requires", {})
+	if not c.alive(target):
+		return {"ok": false, "why": "dead"}
+	var same := int(t.id) == int(target.id)
+	match kind:
+		"self":
+			if not same:
+				return {"ok": false, "why": "only on yourself"}
+		"enemy", "enemies_in_range":
+			if same or not Combat.hostile(t, target):
+				return {"ok": false, "why": "needs an enemy"}
+		"ally":
+			if same or Combat.hostile(t, target):
+				return {"ok": false, "why": "needs an ally"}
+		"ally_or_self", "allies_in_range":
+			if Combat.hostile(t, target):
+				return {"ok": false, "why": "needs an ally"}
+	if not same:
+		var rng := range_for(t, ab, w)
+		var d := c.distance_ft(t, target)
+		if rng <= 0:
+			return {"ok": false, "why": "needs a ranged weapon" if int(ab.range_ft) == R_WEAPON_RANGED else "self only"}
+		if d > rng:
+			return {"ok": false, "why": "out of range (%d ft, range %d ft)" % [d, rng]}
+		if c.cover_between(t, target) == "full":
+			return {"ok": false, "why": "no line of sight"}
+	if req.get("prone", false) and not c.flag(target, "prone"):
+		return {"ok": false, "why": "target must be prone"}
+	if req.get("rp0", false) and c.rp_now(target) > 0:
+		return {"ok": false, "why": "target must have 0 RP"}
+	if req.get("grunt", false) and c.profile(target).rank != "grunt":
+		return {"ok": false, "why": "only works on grunts"}
+	if req.has("cond") and not c.has_cond(target, str(req.cond)):
+		return {"ok": false, "why": "target needs %s" % str(req.cond).capitalize()}
+	if req.get("grunt_or_slower", false) and c.profile(target).rank != "grunt" \
+			and int(c.profile(target).agility) >= int(c.profile(t).agility):
+		return {"ok": false, "why": "only on a grunt or someone with lower Agility"}
+	if has_kw(ab, "Half Rapid"):
+		var uo: Dictionary = t.get("used_on", {})
+		if int(uo.get("%s:%d" % [ab.id, int(target.id)], -1)) == int(c.state.combat.get("round", -9)):
+			return {"ok": false, "why": "Half Rapid: once per target per round"}
+	return {"ok": true, "why": ""}
+
+
+## Targets for area abilities that hit everyone of a side in range.
+func area_targets(t: Dictionary, ab: Dictionary, w: Dictionary) -> Array:
+	var out := []
+	for o in c.state.tokens:
+		if valid_target(t, o, ab, w).ok:
+			out.append(o)
+	return out
+
+
+# ================================================================ effects
+
+## Evaluate "11+power*2", "focus*x", "2d6+focus" for `user`. Returns {value, rolls}.
+func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
+	var p := c.profile(user)
+	var s := expr.to_lower().replace(" ", "")
+	var rolls := []
+	var dre := RegEx.create_from_string("(\\d+)d(\\d+)")
+	var m := dre.search(s)
+	while m:
+		var r := c.dice.roll(int(m.get_string(1)), int(m.get_string(2)))
+		rolls.append_array(r.rolls)
+		s = s.substr(0, m.get_start()) + str(r.total) + s.substr(m.get_end())
+		m = dre.search(s)
+	var names := {"power": int(p.power), "focus": int(p.focus), "agility": int(p.agility),
+		"toughness": int(p.toughness), "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
+		"damage": int(vars.get("damage", 0))}
+	for n in names:
+		s = RegEx.create_from_string("\\b%s\\b" % n).sub(s, str(names[n]), true)
+	var e := Expression.new()
+	if e.parse(s) != OK:
+		return {"value": 0, "rolls": rolls}
+	var v = e.execute()
+	return {"value": int(floor(float(v))) if v != null else 0, "rolls": rolls}
+
+
+func _until(code: String, user: Dictionary, target: Dictionary) -> Dictionary:
+	match code:
+		"caster_start":
+			return c.until_start_of(int(user.id))
+		"target_end_next":
+			return c.until_end_of_next(int(target.id))
+		"this_turn":
+			return c.until_end_of_this(int(user.id))
+	return {}
+
+
+## Apply a list of effects from `user` onto `target`. vars: {x, damage}.
+func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars := {}) -> Array[String]:
+	var lines: Array[String] = []
+	for ef in effects:
+		if ef.has("heal"):
+			var v := eval_expr(str(ef.heal), user, vars)
+			lines.append_array(c.heal(target, int(v.value)))
+		if ef.has("temp_hp"):
+			var v := eval_expr(str(ef.temp_hp), user, vars)
+			# temporary HP doesn't stack: the higher number counts
+			target.temp_hp = maxi(int(target.get("temp_hp", 0)), int(v.value))
+			lines.append("   %s has %d temporary HP." % [target.name, int(target.temp_hp)])
+		if ef.has("cond"):
+			var val := int(eval_expr(str(ef.get("value", "0")), user, vars).value)
+			lines.append_array(c.add_condition(target, str(ef.cond), val, _until(str(ef.get("until", "")), user, target), int(user.id)))
+		if ef.has("remove"):
+			for n in ef.remove:
+				if c.has_cond(target, str(n)):
+					c.remove_condition(target, str(n))
+					lines.append("   %s: %s removed." % [target.name, str(n).capitalize()])
+		if ef.has("mana"):
+			var mx := int(c.profile(target).max_mana)
+			var v := int(eval_expr(str(ef.mana), user, vars).value)
+			target.mana = mini(mx, int(target.get("mana", mx)) + v)
+			lines.append("   %s regains %d mana (%d / %d)." % [target.name, v, int(target.mana), mx])
+		if ef.get("prone", false):
+			lines.append_array(c.add_condition(target, "prone"))
+		if ef.has("push"):
+			lines.append_array(_knockback(user, target, int(ef.push)))
+		if ef.get("kill", false):
+			target.hp = mini(0, int(target.get("hp", 0)))
+			target.dead = true
+			target.prone = true
+			lines.append("   [color=#ee7a6e][b]%s is killed.[/b][/color]" % target.name)
+		if ef.has("drain_mana"):
+			if int(target.get("mana", 0)) > 0:
+				target.mana = int(target.mana) - 1
+				var mx2 := int(c.profile(user).max_mana)
+				user.mana = mini(mx2, int(user.get("mana", 0)) + 1)
+				lines.append("   %s drains 1 mana from %s." % [user.name, target.name])
+			else:
+				var r := c.dice.roll_expr(str(c.profile(user).light.dmg))
+				lines.append("   %s has no mana: an extra Light damage %s = %d." % [target.name, str(r.rolls), r.total])
+				lines.append_array(c.apply_damage(target, int(r.total)))
+		if ef.has("mana_discount"):
+			target.mana_discount = int(ef.mana_discount)
+			lines.append("   %s's next non-healing ability costs %d less mana." % [target.name, int(ef.mana_discount)])
+		if ef.get("reset_circuits", false):
+			target.erase("circuit_used")
+			lines.append("   %s's Circuits are reset." % target.name)
+	return lines
+
+
+## Knockback straight away from `user`, square by square; stops at walls and creatures.
+func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String]:
+	var lines: Array[String] = []
+	var ac := Vector2(TableState.cell_of(user)) + Vector2.ONE * BattleMap.size_cells(user.size) * 0.5
+	var dc := Vector2(TableState.cell_of(target)) + Vector2.ONE * BattleMap.size_cells(target.size) * 0.5
+	var dir := dc - ac
+	var step := Vector2i(signi(roundi(dir.x * 10)), signi(roundi(dir.y * 10)))
+	if absf(dir.x) > absf(dir.y) * 2.0:
+		step.y = 0
+	elif absf(dir.y) > absf(dir.x) * 2.0:
+		step.x = 0
+	var moved := 0
+	for i in feet / BattleMap.FEET:
+		var nxt := TableState.cell_of(target) + step
+		if not c.state.can_place(int(target.id), nxt, BattleMap.size_cells(target.size)):
+			break
+		target.cell = [nxt.x, nxt.y]
+		moved += BattleMap.FEET
+	lines.append("   %s is knocked back %d ft%s." % [target.name, moved, "" if moved == feet else " (blocked)"])
+	return lines
+
+
+## Start a lasting effect (song, concentration...). One of each kind at a time.
+func start_effect(user: Dictionary, ab: Dictionary, vars := {}) -> Array[String]:
+	var lines: Array[String] = []
+	var sp := spec(ab)
+	var ef: Dictionary = sp.get("effect", {}).duplicate(true)
+	var kind := str(ef.get("kind", ""))
+	if kind == "":
+		for k in ONE_AT_A_TIME:
+			if has_kw(ab, k):
+				kind = k.to_lower()
+	if kind == "" and not has_kw(ab, "Upkeep"):
+		return lines
+	var effects: Array = user.get("effects", [])
+	for old in effects.duplicate():
+		if kind != "" and str(old.kind) == kind:
+			effects.erase(old)
+			lines.append("   %s's %s ends (one %s at a time)." % [user.name, old.name, kind])
+	ef.id = ab.id
+	ef.name = ab.name
+	ef.kind = kind
+	if not ef.has("upkeep") and has_kw(ab, "Upkeep"):
+		ef.upkeep = parse_upkeep(str(ab.text))
+	effects.append(ef)
+	user.effects = effects
+	var up := upkeep_text(ef)
+	lines.append("   %s's %s is active%s." % [user.name, ab.name, (" (upkeep %s)" % up) if up != "" else ""])
+	return lines
+
+
+## "Upkeep: 1 AP, 2 Mana" / "Upkeep (1 Mana)" -> {ap, mana}
+static func parse_upkeep(text: String) -> Dictionary:
+	var out := {}
+	var m := RegEx.create_from_string("(?i)upkeep[^.\\n]{0,4}?(\\d+)\\s*(ap|mana|rp)(?:\\s*,\\s*(\\d+)\\s*(ap|mana|rp))?").search(text)
+	if m:
+		out[m.get_string(2).to_lower()] = int(m.get_string(1))
+		if m.get_string(3) != "":
+			out[m.get_string(4).to_lower()] = int(m.get_string(3))
+	return out
+
+
+static func upkeep_text(ef: Dictionary) -> String:
+	var parts := []
+	var up: Dictionary = ef.get("upkeep", {})
+	for k in ["ap", "mana", "rp"]:
+		if int(up.get(k, 0)) > 0:
+			parts.append("%d %s" % [int(up[k]), k.to_upper() if k != "mana" else "mana"])
+	return ", ".join(parts)
+
+
+## Effects of `t` that need upkeep paid at the start of its turn.
+func upkeep_due(t: Dictionary) -> Array:
+	return (t.get("effects", []) as Array).filter(func(e): return not (e.get("upkeep", {}) as Dictionary).is_empty())
+
+
+func can_pay_upkeep(t: Dictionary, ef: Dictionary) -> bool:
+	var up: Dictionary = ef.get("upkeep", {})
+	return not c.flag(t, "downed") and int(t.get("ap", 0)) >= int(up.get("ap", 0)) \
+		and int(t.get("mana", 0)) >= int(up.get("mana", 0)) and c.rp_now(t) >= int(up.get("rp", 0))
+
+
+func pay_upkeep(t: Dictionary, ef: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if not can_pay_upkeep(t, ef):
+		return drop_effect(t, ef)
+	var up: Dictionary = ef.get("upkeep", {})
+	t.ap = int(t.get("ap", 0)) - int(up.get("ap", 0))
+	t.mana = int(t.get("mana", 0)) - int(up.get("mana", 0))
+	t.rp = int(t.get("rp", 0)) - int(up.get("rp", 0))
+	lines.append("[b]%s[/b] keeps %s going (upkeep %s)." % [t.name, ef.name, upkeep_text(ef)])
+	if ef.has("upkeep_heal"):
+		for o in c.state.tokens:
+			if c.alive(o) and o.side == t.side and c.distance_ft(t, o) <= int(ef.get("radius", 30)):
+				lines.append_array(c.heal(o, int(eval_expr(str(ef.upkeep_heal), t).value)))
+	return lines
+
+
+func drop_effect(t: Dictionary, ef: Dictionary) -> Array[String]:
+	var effects: Array = t.get("effects", [])
+	effects.erase(ef)
+	t.effects = effects
+	return ["[b]%s[/b]'s %s ends." % [t.name, ef.name]]
+
+
+## Concentration ends when its owner is downed.
+func on_downed(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	for ef in (t.get("effects", []) as Array).duplicate():
+		if str(ef.kind) == "concentration" or not (ef.get("upkeep", {}) as Dictionary).is_empty():
+			lines.append_array(drop_effect(t, ef))
+	return lines
+
+
+# ================================================================ attacks from abilities
+
+## Attack modifiers for Combat.roll_attack / attack_check from the ability's keywords and spec.
+func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
+	var sp := spec(ab)
+	var atk: Dictionary = sp.get("attack", {})
+	var m := {"name": ab.name, "free": true, "prone_ok": has_kw(ab, "Prone"), "downed_ok": has_kw(ab, "Downed"),
+		"sure_hit": has_kw(ab, "Sure Hit"), "full_pierce": has_kw(ab, "Full Pierce"),
+		"half_pierce": has_kw(ab, "Half Pierce"), "lock_on": has_kw(ab, "Lock On"),
+		"block_crush": has_kw(ab, "Block Crush"), "crushing": has_kw(ab, "Crushing"),
+		"trick": has_kw(ab, "Trick Attack"), "artillery": has_kw(ab, "Artillery"),
+		"no_pinpoint": atk.get("no_pinpoint", false), "no_focus": atk.get("no_focus", false)}
+	if atk.get("lock_on", false):
+		m.lock_on = true
+	if atk.has("expr"):
+		m.expr = str(atk.expr)
+	var rng := range_for(user, ab, w)
+	if rng > 0:
+		m.range_ft = rng
+		m.ranged = rng > 5 or str(atk.get("weapon", "")) == "ranged"
+	return m
+
+
+## Spells and ranged attacks provoke opportunity attacks unless Safe.
+func provokes(ab: Dictionary, user: Dictionary, w: Dictionary) -> bool:
+	if has_kw(ab, "Safe"):
+		return false
+	if has_kw(ab, "Spell"):
+		return true
+	var sp := spec(ab)
+	return not sp.get("attack", {}).is_empty() and range_for(user, ab, w) > 5
+
+
+## The weapon an ability attack uses: "none" = no weapon (spells: basic damage, not two-handed).
+func weapon_for(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
+	var atk: Dictionary = spec(ab).get("attack", {})
+	if str(atk.get("weapon", "")) == "none":
+		return {"name": "", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	return w
+
+
+## Reaction abilities that could answer an attack on `def`: [{ab, user, kind, value_expr}].
+## kinds: shield (blocks damage for this attack), barrier (absorbs until it breaks), auto_miss,
+## per_x (shield per mana spent).
+func reaction_options(def: Dictionary, ranged: bool) -> Array:
+	var out := []
+	for u in c.state.tokens:
+		if not c.alive(u) or c.flag(u, "downed") or Combat.hostile(u, def):
+			continue
+		for ab in list_for(u):
+			var rs: Dictionary = spec(ab).get("reaction", {})
+			if rs.is_empty() or str(rs.get("trigger", "")) == "manual":
+				continue
+			if str(rs.get("trigger", "")) == "ranged" and not ranged:
+				continue
+			var mine := int(u.id) == int(def.id)
+			if str(rs.for) == "self" and not mine:
+				continue
+			if str(rs.for) == "ally" and mine and not has_kw(ab, "Aid") and str(ab.id) == "angel-s-embrace":
+				continue   # "a creature other than you is attacked"
+			if not mine and c.distance_ft(u, def) > maxi(int(ab.range_ft), 5):
+				continue
+			var kind := ""
+			var val := ""
+			for k in ["shield", "barrier", "per_x"]:
+				if rs.has(k):
+					kind = k
+					val = str(rs[k])
+			if rs.get("auto_miss", false):
+				kind = "auto_miss"
+			var chk := check(u, ab, {"x": 1} if ab.x_mana else {})
+			out.append({"ab": ab, "user": u, "kind": kind, "value": val, "ok": chk.ok, "why": chk.why})
+	return out
