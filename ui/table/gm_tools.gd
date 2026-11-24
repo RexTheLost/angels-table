@@ -54,9 +54,6 @@ func toggle() -> void:
 func _build() -> void:
 	var root: Control = tb.ui.get_child(0)
 	panel = tb._panel(root)
-	var sb := (panel.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
-	sb.bg_color.a = 0.98
-	panel.add_theme_stylebox_override("panel", sb)
 	panel.offset_left = 306
 	panel.offset_top = 52
 	panel.offset_right = 900
