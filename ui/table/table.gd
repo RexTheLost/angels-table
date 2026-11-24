@@ -503,7 +503,7 @@ func _paint(c: Vector2i) -> void:
 # ================================================================ controller
 
 const PAD_MAP_HINT := "Controller — Left stick / D-pad: cursor   A: select / move / paint   B: deselect   LB / RB: previous / next token   Right stick: turn camera   LT / RT: zoom   Y: top / angled view   View: paint on/off   Menu: side panel"
-const PAD_PANEL_HINT := "Controller — Side panel: D-pad / left stick: move between buttons   A: press   B or Menu: back to the map"
+const PAD_PANEL_HINT := "Controller — Side panel: D-pad / left stick: move between buttons   A: press   Right stick: scroll (hold LT/RT: scroll the roll log)   B or Menu: back to the map"
 const PAD_PAINT_HINT := "Controller — Painting: A: paint square   LB / RB: change terrain   View: stop painting   Left stick: cursor"
 
 
@@ -637,8 +637,6 @@ func _first_focusable(n: Node) -> Control:
 
 
 func _pad_axes(delta: float) -> void:
-	if not pad_active or pad_panel:
-		return
 	var dev := 0
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
@@ -646,6 +644,18 @@ func _pad_axes(delta: float) -> void:
 	var ax := func(a: int) -> float:
 		var v := Input.get_joy_axis(dev, a)
 		return 0.0 if absf(v) < PAD_DEAD else (v - signf(v) * PAD_DEAD) / (1.0 - PAD_DEAD)
+	if pad_panel:
+		# side panel: right stick scrolls it (and the roll log with LT / RT held)
+		var sv: float = ax.call(JOY_AXIS_RIGHT_Y)
+		if sv != 0.0:
+			var target: ScrollContainer = info_box.get_parent()
+			if ax.call(JOY_AXIS_TRIGGER_LEFT) > 0.0 or ax.call(JOY_AXIS_TRIGGER_RIGHT) > 0.0:
+				log_label.get_v_scroll_bar().value += sv * 900.0 * delta
+			else:
+				target.scroll_vertical += int(sv * 1100.0 * delta)
+		return
+	if not pad_active:
+		return
 	var ls := Vector2(ax.call(JOY_AXIS_LEFT_X), ax.call(JOY_AXIS_LEFT_Y))
 	if ls != Vector2.ZERO:
 		_pad_cursor_to(pad_cursor + _camera_relative(ls) * PAD_CURSOR_SPEED * delta)
@@ -755,8 +765,7 @@ func _move_selected(path: Array[Vector2i]) -> void:
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
-	var th := Theme.new()
-	th.default_font_size = 15
+	var th := UiTheme.make(15)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -812,7 +821,7 @@ func _build_ui() -> void:
 	hp.anchor_top = 1
 	hp.anchor_bottom = 1
 	hp.offset_left = 566
-	hp.offset_right = -340
+	hp.offset_right = -370
 	hp.anchor_right = 1
 	hp.offset_top = -62
 	hp.offset_bottom = -6
@@ -829,7 +838,7 @@ func _build_ui() -> void:
 	right.anchor_left = 1
 	right.anchor_right = 1
 	right.anchor_bottom = 1
-	right.offset_left = -330
+	right.offset_left = -360
 	right.offset_top = 52
 	right.offset_bottom = -6
 	right.offset_right = -6
@@ -925,7 +934,8 @@ func _refresh_token_list() -> void:
 		token_list.add_item("%s%s" % [t.name, hp])
 		var i := token_list.item_count - 1
 		token_list.set_item_metadata(i, int(t.id))
-		token_list.set_item_custom_fg_color(i, _side_color(t.side).lightened(0.25))
+		if int(t.id) != selected:   # selected row: theme dark-on-gold, readable
+			token_list.set_item_custom_fg_color(i, _side_color(t.side).lightened(0.25))
 		if int(t.id) == selected:
 			token_list.select(i)
 

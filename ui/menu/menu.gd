@@ -3,6 +3,7 @@ extends Control
 
 
 func _ready() -> void:
+	theme = UiTheme.make(16)
 	# launch option for checks and shortcuts:  "Angels Table.exe" -- --open=table  (or creator)
 	for a in OS.get_cmdline_user_args():
 		if a == "--open=table":

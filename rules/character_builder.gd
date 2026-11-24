@@ -59,6 +59,9 @@ var prof_choices := {}
 var manual_profs: Array = []
 ## Languages typed in for "a language of your choice"
 var extra_languages: Array = []
+## Choices for each taken breakthrough, same order as `breakthroughs`:
+## {"main": stat, "sub": stat, "skills": {skill: pts}, "expertises": {...}, "language": name}
+var bt_choices: Array = []
 var notes := ""
 
 
@@ -206,7 +209,7 @@ func class_cost(id: String, steps: int) -> Dictionary:
 
 
 func class_exp_budget() -> int:
-	return RulesConst.START_CLASS_EXP + ambition_exp()
+	return RulesConst.START_CLASS_EXP + ambition_exp() + int(bt_totals().class_exp)   # Slow Starter: -200
 
 func class_exp_spent() -> int:
 	var t := 0
@@ -295,8 +298,12 @@ func clim_spent() -> int:
 		t += maxi(0, item_price(id)) * int(items[id])
 	return t
 
+## 3000, plus breakthroughs like Rich Parents (+3000).
+func clim_budget() -> int:
+	return RulesConst.START_CLIM + int(bt_totals().clim)
+
 func clim_left() -> int:
-	return RulesConst.START_CLIM - clim_spent()
+	return clim_budget() - clim_spent()
 
 func item_burden(id: String) -> int:
 	var bv := str(item(id).get("burden", ""))
@@ -335,10 +342,12 @@ static func ability_text(a: Dictionary) -> String:
 ## Burden limit: 10, raised by abilities/breakthroughs ("your max burden is increased by 2").
 func burden_limit() -> int:
 	var lim := BURDEN_LIMIT
-	var re := RegEx.create_from_string("(?i)max(?:imum)? burden (?:limit )?(?:is )?increased by (\\d+)")
+	# "your max burden is increased by 2", "Increases your in-combat burden capacity by 1",
+	# "Your in-combat Burden capacity is increased by 1"
+	var re := RegEx.create_from_string("(?i)(?:max(?:imum)? burden|burden capacity)(?: limit)? (?:is )?increased by (\\d+)|increases your (?:in-combat )?burden capacity by (\\d+)")
 	for t in owned_texts():
 		for m in re.search_all(t):
-			lim += int(m.get_string(1))
+			lim += int(m.get_string(1) + m.get_string(2))
 	return lim
 
 
@@ -386,7 +395,11 @@ func language_info() -> Dictionary:
 func languages() -> Array:
 	var info := language_info()
 	var out: Array = info.known.duplicate()
-	for l in extra_languages:
+	var typed: Array = extra_languages.duplicate()
+	for i in breakthroughs.size():   # Language Training
+		if bt_effects(breakthroughs[i]).has("language"):
+			typed.append(str(bt_choice(i).get("language", "")))
+	for l in typed:
 		if str(l).strip_edges() != "" and not out.has(str(l).strip_edges()):
 			out.append(str(l).strip_edges())
 	return out
@@ -535,34 +548,258 @@ func breakthrough_errors() -> Array[String]:
 	var e: Array[String] = []
 	if breakthrough_exp_left() < 0:
 		e.append("Breakthroughs cost %d EXP; only 300 available." % breakthrough_exp_spent())
-	for id in breakthroughs:
-		var who := race_requirement_mismatch(text_of(breakthrough(id), "requirements"))
-		if who != "":
-			e.append("%s needs %s." % [breakthrough(id).get("name", id), who])
+	var seen := {}
+	for i in breakthroughs.size():
+		var id: String = breakthroughs[i]
+		var bt := breakthrough(id)
+		var nm := str(bt.get("name", id))
+		if seen.has(id) and not can_repeat(id):
+			e.append("%s can only be taken once." % nm)
+		seen[id] = true
+		var req := requirement_status(id, i)
+		if req.status == "no":
+			e.append("%s: %s" % [nm, req.why])
+		var fx := bt_effects(id)
+		var ch: Dictionary = bt_choice(i)
+		if fx.has("main") and str(ch.get("main", "")) == "":
+			e.append("%s: choose the main stat." % nm)
+		if fx.has("sub") and str(ch.get("sub", "")) == "":
+			e.append("%s: choose the sub stat." % nm)
+		if fx.has("skill_points"):
+			var spent := 0
+			for s in ch.get("skills", {}):
+				spent += int(ch.skills[s])
+			for x in ch.get("expertises", {}).values():
+				spent += int(x.points)
+			if spent != int(fx.skill_points):
+				e.append("%s: spend %d skill point%s (%d spent)." % [nm, fx.skill_points, "" if fx.skill_points == 1 else "s", spent])
+		if fx.has("language") and str(ch.get("language", "")).strip_edges() == "":
+			e.append("%s: name the language." % nm)
 	return e
+
+
+# ================================================================ breakthrough requirements
+
+## Can this breakthrough be taken more than once ("may take/select this ... multiple times")?
+func can_repeat(id: String) -> bool:
+	return "multiple times" in text_of(breakthrough(id), "description").to_lower()
+
+
+## Choices made for the breakthrough at position i of `breakthroughs` (stat, skills, language).
+func bt_choice(i: int) -> Dictionary:
+	while bt_choices.size() < breakthroughs.size():
+		bt_choices.append({})
+	return bt_choices[i] if i < bt_choices.size() else {}
+
+
+func add_breakthrough(id: String) -> void:
+	bt_choice(0)   # pad the parallel array
+	breakthroughs.append(id)
+	bt_choices.append({})
+
+
+func remove_breakthrough_at(i: int) -> void:
+	bt_choice(0)
+	breakthroughs.remove_at(i)
+	if i < bt_choices.size():
+		bt_choices.remove_at(i)
+
+
+func remove_breakthrough(id: String) -> void:
+	var i := breakthroughs.rfind(id)
+	if i >= 0:
+		remove_breakthrough_at(i)
+
+
+## Names of every ability the character has (race, clan, sub-race, classes, breakthroughs).
+func owned_ability_names() -> Array:
+	return abilities().map(func(x): return str(rd.by_index(x).get("name", "")).to_lower())
+
+
+## {"status": "ok" | "no" | "gm", "why": text}. "ok" = met, "no" = not met (yet),
+## "gm" = can't be checked automatically, the GM decides. `index` = the breakthrough's own
+## position when it's already taken (so it doesn't count itself).
+func requirement_status(id: String, index := -1) -> Dictionary:
+	var req := text_of(breakthrough(id), "requirements").replace("�", "'").strip_edges()
+	if req == "" or req == "-" or req.to_lower() == "none":
+		return {"status": "ok", "why": ""}
+	var result := {"status": "ok", "why": ""}
+	for raw in RegEx.create_from_string("[^.]+").search_all(req):
+		var s := raw.get_string().strip_edges()
+		if s == "":
+			continue
+		var r := _requirement_clause(s, id, index)
+		if r.status == "no":
+			return r
+		if r.status == "gm":
+			result = r
+	return result
+
+
+func _requirement_clause(s: String, own_id: String, own_index: int) -> Dictionary:
+	var low := s.to_lower()
+	if low.contains("character creation"):
+		return {"status": "ok", "why": ""}   # we are in character creation
+	if low.contains("gm approval"):
+		return {"status": "gm", "why": "needs GM approval"}
+	if low.contains("only") and low.contains("human") and race_id == "human":
+		return {"status": "ok", "why": ""}
+	# play-only events ("used at least 3 elixirs", "visited the eidolon", "killed by")
+	for p in ["used at least", "visited", "killed by", "dropped below"]:
+		if low.contains(p):
+			return {"status": "no", "why": "happens during play (%s)" % s}
+	# proficiency
+	if low.contains("proficient with"):
+		var missing := []
+		for n in Proficiency.all_names(rd):
+			for p in Proficiency.patterns(n):
+				if RegEx.create_from_string("\\b%s\\b" % p).search(Proficiency._normalize(s)) and not is_proficient(n) and not missing.has(n):
+					missing.append(n)
+		return {"status": "no", "why": "needs proficiency with " + ", ".join(missing)} if not missing.is_empty() else {"status": "ok", "why": ""}
+	# mastered classes
+	if low.contains("mastered") or low.contains("maxed"):
+		var named := []
+		for cd in rd.get_list("classes"):
+			if RegEx.create_from_string("\\b%s\\b" % str(cd.name).to_lower()).search(low):
+				named.append(cd)
+		# "Animal Summoner" also contains "Summoner": keep only the longest names
+		named = named.filter(func(cd): return not named.any(func(o): return o != cd and str(o.name).to_lower().contains(str(cd.name).to_lower())))
+		if not named.is_empty():
+			var any_of := low.contains("at least 1") or low.contains(" or ")
+			var have := named.filter(func(cd): return int(class_entry(cd.classId).get("steps", 0)) >= 8)
+			var met := (not have.is_empty()) if any_of else have.size() == named.size()
+			return {"status": "ok", "why": ""} if met else {"status": "no", "why": "needs %s mastered" % (" or " if any_of else " and ").join(named.map(func(cd): return cd.name))}
+	# spirit core
+	var sc := RegEx.create_from_string("(\\d+)\\+?\\s*spirit core").search(low)
+	if sc:
+		return {"status": "ok", "why": ""} if spirit_core() >= int(sc.get_string(1)) else {"status": "no", "why": "needs %s+ Spirit Core" % sc.get_string(1)}
+	# race / sub-race
+	var who := race_requirement_mismatch(s)
+	if who != "":
+		return {"status": "no", "why": "needs %s" % who}
+	if _names_a_race(s):
+		return {"status": "gm", "why": s} if low.contains("male") else {"status": "ok", "why": ""}
+	# another breakthrough or an ability
+	if low.contains("have"):
+		var found := false
+		var met := false
+		var best := ""
+		for b in rd.get_list("breakthroughs"):
+			var bn := str(b.name).to_lower().split(" (")[0]
+			# "the Wide Circuits breakthrough" means "Wide Circuits I"
+			for cand in [bn, bn.trim_suffix(" i")]:
+				var at := low.find(cand)
+				var ends_word: bool = at >= 0 and (at + cand.length() >= low.length() or not low[at + cand.length()].is_valid_identifier())
+				if cand.length() > 3 and ends_word and cand.length() > best.length():
+					best = cand
+		if best != "":
+			found = true
+			for i in breakthroughs.size():
+				if i != own_index and str(breakthrough(breakthroughs[i]).get("name", "")).to_lower().split(" (")[0].begins_with(best):
+					met = true
+		var owned := owned_ability_names()
+		for a in owned:
+			if a.length() > 3 and low.contains(a):
+				found = true
+				met = true
+		if not found:
+			for a in rd.get_list("abilities"):
+				var an := str(a.name).to_lower()
+				if an.length() > 4 and low.contains(an):
+					found = true
+		if found:
+			return {"status": "ok", "why": ""} if met else {"status": "no", "why": "needs " + s.trim_prefix("Must have ").trim_prefix("must have ")}
+	if low.contains("summoner"):
+		var summ := classes.any(func(c): return str(class_data(c.id).get("name", "")).to_lower().contains("summoner"))
+		return {"status": "ok", "why": ""} if summ else {"status": "no", "why": "needs a summoner class"}
+	return {"status": "gm", "why": s}
+
+
+func _names_a_race(s: String) -> bool:
+	var low := s.to_lower()
+	for r in rd.get_list("primary_races"):
+		if RegEx.create_from_string("\\b%s" % str(r.name).to_lower()).search(low):
+			return true
+	for a in rd.get_list("ancestries"):
+		if low.contains(str(a.name).to_lower()):
+			return true
+	return false
+
+
+# ================================================================ breakthrough effects
+
+## What a breakthrough changes at creation, read from its description:
+## {"clim": n, "class_exp": -n, "mana": n, "initiative": n, "speed": n, "main": [stats],
+##  "sub": [stats], "skill_points": n, "language": true}
+func bt_effects(id: String) -> Dictionary:
+	var t := text_of(breakthrough(id), "description")
+	var low := t.to_lower()
+	var fx := {}
+	var m := RegEx.create_from_string("additional (\\d[\\d,]*) clim").search(low)
+	if m:
+		fx.clim = int(m.get_string(1).replace(",", ""))
+	m = RegEx.create_from_string("receive (\\d+) less exp at character creation").search(low)
+	if m:
+		fx.class_exp = -int(m.get_string(1))
+	m = RegEx.create_from_string("maximum mana (?:increases|is increased) by (\\d+)").search(low)
+	if m:
+		fx.mana = int(m.get_string(1))
+	m = RegEx.create_from_string("\\+(\\d+) to your initiative").search(low)
+	if m:
+		fx.initiative = int(m.get_string(1))
+	m = RegEx.create_from_string("base movement speed increases by (\\d+) ?ft").search(low)
+	if m:
+		fx.speed = int(m.get_string(1))
+	if low.contains("+1 to any primary stat") or RegEx.create_from_string("\\+1 bonus to (focus|power|agility|toughness)").search(low):
+		fx.main = RulesConst.MAIN_STATS.duplicate()
+	if low.contains("+1 to any secondary stat") or RegEx.create_from_string("\\+1 bonus to (fitness|cunning|reason|awareness|presence)").search(low):
+		fx.sub = RulesConst.SUB_STATS.duplicate()
+	m = RegEx.create_from_string("(\\d+|a single) skill points?").search(low)
+	if m:
+		fx.skill_points = 1 if m.get_string(1) == "a single" else int(m.get_string(1))
+	if low.contains("learn a language"):
+		fx.language = true
+	return fx
+
+
+## Sum of all taken breakthroughs' numeric effects.
+func bt_totals() -> Dictionary:
+	var tot := {"clim": 0, "class_exp": 0, "mana": 0, "initiative": 0, "speed": 0}
+	for id in breakthroughs:
+		var fx := bt_effects(id)
+		for k in tot:
+			tot[k] += int(fx.get(k, 0))
+	return tot
 
 
 ## If a requirement says "must be a <race or sub-race>" and this character is none of the ones
 ## named, returns the names ("a Spiderfolk"); otherwise "". Other requirements are left to the GM.
 func race_requirement_mismatch(req: String) -> String:
+	# any race named in the requirement counts ("Must be a Lamia", "Cowfolk only",
+	# "Must choose Human race"); if a sub-race is named, that exact sub-race is needed
+	# ("Must be a Raijin Youkai" needs a Raijin, not just any Youkai)
 	var low := req.to_lower()
-	if not "must be" in low and not "be a " in low and not "be human" in low:
-		return ""
-	var named := []
-	var mine := [str(race().get("name", "")).to_lower(), str(subrace().get("name", "")).to_lower()]
+	var subs := []
+	for a in rd.get_list("ancestries"):
+		if low.contains(str(a.name).to_lower()):
+			subs.append(str(a.name))
+	var prims := []
 	for r in rd.get_list("primary_races"):
 		if RegEx.create_from_string("\\b%s" % str(r.name).to_lower()).search(low):
-			named.append(str(r.name))
-	for a in rd.get_list("ancestries"):
-		var n := str(a.name).to_lower()
-		if low.contains(n):
-			named.append(str(a.name))
-	if named.is_empty():
-		return ""
-	for n in named:
-		if mine.has(n.to_lower()):
-			return ""
-	return "a " + " or ".join(named)
+			prims.append(str(r.name))
+	if not subs.is_empty():
+		var mine_sub := str(subrace().get("name", "")).to_lower()
+		for n in subs:
+			if n.to_lower() == mine_sub:
+				return ""
+		return "a " + " or ".join(subs)
+	if not prims.is_empty():
+		var mine_race := str(race().get("name", "")).to_lower()
+		for n in prims:
+			if n.to_lower() == mine_race:
+				return ""
+		return "a " + " or ".join(prims)
+	return ""
 
 
 func class_errors() -> Array[String]:
@@ -627,7 +864,7 @@ func proficiency_errors() -> Array[String]:
 func equipment_errors() -> Array[String]:
 	var e: Array[String] = []
 	if clim_left() < 0:
-		e.append("Items cost %d Clim; only 3000 available." % clim_spent())
+		e.append("Items cost %d Clim; only %d available." % [clim_spent(), clim_budget()])
 	if burden() > burden_limit():
 		e.append("Burden %d is over your limit of %d (you'd be Rooted)." % [burden(), burden_limit()])
 	var armors := items.keys().filter(func(i): return ARMOR.has(item(i).get("name", "")))
@@ -714,8 +951,19 @@ func build() -> Character:
 		for k in ["heart", "soul"]:
 			if str(c.get(k, "")) != "":
 				bonus[c[k]] = int(bonus.get(c[k], 0)) + 1
+	for i in breakthroughs.size():   # Primary / Secondary / Universal Training
+		var bc: Dictionary = bt_choice(i)
+		for k in ["main", "sub"]:
+			if str(bc.get(k, "")) != "":
+				bonus[bc[k]] = int(bonus.get(bc[k], 0)) + 1
 	ch.stat_bonus = bonus
+	var tot := bt_totals()
+	ch.extra = {"mana": tot.mana, "initiative": tot.initiative, "speed": tot.speed}
 	var skills := free_skills.duplicate()
+	for i in breakthroughs.size():   # Skill Training / Universal Training points
+		var bc: Dictionary = bt_choice(i)
+		for s in bc.get("skills", {}):
+			skills[s] = int(skills.get(s, 0)) + int(bc.skills[s])
 	if race_skill != "":
 		skills[race_skill] = int(skills.get(race_skill, 0)) + 5
 	if is_demon() and demon_bonus == "skill" and RulesConst.SKILLS.has(demon_bonus_skill):
@@ -723,6 +971,13 @@ func build() -> Character:
 	var exps := {}
 	for k in free_expertises:
 		exps[k] = free_expertises[k].duplicate()
+	for i in breakthroughs.size():
+		var bce: Dictionary = bt_choice(i).get("expertises", {})
+		for k in bce:
+			if exps.has(k):
+				exps[k].points = int(exps[k].points) + int(bce[k].points)
+			else:
+				exps[k] = bce[k].duplicate()
 	for c in classes:
 		for s in c.get("skills", {}):
 			skills[s] = int(skills.get(s, 0)) + int(c.skills[s])
@@ -787,7 +1042,7 @@ func to_dict() -> Dictionary:
 		"classes": classes, "free_skills": free_skills, "free_expertises": free_expertises,
 		"items": items, "item_meta": item_meta, "demon_bonus": demon_bonus,
 		"demon_bonus_skill": demon_bonus_skill, "prof_choices": prof_choices,
-		"manual_profs": manual_profs, "extra_languages": extra_languages,
+		"manual_profs": manual_profs, "extra_languages": extra_languages, "bt_choices": bt_choices,
 		"notes": notes, "ruleset": rd.version}
 
 
@@ -799,6 +1054,11 @@ static func from_dict(d: Dictionary, rules: RulesData = null) -> CharacterBuilde
 	# JSON turns ints into floats; put them back
 	for k in b.items:
 		b.items[k] = int(b.items[k])
+	for bc in b.bt_choices:
+		for k in bc.get("skills", {}):
+			bc.skills[k] = int(bc.skills[k])
+		for k in bc.get("expertises", {}):
+			bc.expertises[k].points = int(bc.expertises[k].points)
 	for k in b.item_meta:
 		for f in ["price", "variant"]:
 			if b.item_meta[k].has(f):

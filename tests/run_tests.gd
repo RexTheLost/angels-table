@@ -363,7 +363,7 @@ func test_builder_human_ambition() -> void:
 func test_builder_breakthroughs_and_items() -> void:
 	var b := demon()
 	var bts: Array = b.rd.get_list("breakthroughs").filter(
-		func(x): return CharacterBuilder.leading_int(x.cost) == 100 			and b.race_requirement_mismatch(CharacterBuilder.text_of(x, "requirements")) == "")
+		func(x): return CharacterBuilder.leading_int(x.cost) == 100 			and b.requirement_status(x.breakthroughId).status == "ok" 			and not ["main", "sub", "skill_points", "language"].any(func(k): return b.bt_effects(x.breakthroughId).has(k)))
 	b.breakthroughs = [bts[0].breakthroughId, bts[1].breakthroughId, bts[2].breakthroughId]
 	eq(b.breakthrough_exp_left(), 0, "three 100 EXP breakthroughs")
 	eq(b.breakthrough_errors().size(), 0, "exactly 300 ok")
@@ -645,3 +645,72 @@ func test_token_resize() -> void:
 	var t := tiny.add_token({"name": "T", "cell": [0, 0]})
 	check(not tiny.set_size(t, "Huge"), "no room for Huge on a 1x1 map")
 	eq(t.size, "Medium", "size unchanged when it doesn't fit")
+
+
+func test_breakthrough_effects() -> void:
+	var b := demon()
+	var id := func(n: String) -> String: return b.rd.find("breakthroughs", "name", n).breakthroughId
+	b.add_breakthrough(id.call("Rich Parents"))
+	eq(b.clim_budget(), 6000, "Rich Parents: +3000 Clim at creation")
+	eq(b.build().clim, 6000, "sheet keeps the extra Clim")
+	b.add_breakthrough(id.call("Slow Starter"))
+	eq(b.class_exp_budget(), 800, "Slow Starter: 200 less class EXP")
+	b.breakthroughs.clear()
+	b.bt_choices.clear()
+	var base_mana := b.build().max_mana()
+	b.add_breakthrough(id.call("Wide Circuits I"))
+	b.add_breakthrough(id.call("On the draw"))
+	b.add_breakthrough(id.call("Organized Inventory"))
+	var ch := b.build()
+	eq(ch.max_mana(), base_mana + 1, "Wide Circuits: +1 Mana")
+	eq(ch.initiative(), 4 + 1, "On the draw: +1 initiative")
+	eq(b.burden_limit(), 11, "Organized Inventory: +1 burden")
+	eq(b.breakthrough_errors().filter(func(e): return not "EXP" in e).size(), 0, "no choice errors for simple effects (350 EXP is over budget, which is reported)")
+
+
+func test_breakthrough_choices_and_repeats() -> void:
+	var b := demon()
+	var id := func(n: String) -> String: return b.rd.find("breakthroughs", "name", n).breakthroughId
+	var pst: String = id.call("Primary Stat Training")
+	b.add_breakthrough(pst)
+	check(b.breakthrough_errors().any(func(e): return "main stat" in e), "stat training needs a choice")
+	b.bt_choice(0).main = "agility"
+	eq(b.build().stat("agility"), 5, "+1 Agility from Primary Stat Training")
+	check(b.can_repeat(pst), "Primary Stat Training can repeat")
+	check(not b.can_repeat(id.call("Rich Parents")), "Rich Parents can't repeat")
+	b.breakthroughs.clear()
+	b.bt_choices.clear()
+	var st: String = id.call("Skill Training")
+	b.add_breakthrough(st)
+	b.add_breakthrough(st)
+	b.bt_choice(0).skills = {"Stealth": 1}
+	b.bt_choice(1).expertises = {"Stealth: Urban": {"skill": "Stealth", "points": 1}}
+	eq(b.breakthrough_errors().size(), 0, "two Skill Trainings, both spent")
+	eq(b.build().skill_total("Stealth"), 2 + 1 + 2, "Cunning 2 + 1 point + expertise 2")
+	b.add_breakthrough(id.call("Language Training"))
+	check(b.breakthrough_errors().any(func(e): return "language" in e), "Language Training needs a name")
+	b.bt_choice(2).language = "Sylvan"
+	check(b.languages().has("Sylvan"), "learned language listed")
+	b.remove_breakthrough_at(0)
+	eq(b.bt_choices.size(), b.breakthroughs.size(), "choices stay in step with breakthroughs")
+	var back := CharacterBuilder.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())), b.rd)
+	eq(back.build().skill_total("Stealth"), b.build().skill_total("Stealth"), "choices survive save")
+
+
+func test_breakthrough_requirements() -> void:
+	var b := demon()
+	var id := func(n: String) -> String: return b.rd.find("breakthroughs", "name", n).breakthroughId
+	eq(b.requirement_status(id.call("Bully")).status, "ok", "no requirement")
+	eq(b.requirement_status(id.call("Rich Parents")).status, "ok", "creation-only is fine at creation")
+	eq(b.requirement_status(id.call("Small Specimen (Cowfolk)")).status, "no", "Cowfolk only")
+	eq(b.requirement_status(id.call("Improved Demonic Divine Release (Demon)")).status, "ok", "Demon-only for a Demon")
+	eq(b.requirement_status(id.call("Elixir Addict")).status, "no", "play-only event")
+	eq(b.requirement_status(id.call("Wide Circuits II")).status, "no", "needs Wide Circuits I first")
+	b.add_breakthrough(id.call("Wide Circuits I"))
+	eq(b.requirement_status(id.call("Wide Circuits II")).status, "ok", "chain met")
+	eq(b.requirement_status(id.call("Medium Armor Training")).status, "no", "needs Light Armor proficiency")
+	b.add_breakthrough(id.call("Light Armor Training"))
+	eq(b.requirement_status(id.call("Medium Armor Training")).status, "ok", "Light Armor Training gives it")
+	eq(b.requirement_status(id.call("Deep Connection")).status, "no", "needs Cavalier mastered")
+	b.add_breakthrough(id.call("8 Eyes (Spiderfolk)"))
+	check(b.breakthrough_errors().any(func(e): return "Spiderfolk" in e), "taken but not met = error")

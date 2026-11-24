@@ -38,6 +38,8 @@ var clim := 0
 var exp_unspent := 0
 var ip := 0
 var creation := {}            # CharacterBuilder.to_dict(), so the wizard can reopen it
+## Flat extras from breakthroughs etc.: {"mana": n, "initiative": n, "speed": n}
+var extra := {}
 
 
 func stat(n: String) -> int:
@@ -50,7 +52,7 @@ func max_hp() -> int:
 	return RulesConst.BASE_HP + RulesConst.HP_PER_TOUGHNESS * stat("toughness")
 
 func max_mana() -> int:
-	return RulesConst.BASE_MANA + stat("power")
+	return RulesConst.BASE_MANA + stat("power") + int(extra.get("mana", 0))
 
 func max_rp() -> int:
 	return RulesConst.GRUNT_RP if is_grunt else RulesConst.BASE_RP + stat("agility")
@@ -71,7 +73,7 @@ func block_guard() -> int:
 ## Initiative bonus (Agility; armour penalties can make it negative). The rolled initiative is
 ## clamped at 0 in Checks.initiative_roll, as the rulebook says initiative can't go below 0.
 func initiative() -> int:
-	return stat("agility") - int(armor_penalty.get("initiative", 0))
+	return stat("agility") - int(armor_penalty.get("initiative", 0)) + int(extra.get("initiative", 0))
 
 func potency() -> int:
 	return RulesConst.BASE_POTENCY + stat("focus")
@@ -80,7 +82,7 @@ func save_bonus() -> int:
 	return stat("toughness")
 
 func speed() -> int:
-	return RulesConst.BASE_SPEED
+	return RulesConst.BASE_SPEED + int(extra.get("speed", 0))
 
 
 # ---- skills ----
@@ -153,7 +155,7 @@ func to_dict() -> Dictionary:
 		"subrace_name": subrace_name, "clan_name": clan_name, "class_steps": class_steps,
 		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
-		"size": size, "burden_limit": burden_limit}
+		"size": size, "burden_limit": burden_limit, "extra": extra}
 
 
 static func from_dict(d: Dictionary) -> Character:
@@ -162,7 +164,7 @@ static func from_dict(d: Dictionary) -> Character:
 		if k in c:
 			c.set(k, d[k])
 	# JSON numbers come back as floats
-	for dict_name in ["main", "sub", "stat_bonus", "skills", "skill_bonus", "armor_penalty",
+	for dict_name in ["main", "sub", "stat_bonus", "skills", "skill_bonus", "armor_penalty", "extra",
 			"class_steps", "items"]:
 		var dd: Dictionary = c.get(dict_name)
 		for k in dd:

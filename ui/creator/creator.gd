@@ -44,8 +44,7 @@ func _ready() -> void:
 # ================================================================ shell
 
 func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 16
+	var t := UiTheme.make(16)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = C_CARD
 	sb.set_corner_radius_all(6)
@@ -245,6 +244,15 @@ func _input(ev: InputEvent) -> void:
 			if not _popup_open():
 				step_buttons[step].grab_focus()
 				get_viewport().set_input_as_handled()
+
+
+## Right stick scrolls the page.
+func _process(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	var dev: int = pads[0] if not pads.is_empty() else 0
+	var v := Input.get_joy_axis(dev, JOY_AXIS_RIGHT_Y)
+	if absf(v) > 0.2:
+		scroll.scroll_vertical += int(signf(v) * (absf(v) - 0.2) / 0.8 * 1400.0 * delta)
 
 
 func _pad_wake() -> void:
@@ -506,11 +514,18 @@ func _step_stats() -> void:
 		for v in values:
 			if not uniq.has(v):
 				uniq.append(v)
+		grid.columns = 4
 		var bonus := b.race_stat_bonus()
+		var ch_now := b.build()
 		for s in group[1]:
 			grid.add_child(_label(s.capitalize(), 17))
 			var row := HBoxContainer.new()
+			row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(row)
+			# what the stat does (rulebook) and what it adds up to right now
+			var desc := _rich("[color=#%s]%s[/color]\n[color=#%s]%s[/color]" % [C_DIM.to_html(false),
+				_stat_rule_text(s), C_ACCENT.to_html(false), _stat_effect_text(s, ch_now)], 14)
+			desc.custom_minimum_size.x = 640
 			for v in uniq:
 				var btn := Button.new()
 				btn.text = " %d " % v
@@ -522,6 +537,7 @@ func _step_stats() -> void:
 					_rebuild())
 				row.add_child(btn)
 			grid.add_child(_label(("+%d race" % bonus[s]) if bonus.has(s) else "", 14, C_ACCENT))
+			grid.add_child(desc)
 	var ch := b.build()
 	var d := _card()
 	d.add_child(_heading("Derived (with race bonus, before classes and armour)"))
@@ -530,41 +546,215 @@ func _step_stats() -> void:
 		ch.guard(), ch.potency(), ch.save_bonus(), ch.initiative(), ch.speed()]))
 
 
+## The rulebook's own line for a stat ("Power: Increases the damage dealt ...").
+func _stat_rule_text(s: String) -> String:
+	var txt := b.rd.text("rulebook")
+	# only look in the stats section ("Main Stats (5, 4, 4, 3)" ... "Derived Stats"); monster
+	# stat lines further down also start with "Power:"
+	var from := txt.find("Main Stats (")
+	var to := txt.find("Derived Stats", from)
+	if from >= 0:
+		txt = txt.substr(from, (to - from) if to > from else -1)
+	var m := RegEx.create_from_string("(?m)^%s: (.+)$" % s.capitalize()).search(txt)
+	if not m:
+		return ""
+	var line := m.get_string(1).strip_edges()
+	# sub stat lines start by restating the name ("Fitness is your physical fitness. It affects ...")
+	return line
+
+
+## What the stat currently contributes, in numbers.
+func _stat_effect_text(s: String, ch: Character) -> String:
+	var v := ch.stat(s)
+	match s:
+		"power":
+			return "Now: Light attack 2d4+%d, Heavy 4d6+%d, max Mana %d" % [v, v * 2, ch.max_mana()]
+		"focus":
+			return "Now: accuracy +%d (Precise +%d), Potency %d (what enemies save against)" % [v, v * 2, ch.potency()]
+		"agility":
+			return "Now: Evasion %d (Dodge %d), RP %d, initiative %+d" % [ch.evasion(), ch.evasion() + 13, ch.max_rp(), ch.initiative()]
+		"toughness":
+			return "Now: HP %d, Guard %d, Block %d, saves +%d" % [ch.max_hp(), ch.guard(), ch.block_guard(), ch.save_bonus()]
+	var skills := []
+	for sk in RulesConst.SKILLS:
+		if RulesConst.SKILLS[sk] == s:
+			skills.append(sk)
+	return "Now: +%d to %s" % [v, ", ".join(skills)]
+
+
 # ================================================================ 3. breakthroughs
 
 func _step_breakthroughs() -> void:
-	content.add_child(_label("300 EXP for breakthroughs only. Unspent breakthrough EXP is lost after creation. Requirements are checked by you and your GM.", 15, C_DIM))
+	content.add_child(_label("300 EXP for breakthroughs only. Unspent breakthrough EXP is lost after creation. Effects that apply at creation (extra Clim, stats, skill points, Mana) are added to your character automatically.", 15, C_DIM))
 	var search := LineEdit.new()
 	search.placeholder_text = "Search breakthroughs…"
 	search.text = bt_filter
 	search.text_changed.connect(func(t): bt_filter = t; _rebuild())
 	content.add_child(search)
-	var chosen: Array = b.breakthroughs
-	var list: Array = b.rd.get_list("breakthroughs").duplicate()
-	list.sort_custom(func(x, y): return (1 if chosen.has(x.breakthroughId) else 0) > (1 if chosen.has(y.breakthroughId) else 0) or ((chosen.has(x.breakthroughId) == chosen.has(y.breakthroughId)) and x.name < y.name))
-	for bt in list:
+	var match_filter := func(bt: Dictionary) -> bool:
 		var hay: String = (bt.name + " " + _tx(bt, "description") + " " + _tx(bt, "requirements")).to_lower()
-		if bt_filter != "" and not bt_filter.to_lower() in hay:
+		return bt_filter == "" or bt_filter.to_lower() in hay
+
+	# taken
+	if not b.breakthroughs.is_empty():
+		content.add_child(_heading("Taken"))
+		for i in b.breakthroughs.size():
+			_bt_taken_card(i)
+
+	# available / locked
+	var avail := []
+	var locked := []
+	var list: Array = b.rd.get_list("breakthroughs").duplicate()
+	list.sort_custom(func(x, y): return x.name < y.name)
+	for bt in list:
+		if b.breakthroughs.has(bt.breakthroughId) or not match_filter.call(bt):
 			continue
-		var c := _card()
-		var row := HBoxContainer.new()
-		c.add_child(row)
-		var cb := CheckBox.new()
-		cb.text = "%s   (%s EXP)" % [bt.name, bt.cost]
-		cb.button_pressed = chosen.has(bt.breakthroughId)
-		cb.toggled.connect(func(on):
-			if on and not chosen.has(bt.breakthroughId):
-				chosen.append(bt.breakthroughId)
-			elif not on:
-				chosen.erase(bt.breakthroughId)
-			_refresh())
-		row.add_child(cb)
-		var req := _tx(bt, "requirements")
-		if req != "":
-			c.add_child(_rich("[i][color=#%s]Requires: %s[/color][/i]" % [C_DIM.to_html(false), req], 14))
-		c.add_child(_rich(_short(_tx(bt, "description"), 500), 14))
-		if str(bt.get("ability", "")) != "":
-			c.add_child(_rich(_ability_text(bt.ability), 14))
+		var r := b.requirement_status(bt.breakthroughId)
+		(locked if r.status == "no" else avail).append([bt, r])
+	content.add_child(_heading("Available (%d)" % avail.size()))
+	for pair in avail:
+		_bt_offer_card(pair[0], pair[1], false)
+	var tog := Button.new()
+	tog.text = ("▾ Hide" if bt_show_locked else "▸ Show") + " %d you don't meet the requirements for yet" % locked.size()
+	tog.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tog.pressed.connect(func(): bt_show_locked = not bt_show_locked; _rebuild())
+	content.add_child(tog)
+	if bt_show_locked:
+		for pair in locked:
+			_bt_offer_card(pair[0], pair[1], true)
+
+
+var bt_show_locked := false
+
+
+## Plain-language summary of what a breakthrough adds at creation.
+func _bt_effect_text(id: String) -> String:
+	var fx := b.bt_effects(id)
+	var parts := []
+	if fx.has("clim"):
+		parts.append("+%d Clim to spend now" % fx.clim)
+	if fx.has("class_exp"):
+		parts.append("%d class EXP now (double EXP later)" % fx.class_exp)
+	if fx.has("mana"):
+		parts.append("+%d max Mana" % fx.mana)
+	if fx.has("initiative"):
+		parts.append("+%d initiative" % fx.initiative)
+	if fx.has("speed"):
+		parts.append("+%d ft speed" % fx.speed)
+	if fx.has("main"):
+		parts.append("+1 main stat (your choice)")
+	if fx.has("sub"):
+		parts.append("+1 sub stat (your choice)")
+	if fx.has("skill_points"):
+		parts.append("%d skill point%s (your choice)" % [fx.skill_points, "" if fx.skill_points == 1 else "s"])
+	if fx.has("language"):
+		parts.append("a language (your choice)")
+	return ", ".join(parts)
+
+
+func _bt_offer_card(bt: Dictionary, r: Dictionary, dim: bool) -> void:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if dim:
+		p.modulate = Color(1, 1, 1, 0.5)
+	content.add_child(p)
+	var c := VBoxContainer.new()
+	p.add_child(c)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	c.add_child(row)
+	var take := Button.new()
+	take.text = "Take  (%s EXP)" % bt.cost
+	take.disabled = dim
+	var bid: String = bt.breakthroughId
+	take.pressed.connect(func(): b.add_breakthrough(bid); _rebuild())
+	row.add_child(take)
+	row.add_child(_rich("[b]%s[/b]" % bt.name, 16, false))
+	if dim:
+		c.add_child(_rich("[color=#%s]Not yet: %s[/color]" % [C_BAD.to_html(false), r.why], 14))
+	elif r.status == "gm":
+		c.add_child(_rich("[color=#%s]Your GM decides: %s[/color]" % [C_WARN.to_html(false), _tx(bt, "requirements")], 14))
+	elif _tx(bt, "requirements") not in ["", "-"]:
+		c.add_child(_rich("[i][color=#%s]Requires: %s (met)[/color][/i]" % [C_DIM.to_html(false), _tx(bt, "requirements")], 14))
+	var fx := _bt_effect_text(bid)
+	if fx != "":
+		c.add_child(_rich("[color=#%s]At creation: %s[/color]" % [C_OK.to_html(false), fx], 14))
+	if not dim:
+		c.add_child(_rich(_short(_tx(bt, "description"), 400), 14))
+
+
+func _bt_taken_card(i: int) -> void:
+	var id: String = b.breakthroughs[i]
+	var bt := b.breakthrough(id)
+	var c := _card()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	c.add_child(row)
+	var rm := Button.new()
+	rm.text = "Remove"
+	rm.pressed.connect(func(): b.remove_breakthrough_at(i); _rebuild())
+	row.add_child(rm)
+	if b.can_repeat(id):
+		var again := Button.new()
+		again.text = "Take again (%s EXP)" % bt.cost
+		again.pressed.connect(func(): b.add_breakthrough(id); _rebuild())
+		row.add_child(again)
+	row.add_child(_rich("[b]%s[/b]  [color=#%s](%s EXP)[/color]" % [bt.get("name", id), C_DIM.to_html(false), bt.get("cost", "?")], 16, false))
+	var r := b.requirement_status(id, i)
+	if r.status == "no":
+		c.add_child(_rich("[color=#%s]Requirement not met: %s[/color]" % [C_BAD.to_html(false), r.why], 14))
+	elif r.status == "gm":
+		c.add_child(_rich("[color=#%s]Your GM decides: %s[/color]" % [C_WARN.to_html(false), _tx(bt, "requirements")], 14))
+	var fxt := _bt_effect_text(id)
+	if fxt != "":
+		c.add_child(_rich("[color=#%s]At creation: %s[/color]" % [C_OK.to_html(false), fxt], 14))
+	c.add_child(_rich(_short(_tx(bt, "description"), 400), 14))
+	# choices this breakthrough needs
+	var fx := b.bt_effects(id)
+	var ch: Dictionary = b.bt_choice(i)
+	if fx.has("main") or fx.has("sub"):
+		var srow := HBoxContainer.new()
+		c.add_child(srow)
+		for k in ["main", "sub"]:
+			if fx.has(k):
+				srow.add_child(_label("+1 %s stat " % k))
+				var o := _option(fx[k], str(ch.get(k, "")))
+				var key: String = k
+				o.item_selected.connect(func(n): ch[key] = o.get_item_metadata(n); _refresh())
+				srow.add_child(o)
+	if fx.has("skill_points"):
+		if not ch.has("skills"):
+			ch.skills = {}
+		if not ch.has("expertises"):
+			ch.expertises = {}
+		c.add_child(_label("Spend %d point%s (an expertise point counts as 2):" % [fx.skill_points, "" if fx.skill_points == 1 else "s"], 14, C_ACCENT))
+		var grid := GridContainer.new()
+		grid.columns = 6
+		c.add_child(grid)
+		for s in RulesConst.SKILLS:
+			grid.add_child(_label(s, 14))
+			var sp := _spin(int(ch.skills.get(s, 0)), 0, int(fx.skill_points))
+			var sk: String = s
+			sp.value_changed.connect(func(val):
+				if int(val) == 0:
+					ch.skills.erase(sk)
+				else:
+					ch.skills[sk] = int(val)
+				_refresh())
+			grid.add_child(sp)
+		_expertise_editor(c, ch.expertises, RulesConst.SKILLS.keys())
+	if fx.has("language"):
+		var lrow := HBoxContainer.new()
+		c.add_child(lrow)
+		lrow.add_child(_label("Language "))
+		var le := LineEdit.new()
+		le.custom_minimum_size.x = 240
+		le.text = str(ch.get("language", ""))
+		le.placeholder_text = "e.g. Sylvan"
+		le.text_changed.connect(func(t): ch.language = t; _refresh())
+		lrow.add_child(le)
+	if str(bt.get("ability", "")) != "":
+		c.add_child(_rich(_ability_text(bt.ability), 14))
 
 
 # ================================================================ 4. classes
@@ -934,7 +1124,7 @@ func _step_skills() -> void:
 # ================================================================ 6. equipment
 
 func _step_equipment() -> void:
-	content.add_child(_label("3000 Clim for starting equipment. Burden limit 10. Weapons are groups: describe your weapon to the GM and pick its group. Items without a fixed price need the GM.", 15, C_DIM))
+	content.add_child(_label("%d Clim for starting equipment%s. Burden limit %d. Weapons" % [b.clim_budget(), " (with Rich Parents)" if b.clim_budget() > RulesConst.START_CLIM else "", b.burden_limit()] + " are groups: describe your weapon to the GM and pick its group. Items without a fixed price need the GM.", 15, C_DIM))
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	content.add_child(top)

@@ -36,8 +36,7 @@ func _run(ui) -> void:
 	adv.heart = "awareness"
 	b.free_skills = {"Perception": 4, "Athletics": 2}
 	b.free_expertises = {"Magic: Dispel": {"skill": "Magic", "points": 2}}
-	var bts: Array = b.rd.get_list("breakthroughs").filter(func(x): return CharacterBuilder.leading_int(x.cost) == 100 and b.race_requirement_mismatch(CharacterBuilder.text_of(x, "requirements")) == "")
-	b.breakthroughs = [bts[0].breakthroughId]
+	b.add_breakthrough(b.rd.find("breakthroughs", "name", "Rich Parents").breakthroughId)
 	b.items = {b.rd.find("items", "name", "Armor (Light)").itemId: 1,
 		b.rd.find("items", "name", "Light Sword (One-Handed)").itemId: 1,
 		b.rd.find("items", "name", "Bow (Two-Handed)").itemId: 1}

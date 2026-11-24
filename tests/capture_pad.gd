@@ -163,6 +163,12 @@ func _run() -> void:
 	await press(JOY_BUTTON_LEFT_SHOULDER)
 	await frames(3)
 	ok(c.step == 2, "wizard: LB = previous step")
+	c.scroll.scroll_vertical = 0
+	axis(JOY_AXIS_RIGHT_Y, 1.0)
+	await frames(20)
+	axis(JOY_AXIS_RIGHT_Y, 0.0)
+	await frames(2)
+	ok(c.scroll.scroll_vertical > 100, "wizard: right stick scrolls the page (%d px)" % c.scroll.scroll_vertical)
 	c.queue_free()
 	await frames(3)
 
