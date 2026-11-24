@@ -1236,3 +1236,58 @@ func test_awards() -> void:
 	var reopened := CharacterBuilder.from_dict(ch.creation, rd).build()
 	eq(reopened.exp_unspent, ch.exp_unspent, "reopening in the wizard keeps the awards")
 	DirAccess.remove_absolute(path)
+
+
+# ================================================================ trades, updates
+
+func test_trades() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	var a := s.add_token({"name": "A", "kind": "pc", "side": "party", "cell": [1, 1]})
+	var b := s.add_token({"name": "B", "kind": "pc", "side": "party", "cell": [2, 1]})
+	var sword: String = rd.find("items", "name", "Light Sword (One-Handed)").itemId
+	var potion: String = rd.find("items", "name", "Shielding Potion").itemId
+	var ca := Character.new()
+	ca.name = "A"
+	ca.clim = 500
+	ca.items = {sword: 1}
+	var cb := Character.new()
+	cb.name = "B"
+	cb.clim = 100
+	cb.items = {potion: 3}
+	var chars := {int(a.id): ca, int(b.id): cb}
+	var tr := Trade.open(s, int(a.id), int(b.id))
+	eq(Trade.open(s, int(b.id), int(a.id)).id, tr.id, "one trade per pair")
+	Trade.set_offer(tr, int(a.id), 900, {sword: 5}, ca)
+	eq([int(tr.give[str(int(a.id))].clim), int(tr.give[str(int(a.id))].items[sword])], [500, 1], "offers are clamped to what you have")
+	Trade.set_offer(tr, int(b.id), 0, {potion: 2}, cb)
+	eq(Trade.accept(tr, int(a.id)), false, "one side accepted")
+	Trade.set_offer(tr, int(b.id), 50, {potion: 2}, cb)
+	eq(bool(tr.ok[str(int(a.id))]), false, "a changed offer clears acceptances")
+	Trade.accept(tr, int(a.id))
+	eq(Trade.accept(tr, int(b.id)), true, "both accepted")
+	eq(Trade.problem(tr, chars), "", "the trade can go through")
+	var dl := Trade.deltas(tr)
+	eq([int(dl[int(a.id)].clim), int(dl[int(a.id)].items[sword]), int(dl[int(a.id)].items[potion])], [-450, -1, 2], "A: -500 +50 Clim, -sword, +2 potions")
+	eq([int(dl[int(b.id)].clim), int(dl[int(b.id)].items[potion])], [450, -2], "B: +450 Clim, -2 potions")
+	# applied to a real sheet (creation data keeps it)
+	var bld := demon()
+	var sheet := bld.build().to_dict()
+	var before := Character.from_dict(sheet)
+	var have: String = before.items.keys()[0] if not before.items.is_empty() else ""
+	var out := Encounter.adjust_sheet(rd, sheet, 0, 0, -100, {potion: 2})
+	var after := Character.from_dict(out)
+	eq([after.clim, int(after.items.get(potion, 0))], [before.clim - 100, 2], "adjust_sheet: Clim and items")
+	if have != "":
+		var gone := Character.from_dict(Encounter.adjust_sheet(rd, sheet, 0, 0, 0, {have: -int(before.items[have])}))
+		check(not gone.items.has(have), "an item traded away completely leaves the sheet")
+	var copy := TableState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	eq(copy.trades.size(), 1, "open trades survive save / load")
+
+
+func test_update_versions() -> void:
+	check(Updater.newer("0.10.0", "0.9.9"), "0.10.0 > 0.9.9")
+	check(not Updater.newer("0.9.0", "0.9.0"), "same version isn't newer")
+	check(Updater.newer("1.0", "0.9.5"), "1.0 > 0.9.5")
+	check(not Updater.newer("0.9", "0.9.1"), "0.9 < 0.9.1")
+	check(NetLink.is_code("k7m2qx") and not NetLink.is_code("K7M2Q0"), "room codes")

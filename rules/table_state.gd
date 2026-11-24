@@ -18,6 +18,9 @@ var next_event_id := 1
 var fog := {}
 ## Online seats: player key -> {"name", "tokens": [ids]} (who controls what; kept for rejoins).
 var seats := {}
+## Open trades between characters (rules/trade.gd).
+var trades: Array = []
+var next_trade_id := 1
 var rng_seed := 0
 
 
@@ -135,7 +138,8 @@ func add_log(text: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
-		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats}
+		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
+		"trades": trades, "next_trade_id": next_trade_id}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -160,6 +164,16 @@ static func from_dict(d: Dictionary) -> TableState:
 	for k in d.get("fog", []):
 		s.fog[str(k)] = true
 	s.seats = d.get("seats", {})
+	s.trades = d.get("trades", [])
+	for tr in s.trades:
+		tr.id = int(tr.id)
+		tr.a = int(tr.a)
+		tr.b = int(tr.b)
+		for side in tr.give:
+			tr.give[side].clim = int(tr.give[side].clim)
+			for k in tr.give[side].items:
+				tr.give[side].items[k] = int(tr.give[side].items[k])
+	s.next_trade_id = int(d.get("next_trade_id", 1))
 	for k in s.seats:
 		s.seats[k].tokens = (s.seats[k].get("tokens", []) as Array).map(func(x): return int(x))
 	if s.combat.has("order"):

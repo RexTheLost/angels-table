@@ -324,7 +324,7 @@ func _make_enemy_tab() -> void:
 
 static func _my_dir() -> String:
 	if OS.has_feature("template"):
-		return OS.get_executable_path().get_base_dir().path_join("monsters")
+		return Session.app_dir().path_join("monsters")
 	return ProjectSettings.globalize_path("res://saves/monsters")
 
 
@@ -475,14 +475,10 @@ func _give() -> void:
 	for t in _party():
 		if not picked.get(int(t.id), false):
 			continue
-		var path := str(t.get("character", ""))
-		if path == "" or not FileAccess.file_exists(path):
-			tb._log("[color=#ee7a6e]%s has no sheet file.[/color]" % t.name)
+		if not tb.adjust_character(t, int(aw.exp), int(aw.ip), int(aw.clim), aw_items):
+			tb._log("[color=#ee7a6e]%s has no character sheet.[/color]" % t.name)
 			continue
-		var out := Encounter.award(tb.rd, path, int(aw.exp), int(aw.ip), int(aw.clim), aw_items)
-		if out.is_empty():
-			continue
-		tb.characters[int(t.id)] = Character.from_dict(out)
+		var out: Dictionary = tb.characters[int(t.id)].to_dict()
 		var loot := ", ".join(aw_items.keys().map(func(k): return "%d× %s" % [int(aw_items[k]), tb.rd.find("items", "itemId", k).get("name", k)]))
 		tb._log("[b]GM[/b] awards %s: %d EXP, %d IP, %d Clim%s. (Unspent EXP now %d.)" % [t.name, int(aw.exp), int(aw.ip), int(aw.clim),
 			(", " + loot) if loot != "" else "", int(out.get("exp_unspent", 0))])

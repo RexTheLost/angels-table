@@ -1,0 +1,97 @@
+"""Ship a new version of Angel's Table.
+
+  python tools/publish.py "short notes for the update"          (Windows + Android)
+  python tools/publish.py "notes" --only windows                 (or android)
+  python tools/publish.py "notes" --no-build                     (reuse build/ files)
+
+Steps: reads the version from project.godot (bump it first: application/config/version, and
+the Android preset's version/code + version/name), builds the Windows exe and the Android APK,
+uploads each to the relay (the in-app update checker offers it on the next start), pushes the
+code to the private repo and makes a GitHub release vX.Y.Z there with both files.
+The relay admin key is ANGELS_TABLE_ADMIN_KEY in D:/AI/.env (never printed).
+"""
+import json, re, subprocess, sys, urllib.request, zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GODOT = r"D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
+RELAY = "https://angels-table-relay.pinball-leaderboard.workers.dev"
+REPO = "RexTheLost/angels-table"
+PART = 20 * 1024 * 1024       # KV values are limited to 25 MiB
+UA = {"User-Agent": "angels-table-tools"}
+
+
+def admin_key() -> str:
+    for line in open(r"D:\AI\.env", encoding="utf8"):
+        if line.startswith("ANGELS_TABLE_ADMIN_KEY="):
+            return line.split("=", 1)[1].strip()
+    sys.exit("ANGELS_TABLE_ADMIN_KEY is missing from D:/AI/.env")
+
+
+def version() -> str:
+    m = re.search(r'config/version="([^"]+)"', (ROOT / "project.godot").read_text(encoding="utf8"))
+    return m.group(1)
+
+
+def build_windows() -> Path:
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build_exe.py")], check=True)
+    exe = ROOT / "build" / "Angels Table.exe"
+    z = ROOT / "build" / f"AngelsTable-{version()}-windows.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as f:
+        f.write(exe, "Angels Table.exe")
+    return z
+
+
+def build_android() -> Path:
+    apk = ROOT / "build" / "AngelsTable.apk"
+    subprocess.run([GODOT, "--headless", "--path", str(ROOT), "--export-release", "Android", str(apk)], check=True)
+    out = ROOT / "build" / f"AngelsTable-{version()}.apk"
+    out.write_bytes(apk.read_bytes())
+    return out
+
+
+def call(method: str, path: str, data: bytes = b"", ctype="application/octet-stream") -> dict:
+    req = urllib.request.Request(RELAY + path, data=data if method != "GET" else None, method=method,
+                                 headers={**UA, "Content-Type": ctype})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def upload(platform: str, f: Path, notes: str) -> None:
+    key, ver = admin_key(), version()
+    data = f.read_bytes()
+    parts = (len(data) + PART - 1) // PART
+    for i in range(parts):
+        call("PUT", f"/upload?key={key}&platform={platform}&version={ver}&part={i}", data[i * PART:(i + 1) * PART])
+        print(f"  {platform}: part {i + 1}/{parts}")
+    call("POST", f"/publish?key={key}&platform={platform}",
+         json.dumps({"version": ver, "notes": notes, "parts": parts, "size": len(data), "file": f.name}).encode(), "application/json")
+    print(f"  {platform}: {ver} published ({len(data) // 1024 // 1024} MB)")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if not args or args[0].startswith("--"):
+        sys.exit(__doc__)
+    notes = args[0]
+    only = args[args.index("--only") + 1] if "--only" in args else ""
+    files = []
+    for platform, builder, pattern in [("windows", build_windows, "AngelsTable-{}-windows.zip"), ("android", build_android, "AngelsTable-{}.apk")]:
+        if only and only != platform:
+            continue
+        f = ROOT / "build" / pattern.format(version()) if "--no-build" in args else builder()
+        upload(platform, f, notes)
+        files.append(str(f))
+    subprocess.run(["git", "-C", str(ROOT), "push", "origin", "main"], check=True)
+    tag = "v" + version()
+    exists = subprocess.run(["gh", "release", "view", tag, "--repo", REPO], capture_output=True).returncode == 0
+    if exists:
+        subprocess.run(["gh", "release", "upload", tag, *files, "--repo", REPO, "--clobber"], check=True)
+    else:
+        subprocess.run(["gh", "release", "create", tag, *files, "--repo", REPO, "--title", f"Angel's Table {version()}",
+                        "--notes", notes, "--target", "main"], check=True)
+    print("done:", tag)
+
+
+if __name__ == "__main__":
+    main()

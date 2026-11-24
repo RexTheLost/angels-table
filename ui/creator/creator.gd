@@ -1322,7 +1322,7 @@ func _step_review() -> void:
 ## <folder of the exe>/characters in an exported build.
 static func save_dir() -> String:
 	if OS.has_feature("template"):
-		return OS.get_executable_path().get_base_dir().path_join("characters")
+		return Session.app_dir().path_join("characters")
 	return ProjectSettings.globalize_path("res://saves/characters")
 
 

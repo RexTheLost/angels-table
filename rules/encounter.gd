@@ -121,6 +121,15 @@ static func award(data: RulesData, path: String, exp: int, ip: int, clim: int, i
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(d) != TYPE_DICTIONARY:
 		return {}
+	var out := adjust_sheet(data, d, exp, ip, clim, items)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(out, "\t"))
+	f.close()
+	return out
+
+
+## The same change on a sheet dictionary (amounts may be negative: trades, spending).
+static func adjust_sheet(data: RulesData, d: Dictionary, exp: int, ip: int, clim: int, items := {}) -> Dictionary:
 	var out: Dictionary
 	if d.has("creation") and typeof(d.creation) == TYPE_DICTIONARY and not d.creation.is_empty():
 		var b := CharacterBuilder.from_dict(d.creation, data)
@@ -139,7 +148,7 @@ static func award(data: RulesData, path: String, exp: int, ip: int, clim: int, i
 		for k in items:
 			its[k] = int(its.get(k, 0)) + int(items[k])
 		out.items = its
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string(JSON.stringify(out, "\t"))
-	f.close()
+	for k in (out.get("items", {}) as Dictionary).keys():
+		if int(out.items[k]) <= 0:
+			out.items.erase(k)
 	return out

@@ -18,6 +18,7 @@ var role := ""                    # "host" or "join"
 var peers := {}                   # host: peer id -> {"name", "key"}
 var status_text := ""
 var sheet := {}                   # player: the character they bring
+var people: Array = []            # player: who is at the table [{id, name}] (for whispers)
 var _last_hash := 0
 var _timer := 0.0
 var _next_pid := 1
@@ -135,6 +136,11 @@ func _on_msg(from: int, m: Dictionary) -> void:
 				if not t.is_empty():
 					seat.tokens.append(int(t.id))
 			tb.state.seats[key] = seat
+			# rejoining: the GM's copy of their sheet is the current one (trades, awards)
+			for id in seat.tokens:
+				var st: Dictionary = tb.state.token(int(id))
+				if st.has("sheet"):
+					link.send(from, {"k": "sheet", "token": int(id), "sheet": st.sheet})
 			tb._log("[b]%s[/b] joins the table%s." % [nm, (" with " + ", ".join(seat.tokens.map(func(id): return str(tb.state.token(int(id)).name)))) if not seat.tokens.is_empty() else ""])
 			_last_hash = 0
 			tb._update_net_label()
@@ -144,6 +150,17 @@ func _on_msg(from: int, m: Dictionary) -> void:
 			tb.remote_intent(from, key_of(from), m)
 		"chat":
 			tb._log("[b]%s[/b]: %s" % [peers.get(from, {}).get("name", "?"), str(m.get("text", "")).substr(0, 300)])
+		"whisper":
+			# fully private: passed on, never shown to the GM unless it's for the GM
+			var text := str(m.get("text", "")).substr(0, 500)
+			var to := int(m.get("to", 0))
+			var nm2 := str(peers.get(from, {}).get("name", "?"))
+			if to == 1:
+				tb.private_line("[whisper from %s] %s" % [nm2, text])
+			elif peers.has(to):
+				link.send(to, {"k": "whisper", "from": from, "from_name": nm2, "text": text})
+			else:
+				toast(from, "That player isn't here any more.")
 
 
 func _process(delta: float) -> void:
@@ -168,6 +185,8 @@ func snapshot_for(peer: int) -> Dictionary:
 	var lg: Array = d.get("log", [])
 	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES))
 	d.erase("seats")
+	var mine: Array = tb.state.seats.get(key_of(peer), {}).get("tokens", [])
+	d.trades = (d.get("trades", []) as Array).filter(func(tr): return mine.has(int(tr.a)) or mine.has(int(tr.b)))
 	var sheets := {}
 	for t in d.tokens:
 		var ch: Character = tb.characters.get(int(t.id))
@@ -175,7 +194,8 @@ func snapshot_for(peer: int) -> Dictionary:
 			sheets[str(int(t.id))] = ch.to_dict()
 	var seat: Dictionary = tb.state.seats.get(key_of(peer), {})
 	return {"k": "snap", "state": d, "sheets": sheets, "you": {"tokens": seat.get("tokens", []), "name": seat.get("name", "")},
-		"players": peers.values().map(func(p): return p.name)}
+		"players": peers.values().map(func(p): return p.name),
+		"people": [{"id": 1, "name": "GM"}] + peers.keys().map(func(k): return {"id": int(k), "name": peers[k].name})}
 
 
 ## Ask a player and wait for the answer (falls back to `options[0]` if they leave).
@@ -207,7 +227,12 @@ func toast(peer: int, text: String) -> void:
 func _client_msg(m: Dictionary) -> void:
 	match str(m.get("k", "")):
 		"snap":
+			people = m.get("people", [])
 			tb.apply_snapshot(m)
+		"whisper":
+			tb.private_line("[whisper from %s] %s" % [str(m.get("from_name", "?")), str(m.get("text", ""))])
+		"sheet":
+			_save_my_sheet(m.get("sheet", {}))
 		"ask":
 			var r: String = await tb._ask(str(m.get("title", "")), str(m.get("body", "")), m.get("options", []))
 			link.send(1, {"k": "answer", "pid": int(m.get("pid", 0)), "id": r})
@@ -223,3 +248,25 @@ func intent(m: Dictionary) -> void:
 
 func chat(text: String) -> void:
 	link.send(1, {"k": "chat", "text": text})
+
+
+## Private message. Players: to the GM (1) or another player (passed on by the GM's game,
+## never shown there). The GM: straight to that player.
+func whisper(to: int, text: String) -> void:
+	if role == "host":
+		link.send(to, {"k": "whisper", "from": 1, "from_name": "GM", "text": text})
+	else:
+		link.send(1, {"k": "whisper", "to": to, "text": text})
+
+
+## The GM changed our character (trade, award): keep our own file in step.
+func _save_my_sheet(s: Dictionary) -> void:
+	if s.is_empty() or Session.sheet_path == "" or not FileAccess.file_exists(Session.sheet_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(Session.sheet_path))
+	if typeof(d) != TYPE_DICTIONARY or str(d.get("name", "")) != str(s.get("name", "")):
+		return
+	var f := FileAccess.open(Session.sheet_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(s, "\t"))
+	f.close()
+	tb._log("[color=#7fcf8a][Online] Your character sheet was updated and saved.[/color]")

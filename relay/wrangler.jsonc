@@ -1,4 +1,5 @@
-// Angel's Table relay (invite codes for online play). Deploy from this folder: npx wrangler deploy
+// Angel's Table relay: invite codes for online play, the in-app report inbox and the update builds.
+// Deploy from this folder: npx wrangler deploy. Secret: ADMIN_KEY (also ANGELS_TABLE_ADMIN_KEY in D:\AI\.env).
 {
 	"name": "angels-table-relay",
 	"main": "src/index.js",
@@ -6,7 +7,8 @@
 	"workers_dev": true,
 	"preview_urls": false,
 	"durable_objects": {
-		"bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+		"bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "REPORTS", "class_name": "Reports" }]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+	"kv_namespaces": [{ "binding": "BUILDS", "id": "375362485e824ece919d71510fd8a3d8" }],
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Reports"] }]
 }

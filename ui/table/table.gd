@@ -506,6 +506,11 @@ func _mouse_cell(screen: Vector2) -> Vector2i:
 func _unhandled_input(ev: InputEvent) -> void:
 	if modal:
 		return
+	if touch_ui():
+		if _touch_input(ev):
+			return
+		if (ev is InputEventMouseButton or ev is InputEventMouseMotion) and ev.device == InputEvent.DEVICE_ID_EMULATION:
+			return   # Android's mouse copies of finger touches: handled above
 	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and target_mode != "":
 		_cancel_target()
 		return
@@ -951,6 +956,9 @@ func _build_ui() -> void:
 	var gmb := _button("GM tools", func(): gm.toggle())
 	gmb.name = "GmButton"
 	bar.add_child(gmb)
+	bar.add_child(_button("Report", func(): ReportBox.open(ui.get_child(0), "table")))
+	if touch_ui():
+		bar.add_child(_button("Panels", _toggle_panels))
 	net_label = Label.new()
 	net_label.add_theme_color_override("font_color", C_ACCENT)
 	bar.add_child(net_label)
@@ -1055,7 +1063,15 @@ func _build_ui() -> void:
 	roll_input = LineEdit.new()
 	roll_input.placeholder_text = "Roll, e.g. 2d4+3"
 	roll_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roll_input.text_submitted.connect(func(t): _roll_expr(t); roll_input.clear())
+	roll_input.text_submitted.connect(func(t): _submit_line(t); roll_input.clear())
+	chat_to = OptionButton.new()
+	chat_to.visible = false
+	chat_to.fit_to_longest_item = false
+	chat_to.custom_minimum_size.x = 150
+	chat_to.clip_text = true
+	chat_to.tooltip_text = "Who reads what you type: everyone, or a private whisper"
+	rr.add_child(chat_to)
+	rr.move_child(chat_to, 0)
 	rr.add_child(roll_input)
 	for d in [4, 6, 8, 10, 12, 20]:
 		rr.add_child(_button("d%d" % d, _roll_expr.bind("1d%d" % d)))
@@ -1172,6 +1188,7 @@ func _show_info() -> void:
 		hrow.add_child(ml)
 	info_box.add_child(_rich(_stat_text(t)))
 	_combat_tools(t)
+	_trade_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
 	if not is_client():
@@ -1344,7 +1361,7 @@ func set_paint_brush(i: int) -> void:
 
 func _add_character_dialog() -> void:
 	# same folder the wizard saves to: next to the exe in a build, saves/characters in the project
-	var dir := OS.get_executable_path().get_base_dir().path_join("characters") if OS.has_feature("template") \
+	var dir := Session.app_dir().path_join("characters") if OS.has_feature("template") \
 		else ProjectSettings.globalize_path("res://saves/characters")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var fd := FileDialog.new()
@@ -1396,7 +1413,7 @@ func _add_monster_dialog() -> void:
 
 static func tables_dir() -> String:
 	if OS.has_feature("template"):
-		return OS.get_executable_path().get_base_dir().path_join("tables")
+		return Session.app_dir().path_join("tables")
 	return ProjectSettings.globalize_path("res://saves/tables")
 
 
@@ -1681,6 +1698,7 @@ func _after_combat_change() -> void:
 	_refresh_combat_panel()
 	_recompute_reach()
 	_show_info()
+	_refresh_trades()
 	if gm and gm.is_open() and gm.tab in ["Events", "Encounter"]:
 		gm.refresh()
 
@@ -2747,16 +2765,17 @@ func apply_snapshot(m: Dictionary) -> void:
 	token_nodes.clear()
 	for t in state.tokens:
 		_make_token(t)
-	log_label.clear()
-	for e in state.roll_log:
-		log_label.append_text(str(e.text) + "\n")
+	_redraw_log()
 	selected = keep if not state.token(keep).is_empty() else (my_tokens[0] if not my_tokens.is_empty() else -1)
+	_refresh_chat_to()
+	_refresh_trades()
 	_refresh_token_list()
 	_refresh_combat_panel()
 	if not busy and modal == null:
 		_recompute_reach()
 		_show_info()
 	_update_net_label()
+	_refresh_chat_to()
 
 
 ## Host: a player asked to do something. Only their own tokens, checked by the same rules.
@@ -2836,6 +2855,16 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			for l in cmb().conclusion_action(t, str(m.get("act", ""))):
 				_log(l)
 			_after_combat_change()
+		"trade_open":
+			var o := state.token(int(m.get("with", -1)))
+			if not o.is_empty() and o.get("kind", "") == "pc":
+				trade_open(int(t.id), int(o.id))
+		"trade_offer":
+			trade_offer(int(m.get("trade", -1)), int(t.id), int(m.get("clim", 0)), m.get("items", {}))
+		"trade_accept":
+			trade_accept(int(m.get("trade", -1)), int(t.id), bool(m.get("on", true)))
+		"trade_cancel":
+			trade_cancel(int(m.get("trade", -1)), int(t.id))
 
 
 func _push_flow(att: Dictionary, t: Dictionary) -> void:
@@ -2851,3 +2880,337 @@ func _push_flow(att: Dictionary, t: Dictionary) -> void:
 		await tw.finished
 	busy = false
 	_after_combat_change()
+
+
+# ================================================================ chat, whispers, trades
+
+var whispers: Array = []          # private lines on this PC only: {"text", "time"}
+var chat_to: OptionButton
+var trade_box: PanelContainer
+var _trade_sig := ""
+
+
+## A private line (whisper) shown only here; never stored in the table or sent on.
+func private_line(text: String) -> void:
+	var e := {"text": "[color=#c9a0ff]%s[/color]" % text, "time": int(Time.get_unix_time_from_system())}
+	whispers.append(e)
+	log_label.append_text(str(e.text) + "\n")
+
+
+func _redraw_log() -> void:
+	log_label.clear()
+	var all: Array = state.roll_log.duplicate()
+	all.append_array(whispers)
+	all.sort_custom(func(a, b): return int(a.get("time", 0)) < int(b.get("time", 0)))
+	for e in all:
+		log_label.append_text(str(e.text) + "\n")
+
+
+## Who you can talk to: [{id, name}] (0 = everyone).
+func _people() -> Array:
+	var out := [{"id": 0, "name": "Everyone (the table)"}]
+	if net == null:
+		return out
+	if net.role == "host":
+		for pid in net.peers:
+			out.append({"id": int(pid), "name": "Whisper: %s" % net.peers[pid].name})
+	else:
+		for p in net.people:
+			if int(p.id) != net.link.my_id:
+				out.append({"id": int(p.id), "name": "Whisper: %s" % p.name})
+	return out
+
+
+func _refresh_chat_to() -> void:
+	if chat_to == null:
+		return
+	chat_to.visible = online()
+	var keep := int(chat_to.get_item_id(chat_to.selected)) if chat_to.item_count > 0 else 0
+	chat_to.clear()
+	for p in _people():
+		chat_to.add_item(str(p.name), int(p.id))
+	var idx := chat_to.get_item_index(keep)
+	chat_to.select(idx if idx >= 0 else 0)
+
+
+## The roll box: dice are rolled; online, other text is chat (to everyone or a whisper).
+func _submit_line(text: String) -> void:
+	var t := text.strip_edges()
+	if t == "":
+		return
+	var to := int(chat_to.get_item_id(chat_to.selected)) if chat_to and chat_to.visible and chat_to.item_count > 0 else 0
+	if online() and to != 0:
+		var to_name := chat_to.get_item_text(chat_to.selected).trim_prefix("Whisper: ")
+		net.whisper(to, t)
+		private_line("[to %s] %s" % [to_name, t])
+		return
+	_roll_expr(t)
+
+
+# ---------------------------------------------------------------- character sheets
+
+## Change a character sheet (awards, trades): the GM's copy, the token, the file if it's on this
+## PC, and the player's own file on their PC when they're connected.
+func adjust_character(t: Dictionary, exp: int, ip: int, clim: int, items: Dictionary) -> bool:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return false
+	var path := str(t.get("character", ""))
+	var sheet: Dictionary
+	if path != "" and FileAccess.file_exists(path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		sheet = d if typeof(d) == TYPE_DICTIONARY else ch.to_dict()
+	elif t.has("sheet"):
+		sheet = t.sheet
+	else:
+		sheet = ch.to_dict()
+	var out := Encounter.adjust_sheet(rd, sheet, exp, ip, clim, items)
+	characters[int(t.id)] = Character.from_dict(out)
+	if t.has("sheet"):
+		t.sheet = out
+	if path != "" and FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(out, "\\t"))
+		f.close()
+	if net and net.role == "host":
+		var peer := net.peer_for_token(int(t.id))
+		if peer > 0:
+			net.link.send(peer, {"k": "sheet", "token": int(t.id), "sheet": out})
+	return true
+
+
+# ---------------------------------------------------------------- trades
+
+func trade_open(a: int, b: int) -> void:
+	if is_client():
+		net.intent({"what": "trade_open", "id": a, "with": b})
+		return
+	var tr := Trade.open(state, a, b)
+	_log("[b]%s[/b] offers to trade with [b]%s[/b]." % [state.token(a).name, state.token(b).name])
+	_refresh_trades(true)
+
+
+func trade_offer(tr_id: int, side: int, clim: int, items: Dictionary) -> void:
+	if is_client():
+		net.intent({"what": "trade_offer", "id": side, "trade": tr_id, "clim": clim, "items": items})
+		return
+	var tr := Trade.find(state, tr_id)
+	if tr.is_empty() or not Trade.side_ok(tr, side):
+		return
+	Trade.set_offer(tr, side, clim, items, characters.get(side))
+	_refresh_trades(true)
+
+
+func trade_accept(tr_id: int, side: int, on: bool) -> void:
+	if is_client():
+		net.intent({"what": "trade_accept", "id": side, "trade": tr_id, "on": on})
+		return
+	var tr := Trade.find(state, tr_id)
+	if tr.is_empty() or not Trade.side_ok(tr, side):
+		return
+	if Trade.accept(tr, side, on):
+		var why := Trade.problem(tr, characters)
+		if why != "":
+			_log("[color=#%s]Trade can't go through: %s.[/color]" % [C_BAD.to_html(false), why])
+			Trade.accept(tr, side, false)
+		else:
+			var text := Trade.describe(tr, state, rd)
+			for tok in Trade.deltas(tr):
+				var dl: Dictionary = Trade.deltas(tr)[tok]
+				adjust_character(state.token(int(tok)), 0, 0, int(dl.clim), dl.items)
+			state.trades.erase(tr)
+			_log("[color=#%s]Trade done:[/color] %s." % [C_OK.to_html(false), text])
+	_refresh_trades(true)
+
+
+func trade_cancel(tr_id: int, side: int) -> void:
+	if is_client():
+		net.intent({"what": "trade_cancel", "id": side, "trade": tr_id})
+		return
+	var tr := Trade.find(state, tr_id)
+	if tr.is_empty():
+		return
+	state.trades.erase(tr)
+	_log("[b]%s[/b] calls off the trade." % state.token(side).get("name", "Someone"))
+	_refresh_trades(true)
+
+
+func _trade_tools(t: Dictionary) -> void:
+	if t.get("kind", "") != "pc" or not can_control(t) or not characters.has(int(t.id)):
+		return
+	var others := state.tokens.filter(func(o): return o.get("kind", "") == "pc" and int(o.id) != int(t.id) and characters.has(int(o.id)))
+	if others.is_empty():
+		return
+	var row := HBoxContainer.new()
+	info_box.add_child(row)
+	var o := OptionButton.new()
+	for x in others:
+		o.add_item("Trade with %s" % x.name, int(x.id))
+	_fit(o)
+	row.add_child(o)
+	row.add_child(_button("Offer", func(): trade_open(int(t.id), o.get_item_id(o.selected))))
+
+
+## The floating trade window(s): each side edits only its own offer; both must accept.
+func _refresh_trades(force := false) -> void:
+	if trade_box == null:
+		trade_box = _panel(ui.get_child(0))
+		trade_box.offset_left = 306
+		trade_box.offset_top = 52
+		trade_box.offset_right = 900
+		trade_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var mine := state.trades.filter(func(tr): return can_control(state.token(int(tr.a))) or can_control(state.token(int(tr.b))))
+	var sig := JSON.stringify(mine)
+	if sig == _trade_sig and not force:
+		return
+	_trade_sig = sig
+	for c in trade_box.get_children():
+		c.queue_free()
+	trade_box.visible = not mine.is_empty()
+	if mine.is_empty():
+		return
+	var v := VBoxContainer.new()
+	trade_box.add_child(v)
+	for tr in mine:
+		v.add_child(_heading("Trade: %s ⇄ %s" % [state.token(int(tr.a)).get("name", "?"), state.token(int(tr.b)).get("name", "?")]))
+		var cols := HBoxContainer.new()
+		cols.add_theme_constant_override("separation", 16)
+		v.add_child(cols)
+		for side in [int(tr.a), int(tr.b)]:
+			cols.add_child(_trade_column(tr, side))
+		var bottom := HBoxContainer.new()
+		v.add_child(bottom)
+		var me := int(tr.a) if can_control(state.token(int(tr.a))) else int(tr.b)
+		bottom.add_child(_button("Call off the trade", func(): trade_cancel(int(tr.id), me)))
+		v.add_child(_rich("[color=#%s]Both sides must press Accept. Changing an offer clears both acceptances.[/color]" % C_DIM.to_html(false)))
+
+
+func _trade_column(tr: Dictionary, side: int) -> Control:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ch: Character = characters.get(side)
+	var mine := can_control(state.token(side))
+	var g: Dictionary = tr.give[str(side)]
+	col.add_child(_rich("[b]%s[/b] gives:%s" % [state.token(side).get("name", "?"), "  [color=#7fcf8a]✓ accepted[/color]" if tr.ok[str(side)] else ""]))
+	var clim := SpinBox.new()
+	clim.max_value = ch.clim if ch else 0
+	clim.value = int(g.clim)
+	clim.suffix = "Clim (of %d)" % (ch.clim if ch else 0)
+	clim.editable = mine
+	col.add_child(clim)
+	var spins := {}
+	if ch:
+		for k in ch.items:
+			var row := HBoxContainer.new()
+			col.add_child(row)
+			var sp := SpinBox.new()
+			sp.max_value = int(ch.items[k])
+			sp.value = int(g.items.get(k, 0))
+			sp.editable = mine
+			sp.custom_minimum_size.x = 80
+			row.add_child(sp)
+			var l := Label.new()
+			l.text = "of %d× %s" % [int(ch.items[k]), rd.find("items", "itemId", k).get("name", k)]
+			l.clip_text = true
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(l)
+			spins[k] = sp
+	if mine:
+		var send := func():
+			var its := {}
+			for k in spins:
+				if int(spins[k].value) > 0:
+					its[k] = int(spins[k].value)
+			trade_offer(int(tr.id), side, int(clim.value), its)
+		col.add_child(_button("Update my offer", send))
+		var acc := _button("Accept" if not tr.ok[str(side)] else "Undo accept", func(): trade_accept(int(tr.id), side, not tr.ok[str(side)]))
+		col.add_child(acc)
+	return col
+
+
+# ================================================================ touch (Android player app)
+
+const TOUCH_DRAG := 14.0          # px before a finger press becomes a camera drag
+var touches := {}                 # finger index -> position
+var touch_start := Vector2.ZERO
+var touch_dragged := false
+var pinch := {}                   # two fingers: {"dist", "angle", "mid"}
+var panels_hidden := false
+
+
+static func touch_ui() -> bool:
+	return DisplayServer.is_touchscreen_available() and OS.get_name() == "Android"
+
+
+## Fingers on the map: tap = select / preview (a second tap on the same square confirms a move
+## or a target), one finger drags the view, two fingers pinch to zoom and twist to turn.
+func _touch_input(ev: InputEvent) -> bool:
+	if ev is InputEventScreenTouch:
+		var st := ev as InputEventScreenTouch
+		if st.pressed:
+			touches[st.index] = st.position
+			if touches.size() == 1:
+				touch_start = st.position
+				touch_dragged = false
+			pinch = {}
+		else:
+			var was_single := touches.size() == 1
+			touches.erase(st.index)
+			pinch = {}
+			if was_single and not touch_dragged and st.index == 0:
+				_touch_tap(st.position)
+		return true
+	if ev is InputEventScreenDrag:
+		var sd := ev as InputEventScreenDrag
+		touches[sd.index] = sd.position
+		if touches.size() == 1:
+			if not touch_dragged and sd.position.distance_to(touch_start) > TOUCH_DRAG:
+				touch_dragged = true
+			if touch_dragged:
+				_pan(Vector2(-sd.relative.x, -sd.relative.y) * dist * 0.0022)
+		elif touches.size() >= 2:
+			touch_dragged = true
+			var ks := touches.keys()
+			var a: Vector2 = touches[ks[0]]
+			var b: Vector2 = touches[ks[1]]
+			var now := {"dist": a.distance_to(b), "angle": (b - a).angle(), "mid": (a + b) * 0.5}
+			if not pinch.is_empty():
+				if float(now.dist) > 1.0:
+					dist *= float(pinch.dist) / float(now.dist)
+				yaw -= wrapf(float(now.angle) - float(pinch.angle), -PI, PI)
+				pitch += (float(now.mid.y) - float(pinch.mid.y)) * 0.004
+				_update_camera()
+			pinch = now
+		return true
+	return false
+
+
+func _touch_tap(pos: Vector2) -> void:
+	var c := _mouse_cell(pos)
+	if not state.map.in_bounds(c):
+		if target_mode != "":
+			_cancel_target()
+		return
+	var t := state.token_at(c)
+	# moving or targeting: the first tap shows what would happen, the second does it
+	var needs_confirm := (target_mode != "" and not t.is_empty()) or (target_mode == "" and selected >= 0 and t.is_empty() and reach.has(c))
+	if needs_confirm and c != hover_cell:
+		hover_cell = c
+		_show_hover()
+		status_label.text += "   — tap again to confirm"
+		return
+	hover_cell = c
+	_left_click(c)
+
+
+func _toggle_panels() -> void:
+	panels_hidden = not panels_hidden
+	var root: Control = ui.get_child(0)
+	for p in root.get_children():
+		if p is PanelContainer and p != modal and not (p.get_child_count() > 0 and p.get_child(0) is HBoxContainer and p.offset_bottom == 46):
+			if p == trade_box and not panels_hidden:
+				_refresh_trades(true)
+				continue
+			p.visible = not panels_hidden
+	if pad_hint:
+		(pad_hint.get_meta("panel") as Control).visible = pad_active and not panels_hidden

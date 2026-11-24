@@ -18,6 +18,19 @@
 //
 // If the host drops, players stay connected for HOST_GRACE_MS and are told "host_gone";
 // the host can come back with the same code and key ("host_back"), then resends the table.
+//
+// Reports (bugs / suggestions sent from inside the app; no account needed):
+//   POST /report  {"kind": "bug"|"suggestion", "text", "info": {...}, "test": bool} -> {"ok", "id"}
+//   GET  /reports?key=ADMIN_KEY                 -> {"reports": [...]} not yet filed
+//   POST /reports/N/filed?key=ADMIN_KEY {"url"} -> marks one filed
+//   (tools/fetch_reports.py files them as issues in the private GitHub repo.)
+//
+// Updates (builds live in KV "BUILDS", split into parts; only the newest per platform is kept):
+//   GET  /latest?platform=windows|android      -> {"version", "notes", "size", "file"} or {}
+//   GET  /download?platform=...                -> the build file
+//   PUT  /upload?key=&platform=&part=N          (body: the part's bytes)
+//   POST /publish?key=&platform=  {"version", "notes", "parts", "size", "file"}
+//   (tools/publish.py uploads and publishes.)
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -26,6 +39,20 @@ const CODE_LENGTH = 6;
 const MAX_PEOPLE = 8;              // the GM + 7 players
 const MAX_MESSAGE = 2 << 20;       // 2 MiB: a table snapshot is far smaller
 const HOST_GRACE_MS = 5 * 60 * 1000;
+const PLATFORMS = ["windows", "android"];
+const MAX_REPORT = 4000;          // characters of the player's own words
+const PER_SENDER_HOUR = 6;        // reports one address may send in an hour
+const ALL_HOUR = 120;             // reports the inbox takes in an hour, from everyone
+
+async function hash(text) {
+	// Only a hash of the sender's address is kept, for the hourly limit.
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("angels-table:" + text));
+	return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function clean(value, limit) {
+	return String(value ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, limit);
+}
 
 function randomText(n) {
 	const bytes = crypto.getRandomValues(new Uint8Array(n));
@@ -40,7 +67,88 @@ export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
 		if (url.pathname === "/") {
-			return new Response("Angel's Table relay: POST /new for an invite code.\n");
+			return new Response("Angel's Table relay: POST /new for an invite code, POST /report to send a report.\n");
+		}
+		if (url.pathname === "/report" && request.method === "POST") {
+			let report;
+			try {
+				report = await request.json();
+			} catch (e) {
+				return Response.json({ ok: false, error: "That was not a report." }, { status: 400 });
+			}
+			const sender = await hash(request.headers.get("CF-Connecting-IP") || "unknown");
+			const result = await env.REPORTS.getByName("inbox").add(report, sender);
+			return Response.json(result, { status: result.ok ? 200 : (result.status || 400) });
+		}
+		const admin = env.ADMIN_KEY && url.searchParams.get("key") === env.ADMIN_KEY;
+		if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) {
+			if (!admin) {
+				return new Response("Not found", { status: 404 });
+			}
+			const inbox = env.REPORTS.getByName("inbox");
+			if (url.pathname === "/reports" && request.method === "GET") {
+				return Response.json({ reports: await inbox.waiting() });
+			}
+			const filed = url.pathname.match(/^\/reports\/(\d+)\/filed$/);
+			if (filed && request.method === "POST") {
+				const body = await request.json().catch(() => ({}));
+				return Response.json({ ok: await inbox.markFiled(Number(filed[1]), String(body.url || "")) });
+			}
+		}
+		const platform = url.searchParams.get("platform");
+		if (url.pathname === "/latest" && request.method === "GET") {
+			if (!PLATFORMS.includes(platform)) {
+				return Response.json({});
+			}
+			const meta = await env.BUILDS.get("latest:" + platform, "json");
+			return Response.json(meta ? { version: meta.version, notes: meta.notes, size: meta.size, file: meta.file } : {});
+		}
+		if (url.pathname === "/download" && request.method === "GET") {
+			const meta = PLATFORMS.includes(platform) ? await env.BUILDS.get("latest:" + platform, "json") : null;
+			if (!meta) {
+				return new Response("No build yet.", { status: 404 });
+			}
+			const stream = new ReadableStream({
+				async start(controller) {
+					for (let i = 0; i < meta.parts; i++) {
+						const part = await env.BUILDS.get(`build:${platform}:${meta.version}:${i}`, "arrayBuffer");
+						if (!part) {
+							controller.error(new Error("missing part " + i));
+							return;
+						}
+						controller.enqueue(new Uint8Array(part));
+					}
+					controller.close();
+				},
+			});
+			return new Response(stream, { headers: {
+				"Content-Type": "application/octet-stream", "Content-Length": String(meta.size),
+				"Content-Disposition": `attachment; filename="${meta.file}"` } });
+		}
+		if (url.pathname === "/upload" && request.method === "PUT") {
+			const version = url.searchParams.get("version") || "";
+			const part = Number(url.searchParams.get("part"));
+			if (!admin || !PLATFORMS.includes(platform) || !version || !(part >= 0)) {
+				return new Response("Not found", { status: 404 });
+			}
+			await env.BUILDS.put(`build:${platform}:${version}:${part}`, await request.arrayBuffer());
+			return Response.json({ ok: true });
+		}
+		if (url.pathname === "/publish" && request.method === "POST") {
+			if (!admin || !PLATFORMS.includes(platform)) {
+				return new Response("Not found", { status: 404 });
+			}
+			const meta = await request.json();
+			const old = await env.BUILDS.get("latest:" + platform, "json");
+			await env.BUILDS.put("latest:" + platform, JSON.stringify({ version: String(meta.version),
+				notes: String(meta.notes || "").slice(0, 2000), parts: Number(meta.parts), size: Number(meta.size),
+				file: String(meta.file) }));
+			if (old && old.version !== String(meta.version)) {
+				for (let i = 0; i < old.parts; i++) {
+					await env.BUILDS.delete(`build:${platform}:${old.version}:${i}`);
+				}
+			}
+			return Response.json({ ok: true });
 		}
 		if (url.pathname === "/new" && request.method === "POST") {
 			for (let attempt = 0; attempt < 6; attempt++) {
@@ -203,5 +311,48 @@ export class Room extends DurableObject {
 			}
 		}
 		await this.ctx.storage.deleteAll();
+	}
+}
+
+
+// The inbox for reports sent from the app.
+export class Reports extends DurableObject {
+	constructor(ctx, env) {
+		super(ctx, env);
+		ctx.blockConcurrencyWhile(async () => {
+			this.ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS reports (
+				id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL,
+				text TEXT NOT NULL, info TEXT NOT NULL, sender TEXT NOT NULL, test INTEGER NOT NULL,
+				issue TEXT NOT NULL DEFAULT '')`);
+		});
+	}
+
+	async add(report, sender) {
+		const kind = report && report.kind === "suggestion" ? "suggestion" : "bug";
+		const text = clean(report && report.text, MAX_REPORT).trim();
+		if (text.length < 3) {
+			return { ok: false, error: "Write a few words first." };
+		}
+		const info = JSON.stringify(report && typeof report.info === "object" && report.info ? report.info : {}).slice(0, 4000);
+		const test = report && report.test === true ? 1 : 0;
+		const hourAgo = Date.now() - 3600 * 1000;
+		const mine = this.ctx.storage.sql.exec("SELECT COUNT(*) AS n FROM reports WHERE sender = ? AND at > ?", sender, hourAgo).one().n;
+		const all = this.ctx.storage.sql.exec("SELECT COUNT(*) AS n FROM reports WHERE at > ?", hourAgo).one().n;
+		if (mine >= PER_SENDER_HOUR || all >= ALL_HOUR) {
+			return { ok: false, status: 429, error: "Too many reports in the last hour; please try again later." };
+		}
+		const id = this.ctx.storage.sql.exec(
+			"INSERT INTO reports (at, kind, text, info, sender, test) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+			Date.now(), kind, text, info, sender, test).one().id;
+		return { ok: true, id };
+	}
+
+	async waiting() {
+		return this.ctx.storage.sql.exec("SELECT id, at, kind, text, info, test FROM reports WHERE issue = '' ORDER BY id").toArray();
+	}
+
+	async markFiled(id, url) {
+		this.ctx.storage.sql.exec("UPDATE reports SET issue = ? WHERE id = ?", url || "filed", id);
+		return true;
 	}
 }

@@ -72,7 +72,10 @@ func _run() -> void:
 	# the player joins with their character file
 	session.mode = "join"
 	session.code = code
-	session.sheet_path = ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json")
+	var src := ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json")
+	var player_file := ProjectSettings.globalize_path("res://saves/net-test-player.json")
+	DirAccess.copy_absolute(src, player_file)
+	session.sheet_path = player_file
 	client = load("res://ui/table/table.tscn").instantiate()
 	root.add_child(client)
 	ok(await until(func(): return not client.my_tokens.is_empty(), 20.0), "player: joined and got their character")
@@ -147,6 +150,39 @@ func _run() -> void:
 	ok(await until(func(): return client.my_tokens.has(pid), 20.0), "rejoining gives the same character back")
 	ok(host.state.tokens.filter(func(t): return t.kind == "pc").size() == 1, "no duplicate character on rejoin")
 
+	# whispers: player -> GM and GM -> player, never in the shared log
+	client._refresh_chat_to()
+	client.chat_to.select(client.chat_to.get_item_index(1))
+	client._submit_line("secret plan")
+	ok(await until(func(): return host.whispers.any(func(e): return "secret plan" in str(e.text))), "the GM gets the player's whisper")
+	ok(not host.state.roll_log.any(func(e): return "secret plan" in str(e.text)), "the whisper is not in the table log")
+	var peer: int = host.net.peers.keys()[0]
+	host.net.whisper(peer, "psst, a trap")
+	ok(await until(func(): return client.whispers.any(func(e): return "psst" in str(e.text))), "the player gets the GM's whisper")
+	await until(func(): return false, 0.6)
+	ok(client.whispers.any(func(e): return "secret plan" in str(e.text)), "the player still sees their own whisper after snapshots")
+	await shot("4b_whispers", client)
+
+	# a trade between the player's character and the GM's character
+	var gm_file := ProjectSettings.globalize_path("res://saves/net-test-gm.json")
+	DirAccess.copy_absolute(src, gm_file)
+	var gpc: Dictionary = host.add_character_file(gm_file)
+	await until(func(): return not client.state.token(int(gpc.id)).is_empty())
+	client.trade_open(pid, int(gpc.id))
+	ok(await until(func(): return client.state.trades.size() == 1), "the player opened a trade and sees it")
+	var tr_id := int(client.state.trades[0].id)
+	var clim0: int = host.characters[pid].clim
+	client.trade_offer(tr_id, pid, 100, {})
+	ok(await until(func(): return int(host.state.trades[0].give[str(pid)].clim) == 100), "the player's offer reached the GM")
+	await shot("4c_trade", client)
+	host.trade_accept(tr_id, int(gpc.id), true)
+	client.trade_accept(tr_id, pid, true)
+	ok(await until(func(): return host.state.trades.is_empty()), "both accepted: trade done")
+	ok(host.characters[pid].clim == clim0 - 100, "the player's character paid 100 Clim")
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(player_file))
+	ok(await until(func(): return int(JSON.parse_string(FileAccess.get_file_as_string(player_file)).get("clim", 0)) == clim0 - 100), "the player's own sheet file was updated")
+	DirAccess.remove_absolute(gm_file)
+
 	# the GM drops and reopens the same room
 	var key: String = host.net.link.key
 	host.net.link.close()
@@ -155,5 +191,6 @@ func _run() -> void:
 	ok(await until(func(): return host.net.link.open, 15.0), "GM reopens the same room")
 	ok(await until(func(): return host.net.peers.size() == 1, 15.0), "the player is still there after the GM's drop")
 	await shot("4_after_rejoin", client)
+	DirAccess.remove_absolute(player_file)
 	print("net capture: %d failed" % fails)
 	quit(1 if fails else 0)

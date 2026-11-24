@@ -12,14 +12,24 @@ var relay_override := ""  # tests / --relay=: a different relay for this run onl
 
 func _ready() -> void:
 	load_settings()
+	if OS.get_name() == "Android":
+		add_child(TouchScroll.new())   # finger-drag scrolling for every menu and list
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--relay="):
 			relay_override = a.trim_prefix("--relay=")
 
 
+## Where an exported app keeps its files: next to the exe on Windows, the app's own data folder
+## on Android (an APK's install folder is read-only).
+static func app_dir() -> String:
+	if OS.get_name() == "Android":
+		return OS.get_user_data_dir()
+	return OS.get_executable_path().get_base_dir()
+
+
 static func settings_path() -> String:
 	if OS.has_feature("template"):
-		return OS.get_executable_path().get_base_dir().path_join("settings.json")
+		return app_dir().path_join("settings.json")
 	return ProjectSettings.globalize_path("res://saves/settings.json")
 
 

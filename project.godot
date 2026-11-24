@@ -4,9 +4,12 @@ config_version=5
 [application]
 
 config/name="Angel's Table"
+config/version="0.9.0"
 config/description="3D virtual tabletop for the Angel's Sword RPG (personal use)."
 config/features=PackedStringArray("4.7", "Mobile")
 run/main_scene="res://ui/menu/menu.tscn"
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 
 [rendering]
 
@@ -15,8 +18,12 @@ textures/vram_compression/import_etc2_astc=true
 
 [display]
 
+window/handheld/orientation=4
+
 window/size/viewport_width=1600
 window/size/viewport_height=900
+window/size/viewport_width.android=1067
+window/size/viewport_height.android=600
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

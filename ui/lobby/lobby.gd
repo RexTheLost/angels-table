@@ -39,12 +39,14 @@ func _ready() -> void:
 	name_edit.text_changed.connect(func(t): Session.settings.name = t.strip_edges(); Session.save_settings())
 	nr.add_child(name_edit)
 
-	v.add_child(_section("Run the game (you are the GM)"))
-	var host := _button("Host a new table", _host_new)
-	v.add_child(host)
-	var last: Dictionary = Session.settings.get("last_host", {})
-	if not last.is_empty():
-		v.add_child(_button("Reopen my last room (%s)" % last.get("code", "?"), func(): _host(str(last.code), str(last.key))))
+	var host: Button = null
+	if not preload("res://ui/menu/menu.gd").is_player_app():
+		v.add_child(_section("Run the game (you are the GM)"))
+		host = _button("Host a new table", _host_new)
+		v.add_child(host)
+		var last: Dictionary = Session.settings.get("last_host", {})
+		if not last.is_empty():
+			v.add_child(_button("Reopen my last room (%s)" % last.get("code", "?"), func(): _host(str(last.code), str(last.key))))
 
 	v.add_child(_section("Join a table (you are a player)"))
 	var cr := HBoxContainer.new()
@@ -71,7 +73,10 @@ func _ready() -> void:
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(hint)
-	host.grab_focus()
+	if host:
+		host.grab_focus()
+	else:
+		code_edit.grab_focus()
 
 
 func _section(t: String) -> Label:
@@ -91,7 +96,7 @@ func _button(t: String, cb: Callable) -> Button:
 
 static func characters_dir() -> String:
 	if OS.has_feature("template"):
-		return OS.get_executable_path().get_base_dir().path_join("characters")
+		return Session.app_dir().path_join("characters")
 	return ProjectSettings.globalize_path("res://saves/characters")
 
 

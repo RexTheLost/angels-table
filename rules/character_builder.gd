@@ -1033,6 +1033,8 @@ func build() -> Character:
 	ch.items = items.duplicate()
 	for k in awards.get("items", {}):
 		ch.items[k] = int(ch.items.get(k, 0)) + int(awards.items[k])
+		if int(ch.items[k]) <= 0:
+			ch.items.erase(k)
 	ch.clim = clim_left() + int(awards.get("clim", 0))
 	ch.exp_unspent = class_exp_left() + int(awards.get("exp", 0))
 	ch.ip = ip_left() + int(awards.get("ip", 0))
