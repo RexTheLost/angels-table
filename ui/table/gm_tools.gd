@@ -54,11 +54,19 @@ func toggle() -> void:
 func _build() -> void:
 	var root: Control = tb.ui.get_child(0)
 	panel = tb._panel(root)
-	panel.offset_left = 306
-	panel.offset_top = 52
-	panel.offset_right = 900
-	panel.offset_bottom = -280
 	panel.anchor_bottom = 1
+	if tb.touch_ui():
+		# phone: the whole space left of the side panel (Close or Panels gives the map back)
+		panel.anchor_right = 1
+		panel.offset_left = 6
+		panel.offset_top = 52
+		panel.offset_right = -306
+		panel.offset_bottom = -6
+	else:
+		panel.offset_left = 306
+		panel.offset_top = 52
+		panel.offset_right = 900
+		panel.offset_bottom = -280
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	var top := HBoxContainer.new()

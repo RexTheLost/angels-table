@@ -1,6 +1,6 @@
 extends SceneTree
 ## The Android player app, tried on the PC: phone layout (1067x600 base on a 2340x1080 screen),
-## the player menus, and finger touches on the table while joined to a GM over the live relay.
+## the menus, and finger touches on the table while joined to a GM over the live relay.
 ## Run on the hidden desktop (note --phone):
 ##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_phone.gd -- --phone <out_dir> [relay]
 
@@ -93,14 +93,14 @@ func _run() -> void:
 	var labels := []
 	for b in menu.find_children("*", "Button", true, false):
 		labels.append(b.text)
-	ok(labels.has("Join a game") and not labels.has("Open the table"), "player menu: create + join, no offline table (%s)" % ", ".join(labels))
+	ok(labels.has("Play online") and labels.has("Open the table"), "phone menu: the full menu (%s)" % ", ".join(labels))
 	await shot("1_menu")
 	menu.queue_free()
 	var lobby: Control = load("res://ui/lobby/lobby.tscn").instantiate()
 	root.add_child(lobby)
 	await frames(4)
 	var hosting := lobby.find_children("*", "Button", true, false).any(func(b): return "Host" in b.text)
-	ok(not hosting, "lobby: no hosting on the phone")
+	ok(hosting, "lobby: the phone can host")
 	await shot("2_lobby")
 	lobby.queue_free()
 	var cr: Control = load("res://ui/creator/creator.tscn").instantiate()

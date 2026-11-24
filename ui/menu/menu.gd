@@ -6,12 +6,6 @@ var update_box: VBoxContainer
 var updater: Updater
 
 
-## The Android build is the player app (export feature "player_app").
-static func is_player_app() -> bool:
-	# --phone: try the phone app's menus and layout on the PC (tests)
-	return OS.has_feature("player_app") or OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone")
-
-
 func _ready() -> void:
 	Updater.cleanup()
 	theme = UiTheme.make(16)
@@ -41,16 +35,13 @@ func _ready() -> void:
 	v.add_child(title)
 	var sub := Label.new()
 	var rd := RulesData.open()
-	sub.text = "Angel's Sword RPG  ·  rules %s  ·  version %s%s" % [rd.version, Updater.current_version(), "  ·  player app" if is_player_app() else ""]
+	sub.text = "Angel's Sword RPG  ·  rules %s  ·  version %s%s" % [rd.version, Updater.current_version(), ""]
 	sub.add_theme_color_override("font_color", Color("9aa0b4"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	Session.mode = ""   # the menu's table is offline; "Play online" sets this
 	var items := [["Create or edit a character", "res://ui/creator/creator.tscn"],
 			["Open the table", "res://ui/table/table.tscn"], ["Play online", "res://ui/lobby/lobby.tscn"]]
-	if is_player_app():
-		# phones join games as players: no offline table / GM tools
-		items = [["Create or edit a character", "res://ui/creator/creator.tscn"], ["Join a game", "res://ui/lobby/lobby.tscn"]]
 	for item in items:
 		var b := Button.new()
 		b.text = item[0]

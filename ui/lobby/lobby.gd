@@ -40,13 +40,12 @@ func _ready() -> void:
 	nr.add_child(name_edit)
 
 	var host: Button = null
-	if not preload("res://ui/menu/menu.gd").is_player_app():
-		v.add_child(_section("Run the game (you are the GM)"))
-		host = _button("Host a new table", _host_new)
-		v.add_child(host)
-		var last: Dictionary = Session.settings.get("last_host", {})
-		if not last.is_empty():
-			v.add_child(_button("Reopen my last room (%s)" % last.get("code", "?"), func(): _host(str(last.code), str(last.key))))
+	v.add_child(_section("Run the game (you are the GM)"))
+	host = _button("Host a new table", _host_new)
+	v.add_child(host)
+	var last: Dictionary = Session.settings.get("last_host", {})
+	if not last.is_empty():
+		v.add_child(_button("Reopen my last room (%s)" % last.get("code", "?"), func(): _host(str(last.code), str(last.key))))
 
 	v.add_child(_section("Join a table (you are a player)"))
 	var cr := HBoxContainer.new()

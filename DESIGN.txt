@@ -353,7 +353,8 @@ ONLINE PLAY (step 8, done 2026-11-24)
 REPORTS, UPDATES, CHAT, WHISPERS, TRADES, ANDROID (added 2026-11-24, version 0.9.0)
 -----------------------------------------------------------------------------------
 User choices: reports + builds in a PRIVATE GitHub repo (RexTheLost/angels-table), whispers fully
-private, trades need both sides to accept, Android = player app only.
+private, trades need both sides to accept, Android = player app only (changed 2026-11-24: the phone
+can host too, see below).
 - Reports: "Report a bug / suggestion" (main menu) and "Report" (table) open ui/report_box.gd.
   It sends the text + version, platform, rules, screen, online role (never chat or characters) to
   the relay's inbox (POST /report, rate limited). tools/fetch_reports.py saves them to reports/
@@ -378,9 +379,12 @@ private, trades need both sides to accept, Android = player app only.
   the GM's copy, the token, the local file if any, and the player's own file on their PC
   (message "sheet"); the GM's copy is resent when a player rejoins. Encounter.adjust_sheet keeps
   changes in the creation data (CharacterBuilder.awards, negative allowed) so the wizard keeps them.
-- Android player app (export preset "Android", package com.rexthelost.angelstable, arm64 +
-  x86_64, landscape, debug-signed with this PC's keystore): menu = create / edit a character and
-  Join a game (no offline table, no hosting, no GM tools). Layout base 1067x600 on Android
+- Android app (export preset "Android", package com.rexthelost.angelstable, arm64 +
+  x86_64, landscape, debug-signed with this PC's keystore): the full menu, same as the PC
+  (offline table, hosting as the GM, GM tools; the user asked for hosting on the phone).
+  Phone GM layout: the less-used top-bar buttons (Main menu, Save / Load table, New map, Report,
+  Top / Angled view) fold into a "Menu" dropdown so the bar fits; GM tools fill the space left
+  of the side panel; with Paint on, one finger paints (two fingers still move the view). Layout base 1067x600 on Android
   (project.godot .android override) so text is readable on a phone; tighter side panels and log;
   "Panels" hides them for map space. Touch: tap = select; moving / targeting needs a second tap
   on the same square (the first shows the path); one finger drags the view; two fingers pinch to
@@ -390,6 +394,14 @@ private, trades need both sides to accept, Android = player app only.
   (menus, lobby, creator, joining a GM over the live relay, tap / preview / move, drag, pinch,
   Panels) passes. The emulator can't show Godot's Vulkan renderer (swiftshader), and
   -gpu host crashed the PC once: never use it. The real APK is unchecked on a phone so far.
+  tests/capture_phone_host.gd: the phone hosts over the live relay, bar fits, Menu taps,
+  every GM tab fits, finger painting. tests/capture_touchfix.gd: dropdowns, descriptions, Clim.
+- Touch and text fixes (all screens): dropdowns (OptionButton / MenuButton) open on release
+  (Session sets this on every one): the touch scroller delivers a held tap's press + release
+  together, and a list that opened on the press picked the item under the finger. Cut-off
+  labels / buttons show their full text over themselves on hover or tap (ui/hover_text.gd).
+  Creator: long descriptions say "hover / tap for more" and expand; items you can't afford are
+  dimmed with "Needs X Clim" and + disabled (Clim is a requirement like proficiency).
 
 THE TABLE (WHAT YOU SEE)
 ------------------------

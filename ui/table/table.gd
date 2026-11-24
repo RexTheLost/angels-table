@@ -94,7 +94,10 @@ func _ready() -> void:
 			player_view = true
 			net.start_join(Session.code, Session.sheet_path)
 		_apply_role_ui()
-	_log("[color=#%s]Table ready. Rules %s. Left-click a token to select it, then a highlighted square to move. Right-drag to turn the view, middle-drag or WASD to pan, wheel to zoom.[/color]" % [C_DIM.to_html(false), rd.version])
+	if touch_ui():
+		_log("[color=#%s]Table ready. Rules %s. Tap a token to select it, tap a highlighted square to preview the move and tap it again to move. One finger drags the view, two fingers pinch to zoom and twist to turn. Panels hides the side panels.[/color]" % [C_DIM.to_html(false), rd.version])
+	else:
+		_log("[color=#%s]Table ready. Rules %s. Left-click a token to select it, then a highlighted square to move. Right-drag to turn the view, middle-drag or WASD to pan, wheel to zoom.[/color]" % [C_DIM.to_html(false), rd.version])
 
 
 # ================================================================ world
@@ -944,25 +947,40 @@ func _build_ui() -> void:
 	title.text = "Angel's Table"
 	title.add_theme_color_override("font_color", C_ACCENT)
 	title.add_theme_font_size_override("font_size", 19)
-	bar.add_child(title)
-	bar.add_child(_button("Main menu", func():
+	# phone: the less-used buttons fold into one "Menu" dropdown so the bar fits the screen
+	var menu_items := []
+	var bar_button := func(label: String, cb: Callable) -> void:
+		if touch_ui():
+			menu_items.append([label, cb])
+		else:
+			bar.add_child(_button(label, cb))
+	var more: MenuButton = null
+	if touch_ui():
+		more = MenuButton.new()
+		more.text = "Menu ▾"
+		more.flat = false
+		bar.add_child(more)
+	else:
+		bar.add_child(title)
+	bar_button.call("Main menu", func():
 		if net:
 			net.link.close()
 		Session.mode = ""
-		get_tree().change_scene_to_file("res://ui/menu/menu.tscn")))
-	bar.add_child(_button("Save table", _save_table))
-	bar.add_child(_button("Load table", _load_table_dialog))
-	bar.add_child(_button("New map", _new_map_dialog))
+		get_tree().change_scene_to_file("res://ui/menu/menu.tscn"))
+	bar_button.call("Save table", _save_table)
+	bar_button.call("Load table", _load_table_dialog)
+	bar_button.call("New map", _new_map_dialog)
 	var gmb := _button("GM tools", func(): gm.toggle())
 	gmb.name = "GmButton"
 	bar.add_child(gmb)
-	bar.add_child(_button("Report", func(): ReportBox.open(ui.get_child(0), "table")))
+	bar_button.call("Report", func(): ReportBox.open(ui.get_child(0), "table"))
 	if touch_ui():
 		bar.add_child(_button("Panels", _toggle_panels))
 	net_label = Label.new()
 	net_label.add_theme_color_override("font_color", C_ACCENT)
 	bar.add_child(net_label)
-	bar.add_child(VSeparator.new())
+	if not touch_ui():
+		bar.add_child(VSeparator.new())
 	var paint := CheckButton.new()
 	paint.text = "Paint"
 	paint.toggled.connect(func(on):
@@ -981,9 +999,15 @@ func _build_ui() -> void:
 	po.item_selected.connect(func(i): paint_terrain = i; _show_hover())
 	bar.add_child(po)
 	paint_opt = po
-	bar.add_child(VSeparator.new())
-	bar.add_child(_button("Top view", func(): pitch = 1.55; yaw = 0; _update_camera()))
-	bar.add_child(_button("Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera()))
+	if not touch_ui():
+		bar.add_child(VSeparator.new())
+	bar_button.call("Top view", func(): pitch = 1.55; yaw = 0; _update_camera())
+	bar_button.call("Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera())
+	if more:
+		var pm := more.get_popup()
+		for i in menu_items.size():
+			pm.add_item(menu_items[i][0], i)
+		pm.id_pressed.connect(func(id): (menu_items[id][1] as Callable).call())
 	status_label = Label.new()
 	status_label.add_theme_color_override("font_color", C_DIM)
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2707,6 +2731,11 @@ func _apply_role_ui() -> void:
 		for b in bar.get_children():
 			if b is Button and b.text in ["Save table", "Load table", "New map", "GM tools"]:
 				b.visible = false
+			if b is MenuButton:   # the phone's folded menu
+				var pm := (b as MenuButton).get_popup()
+				for i in range(pm.item_count - 1, -1, -1):
+					if pm.get_item_text(i) in ["Save table", "Load table", "New map"]:
+						pm.remove_item(i)
 		paint_btn.visible = false
 		paint_opt.visible = false
 		for b in token_list.get_parent().get_children():
@@ -3157,6 +3186,10 @@ func _touch_input(ev: InputEvent) -> bool:
 			if touches.size() == 1:
 				touch_start = st.position
 				touch_dragged = false
+				if painting and not is_client():
+					hover_cell = _mouse_cell(st.position)
+					_paint(hover_cell)
+					_show_hover()
 			pinch = {}
 		else:
 			var was_single := touches.size() == 1
@@ -3169,6 +3202,15 @@ func _touch_input(ev: InputEvent) -> bool:
 		var sd := ev as InputEventScreenDrag
 		touches[sd.index] = sd.position
 		if touches.size() == 1:
+			if painting and not is_client():
+				# painting: one finger paints (two fingers still move the view)
+				touch_dragged = true
+				var pc := _mouse_cell(sd.position)
+				if pc != hover_cell:
+					hover_cell = pc
+					_paint(pc)
+					_show_hover()
+				return true
 			if not touch_dragged and sd.position.distance_to(touch_start) > TOUCH_DRAG:
 				touch_dragged = true
 			if touch_dragged:
