@@ -39,3 +39,11 @@ func _ready() -> void:
 	quit.custom_minimum_size = Vector2(360, 40)
 	quit.pressed.connect(func(): get_tree().quit())
 	v.add_child(quit)
+	# keyboard / controller: D-pad or stick moves between buttons, A presses
+	(v.get_child(2) as Button).grab_focus()
+	var hint := Label.new()
+	hint.text = "Controller: D-pad / left stick to choose, A to press"
+	hint.add_theme_color_override("font_color", Color("6c7186"))
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)

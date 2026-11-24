@@ -46,6 +46,16 @@ var dragging_pan := false
 var paint_down := false
 var moving := false
 
+# controller
+const PAD_DEAD := 0.22
+const PAD_CURSOR_SPEED := 7.0      # squares per second at full stick
+var pad_active := false            # last input came from a controller
+var pad_panel := false             # Menu button: controller drives the side panel instead of the map
+var pad_cursor := Vector2(-1, -1)  # cursor position in squares (float)
+var paint_btn: CheckButton
+var paint_opt: OptionButton
+var pad_hint: Label
+
 # UI
 var ui: CanvasLayer
 var token_list: ItemList
@@ -359,6 +369,7 @@ func _token_pos(t: Dictionary) -> Vector3:
 
 
 func _process(_delta: float) -> void:
+	_pad_axes(_delta)
 	var cp := cam.global_position
 	for id in token_nodes:
 		var node: Node3D = token_nodes[id]
@@ -444,6 +455,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				paint_down = mb.pressed and painting
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
+		if pad_active and mm.relative.length() > 2.0:
+			pad_active = false
+			_update_pad_hint()
 		if dragging_orbit:
 			yaw -= mm.relative.x * 0.006
 			pitch += mm.relative.y * 0.006
@@ -484,6 +498,172 @@ func _paint(c: Vector2i) -> void:
 	state.map.set_terrain(c, paint_terrain)
 	_rebuild_map()
 	_recompute_reach()
+
+
+# ================================================================ controller
+
+const PAD_MAP_HINT := "Controller — Left stick / D-pad: cursor   A: select / move / paint   B: deselect   LB / RB: previous / next token   Right stick: turn camera   LT / RT: zoom   Y: top / angled view   View: paint on/off   Menu: side panel"
+const PAD_PANEL_HINT := "Controller — Side panel: D-pad / left stick: move between buttons   A: press   B or Menu: back to the map"
+const PAD_PAINT_HINT := "Controller — Painting: A: paint square   LB / RB: change terrain   View: stop painting   Left stick: cursor"
+
+
+func _update_pad_hint() -> void:
+	var panel: Control = pad_hint.get_meta("panel")
+	panel.visible = pad_active
+	# the controller cursor needs to stand out more than a mouse hover
+	var hm := hover_mesh.material_override as StandardMaterial3D
+	hm.albedo_color = Color(C_ACCENT, 0.55) if pad_active and not pad_panel else Color(1, 1, 1, 0.18)
+	if pad_panel:
+		pad_hint.text = PAD_PANEL_HINT
+	elif painting:
+		pad_hint.text = PAD_PAINT_HINT
+	else:
+		pad_hint.text = PAD_MAP_HINT
+
+
+## Controller buttons. Runs before the GUI so map-mode presses don't also move GUI focus.
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) > PAD_DEAD:
+		if not pad_active:
+			pad_active = true
+			if pad_cursor.x < 0:
+				_pad_cursor_to(Vector2(state.map.width * 0.5, state.map.height * 0.5))
+			_update_pad_hint()
+		return
+	if not (ev is InputEventJoypadButton) or not ev.pressed:
+		return
+	var b := (ev as InputEventJoypadButton).button_index
+	if not pad_active:
+		pad_active = true
+		if pad_cursor.x < 0:
+			_pad_cursor_to(Vector2(state.map.width * 0.5, state.map.height * 0.5))
+	if b == JOY_BUTTON_START or (pad_panel and b == JOY_BUTTON_B):
+		_set_pad_panel(not pad_panel)
+		get_viewport().set_input_as_handled()
+		return
+	if pad_panel:
+		_update_pad_hint()
+		return   # the GUI handles A / D-pad in panel mode
+	get_viewport().set_input_as_handled()
+	match b:
+		JOY_BUTTON_A:
+			_left_click(hover_cell)
+		JOY_BUTTON_B:
+			if painting:
+				paint_btn.button_pressed = false
+			else:
+				_select(-1)
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			var dir := -1 if b == JOY_BUTTON_LEFT_SHOULDER else 1
+			if painting:
+				paint_terrain = posmod(paint_terrain + dir, BattleMap.NAMES.size())
+				paint_opt.select(paint_terrain)
+				_show_hover()
+			else:
+				_cycle_token(dir)
+		JOY_BUTTON_Y:
+			if pitch > 1.3:
+				pitch = 0.95
+				yaw = -0.5
+			else:
+				pitch = 1.55
+				yaw = 0.0
+			_update_camera()
+		JOY_BUTTON_BACK:
+			paint_btn.button_pressed = not paint_btn.button_pressed
+		JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			var step: Vector2 = {JOY_BUTTON_DPAD_UP: Vector2(0, -1), JOY_BUTTON_DPAD_DOWN: Vector2(0, 1),
+				JOY_BUTTON_DPAD_LEFT: Vector2(-1, 0), JOY_BUTTON_DPAD_RIGHT: Vector2(1, 0)}[b]
+			var from := hover_cell if state.map.in_bounds(hover_cell) else Vector2i(state.map.width / 2, state.map.height / 2)
+			_pad_cursor_to(Vector2(from) + Vector2(0.5, 0.5) + _camera_relative(step, true))
+	_update_pad_hint()
+
+
+## Turn a stick / D-pad direction (up = away from the camera) into map directions.
+## snap: one D-pad press = one square along the map axis closest to that direction.
+func _camera_relative(v: Vector2, snap := false) -> Vector2:
+	var right := cam_pivot.global_transform.basis.x
+	var fwd := -cam_pivot.global_transform.basis.z
+	var w := right * v.x - fwd * v.y
+	if not snap:
+		return Vector2(w.x, w.z)
+	return Vector2(signf(w.x), 0) if absf(w.x) >= absf(w.z) else Vector2(0, signf(w.z))
+
+
+func _pad_cursor_to(p: Vector2) -> void:
+	var m := state.map
+	pad_cursor = Vector2(clampf(p.x, 0.01, m.width - 0.01), clampf(p.y, 0.01, m.height - 0.01))
+	var c := Vector2i(floori(pad_cursor.x), floori(pad_cursor.y))
+	if c != hover_cell:
+		hover_cell = c
+		_show_hover()
+
+
+func _cycle_token(dir: int) -> void:
+	if state.tokens.is_empty():
+		return
+	var i := -1
+	for k in state.tokens.size():
+		if int(state.tokens[k].id) == selected:
+			i = k
+	i = posmod(i + dir, state.tokens.size()) if i >= 0 else (0 if dir > 0 else state.tokens.size() - 1)
+	var t: Dictionary = state.tokens[i]
+	_select(int(t.id))
+	var n := BattleMap.size_cells(t.size)
+	_pad_cursor_to(Vector2(TableState.cell_of(t)) + Vector2(n, n) * 0.5)
+
+
+func _set_pad_panel(on: bool) -> void:
+	pad_panel = on
+	if on:
+		var first := _first_focusable(info_box)
+		if first == null:
+			first = token_list
+		first.grab_focus()
+	else:
+		get_viewport().gui_release_focus()
+	_update_pad_hint()
+
+
+func _first_focusable(n: Node) -> Control:
+	for c in n.get_children():
+		if c is Control and (c as Control).visible and (c as Control).focus_mode != Control.FOCUS_NONE \
+				and not (c is Label) and not (c is RichTextLabel):
+			return c
+		var deeper := _first_focusable(c)
+		if deeper:
+			return deeper
+	return null
+
+
+func _pad_axes(delta: float) -> void:
+	if not pad_active or pad_panel:
+		return
+	var dev := 0
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		dev = pads[0]
+	var ax := func(a: int) -> float:
+		var v := Input.get_joy_axis(dev, a)
+		return 0.0 if absf(v) < PAD_DEAD else (v - signf(v) * PAD_DEAD) / (1.0 - PAD_DEAD)
+	var ls := Vector2(ax.call(JOY_AXIS_LEFT_X), ax.call(JOY_AXIS_LEFT_Y))
+	if ls != Vector2.ZERO:
+		_pad_cursor_to(pad_cursor + _camera_relative(ls) * PAD_CURSOR_SPEED * delta)
+		if paint_down or (painting and Input.is_joy_button_pressed(dev, JOY_BUTTON_A)):
+			_paint(hover_cell)
+	var rs := Vector2(ax.call(JOY_AXIS_RIGHT_X), ax.call(JOY_AXIS_RIGHT_Y))
+	if rs != Vector2.ZERO:
+		yaw -= rs.x * delta * 2.2
+		pitch += rs.y * delta * 1.6
+		_update_camera()
+	var zoom: float = ax.call(JOY_AXIS_TRIGGER_RIGHT) - ax.call(JOY_AXIS_TRIGGER_LEFT)
+	if zoom != 0.0:
+		dist *= 1.0 - zoom * delta * 1.4
+		_update_camera()
+	# keep the cursor in view: the camera follows it
+	if pad_cursor.x >= 0:
+		var target := Vector3(pad_cursor.x, 0, pad_cursor.y)
+		cam_pivot.position = cam_pivot.position.lerp(target, clampf(delta * 3.0, 0.0, 1.0))
 
 
 # ================================================================ selection + movement
@@ -604,14 +784,18 @@ func _build_ui() -> void:
 	paint.text = "Paint"
 	paint.toggled.connect(func(on):
 		painting = on
-		_recompute_reach())
+		_recompute_reach()
+		if pad_hint:
+			_update_pad_hint())
 	bar.add_child(paint)
+	paint_btn = paint
 	var po := OptionButton.new()
 	for i in BattleMap.NAMES.size():
 		po.add_item(BattleMap.NAMES[i], i)
 	po.select(paint_terrain)
 	po.item_selected.connect(func(i): paint_terrain = i; _show_hover())
 	bar.add_child(po)
+	paint_opt = po
 	bar.add_child(VSeparator.new())
 	bar.add_child(_button("Top view", func(): pitch = 1.55; yaw = 0; _update_camera()))
 	bar.add_child(_button("Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera()))
@@ -621,6 +805,24 @@ func _build_ui() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_label.clip_text = true
 	bar.add_child(status_label)
+
+	# controller hints (shown while a controller is in use)
+	var hp := _panel(root)
+	hp.anchor_left = 0
+	hp.anchor_top = 1
+	hp.anchor_bottom = 1
+	hp.offset_left = 566
+	hp.offset_right = -340
+	hp.anchor_right = 1
+	hp.offset_top = -62
+	hp.offset_bottom = -6
+	pad_hint = Label.new()
+	pad_hint.add_theme_font_size_override("font_size", 13)
+	pad_hint.add_theme_color_override("font_color", C_DIM)
+	pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hp.add_child(pad_hint)
+	hp.visible = false
+	pad_hint.set_meta("panel", hp)
 
 	# right: tokens + info
 	var right := _panel(root)

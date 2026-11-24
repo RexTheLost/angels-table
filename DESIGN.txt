@@ -162,6 +162,18 @@ TABLE SCENE (step 4, done 2026-11-24)
 - Paint toggle: paint terrain by click/drag. New map dialog (size, keep tokens that fit).
 - Camera: right-drag orbit, middle-drag / WASD pan, Q/E turn, wheel zoom, Top / Angled buttons.
 - Everything sits under map_root (1 unit = 1 square) so VR can scale the whole table (step 10).
+- CONTROLLER (Xbox layout; added 2026-11-24). ui/pad_setup.gd (autoload) binds A = accept,
+  B = cancel, D-pad + left stick = UI navigation (Godot 4.7 doesn't bind A/B by default).
+  Table, map mode: left stick / D-pad move a gold cursor (camera follows), A select / move /
+  paint, B deselect / stop painting, LB / RB previous / next token (terrain while painting),
+  right stick turn / tilt, LT / RT zoom, Y top <-> angled, View paint on/off, Menu = side panel
+  (D-pad + A drive the buttons; B or Menu back to the map). A hint bar shows while a controller
+  is in use; moving the mouse switches back.
+  Wizard: focus moves to the first control of each step and stays in place when a step redraws;
+  LB / RB previous / next step, B jumps to the step list, D-pad left/right change number boxes.
+  Menu: first button focused. Typing names still needs a keyboard (or Steam's on-screen one).
+  tests/capture_pad.gd feeds simulated controller input and checks 25 behaviours.
+  Quest controllers are separate (OpenXR, step 10).
 - tests/capture_table.gd: 3-angle screenshots, simulated click-move, enemy-click, save/load.
 - tools/run_tests.py runs the headless tests and also fails on any SCRIPT ERROR.
 - Not yet: physical 3D dice (results already come from the seeded RNG; dice visuals later),

@@ -24,3 +24,7 @@ window/stretch/aspect="expand"
 
 file_logging/enable_file_logging=false
 file_logging/enable_file_logging.pc=false
+
+[autoload]
+
+PadSetup="*res://ui/pad_setup.gd"

@@ -120,6 +120,7 @@ func _build_shell() -> void:
 	head.add_child(title_label)
 
 	scroll = ScrollContainer.new()
+	scroll.follow_focus = true   # controller focus scrolls into view
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	main.add_child(scroll)
@@ -169,17 +170,97 @@ func _show_step(i: int) -> void:
 	call("_step_" + STEPS[step].to_lower())
 	scroll.scroll_vertical = 0
 	_refresh()
+	if pad_active:
+		await get_tree().process_frame
+		var list := _focusables(content)
+		if not list.is_empty():
+			list[0].grab_focus()
+		else:
+			step_buttons[step].grab_focus()
 
 
-## Rebuild the current step but keep the scroll position.
+## Rebuild the current step but keep the scroll position (and, for controllers, the focus).
 func _rebuild() -> void:
 	var y := scroll.scroll_vertical
+	var focus_idx := _focusables(content).find(get_viewport().gui_get_focus_owner())
 	for c in content.get_children():
 		c.queue_free()
 	call("_step_" + STEPS[step].to_lower())
 	_refresh()
 	await get_tree().process_frame
 	scroll.scroll_vertical = y
+	if focus_idx >= 0:
+		var list := _focusables(content)
+		if not list.is_empty():
+			list[clampi(focus_idx, 0, list.size() - 1)].grab_focus()
+			await get_tree().process_frame
+			scroll.scroll_vertical = y
+
+
+# ================================================================ controller
+## Menus use Godot's built-in focus navigation (D-pad / left stick + A). On top of that:
+## LB / RB = previous / next step, B = jump to the step list, D-pad left/right on a number box
+## changes its value.
+
+var pad_active := false
+
+
+func _focusables(n: Node) -> Array[Control]:
+	var out: Array[Control] = []
+	# a SpinBox's text box is an internal child that get_children() leaves out
+	var kids: Array = [(n as SpinBox).get_line_edit()] if n is SpinBox else n.get_children()
+	for c in kids:
+		if c.is_queued_for_deletion():
+			continue
+		if c is Control and (c as Control).is_visible_in_tree() and (c as Control).focus_mode == Control.FOCUS_ALL:
+			out.append(c)
+		out.append_array(_focusables(c))
+	return out
+
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and (ev as InputEventMouseMotion).relative.length() > 2.0:
+		pad_active = false
+		return
+	if ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) > 0.4:
+		_pad_wake()
+		return
+	if not (ev is InputEventJoypadButton) or not ev.pressed:
+		return
+	_pad_wake()
+	if get_viewport().gui_get_focus_owner() is LineEdit and (get_viewport().gui_get_focus_owner() as LineEdit).get_parent() is SpinBox \
+			and ev.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		var sp := (get_viewport().gui_get_focus_owner() as LineEdit).get_parent() as SpinBox
+		sp.value += sp.step * (1 if ev.button_index == JOY_BUTTON_DPAD_RIGHT else -1)
+		get_viewport().set_input_as_handled()
+		return
+	match ev.button_index:
+		JOY_BUTTON_LEFT_SHOULDER:
+			_show_step(step - 1)
+			get_viewport().set_input_as_handled()
+		JOY_BUTTON_RIGHT_SHOULDER:
+			_show_step(step + 1)
+			get_viewport().set_input_as_handled()
+		JOY_BUTTON_B:
+			if not _popup_open():
+				step_buttons[step].grab_focus()
+				get_viewport().set_input_as_handled()
+
+
+func _pad_wake() -> void:
+	if pad_active:
+		return
+	pad_active = true
+	if get_viewport().gui_get_focus_owner() == null:
+		var list := _focusables(content)
+		(list[0] if not list.is_empty() else step_buttons[step]).grab_focus()
+
+
+func _popup_open() -> bool:
+	for c in get_children():
+		if c is Window and (c as Window).visible:
+			return true
+	return false
 
 
 func _refresh() -> void:
