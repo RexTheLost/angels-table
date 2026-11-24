@@ -101,13 +101,13 @@ the crit.
 
 CHARACTER CREATION (step 3, done 2026-11-24)
 --------------------------------------------
-- Run it:  D:\AI	ools\godot\Godot_v4.7.2-stable_win64.exe --path D:\AIngels-table
+- Run it:  D:\AI\tools\godot\Godot_v4.7.2-stable_win64.exe --path D:\AI\angels-table
 - ui/creator/creator.gd: 7 steps (Race, Stats, Breakthroughs, Classes, Skills, Equipment, Review)
   with live budgets (breakthrough EXP, class EXP, IP, skill points, Clim, burden, Spirit Core) and
   the current step's problems in the bottom bar. Saves a draft at any time.
 - rules/character_builder.gd holds every choice, checks budgets and builds the Character; the
   choices are saved inside the sheet (creation) so it reopens for editing.
-- Saves: D:\AIngels-table\saves\characters\<name>.json while developing,
+- Saves: D:\AI\angels-table\saves\characters\<name>.json while developing,
   <exe folder>\characters in an exported build (never AppData).
 - Race data: primary race pages give racial skills (+5 in one listed skill), ambition (Human
   +100 EXP), racial abilities (Chimera/Fae/Youkai have 1, Demon/Human 2) and the 9 Demon clans.
