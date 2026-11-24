@@ -79,6 +79,25 @@ Play:
   - Interludes: IP actions, crafting dice, gathering, rests, food restores mana.
   - Progression: EXP into classes / steps / breakthroughs = Spirit Core.
 
+RULES CORE (step 2, done 2026-11-24)
+------------------------------------
+- rules/rules_const.gd   fixed numbers from the rulebook (arrays, skills, budgets, caps, cover)
+- rules/dice.gd          seeded RNG, dice expressions ("4d6+10"), max for crits, per-die log
+- rules/character.gd     sheet; derived stats computed, never stored; creation validation; JSON
+- rules/checks.gd        skill check, pressured task, save, initiative, accuracy, defence,
+                         Guard / pierce / pinpoint / reduction, temp HP, full attack resolution
+- rules/rules_data.gd    loads data/rules/<version>/ and resolves indexId links
+- tests/run_tests.gd     1294 checks, hand-worked from the rulebook. Run headless:
+  D:\AI	ools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\AIngels-table --script res://tests/run_tests.gd
+Checked against the rulebook text: a precise attack has Pinpoint (ignores Guard = Focus), not
+general armour-piercing. A crit is a natural 20 that hits: max damage + half-pierce (Guard still
+applies if the target Dodged or Blocked); Block always hits and can't be crit. Dodge = Evasion +13.
+Initiative is clamped at 0 after the 1d4 roll.
+Assumption: a save that ties Potency passes (the rulebook doesn't say; every other check does).
+For step 5: weapons like Longsword/Heavy Blade add crit dice that are kept "even if the target
+blocked the critical hit", so the combat engine must record the natural 20 even when Block cancels
+the crit.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -112,7 +131,7 @@ AI GM
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
- 2. Rules core (pure code + tests): stats, derived stats, dice, checks, saves.   [ ]
+ 2. Rules core (pure code + tests): stats, derived stats, dice, checks, saves.   [x]
  3. Character creation wizard on PC, saving a sheet as JSON.                     [ ]
  4. Table scene: map grid, tokens, camera, roll log (single player).             [ ]
  5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [ ]
