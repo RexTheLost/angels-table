@@ -1098,7 +1098,9 @@ func add_monster(monster_id: String, side := "enemy") -> Dictionary:
 
 
 func _add_character_dialog() -> void:
-	var dir := ProjectSettings.globalize_path("res://saves/characters")
+	# same folder the wizard saves to: next to the exe in a build, saves/characters in the project
+	var dir := OS.get_executable_path().get_base_dir().path_join("characters") if OS.has_feature("template") \
+		else ProjectSettings.globalize_path("res://saves/characters")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var fd := FileDialog.new()
 	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE

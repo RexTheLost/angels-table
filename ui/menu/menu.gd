@@ -3,6 +3,12 @@ extends Control
 
 
 func _ready() -> void:
+	# launch option for checks and shortcuts:  "Angels Table.exe" -- --open=table  (or creator)
+	for a in OS.get_cmdline_user_args():
+		if a == "--open=table":
+			get_tree().change_scene_to_file.call_deferred("res://ui/table/table.tscn")
+		elif a == "--open=creator":
+			get_tree().change_scene_to_file.call_deferred("res://ui/creator/creator.tscn")
 	var bg := ColorRect.new()
 	bg.color = Color("1b1d26")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
