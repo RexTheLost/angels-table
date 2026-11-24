@@ -350,6 +350,47 @@ ONLINE PLAY (step 8, done 2026-11-24)
 - Not yet: GM handing tokens to players by hand (seats come from the character a player brings),
   voice / video (use Discord), spectators.
 
+REPORTS, UPDATES, CHAT, WHISPERS, TRADES, ANDROID (added 2026-11-24, version 0.9.0)
+-----------------------------------------------------------------------------------
+User choices: reports + builds in a PRIVATE GitHub repo (RexTheLost/angels-table), whispers fully
+private, trades need both sides to accept, Android = player app only.
+- Reports: "Report a bug / suggestion" (main menu) and "Report" (table) open ui/report_box.gd.
+  It sends the text + version, platform, rules, screen, online role (never chat or characters) to
+  the relay's inbox (POST /report, rate limited). tools/fetch_reports.py saves them to reports/
+  and files each as an issue in the private repo with gh (labels bug / suggestion, from-app).
+  No GitHub token lives in the app or the Worker.
+- Updates: ui/updater.gd asks the relay (/latest?platform=) once per run on the main menu.
+  Windows: "Update now" downloads the zip next to the exe, renames the running exe to
+  "Angels Table.old.exe", puts the new one in place and restarts (the old one is deleted on the
+  next start). Android: opens the download in the browser. Ship with
+  python tools/publish.py "notes"  (bump application/config/version and the Android preset's
+  version/code + version/name first): builds the exe zip + APK, uploads them to the relay's KV
+  "angels-table-builds" in 20 MB parts (only the newest per platform kept), pushes main and
+  makes GitHub release vX.Y.Z with both files. Admin key ANGELS_TABLE_ADMIN_KEY in D:\AI\.env.
+- Chat: online, anything typed in the roll box that isn't dice goes to the table. A "To:" picker
+  next to it picks Everyone or a whisper to one person (the GM or a player). Whispers are fully
+  private: player-to-player ones pass through the GM's game without being shown or stored there;
+  each side keeps them on its own screen only (not in saves or the table log).
+- Trades (rules/trade.gd): "Trade with <character>" on your character opens a trade window for
+  both sides: each edits only their own offer (Clim + item counts, clamped to what they have),
+  changing an offer clears both acceptances, both press Accept, then both sheets change and the
+  log says what moved. Sheet changes (trades and GM awards) go through table.adjust_character:
+  the GM's copy, the token, the local file if any, and the player's own file on their PC
+  (message "sheet"); the GM's copy is resent when a player rejoins. Encounter.adjust_sheet keeps
+  changes in the creation data (CharacterBuilder.awards, negative allowed) so the wizard keeps them.
+- Android player app (export preset "Android", package com.rexthelost.angelstable, arm64 +
+  x86_64, landscape, debug-signed with this PC's keystore): menu = create / edit a character and
+  Join a game (no offline table, no hosting, no GM tools). Layout base 1067x600 on Android
+  (project.godot .android override) so text is readable on a phone; tighter side panels and log;
+  "Panels" hides them for map space. Touch: tap = select; moving / targeting needs a second tap
+  on the same square (the first shows the path); one finger drags the view; two fingers pinch to
+  zoom, twist to turn, move up/down to tilt. Menus scroll by dragging (ui/touch_scroll.gd, from
+  Pocket Forge). Files live in the app's data folder (Session.app_dir()).
+  --phone (user arg) runs the PC build as the phone app for tests: tests/capture_phone.gd
+  (menus, lobby, creator, joining a GM over the live relay, tap / preview / move, drag, pinch,
+  Panels) passes. The emulator can't show Godot's Vulkan renderer (swiftshader), and
+  -gpu host crashed the PC once: never use it. The real APK is unchecked on a phone so far.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,

@@ -526,7 +526,7 @@ func _step_stats() -> void:
 			# what the stat does (rulebook) and what it adds up to right now
 			var desc := _rich("[color=#%s]%s[/color]\n[color=#%s]%s[/color]" % [C_DIM.to_html(false),
 				_stat_rule_text(s), C_ACCENT.to_html(false), _stat_effect_text(s, ch_now)], 14)
-			desc.custom_minimum_size.x = 640
+			desc.custom_minimum_size.x = 640 if get_viewport_rect().size.x > 1300 else 250   # phone layout: narrower, wraps
 			for v in uniq:
 				var btn := Button.new()
 				btn.text = " %d " % v
@@ -1322,7 +1322,7 @@ func _step_review() -> void:
 ## <folder of the exe>/characters in an exported build.
 static func save_dir() -> String:
 	if OS.has_feature("template"):
-		return Session.app_dir().path_join("characters")
+		return preload("res://ui/session.gd").app_dir().path_join("characters")
 	return ProjectSettings.globalize_path("res://saves/characters")
 
 

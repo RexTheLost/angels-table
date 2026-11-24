@@ -8,7 +8,8 @@ var updater: Updater
 
 ## The Android build is the player app (export feature "player_app").
 static func is_player_app() -> bool:
-	return OS.has_feature("player_app") or OS.get_name() == "Android"
+	# --phone: try the phone app's menus and layout on the PC (tests)
+	return OS.has_feature("player_app") or OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone")
 
 
 func _ready() -> void:

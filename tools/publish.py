@@ -44,7 +44,7 @@ def build_windows() -> Path:
 
 def build_android() -> Path:
     apk = ROOT / "build" / "AngelsTable.apk"
-    subprocess.run([GODOT, "--headless", "--path", str(ROOT), "--export-release", "Android", str(apk)], check=True)
+    subprocess.run([GODOT, "--headless", "--path", str(ROOT), "--export-debug", "Android", str(apk)], check=True)
     out = ROOT / "build" / f"AngelsTable-{version()}.apk"
     out.write_bytes(apk.read_bytes())
     return out

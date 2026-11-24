@@ -324,7 +324,7 @@ func _make_enemy_tab() -> void:
 
 static func _my_dir() -> String:
 	if OS.has_feature("template"):
-		return Session.app_dir().path_join("monsters")
+		return preload("res://ui/session.gd").app_dir().path_join("monsters")
 	return ProjectSettings.globalize_path("res://saves/monsters")
 
 

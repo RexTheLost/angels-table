@@ -96,7 +96,7 @@ func _button(t: String, cb: Callable) -> Button:
 
 static func characters_dir() -> String:
 	if OS.has_feature("template"):
-		return Session.app_dir().path_join("characters")
+		return preload("res://ui/session.gd").app_dir().path_join("characters")
 	return ProjectSettings.globalize_path("res://saves/characters")
 
 

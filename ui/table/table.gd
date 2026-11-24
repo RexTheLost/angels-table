@@ -996,8 +996,8 @@ func _build_ui() -> void:
 	hp.anchor_left = 0
 	hp.anchor_top = 1
 	hp.anchor_bottom = 1
-	hp.offset_left = 566
-	hp.offset_right = -370
+	hp.offset_left = 436 if touch_ui() else 566
+	hp.offset_right = -310 if touch_ui() else -370
 	hp.anchor_right = 1
 	hp.offset_top = -62
 	hp.offset_bottom = -6
@@ -1016,7 +1016,8 @@ func _build_ui() -> void:
 	right.anchor_left = 1
 	right.anchor_right = 1
 	right.anchor_bottom = 1
-	right.offset_left = -360
+	right.offset_left = -300 if touch_ui() else -360
+	right.clip_contents = true
 	right.offset_top = 52
 	right.offset_bottom = -6
 	right.offset_right = -6
@@ -1045,8 +1046,8 @@ func _build_ui() -> void:
 	lp.anchor_top = 1
 	lp.anchor_bottom = 1
 	lp.offset_left = 6
-	lp.offset_top = -270
-	lp.offset_right = 560
+	lp.offset_top = -180 if touch_ui() else -270
+	lp.offset_right = 430 if touch_ui() else 560
 	lp.offset_bottom = -6
 	var lv := VBoxContainer.new()
 	lp.add_child(lv)
@@ -1361,7 +1362,7 @@ func set_paint_brush(i: int) -> void:
 
 func _add_character_dialog() -> void:
 	# same folder the wizard saves to: next to the exe in a build, saves/characters in the project
-	var dir := Session.app_dir().path_join("characters") if OS.has_feature("template") \
+	var dir := preload("res://ui/session.gd").app_dir().path_join("characters") if OS.has_feature("template") \
 		else ProjectSettings.globalize_path("res://saves/characters")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var fd := FileDialog.new()
@@ -1413,7 +1414,7 @@ func _add_monster_dialog() -> void:
 
 static func tables_dir() -> String:
 	if OS.has_feature("template"):
-		return Session.app_dir().path_join("tables")
+		return preload("res://ui/session.gd").app_dir().path_join("tables")
 	return ProjectSettings.globalize_path("res://saves/tables")
 
 
@@ -1563,7 +1564,7 @@ func _build_combat_panel(root: Control) -> void:
 	var cp := _panel(root)
 	cp.offset_left = 6
 	cp.offset_top = 52
-	cp.offset_right = 300
+	cp.offset_right = 250 if touch_ui() else 300
 	cp.offset_bottom = 52
 	cp.grow_vertical = Control.GROW_DIRECTION_END
 	combat_box = VBoxContainer.new()
@@ -2753,6 +2754,7 @@ func apply_snapshot(m: Dictionary) -> void:
 	var sheets: Dictionary = m.get("sheets", {})
 	for k in sheets:
 		characters[int(k)] = Character.from_dict(sheets[k])
+	var first_seat := my_tokens.is_empty()
 	my_tokens = (m.get("you", {}).get("tokens", []) as Array).map(func(x): return int(x))
 	player_view = true
 	if map_json != _last_map_json:
@@ -2769,6 +2771,9 @@ func apply_snapshot(m: Dictionary) -> void:
 	selected = keep if not state.token(keep).is_empty() else (my_tokens[0] if not my_tokens.is_empty() else -1)
 	_refresh_chat_to()
 	_refresh_trades()
+	if first_seat and not my_tokens.is_empty():
+		_focus_token(my_tokens[0])
+		cam_pivot.position = Vector3(pad_cursor.x, 0, pad_cursor.y)
 	_refresh_token_list()
 	_refresh_combat_panel()
 	if not busy and modal == null:
@@ -3139,7 +3144,7 @@ var panels_hidden := false
 
 
 static func touch_ui() -> bool:
-	return DisplayServer.is_touchscreen_available() and OS.get_name() == "Android"
+	return (DisplayServer.is_touchscreen_available() and OS.get_name() == "Android") or OS.get_cmdline_user_args().has("--phone")
 
 
 ## Fingers on the map: tap = select / preview (a second tap on the same square confirms a move

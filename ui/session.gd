@@ -12,8 +12,10 @@ var relay_override := ""  # tests / --relay=: a different relay for this run onl
 
 func _ready() -> void:
 	load_settings()
-	if OS.get_name() == "Android":
+	if OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone"):
 		add_child(TouchScroll.new())   # finger-drag scrolling for every menu and list
+	if OS.get_cmdline_user_args().has("--phone") and OS.get_name() != "Android":
+		get_tree().root.content_scale_size = Vector2i(1067, 600)   # the phone layout (project.godot .android)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--relay="):
 			relay_override = a.trim_prefix("--relay=")
