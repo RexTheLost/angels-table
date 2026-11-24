@@ -370,6 +370,28 @@ func _spin(value: int, lo: int, hi: int) -> SpinBox:
 	return s
 
 
+## Long rulebook text: shown cut to n characters with a "more" hint; hovering it (or a tap on a
+## phone) expands it to the full text, moving the pointer away folds it again.
+func _more(full: String, n: int, size := 14, color := Color(-1, 0, 0)) -> RichTextLabel:
+	full = full.strip_edges()
+	var wrap_c := func(t: String) -> String:
+		return t if color.r < 0 else "[color=#%s]%s[/color]" % [color.to_html(false), t]
+	var r := _rich(wrap_c.call(full), size)
+	if full.length() <= n:
+		return r
+	var hint := "tap for more" if preload("res://ui/session.gd").touch_ui() else "hover for more"
+	var short_bb: String = wrap_c.call(_short(full, n)) + "  [color=#%s][i]%s[/i][/color]" % [C_ACCENT.to_html(false), hint]
+	var long_bb: String = wrap_c.call(full)
+	r.text = short_bb
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.mouse_entered.connect(func(): r.text = long_bb)
+	r.mouse_exited.connect(func(): r.text = short_bb)
+	r.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
+			r.text = long_bb)
+	return r
+
+
 func _short(t: String, n := 320) -> String:
 	t = t.strip_edges()
 	return t if t.length() <= n else t.substr(0, n).rstrip(" ") + "…"
@@ -437,7 +459,7 @@ func _step_race() -> void:
 		_tx(r, "attributes"), _tx(r, "skills"), _tx(r, "proficiencies"),
 		("\n[b]Ambition:[/b] " + _tx(r, "ambition")) if _tx(r, "ambition") != "" else ""]))
 	c.add_child(_rich("[b]Size:[/b] %s   (weapon, language and other proficiency picks are in step 5)" % b.size(), 14))
-	c.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(r, "description"), 700)], 14))
+	c.add_child(_more(_tx(r, "description"), 700, 14, C_DIM))
 
 	if b.is_human():
 		var hc := _card()
@@ -469,7 +491,7 @@ func _step_race() -> void:
 		subc.add_child(so)
 		var sr := b.subrace()
 		if not sr.is_empty():
-			subc.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(sr, "description"), 600)], 14))
+			subc.add_child(_more(_tx(sr, "description"), 600, 14, C_DIM))
 			subc.add_child(_rich("[b]Trait:[/b] " + _ability_text(sr.trait1)))
 
 	if b.is_demon():
@@ -681,7 +703,7 @@ func _bt_offer_card(bt: Dictionary, r: Dictionary, dim: bool) -> void:
 	if fx != "":
 		c.add_child(_rich("[color=#%s]At creation: %s[/color]" % [C_OK.to_html(false), fx], 14))
 	if not dim:
-		c.add_child(_rich(_short(_tx(bt, "description"), 400), 14))
+		c.add_child(_more(_tx(bt, "description"), 400))
 
 
 func _bt_taken_card(i: int) -> void:
@@ -709,7 +731,7 @@ func _bt_taken_card(i: int) -> void:
 	var fxt := _bt_effect_text(id)
 	if fxt != "":
 		c.add_child(_rich("[color=#%s]At creation: %s[/color]" % [C_OK.to_html(false), fxt], 14))
-	c.add_child(_rich(_short(_tx(bt, "description"), 400), 14))
+	c.add_child(_more(_tx(bt, "description"), 400))
 	# choices this breakthrough needs
 	var fx := b.bt_effects(id)
 	var ch: Dictionary = b.bt_choice(i)
@@ -823,7 +845,7 @@ func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 	var steps := int(e.get("steps", 0))
 	var roles := ", ".join([cd.role1, cd.role2].filter(func(x): return str(x) != ""))
 	box.add_child(_label("%s  —  Tier %s  ·  %s  ·  difficulty %s" % [cd.name, cd.tier, roles, cd.difficulty], 20, C_ACCENT))
-	box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short(_tx(cd, "description"), 500)], 14))
+	box.add_child(_more(_tx(cd, "description"), 500, 14, C_DIM))
 	var req := _tx(cd, "requirements")
 	var free := id == b.free_class_id()
 	var rrow := VBoxContainer.new()
@@ -1204,15 +1226,23 @@ func _step_equipment() -> void:
 ## are dimmed and say what's missing, but can still be bought.
 func _item_card(it: Dictionary, need: String) -> void:
 	var c := _card()
-	if need != "":
-		c.modulate = Color(1, 1, 1, 0.6)
+	var price := CharacterBuilder.leading_int(it.get("cost", ""))
+	if b.price_kind(it.itemId) == "base":   # "Original Weapon + 3000": at least the 3000
+		var m := RegEx.create_from_string("\\+\\s*(\\d+)").search(str(it.get("cost", "")))
+		price = int(m.get_string(1)) if m else -1
+	# Clim is a requirement too: an item you can't pay for is dimmed and can't be added
+	var short := price > b.clim_left()
+	if need != "" or short:
+		c.modulate = Color(1, 1, 1, 0.5)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	c.add_child(row)
-	var price := CharacterBuilder.leading_int(it.get("cost", ""))
 	var info := _rich("[b]%s[/b]  [color=#%s]%s%s  ·  %s  ·  burden %s[/color]%s" % [it.name, C_DIM.to_html(false), it.type, (" / " + it.subType) if str(it.subType) != "" else "", str(it.cost) if str(it.cost) != "" else "no price", it.get("burden", "?") if str(it.get("burden", "")) != "" else "-",
 		("
-[color=#%s]Needs %s proficiency[/color]" % [C_WARN.to_html(false), need]) if need != "" else ""], 15, false)
+[color=#%s]Needs %s proficiency[/color]" % [C_WARN.to_html(false), need]) if need != "" else ""], 15)
+	if short:
+		info.text += "
+[color=#%s]Needs %d Clim (%d left)[/color]" % [C_BAD.to_html(false), price, b.clim_left()]
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(info)
 	var qty := int(b.items.get(it.itemId, 0))
@@ -1230,14 +1260,15 @@ func _item_card(it: Dictionary, need: String) -> void:
 	row.add_child(_label(" %d " % qty, 16, C_ACCENT))
 	var plus := Button.new()
 	plus.text = " + "
-	plus.tooltip_text = "" if price >= 0 else "Price set after buying: base weapon, variant or GM price"
+	plus.tooltip_text = "Not enough Clim" if short else ("" if price >= 0 else "Price set after buying: base weapon, variant or GM price")
+	plus.disabled = short
 	plus.pressed.connect(func():
 		b.items[it.itemId] = int(b.items.get(it.itemId, 0)) + 1
 		_rebuild())
 	row.add_child(plus)
 	var desc := _tx(it, "description")
 	if desc != "":
-		c.add_child(_rich(_short(desc, 400), 14))
+		c.add_child(_more(desc, 400))
 
 
 # ================================================================ 7. review

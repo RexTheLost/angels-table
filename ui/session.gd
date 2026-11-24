@@ -14,11 +14,26 @@ func _ready() -> void:
 	load_settings()
 	if OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone"):
 		add_child(TouchScroll.new())   # finger-drag scrolling for every menu and list
+	add_child(HoverText.new())         # cut-off labels / buttons show their full text on hover or tap
+	get_tree().node_added.connect(_on_node_added)
 	if OS.get_cmdline_user_args().has("--phone") and OS.get_name() != "Android":
 		get_tree().root.content_scale_size = Vector2i(1067, 600)   # the phone layout (project.godot .android)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--relay="):
 			relay_override = a.trim_prefix("--relay=")
+
+
+## Every dropdown opens when the press is let go, not on the press itself. On a phone the touch
+## scroller holds a tap back and delivers press + release together: a list that opened on the
+## press caught that release and picked whatever was under the finger before you saw the list.
+func _on_node_added(n: Node) -> void:
+	if n is OptionButton or n is MenuButton:
+		(n as BaseButton).action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+
+
+## Phone controls: the Android app, or --phone on the PC.
+static func touch_ui() -> bool:
+	return OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone")
 
 
 ## Where an exported app keeps its files: next to the exe on Windows, the app's own data folder

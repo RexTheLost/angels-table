@@ -265,9 +265,9 @@ func _monster_card(m: Dictionary) -> void:
 			var ref := str(lst.get("%s%d" % [pair[1], i], ""))
 			if ref != "":
 				var cd := Abilities.card(tb.rd.by_index(ref))
-				lines.append("[b]%s[/b] %s — %s" % [cd.name, _dim(tb._cost_text(cd)), tb._short_text(str(cd.text), 260)])
+				lines.append("[b]%s[/b] %s — %s" % [cd.name, _dim(tb._cost_text(cd)), str(cd.text)])
 	if str(m.get("strategy_text", "")) != "":
-		lines.append(_dim("Strategy: " + tb._short_text(str(m.strategy_text), 400)))
+		lines.append(_dim("Strategy: " + str(m.strategy_text)))
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(620, 380)
 	v.add_child(sc)
