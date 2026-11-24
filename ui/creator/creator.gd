@@ -90,6 +90,10 @@ func _build_shell() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(spacer)
+	var menu_btn := Button.new()
+	menu_btn.text = "Main menu"
+	menu_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://ui/menu/menu.tscn"))
+	side.add_child(menu_btn)
 	var load_btn := Button.new()
 	load_btn.text = "Open saved character"
 	load_btn.pressed.connect(_open_load_dialog)

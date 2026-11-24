@@ -140,6 +140,33 @@ CHARACTER CREATION (step 3, done 2026-11-24)
   "2000/4000/10000" variants, or no price (GM types it).
 - Still left for later: languages learned in interludes, mounts' carrying, weapon attachments.
 
+TABLE SCENE (step 4, done 2026-11-24)
+-------------------------------------
+- Start: main menu (ui/menu) -> "Open the table" (ui/table/table.gd). Main menu is the main scene.
+- rules/battle_map.gd: 5 ft squares; terrain Floor / Wall / Difficult / Low cover / High cover.
+  Low cover is climbable (counts as difficult), walls and high cover block. Movement = Dijkstra
+  over 8 neighbours: difficult squares cost 10 ft, no corner cutting past blocking squares,
+  enemies block, allies can be passed but not stopped on, Large = 2x2 / Huge = 3x3 footprints.
+  ASSUMPTION: diagonals cost 5 ft (rulebook silent).
+- rules/table_state.gd: map + tokens + roll log, saved to saves/tables/<map>.json.
+  set_size() moves a resized token to the nearest free spot.
+- Selecting a token shows every square it can reach with up to 4 Move actions (1 AP each),
+  coloured by Moves needed (blue 1, teal 2, orange 3, red 4); hover shows the path, feet and AP;
+  click moves it (animated) and logs "moves 15 ft (1 Move action, 1 AP)".
+- Tokens: standee card with initials (faces the camera), side-coloured base, initials on the base
+  for top view, world-sized HP bar; name + HP text only for the selected / hovered token.
+  Add saved characters (stats from the sheet) or bestiary monsters (HP, speed, stat block);
+  side, size and HP editable. Monster size isn't in the data: defaults to Medium.
+- Roll log: dice expressions and d4-d20 buttons; for a selected character: skill check vs DC,
+  save vs Potency, initiative. All rolls use the seeded Dice and are logged with each die.
+- Paint toggle: paint terrain by click/drag. New map dialog (size, keep tokens that fit).
+- Camera: right-drag orbit, middle-drag / WASD pan, Q/E turn, wheel zoom, Top / Angled buttons.
+- Everything sits under map_root (1 unit = 1 square) so VR can scale the whole table (step 10).
+- tests/capture_table.gd: 3-angle screenshots, simulated click-move, enemy-click, save/load.
+- tools/run_tests.py runs the headless tests and also fails on any SCRIPT ERROR.
+- Not yet: physical 3D dice (results already come from the seeded RNG; dice visuals later),
+  line of sight / cover from map pieces (step 5), map image backgrounds.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -175,7 +202,7 @@ BUILD ORDER (each step playable before the next)
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
  2. Rules core (pure code + tests): stats, derived stats, dice, checks, saves.   [x]
  3. Character creation wizard on PC, saving a sheet as JSON.                     [x]
- 4. Table scene: map grid, tokens, camera, roll log (single player).             [ ]
+ 4. Table scene: map grid, tokens, camera, roll log (single player).             [x]
  5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [ ]
  6. Abilities and keywords from the data, starting with tier 1 classes.          [ ]
  7. Human GM tools: monsters, encounters, skill-encounter events.                [ ]

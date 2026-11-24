@@ -1,0 +1,41 @@
+extends Control
+## Start screen: create a character or open the table.
+
+
+func _ready() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("1b1d26")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	center.add_child(v)
+	var title := Label.new()
+	title.text = "Angel's Table"
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color("e2b55a"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var sub := Label.new()
+	var rd := RulesData.open()
+	sub.text = "Angel's Sword RPG  ·  rules %s  ·  personal build" % rd.version
+	sub.add_theme_color_override("font_color", Color("9aa0b4"))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	for item in [["Create or edit a character", "res://ui/creator/creator.tscn"],
+			["Open the table", "res://ui/table/table.tscn"]]:
+		var b := Button.new()
+		b.text = item[0]
+		b.custom_minimum_size = Vector2(360, 56)
+		b.add_theme_font_size_override("font_size", 20)
+		var path: String = item[1]
+		b.pressed.connect(func(): get_tree().change_scene_to_file(path))
+		v.add_child(b)
+	var quit := Button.new()
+	quit.text = "Quit"
+	quit.custom_minimum_size = Vector2(360, 40)
+	quit.pressed.connect(func(): get_tree().quit())
+	v.add_child(quit)

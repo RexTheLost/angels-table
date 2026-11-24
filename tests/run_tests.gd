@@ -558,3 +558,90 @@ func test_builder_special_prices() -> void:
 	eq(b.clim_left(), 1500, "GM price used")
 	var back := CharacterBuilder.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())), b.rd)
 	eq(back.item_price(custom), 1500, "GM price survives save")
+
+
+# ---------------------------------------------------------------- battle map
+
+func test_map_movement() -> void:
+	var m := BattleMap.new(10, 10)
+	var r := m.reachable(Vector2i(5, 5), 20)
+	check(r.has(Vector2i(9, 5)) and not r.has(Vector2i(0, 5)), "20 ft = 4 squares straight")
+	eq(r[Vector2i(8, 8)].cost, 15, "diagonal steps cost 5 ft")
+	m.set_terrain(Vector2i(6, 5), BattleMap.T.DIFFICULT)
+	r = m.reachable(Vector2i(5, 5), 20)
+	eq(r[Vector2i(6, 5)].cost, 10, "difficult terrain costs double")
+	eq(r[Vector2i(7, 5)].cost, 10, "...but you can go round it diagonally")
+	m.set_terrain(Vector2i(6, 5), BattleMap.T.WALL)
+	m.set_terrain(Vector2i(5, 6), BattleMap.T.WALL)
+	r = m.reachable(Vector2i(5, 5), 40)
+	check(not r.has(Vector2i(6, 5)), "walls can't be entered")
+	check(r.has(Vector2i(6, 6)) and r[Vector2i(6, 6)].cost > 5, "no cutting the corner between two walls")
+	r = m.reachable(Vector2i(5, 5), 20)
+	m.set_terrain(Vector2i(6, 4), BattleMap.T.LOW_COVER)
+	r = m.reachable(Vector2i(5, 5), 20)
+	eq(r[Vector2i(6, 4)].cost, 15, "low cover climbable: 5 ft round the wall corner + 10 ft (difficult)")
+	eq(BattleMap.move_actions(25, 20), 2, "25 ft at speed 20 = 2 Move actions")
+	eq(BattleMap.move_actions(0, 20), 0, "no move, no AP")
+
+
+func test_map_tokens_block() -> void:
+	var s := TableState.new()
+	s.map = BattleMap.new(10, 3)
+	var hero := s.add_token({"name": "Hero", "side": "party", "cell": [0, 1], "speed": 20})
+	s.add_token({"name": "Ally", "side": "party", "cell": [1, 1]})
+	var orc := s.add_token({"name": "Orc", "side": "enemy", "cell": [3, 1]})
+	var r := s.reach_for(hero, 20)
+	check(r.has(Vector2i(2, 1)), "can pass through an ally")
+	check(r[Vector2i(1, 1)].get("pass_only", false), "can't stop on the ally")
+	eq(BattleMap.path_to(r, Vector2i(1, 1)).size(), 0, "no path that ends on the ally")
+	check(not r.has(Vector2i(3, 1)), "can't enter the enemy's square")
+	eq(r[Vector2i(4, 1)].cost, 20, "go round the enemy: 4 squares via a diagonal")
+	var p := BattleMap.path_to(r, Vector2i(4, 1))
+	eq(p[0], Vector2i(0, 1), "path starts on the token")
+	eq(p[-1], Vector2i(4, 1), "path ends on the goal")
+	eq(s.token_at(Vector2i(3, 1)).name, "Orc", "token_at finds the orc")
+	s.remove_token(int(orc.id))
+	check(s.token_at(Vector2i(3, 1)).is_empty(), "removed")
+
+
+func test_map_large_tokens() -> void:
+	var s := TableState.new()
+	s.map = BattleMap.new(8, 8)
+	s.map.set_terrain(Vector2i(4, 3), BattleMap.T.WALL)
+	var ogre := s.add_token({"name": "Ogre", "side": "enemy", "cell": [1, 1], "size": "Large"})
+	eq(s.cells_of(ogre).size(), 4, "Large covers 2x2")
+	eq(s.token_at(Vector2i(2, 2)).name, "Ogre", "any of its squares finds it")
+	var r := s.reach_for(ogre, 20)
+	check(not r.has(Vector2i(3, 3)), "a 2x2 body can't overlap the wall at (4,3)")
+	check(r.has(Vector2i(5, 1)), "it can go round the wall")
+	eq(s.free_cell_near(Vector2i(1, 1)), Vector2i(0, 0), "new token placed next to it, not on it")
+
+
+func test_table_save_load() -> void:
+	var s := TableState.new()
+	s.add_token({"name": "Hero", "side": "party", "cell": [3, 3], "hp": 50, "max_hp": 50, "speed": 20})
+	s.map.set_terrain(Vector2i(2, 2), BattleMap.T.HIGH_COVER)
+	s.add_log("[b]Hero[/b] rolled 2d4+3 = 8")
+	var back := TableState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	eq(back.map.terrain(Vector2i(2, 2)), BattleMap.T.HIGH_COVER, "terrain survives save")
+	eq(back.tokens[0].hp, 50, "token HP survives save")
+	eq(BattleMap.from_dict(back.map.to_dict()).name, "Courtyard", "map name")
+	eq(back.roll_log.size(), 1, "log survives save")
+	eq(back.add_token({"name": "x", "cell": [1, 1]}).id, 2, "ids keep counting after load")
+
+
+func test_token_resize() -> void:
+	var s := TableState.new()
+	s.map = BattleMap.new(8, 8)
+	var a := s.add_token({"name": "A", "side": "enemy", "cell": [3, 3]})
+	s.add_token({"name": "B", "side": "enemy", "cell": [4, 3]})
+	check(s.set_size(a, "Large"), "room found for the Large token")
+	var cells := s.cells_of(a)
+	check(not cells.has(Vector2i(4, 3)), "Large token moved off B's square")
+	eq(cells.size(), 4, "2x2 after resize")
+	check(s.can_place(int(a.id), TableState.cell_of(a), 2), "its new spot is valid")
+	var tiny := TableState.new()
+	tiny.map = BattleMap.new(1, 1)
+	var t := tiny.add_token({"name": "T", "cell": [0, 0]})
+	check(not tiny.set_size(t, "Huge"), "no room for Huge on a 1x1 map")
+	eq(t.size, "Medium", "size unchanged when it doesn't fit")

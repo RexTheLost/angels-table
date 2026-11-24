@@ -1,0 +1,176 @@
+class_name BattleMap
+extends RefCounted
+## The battle grid: 5 ft squares, one terrain type per square, plus movement rules.
+##
+## Rulebook (0.13.3): moving costs 1 AP for up to your speed; difficult terrain costs double;
+## you may move through friendly/neutral characters but not enemies, and may not end in an
+## occupied space; Large = 10x10 ft (2x2), Huge = 15x15 ft (3x3).
+## ASSUMPTION: a diagonal step costs 5 ft like a straight one (the rulebook doesn't say), and you
+## can't cut a corner past a wall or high cover.
+
+const FEET := 5
+
+enum T { FLOOR, WALL, DIFFICULT, LOW_COVER, HIGH_COVER }
+const NAMES := ["Floor", "Wall", "Difficult terrain", "Low cover", "High cover"]
+## Low cover (crates, a chest-high wall) can be climbed over: passable, counts as difficult.
+## High cover and walls block movement.
+const BLOCKING := [T.WALL, T.HIGH_COVER]
+const COSTLY := [T.DIFFICULT, T.LOW_COVER]
+
+const SIZE_CELLS := {"Tiny": 1, "Small": 1, "Medium": 1, "Large": 2, "Huge": 3}
+
+var width := 0
+var height := 0
+var tiles := PackedByteArray()
+var name := "Untitled map"
+
+
+func _init(w := 20, h := 14) -> void:
+	width = w
+	height = h
+	tiles.resize(w * h)
+	tiles.fill(T.FLOOR)
+
+
+func in_bounds(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < width and c.y < height
+
+
+func terrain(c: Vector2i) -> int:
+	return tiles[c.y * width + c.x] if in_bounds(c) else T.WALL
+
+
+func set_terrain(c: Vector2i, t: int) -> void:
+	if in_bounds(c):
+		tiles[c.y * width + c.x] = t
+
+
+static func size_cells(size: String) -> int:
+	return SIZE_CELLS.get(size, 1)
+
+
+## Squares covered by a creature whose top-left square is `c`.
+func footprint(c: Vector2i, n := 1) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dy in n:
+		for dx in n:
+			out.append(c + Vector2i(dx, dy))
+	return out
+
+
+func fits(c: Vector2i, n := 1) -> bool:
+	for f in footprint(c, n):
+		if not in_bounds(f) or terrain(f) in BLOCKING:
+			return false
+	return true
+
+
+## Feet to enter the footprint at `c` (10 if any square of it is difficult).
+func enter_cost(c: Vector2i, n := 1) -> int:
+	for f in footprint(c, n):
+		if terrain(f) in COSTLY:
+			return FEET * 2
+	return FEET
+
+
+## Squares reachable from `start` within `budget_ft`.
+## `enemy_cells`: squares held by hostile creatures (can't enter);
+## `other_cells`: squares held by anyone else (can pass, can't stop there).
+## Returns {cell: {"cost": ft, "from": previous cell}} including start (cost 0).
+func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}) -> Dictionary:
+	var best := {start: {"cost": 0, "from": start}}
+	var open := [start]
+	while not open.is_empty():
+		# cheapest first (maps are small; a sorted array is plenty)
+		var bi := 0
+		for i in open.size():
+			if best[open[i]].cost < best[open[bi]].cost:
+				bi = i
+		var cur: Vector2i = open.pop_at(bi)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var nxt: Vector2i = cur + d
+			if not fits(nxt, n):
+				continue
+			if d.x != 0 and d.y != 0:   # no corner cutting past blocking squares
+				if not fits(cur + Vector2i(d.x, 0), n) or not fits(cur + Vector2i(0, d.y), n):
+					continue
+			var blocked := false
+			for f in footprint(nxt, n):
+				if enemy_cells.has(f):
+					blocked = true
+			if blocked:
+				continue
+			var cost: int = best[cur].cost + enter_cost(nxt, n)
+			if cost > budget_ft:
+				continue
+			if not best.has(nxt) or cost < best[nxt].cost:
+				best[nxt] = {"cost": cost, "from": cur}
+				if not open.has(nxt):
+					open.append(nxt)
+	# you may pass through others but not stop on them
+	for c in best.keys():
+		if c == start:
+			continue
+		for f in footprint(c, n):
+			if other_cells.has(f) or enemy_cells.has(f):
+				best[c]["pass_only"] = true
+	return best
+
+
+## The path start -> goal from a reachable() result, or [] if goal isn't a valid stop.
+static func path_to(reach: Dictionary, goal: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not reach.has(goal) or reach[goal].get("pass_only", false):
+		return out
+	var c := goal
+	out.append(c)
+	while reach[c].from != c:
+		c = reach[c].from
+		out.push_front(c)
+	return out
+
+
+## Move actions (1 AP each) needed to cover `feet` at `speed`.
+static func move_actions(feet: int, speed: int) -> int:
+	return 0 if feet <= 0 else int(ceil(float(feet) / maxi(1, speed)))
+
+
+func to_dict() -> Dictionary:
+	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles)}
+
+
+static func from_dict(d: Dictionary) -> BattleMap:
+	var m := BattleMap.new(int(d.width), int(d.height))
+	m.name = str(d.get("name", "Untitled map"))
+	var raw := Marshalls.base64_to_raw(str(d.get("tiles", "")))
+	if raw.size() == m.tiles.size():
+		m.tiles = raw
+	return m
+
+
+## A small test arena: walls around a courtyard, crates (low cover), pillars (high cover),
+## and a muddy patch (difficult terrain).
+static func demo() -> BattleMap:
+	var m := BattleMap.new(24, 16)
+	m.name = "Courtyard"
+	for x in m.width:
+		m.set_terrain(Vector2i(x, 0), T.WALL)
+		m.set_terrain(Vector2i(x, m.height - 1), T.WALL)
+	for y in m.height:
+		m.set_terrain(Vector2i(0, y), T.WALL)
+		m.set_terrain(Vector2i(m.width - 1, y), T.WALL)
+	for y in [6, 7, 8, 9]:   # gates in the side walls
+		m.set_terrain(Vector2i(0, y), T.FLOOR)
+		m.set_terrain(Vector2i(m.width - 1, y), T.FLOOR)
+	for x in range(9, 15):   # inner wall with a gap
+		if x != 12:
+			m.set_terrain(Vector2i(x, 4), T.WALL)
+	for c in [Vector2i(6, 6), Vector2i(17, 9), Vector2i(6, 11), Vector2i(17, 3)]:
+		m.set_terrain(c, T.HIGH_COVER)
+	for c in [Vector2i(10, 8), Vector2i(11, 8), Vector2i(13, 10), Vector2i(4, 3), Vector2i(19, 12), Vector2i(20, 12)]:
+		m.set_terrain(c, T.LOW_COVER)
+	for y in range(10, 14):
+		for x in range(9, 13):
+			m.set_terrain(Vector2i(x, y), T.DIFFICULT)
+	return m
