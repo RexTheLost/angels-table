@@ -138,6 +138,10 @@ CHARACTER CREATION (step 3, done 2026-11-24)
   burden limit 10 + "max burden is increased by N" from owned abilities/breakthroughs.
 - Item prices: fixed, "Original Weapon + N" (pick the weapon it's built on; burden follows it),
   "2000/4000/10000" variants, or no price (GM types it).
+- Equipment step (user request 2026-11-24): gear is grouped. First "Your weapons and armour"
+  (needs a proficiency the character has), then "Other gear" (no proficiency needed). Items they
+  aren't proficient with are folded behind a "Show N items you're not proficient with" button,
+  dimmed, each saying which proficiency it needs, and can still be bought.
 - Still left for later: languages learned in interludes, mounts' carrying, weapon attachments.
 
 TABLE SCENE (step 4, done 2026-11-24)
@@ -179,6 +183,56 @@ TABLE SCENE (step 4, done 2026-11-24)
 - Not yet: physical 3D dice (results already come from the seeded RNG; dice visuals later),
   line of sight / cover from map pieces (step 5), map image backgrounds.
 
+COMBAT ENGINE (step 5, done 2026-11-24)
+---------------------------------------
+- rules/combat.gd (Combat): pure rules on TableState. It never asks anyone: the table UI (later
+  the network host / AI GM) picks reactions and passes them in. All fight state sits on the token
+  dictionaries plus state.combat, so a saved table resumes mid-fight.
+- Profiles: player characters from the sheet; monsters from the bestiary stat block ("7 / 20"
+  Evasion / Dodge, "5 / 16" Guard / Block, "+2 Accuracy, 2d4+3" attacks, Grunt / Heroic / Boss
+  from the type). Weapons from the character's items: "Range: 120ft" = ranged, Polearm-style text
+  = 10 ft reach; Unarmed always there. Monsters get a melee and a 60 ft ranged stat-block entry.
+- Start: everyone rolls 1d4 + initiative (min 0). Surprised: 0 RP until their first turn or until
+  attacked, everyone else +1. First shot goes to the top. Ties: player characters first, other
+  ties by a hidden d20. AP refills at the start of each turn, RP only at the start of combat.
+- Attacks: Light 1 AP, Heavy 2 AP (5d6 with a two-handed melee weapon), Precise 2 AP (Focus x 2,
+  Pinpoint = Focus), Thrown 15 ft light / heavy. Range and line of sight are checked. Accuracy and
+  damage are rolled first; the defender sees both plus what Dodge / Block / nothing would do, then
+  picks. Crit = natural 20 that hits (max damage, half-pierce; Block can't be crit; the natural 20
+  is still recorded). Ranged attacks provoke opportunity attacks from enemies in melee reach.
+- Cover: a line between token centres. Squares next to the attacker are ignored (peeking). A wall
+  anywhere = full cover (can't target); high cover not next to the target = blocked; high / low
+  cover next to the target = high / low cover; Hunker Down turns low into high.
+  ASSUMPTION: the rulebook has no grid line-of-sight rule; this is ours.
+- Movement in combat: AP x speed, Move actions charged by distance. Leaving an enemy's threat
+  range gives it an opportunity attack (Light 0 RP, Heavy / Precise 1 RP, at least Power damage
+  unless blocked); Disengage / grunt Retreat stop it. If the mover goes down, it stops there.
+  Prone: Stand (1 AP) or Crawl (5 ft, 2 AP). Grunts: Stride (double speed, 1 AP, once a turn).
+- Basic actions: Stand, Defend (next Dodge / Block free), Disengage, Hunker Down (needs low
+  cover next to you), Push 5 ft (target may spend 1 RP to resist), Interact; downed: Crawl, Grit
+  (heal 4), Play Dead, Throw Rock (40 ft, 2 damage, sure hit / full pierce).
+- Damage: temp HP first. 0 HP: grunts die; player characters and heroic / boss humanoids are
+  downed and prone (other heroic creatures die). At -max HP: mortally wounded (no actions).
+  Attacks on the downed are sure hit + full pierce and they can't react. Healing above 0 ends
+  downed (still prone).
+- Encounter Conclusion: "End combat" stops turns; each player character may take Second Wind
+  (4d4) or Draw Mana; "Finish" kills the mortally wounded, sets the downed to 1 HP, and rolls one
+  1d10 injury for each character downed at least once (stored on the token).
+- Table UI: Combat panel top-left (Start combat dialog with surprised / first shot, initiative
+  order with AP / RP / conditions, End turn, End combat, conclusion buttons). Side panel on the
+  current token: weapon, attack buttons, move kind, basic actions. Attack buttons enter target
+  mode (valid targets in red, hover shows distance and cover). Reaction / opportunity / push
+  prompts are a centred box (mouse or D-pad + A). "Enemies react on their own" (default on):
+  Dodge if that makes it miss, else Block if it saves 5+ damage; they always take the free Light
+  opportunity attack. Green ring = whose turn; prone / downed standees lean back, the dead lie
+  flat and don't block movement. Controller: X ends the turn, B cancels targeting.
+- Tests: run_tests.gd has the combat math (now 1556 checks); tests/capture_combat.gd plays a
+  fight on the real table scene (attack, opportunity attack, reaction prompt, downed, save /
+  load mid-fight, conclusion) and screenshots it.
+- Not yet (step 6+): abilities and keywords, weapon traits (Nimble, armour pierce, crit dice),
+  Hide / Sneak / Search / Overwatch / Prepare / Grapple / Grab Ally, Delay, jumping and falling,
+  mounts, monster sizes from data.
+
 THE TABLE (WHAT YOU SEE)
 ------------------------
 - A 3D table in a room. On it: a map (grid squares at 5 ft, terrain tiles, cover pieces), tokens,
@@ -215,7 +269,7 @@ BUILD ORDER (each step playable before the next)
  2. Rules core (pure code + tests): stats, derived stats, dice, checks, saves.   [x]
  3. Character creation wizard on PC, saving a sheet as JSON.                     [x]
  4. Table scene: map grid, tokens, camera, roll log (single player).             [x]
- 5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [ ]
+ 5. Combat engine: initiative, AP/RP, basic actions, Dodge/Block, downed.        [x]
  6. Abilities and keywords from the data, starting with tier 1 classes.          [ ]
  7. Human GM tools: monsters, encounters, skill-encounter events.                [ ]
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [ ]

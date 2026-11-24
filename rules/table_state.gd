@@ -10,6 +10,8 @@ var map := BattleMap.demo()
 var tokens: Array = []
 var roll_log: Array = []     # {"text": bbcode, "time": unix}
 var next_id := 1
+## Combat engine state (rules/combat.gd); empty when no fight is running.
+var combat := {}
 var rng_seed := 0
 
 
@@ -55,8 +57,8 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 	var enemies := {}
 	var others := {}
 	for t in tokens:
-		if int(t.id) == int(mover.id):
-			continue
+		if int(t.id) == int(mover.id) or bool(t.get("dead", false)):
+			continue   # the dead don't block
 		var hostile: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		for c in cells_of(t):
 			if hostile:
@@ -77,7 +79,7 @@ func can_place(id: int, c: Vector2i, n := 1) -> bool:
 		return false
 	var want := map.footprint(c, n)
 	for t in tokens:
-		if int(t.id) == id:
+		if int(t.id) == id or bool(t.get("dead", false)):
 			continue
 		for f in cells_of(t):
 			if want.has(f):
@@ -126,7 +128,8 @@ func add_log(text: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed}
+	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
+		"combat": combat}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -136,10 +139,16 @@ static func from_dict(d: Dictionary) -> TableState:
 	for t in s.tokens:
 		t.id = int(t.id)
 		t.cell = [int(t.cell[0]), int(t.cell[1])]
-		for k in ["hp", "max_hp", "speed"]:
+		for k in ["hp", "max_hp", "speed", "ap", "rp", "mana", "temp_hp", "initiative", "downed_count"]:
 			if t.has(k):
 				t[k] = int(t[k])
 	s.roll_log = d.get("log", [])
 	s.next_id = int(d.get("next_id", s.tokens.size() + 1))
 	s.rng_seed = int(d.get("seed", 0))
+	s.combat = d.get("combat", {})
+	if s.combat.has("order"):
+		s.combat.order = (s.combat.order as Array).map(func(x): return int(x))
+		s.combat.concluded = (s.combat.get("concluded", []) as Array).map(func(x): return int(x))
+		s.combat.turn = int(s.combat.turn)
+		s.combat.round = int(s.combat.round)
 	return s

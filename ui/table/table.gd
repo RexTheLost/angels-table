@@ -260,6 +260,19 @@ func _make_token(t: Dictionary) -> void:
 	ring.material_override = rmat
 	ring.visible = int(t.id) == selected
 	root.add_child(ring)
+	var turn := MeshInstance3D.new()
+	turn.name = "TurnRing"
+	var tt := TorusMesh.new()
+	tt.inner_radius = 0.56 * n
+	tt.outer_radius = 0.64 * n
+	turn.mesh = tt
+	turn.position.y = 0.04
+	var tmat := StandardMaterial3D.new()
+	tmat.albedo_color = C_TURN
+	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	turn.material_override = tmat
+	turn.visible = false
+	root.add_child(turn)
 	# standee: card + text, turned to face the camera every frame
 	var face := Node3D.new()
 	face.name = "Face"
@@ -349,8 +362,19 @@ func _update_token_label(t: Dictionary) -> void:
 	var hp := ""
 	if t.has("hp"):
 		hp = "\n%d / %d HP" % [t.hp, t.get("max_hp", t.hp)]
-	label.text = str(t.name) + hp
+	var tags := _conditions(t)
+	label.text = str(t.name) + hp + ("
+" + ", ".join(tags) if not tags.is_empty() else "")
 	label.modulate = C_BAD if t.has("hp") and int(t.hp) <= 0 else Color.WHITE
+	node.get_node("TurnRing").visible = in_combat() and int(t.id) == cmb().current_id()
+	# prone / downed standees lean back, the dead lie flat and fade
+	var face: Node3D = node.get_node("Face")
+	var lean := 0.0
+	if bool(t.get("dead", false)):
+		lean = 1.45
+	elif bool(t.get("prone", false)) or bool(t.get("downed", false)):
+		lean = 0.9
+	face.rotation.x = -lean
 	label.visible = int(t.id) == selected or (state.map.in_bounds(hover_cell) and int(state.token_at(hover_cell).get("id", -1)) == int(t.id))
 	node.get_node("Ring").visible = int(t.id) == selected
 	if t.has("hp"):
@@ -436,6 +460,11 @@ func _mouse_cell(screen: Vector2) -> Vector2i:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if modal:
+		return
+	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and target_mode != "":
+		_cancel_target()
+		return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		match mb.button_index:
@@ -473,10 +502,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 
 func _left_click(c: Vector2i) -> void:
-	if not state.map.in_bounds(c) or moving:
+	if moving or busy or modal:
+		return
+	if not state.map.in_bounds(c):
+		if target_mode != "":
+			_cancel_target()
 		return
 	if painting:
 		_paint(c)
+		return
+	if busy or modal:
+		return
+	if target_mode != "":
+		_target_click(c)
 		return
 	var t := state.token_at(c)
 	if not t.is_empty():
@@ -502,7 +540,7 @@ func _paint(c: Vector2i) -> void:
 
 # ================================================================ controller
 
-const PAD_MAP_HINT := "Controller — Left stick / D-pad: cursor   A: select / move / paint   B: deselect   LB / RB: previous / next token   Right stick: turn camera   LT / RT: zoom   Y: top / angled view   View: paint on/off   Menu: side panel"
+const PAD_MAP_HINT := "Controller — Left stick / D-pad: cursor   A: select / move / attack target   B: deselect / cancel   X: end turn   LB / RB: previous / next token   Right stick: turn camera   LT / RT: zoom   Y: top / angled view   View: paint on/off   Menu: side panel"
 const PAD_PANEL_HINT := "Controller — Side panel: D-pad / left stick: move between buttons   A: press   Right stick: scroll (hold LT/RT: scroll the roll log)   B or Menu: back to the map"
 const PAD_PAINT_HINT := "Controller — Painting: A: paint square   LB / RB: change terrain   View: stop painting   Left stick: cursor"
 
@@ -537,6 +575,8 @@ func _input(ev: InputEvent) -> void:
 		pad_active = true
 		if pad_cursor.x < 0:
 			_pad_cursor_to(Vector2(state.map.width * 0.5, state.map.height * 0.5))
+	if modal:
+		return   # the prompt's buttons take the D-pad and A
 	if b == JOY_BUTTON_START or (pad_panel and b == JOY_BUTTON_B):
 		_set_pad_panel(not pad_panel)
 		get_viewport().set_input_as_handled()
@@ -551,8 +591,12 @@ func _input(ev: InputEvent) -> void:
 		JOY_BUTTON_B:
 			if painting:
 				paint_btn.button_pressed = false
+			elif target_mode != "":
+				_cancel_target()
 			else:
 				_select(-1)
+		JOY_BUTTON_X:
+			_end_turn()
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			var dir := -1 if b == JOY_BUTTON_LEFT_SHOULDER else 1
 			if painting:
@@ -698,9 +742,26 @@ func _recompute_reach() -> void:
 		mm.instance_count = 0
 		_show_hover()
 		return
+	if target_mode != "":
+		_show_targets()
+		_show_hover()
+		return
 	var t := state.token(selected)
 	var speed := _token_speed(t)
-	reach = state.reach_for(t, speed * RulesConst.MAX_AP)
+	var budget := speed * RulesConst.MAX_AP
+	if in_combat():
+		if move_mode == "move" and (bool(t.get("prone", false)) or bool(t.get("downed", false))):
+			move_mode = "crawl"   # prone / downed characters can only crawl
+		budget = cmb().move_budget(t, move_mode)
+		if move_mode == "stride":
+			speed *= 2
+		elif move_mode == "crawl":
+			speed = BattleMap.FEET
+	if budget <= 0:
+		mm.instance_count = 0
+		_show_hover()
+		return
+	reach = state.reach_for(t, budget)
 	var cells := reach.keys().filter(func(c): return not reach[c].get("pass_only", false) and c != TableState.cell_of(t))
 	var n := BattleMap.size_cells(t.size)
 	mm.instance_count = cells.size()
@@ -726,7 +787,13 @@ func _show_hover() -> void:
 	if selected < 0:
 		status_label.text = "Select a token." if m.in_bounds(hover_cell) else ""
 		return
+	if target_mode != "":
+		status_label.text = _target_status()
+		return
 	var t := state.token(selected)
+	if in_combat() and reach.is_empty():
+		status_label.text = "%s: %s" % [t.name, "not their turn" if not cmb().is_current(t) else ("can't move (prone: Stand or Crawl)" if bool(t.get("prone", false)) else "no AP left to move")]
+		return
 	if reach.has(hover_cell) and hover_cell != TableState.cell_of(t):
 		var path := BattleMap.path_to(reach, hover_cell)
 		if path.is_empty():
@@ -744,20 +811,25 @@ func _show_hover() -> void:
 
 
 func _move_selected(path: Array[Vector2i]) -> void:
+	if path.is_empty():
+		return
 	var t := state.token(selected)
 	var ft: int = reach[path[-1]].cost
 	var moves := BattleMap.move_actions(ft, _token_speed(t))
-	t.cell = [path[-1].x, path[-1].y]
 	moving = true
-	var node: Node3D = token_nodes[int(t.id)]
-	var n := BattleMap.size_cells(t.size)
-	var tw := create_tween()
-	for c in path.slice(1):
-		tw.tween_property(node, "position", Vector3(c.x + n * 0.5, 0, c.y + n * 0.5), 0.12)
-	await tw.finished
+	var mode := move_mode if in_combat() else "move"
+	var cost := cmb().pay_move(t, ft, mode) if in_combat() else moves
+	var end := await _walk_path(t, path)
 	moving = false
-	_log("[b]%s[/b] moves %d ft (%d Move action%s, %d AP)." % [t.name, ft, moves, "" if moves == 1 else "s", moves])
-	_recompute_reach()
+	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides"}[mode]
+	var stopped := "" if end == path[-1] else " — stopped short"
+	if mode == "move":
+		_log("[b]%s[/b] %s %d ft (%d Move action%s, %d AP)%s." % [t.name, what, ft, moves, "" if moves == 1 else "s", cost, stopped])
+	else:
+		_log("[b]%s[/b] %s %d ft (%d AP)%s." % [t.name, what, ft, cost, stopped])
+	if mode != "move":
+		move_mode = "move"
+	_after_combat_change()
 
 
 # ================================================================ UI
@@ -832,6 +904,8 @@ func _build_ui() -> void:
 	hp.add_child(pad_hint)
 	hp.visible = false
 	pad_hint.set_meta("panel", hp)
+
+	_build_combat_panel(root)
 
 	# right: tokens + info
 	var right := _panel(root)
@@ -931,7 +1005,13 @@ func _refresh_token_list() -> void:
 	token_list.clear()
 	for t in state.tokens:
 		var hp := (" — %d/%d HP" % [t.hp, t.get("max_hp", t.hp)]) if t.has("hp") else ""
-		token_list.add_item("%s%s" % [t.name, hp])
+		var mark := ""
+		if bool(t.get("dead", false)):
+			mark = "† "
+		elif in_combat() and int(t.id) == cmb().current_id():
+			mark = "▶ "
+		var cond := " (downed)" if bool(t.get("downed", false)) else ""
+		token_list.add_item("%s%s%s%s" % [mark, t.name, hp, cond])
 		var i := token_list.item_count - 1
 		token_list.set_item_metadata(i, int(t.id))
 		if int(t.id) != selected:   # selected row: theme dark-on-gold, readable
@@ -990,6 +1070,7 @@ func _show_info() -> void:
 		ml.text = "/ %d" % int(t.get("max_hp", t.hp))
 		hrow.add_child(ml)
 	info_box.add_child(_rich(_stat_text(t)))
+	_combat_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
 	info_box.add_child(_button("Remove token", func():
@@ -1256,3 +1337,613 @@ func _new_map_dialog() -> void:
 	dlg.canceled.connect(dlg.queue_free)
 	add_child(dlg)
 	dlg.popup_centered(Vector2i(420, 160))
+
+
+# ================================================================ combat (step 5)
+
+const C_TURN := Color("7fcf8a")
+const C_TARGET := Color(1.0, 0.3, 0.25, 0.5)
+const ATTACK_BUTTONS := [["light", "Light"], ["heavy", "Heavy"], ["precise", "Precise"],
+	["thrown_light", "Thrown (light)"], ["thrown_heavy", "Thrown (heavy)"]]
+const CONDITION_NAMES := {"downed": "Downed", "mortal": "Mortally wounded", "prone": "Prone",
+	"defend": "Defending", "disengage": "Disengaged", "hunker": "Hunkered down",
+	"retreat": "Retreating", "surprised": "Surprised", "play_dead": "Playing dead", "dead": "Dead"}
+
+signal choice_made(id: String)
+
+var combat: Combat
+var target_mode := ""          # attack kind or "push" while choosing a target
+var move_mode := "move"        # move | crawl | stride
+var weapon_choice := {}        # token id -> weapon index
+var auto_enemies := true       # enemies pick reactions / opportunity attacks themselves
+var auto_party := false        # tests: party reactions picked automatically too
+var modal: Control = null
+var combat_box: VBoxContainer
+var busy := false              # an attack or move is being resolved
+
+
+func cmb() -> Combat:
+	if combat == null or combat.state != state:
+		combat = Combat.new(state, dice, rd, characters)
+	return combat
+
+
+func in_combat() -> bool:
+	return cmb().active()
+
+
+func _conditions(t: Dictionary) -> Array:
+	var out := []
+	for k in CONDITION_NAMES:
+		if bool(t.get(k, false)):
+			out.append(CONDITION_NAMES[k])
+	return out
+
+
+# ---------------------------------------------------------------- tracker panel
+
+func _build_combat_panel(root: Control) -> void:
+	var cp := _panel(root)
+	cp.offset_left = 6
+	cp.offset_top = 52
+	cp.offset_right = 300
+	cp.offset_bottom = 52
+	cp.grow_vertical = Control.GROW_DIRECTION_END
+	combat_box = VBoxContainer.new()
+	combat_box.add_theme_constant_override("separation", 4)
+	cp.add_child(combat_box)
+	_refresh_combat_panel()
+
+
+func _refresh_combat_panel() -> void:
+	if combat_box == null:
+		return
+	for c in combat_box.get_children():
+		c.queue_free()
+	var c := cmb()
+	combat_box.add_child(_heading("Combat"))
+	if not c.active():
+		combat_box.add_child(_rich("[color=#%s]No fight running. Place tokens, then start.[/color]" % C_DIM.to_html(false)))
+		combat_box.add_child(_button("Start combat…", _start_combat_dialog))
+		var au := CheckBox.new()
+		au.text = "Enemies react on their own"
+		au.button_pressed = auto_enemies
+		au.toggled.connect(func(on): auto_enemies = on)
+		combat_box.add_child(au)
+		return
+	if c.phase() == "conclusion":
+		combat_box.add_child(_rich("[b]Encounter Conclusion[/b]\nOne action per player character, then Finish."))
+		for t in state.tokens:
+			if c.profile(t).rank != "pc" or not c.alive(t):
+				continue
+			var row := HBoxContainer.new()
+			combat_box.add_child(row)
+			var nl := Label.new()
+			nl.text = str(t.name)
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nl.clip_text = true
+			row.add_child(nl)
+			var ok := c.can_conclude(t)
+			for a in [["second_wind", "Second Wind"], ["draw_mana", "Draw Mana"]]:
+				var b := _button(a[1], func():
+					for l in c.conclusion_action(t, a[0]):
+						_log(l)
+					_after_combat_change())
+				b.disabled = not ok
+				row.add_child(b)
+		combat_box.add_child(_button("Finish encounter", func():
+			for l in c.finish_conclusion():
+				_log(l)
+			_after_combat_change()))
+		return
+	combat_box.add_child(_rich("Round [b]%d[/b]" % int(state.combat.round)))
+	for id in state.combat.order:
+		var t := state.token(int(id))
+		if t.is_empty():
+			continue
+		var cur := int(id) == c.current_id()
+		var b := Button.new()
+		var tags := _conditions(t)
+		var hp := " %d/%d" % [int(t.get("hp", 0)), int(t.get("max_hp", 0))] if t.has("hp") else ""
+		b.text = "%s %s  [%d]%s  AP %d RP %d%s" % ["▶" if cur else "  ", t.name, int(t.get("initiative", 0)),
+			hp, int(t.get("ap", 0)), c.rp_now(t), ("  · " + ", ".join(tags)) if not tags.is_empty() else ""]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.custom_minimum_size.x = 270
+		if not c.alive(t):
+			b.add_theme_color_override("font_color", C_DIM.darkened(0.3))
+		elif cur:
+			b.add_theme_color_override("font_color", C_TURN)
+		else:
+			b.add_theme_color_override("font_color", _side_color(t.side).lightened(0.3))
+		b.pressed.connect(_focus_token.bind(int(id)))
+		combat_box.add_child(b)
+	var row := HBoxContainer.new()
+	combat_box.add_child(row)
+	row.add_child(_button("End turn", _end_turn))
+	row.add_child(_button("End combat", func():
+		_cancel_target()
+		for l in cmb().begin_conclusion():
+			_log(l)
+		_after_combat_change()))
+
+
+func _focus_token(id: int) -> void:
+	_select(id)
+	var t := state.token(id)
+	if t.is_empty():
+		return
+	var n := BattleMap.size_cells(t.size)
+	_pad_cursor_to(Vector2(TableState.cell_of(t)) + Vector2(n, n) * 0.5)
+
+
+func _after_combat_change() -> void:
+	for t in state.tokens:
+		_update_token_label(t)
+	_refresh_token_list()
+	_refresh_combat_panel()
+	_recompute_reach()
+	_show_info()
+
+
+func _start_combat_dialog() -> void:
+	var living := state.tokens.filter(func(t): return not bool(t.get("dead", false)))
+	if living.is_empty():
+		_log("[color=#%s]Put some tokens on the map first.[/color]" % C_BAD.to_html(false))
+		return
+	var v := _open_modal("Start combat")
+	v.add_child(_rich("Tick anyone who is [b]surprised[/b] (0 RP until their first turn or until attacked; everyone else gets +1 initiative). Optionally pick who fired the [b]first shot[/b] — they go first."))
+	var boxes := {}
+	for t in living:
+		var cb := CheckBox.new()
+		cb.text = "%s surprised" % t.name
+		v.add_child(cb)
+		boxes[int(t.id)] = cb
+	var fs := OptionButton.new()
+	fs.add_item("First shot: nobody")
+	fs.set_item_metadata(0, -1)
+	for t in living:
+		fs.add_item("First shot: %s" % t.name)
+		fs.set_item_metadata(fs.item_count - 1, int(t.id))
+	v.add_child(fs)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var go := _button("Roll initiative and start", func():
+		var sur := []
+		for id in boxes:
+			if boxes[id].button_pressed:
+				sur.append(id)
+		var first: int = fs.get_item_metadata(fs.selected)
+		_close_modal()
+		start_combat(sur, first))
+	row.add_child(go)
+	row.add_child(_button("Cancel", _close_modal))
+	go.grab_focus.call_deferred()
+
+
+func start_combat(surprised: Array = [], first_shot := -1) -> void:
+	for l in cmb().start(surprised, first_shot):
+		_log(l)
+	move_mode = "move"
+	_after_combat_change()
+	_focus_token(cmb().current_id())
+
+
+func _end_turn() -> void:
+	if busy or not in_combat():
+		return
+	_cancel_target()
+	move_mode = "move"
+	for l in cmb().end_turn():
+		_log(l)
+	_after_combat_change()
+	_focus_token(cmb().current_id())
+
+
+# ---------------------------------------------------------------- side panel: the turn
+
+func _combat_tools(t: Dictionary) -> void:
+	var c := cmb()
+	var tags := _conditions(t)
+	if not tags.is_empty():
+		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_BAD.to_html(false), ", ".join(tags)]))
+	if t.has("injuries") and not (t.injuries as Array).is_empty():
+		info_box.add_child(_rich("[color=#%s]Injuries: %s[/color]" % [C_DIM.to_html(false), ", ".join(t.injuries)]))
+	if not c.active() or c.phase() != "turns":
+		return
+	var p := c.profile(t)
+	info_box.add_child(_heading("Turn" if c.is_current(t) else "Waiting"))
+	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana [b]%d[/b] / %d" % [int(t.get("ap", 0)), int(p.max_ap),
+		c.rp_now(t), int(p.max_rp), int(t.get("mana", p.max_mana)), int(p.max_mana)]))
+	if not c.is_current(t):
+		info_box.add_child(_rich("[color=#%s]Not their turn. Reactions (Dodge, Block, opportunity attacks) are asked for when they come up.[/color]" % C_DIM.to_html(false)))
+		return
+	if bool(t.get("mortal", false)):
+		info_box.add_child(_rich("Mortally wounded: no actions."))
+		info_box.add_child(_button("End turn", _end_turn))
+		return
+	# weapon
+	var weapons: Array = p.weapons
+	var wi: int = clampi(int(weapon_choice.get(int(t.id), 0)), 0, weapons.size() - 1)
+	var wo := OptionButton.new()
+	for w in weapons:
+		var desc := ("ranged %d ft" % int(w.range)) if w.ranged else ("melee %s ft" % ("5-10" if int(w.reach) > 5 else "5"))
+		wo.add_item("%s (%s%s)" % [w.name, desc, ", two-handed" if w.two_handed else ""])
+	wo.select(wi)
+	wo.fit_to_longest_item = false
+	wo.clip_text = true
+	wo.custom_minimum_size.x = 10
+	wo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wo.item_selected.connect(func(i): weapon_choice[int(t.id)] = i)
+	info_box.add_child(wo)
+	var downed := bool(t.get("downed", false))
+	# attacks
+	var grid := GridContainer.new()
+	grid.columns = 2
+	info_box.add_child(grid)
+	if downed:
+		var rb := _button("Throw Rock (2 AP)", _begin_target.bind("rock"))
+		rb.disabled = int(t.get("ap", 0)) < 2
+		grid.add_child(_fit(rb))
+	else:
+		for a in ATTACK_BUTTONS:
+			var cost: int = Combat.AP_COST[a[0]]
+			var b := _button("%s (%d AP)" % [a[1], cost], _begin_target.bind(a[0]))
+			b.disabled = int(t.get("ap", 0)) < cost
+			if (a[0] in ["light", "thrown_light"] and p.light.get("none", false)) or (a[0] in ["heavy", "thrown_heavy"] and p.heavy.get("none", false)):
+				b.disabled = true
+				b.tooltip_text = "Not in its stat block"
+			grid.add_child(_fit(b))
+	# movement kind
+	var mrow := HBoxContainer.new()
+	info_box.add_child(mrow)
+	var ml := Label.new()
+	ml.text = "Move:"
+	mrow.add_child(ml)
+	var modes := [["move", "Walk"], ["crawl", "Crawl 5 ft (2 AP)"]]
+	if downed:
+		modes = [["crawl", "Crawl 5 ft (2 AP)"]]
+		move_mode = "crawl"
+	elif bool(t.get("prone", false)) and move_mode == "move":
+		move_mode = "crawl"
+	if p.rank == "grunt" and not downed:
+		modes.append(["stride", "Stride ×2 (1 AP)"])
+	var mo := OptionButton.new()
+	_fit(mo)
+	mo.fit_to_longest_item = false
+	for m in modes:
+		mo.add_item(m[1])
+		mo.set_item_metadata(mo.item_count - 1, m[0])
+		if m[0] == move_mode:
+			mo.select(mo.item_count - 1)
+	mo.item_selected.connect(func(i):
+		move_mode = mo.get_item_metadata(i)
+		_recompute_reach())
+	mrow.add_child(mo)
+	# basic actions
+	var ag := GridContainer.new()
+	ag.columns = 2
+	info_box.add_child(ag)
+	for a in c.actions_for(t):
+		var label := "%s (%d AP)" % [a.name, a.cost] if not "AP" in str(a.name) else str(a.name)
+		var b := _button(label, _basic_action.bind(a.id) if not a.target else _begin_target.bind(a.id))
+		b.disabled = not a.ok
+		b.tooltip_text = str(a.why)
+		ag.add_child(_fit(b))
+	var eb := _button("End turn", _end_turn)
+	info_box.add_child(eb)
+
+
+## Grid buttons share the panel width and clip long labels instead of widening the panel.
+func _fit(b: Control) -> Control:
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.x = 10
+	if b is Button:
+		(b as Button).clip_text = true
+	return b
+
+
+func _basic_action(id: String) -> void:
+	var t := state.token(selected)
+	var r := cmb().do_action(t, id)
+	if id == "stand" and r.ok:
+		move_mode = "move"
+	for l in r.get("lines", []):
+		_log(l)
+	if not r.ok:
+		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.get("why", "")])
+	_after_combat_change()
+
+
+# ---------------------------------------------------------------- targeting
+
+func _weapon_of(t: Dictionary) -> Dictionary:
+	var ws: Array = cmb().profile(t).weapons
+	return ws[clampi(int(weapon_choice.get(int(t.id), 0)), 0, ws.size() - 1)]
+
+
+func _begin_target(kind: String) -> void:
+	if busy or selected < 0:
+		return
+	target_mode = kind
+	if pad_panel:
+		_set_pad_panel(false)
+	_recompute_reach()
+
+
+func _cancel_target() -> void:
+	if target_mode != "":
+		target_mode = ""
+		_recompute_reach()
+
+
+## Valid targets for the current attack / push, for the red highlight.
+func _valid_targets() -> Array:
+	var out := []
+	var att := state.token(selected)
+	if att.is_empty():
+		return out
+	for t in state.tokens:
+		if int(t.id) == int(att.id) or not cmb().alive(t):
+			continue
+		if target_mode == "push":
+			if cmb().distance_ft(att, t) <= 5:
+				out.append(t)
+		elif cmb().attack_check(att, t, target_mode, _weapon_of(att)).ok:
+			out.append(t)
+	return out
+
+
+func _show_targets() -> void:
+	var mm := overlay.multimesh
+	var ts := _valid_targets()
+	var cells := []
+	for t in ts:
+		cells.append_array(state.cells_of(t))
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, 0.015, c.y + 0.5)))
+		mm.set_instance_color(i, C_TARGET)
+
+
+func _target_status() -> String:
+	var att := state.token(selected)
+	var name: String = "Push" if target_mode == "push" else Combat.ATTACK_NAMES.get(target_mode, target_mode)
+	var base := "%s: choose a target (red). Esc / B or a click on empty ground cancels." % name
+	var t := state.token_at(hover_cell) if state.map.in_bounds(hover_cell) else {}
+	if t.is_empty() or att.is_empty() or int(t.id) == int(att.id):
+		return base
+	if target_mode == "push":
+		return "Push %s" % t.name if cmb().distance_ft(att, t) <= 5 else "%s is not next to %s" % [t.name, att.name]
+	var chk := cmb().attack_check(att, t, target_mode, _weapon_of(att))
+	if not chk.ok:
+		return "%s: %s" % [t.name, chk.why]
+	var cv := "" if chk.cover == "none" else ", %s cover" % chk.cover
+	return "%s on %s — %d ft%s%s" % [name, t.name, int(chk.distance), cv, " (ranged)" if chk.ranged else ""]
+
+
+func _target_click(c: Vector2i) -> void:
+	var t := state.token_at(c) if state.map.in_bounds(c) else {}
+	var att := state.token(selected)
+	if t.is_empty() or att.is_empty() or int(t.id) == int(att.id):
+		_cancel_target()
+		return
+	var kind := target_mode
+	if kind == "push":
+		if cmb().distance_ft(att, t) > 5:
+			return
+		target_mode = ""
+		busy = true
+		var resist := await _ask_push_resist(t)
+		var r := cmb().push(att, t, resist)
+		for l in r.lines:
+			_log(l)
+		if r.moved:
+			var node: Node3D = token_nodes[int(t.id)]
+			var tw := create_tween()
+			tw.tween_property(node, "position", _token_pos(t), 0.15)
+			await tw.finished
+		busy = false
+		_after_combat_change()
+		return
+	var chk := cmb().attack_check(att, t, kind, _weapon_of(att))
+	if not chk.ok:
+		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), chk.why])
+		return
+	target_mode = ""
+	await attack(att, t, kind)
+
+
+## One full attack: ranged attacks first draw opportunity attacks from adjacent enemies, then
+## accuracy and damage are rolled, the defender picks a reaction, and the result is applied.
+func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
+	target_mode = ""
+	busy = true
+	var w := _weapon_of(att)
+	var chk := cmb().attack_check(att, def, kind, w)
+	if chk.ok and chk.ranged and in_combat():
+		for eid in _adjacent_threats(att):
+			await _opportunity(state.token(eid), att, "makes a ranged attack")
+			if not cmb().can_act(att) or bool(att.get("downed", false)):
+				_log("   %s's attack is cancelled." % att.name)
+				busy = false
+				_after_combat_change()
+				return
+	var roll := cmb().roll_attack(att, kind, w)
+	var reaction := await _choose_reaction(att, def, roll, str(chk.cover))
+	var res := cmb().resolve(att, def, roll, reaction, str(chk.cover))
+	for l in res.lines:
+		_log(l)
+	busy = false
+	_after_combat_change()
+
+
+## Enemies with `t` inside their melee threat range (for ranged-attack opportunity attacks).
+func _adjacent_threats(t: Dictionary) -> Array:
+	var out := []
+	for e in state.tokens:
+		if not Combat.hostile(e, t) or not cmb().can_act(e) or bool(e.get("downed", false)):
+			continue
+		var p := cmb().profile(e)
+		var d := cmb().distance_ft(t, e)
+		if d >= int(p.reach_min) and d <= int(p.reach):
+			out.append(int(e.id))
+	return out
+
+
+## An opportunity attack by `att` on `def`. The attacker picks Light (0 RP), Heavy / Precise
+## (1 RP) or skips it; then the defender reacts as usual.
+func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
+	var c := cmb()
+	var opts := [{"id": "skip", "label": "Let them go", "ok": true}]
+	for k in [["opp_light", "Light (0 RP)"], ["opp_heavy", "Heavy (1 RP)"], ["opp_precise", "Precise (1 RP)"]]:
+		var chk := c.attack_check(att, def, k[0], {"reach": int(c.profile(att).reach), "reach_min": 0})
+		opts.append({"id": k[0], "label": k[1], "ok": chk.ok, "why": chk.why})
+	var pick := "skip"
+	if _auto_for(att):
+		pick = "opp_light" if opts[1].ok else "skip"
+	else:
+		pick = await _ask("Attack of opportunity", "[b]%s[/b] %s next to [b]%s[/b]. Attack them?" % [def.name, why, att.name], opts)
+	if pick == "skip":
+		_log("   %s lets %s go." % [att.name, def.name])
+		return
+	var roll := c.roll_attack(att, pick, {"two_handed": false})
+	var reaction := await _choose_reaction(att, def, roll, "none")
+	var res := c.resolve(att, def, roll, reaction, "none")
+	for l in res.lines:
+		_log(l)
+	_after_combat_change()
+
+
+func _auto_for(t: Dictionary) -> bool:
+	return auto_party or (auto_enemies and t.side != "party")
+
+
+## The defender's choice after seeing the accuracy and damage rolls.
+func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover: String) -> String:
+	var c := cmb()
+	var opts := c.reactions_for(def)
+	var prev := {}
+	for o in opts:
+		prev[o.id] = c.preview(att, def, roll, o.id, cover)
+	if bool(def.get("downed", false)):
+		return "none"
+	if _auto_for(def):
+		return _auto_reaction(def, opts, prev)
+	var lines := ["[b]%s[/b] attacks [b]%s[/b] with a %s." % [att.name, def.name, Combat.ATTACK_NAMES.get(roll.kind, roll.kind)],
+		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#e2b55a]natural 20![/color]" if int(roll.d20) == 20 else ""],
+		"Damage: %s %s = [b]%d[/b]" % [roll.expr, str(roll.dice), roll.damage]]
+	if cover != "none":
+		lines.append("%s has %s cover." % [def.name, cover])
+	var buttons := []
+	var names := {"none": "Take it", "dodge": "Dodge", "block": "Block"}
+	for o in opts:
+		var pv: Dictionary = prev[o.id]
+		var outcome := "miss" if not pv.hit else ("%d damage%s" % [pv.damage, " (crit)" if pv.crit else ""])
+		var cost := "" if o.id == "none" else (" (%d RP)" % o.rp)
+		buttons.append({"id": o.id, "label": "%s%s → %s" % [names[o.id], cost, outcome], "ok": o.ok, "why": o.why})
+	lines.append("%s has %d RP. Choose a reaction:" % [def.name, c.rp_now(def)])
+	return await _ask("%s is attacked" % def.name, "\n".join(lines), buttons)
+
+
+## Simple enemy logic: Dodge if that makes it miss, else Block if it saves a lot, else nothing.
+func _auto_reaction(def: Dictionary, opts: Array, prev: Dictionary) -> String:
+	var ok := {}
+	for o in opts:
+		ok[o.id] = o.ok
+	var none: Dictionary = prev.none
+	if not none.hit:
+		return "none"
+	if ok.get("dodge", false) and not prev.dodge.hit:
+		return "dodge"
+	if ok.get("block", false) and int(none.damage) - int(prev.block.damage) >= 5:
+		return "block"
+	return "none"
+
+
+func _ask_push_resist(t: Dictionary) -> bool:
+	if cmb().rp_now(t) < 1 or bool(t.get("downed", false)):
+		return false
+	if _auto_for(t):
+		return cmb().rp_now(t) >= 2
+	var r := await _ask("Push", "[b]%s[/b] is being pushed 5 ft. Spend 1 RP to hold your ground? (%d RP left)" % [t.name, cmb().rp_now(t)],
+		[{"id": "resist", "label": "Resist (1 RP)", "ok": true}, {"id": "no", "label": "Get pushed", "ok": true}])
+	return r == "resist"
+
+
+# ---------------------------------------------------------------- modal prompt
+
+func _open_modal(title: String) -> VBoxContainer:
+	_close_modal()
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.45)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.get_child(0).add_child(shade)
+	modal = shade
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var p := _panel(center)
+	p.custom_minimum_size = Vector2(560, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	p.add_child(v)
+	v.add_child(_heading(title))
+	return v
+
+
+func _close_modal() -> void:
+	if modal:
+		modal.queue_free()
+		modal = null
+		get_viewport().gui_release_focus()
+
+
+## Show a question with buttons and wait for the answer. options: [{id, label, ok, why}].
+func _ask(title: String, body: String, options: Array) -> String:
+	var v := _open_modal(title)
+	v.add_child(_rich(body))
+	var first: Button = null
+	for o in options:
+		var b := _button(str(o.label), func(): choice_made.emit(str(o.id)))
+		b.disabled = not bool(o.get("ok", true))
+		if b.disabled and str(o.get("why", "")) != "":
+			b.text += "  — " + str(o.why)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(b)
+		if first == null and not b.disabled:
+			first = b
+	if pad_active:
+		v.add_child(_rich("[color=#%s]D-pad to choose, A to confirm.[/color]" % C_DIM.to_html(false)))
+	if first:
+		first.grab_focus.call_deferred()
+	var id: String = await choice_made
+	_close_modal()
+	return id
+
+
+# ---------------------------------------------------------------- movement in combat
+
+## Walk a path square by square; leaving an enemy's reach gives it an opportunity attack first.
+## Returns the cell the token actually ended on.
+func _walk_path(t: Dictionary, path: Array[Vector2i]) -> Vector2i:
+	var node: Node3D = token_nodes[int(t.id)]
+	var n := BattleMap.size_cells(t.size)
+	var at := path[0]
+	for i in range(1, path.size()):
+		var nxt := path[i]
+		if in_combat():
+			for eid in cmb().opportunity_attackers(t, at, nxt):
+				t.cell = [at.x, at.y]
+				await _opportunity(state.token(eid), t, "moves away")
+				if not cmb().can_act(t) or bool(t.get("downed", false)):
+					t.cell = [at.x, at.y]
+					return at
+		var tw := create_tween()
+		tw.tween_property(node, "position", Vector3(nxt.x + n * 0.5, 0, nxt.y + n * 0.5), 0.12)
+		await tw.finished
+		at = nxt
+	t.cell = [at.x, at.y]
+	return at

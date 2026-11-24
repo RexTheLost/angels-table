@@ -714,3 +714,215 @@ func test_breakthrough_requirements() -> void:
 	eq(b.requirement_status(id.call("Deep Connection")).status, "no", "needs Cavalier mastered")
 	b.add_breakthrough(id.call("8 Eyes (Spiderfolk)"))
 	check(b.breakthrough_errors().any(func(e): return "Spiderfolk" in e), "taken but not met = error")
+
+
+# ================================================================ combat engine (step 5)
+
+## A small open map with the sample character (P5 F4 A4 T3, armour Guard 2) at (2, 2) and an
+## Acolyte (grunt: Evasion 7 / 20, Guard 5 / 16, light +2 2d4+3, heavy +2 4d6+6, 30 HP) at (3, 2).
+func combat_setup() -> Combat:
+	var s := TableState.new()
+	s.map = BattleMap.new(12, 8)
+	var pc := s.add_token({"name": "Hero", "kind": "pc", "side": "party", "cell": [2, 2], "hp": 50, "max_hp": 50, "speed": 20})
+	s.add_token({"name": "Acolyte", "kind": "monster", "side": "enemy", "cell": [3, 2], "hp": 30, "max_hp": 30, "speed": 20, "monster": "acolyte"})
+	return Combat.new(s, Dice.new(7), RulesData.open(), {int(pc.id): sample()})
+
+
+func make_current(c: Combat, t: Dictionary) -> void:
+	c.state.combat.turn = (c.state.combat.order as Array).find(int(t.id))
+	t.ap = int(c.profile(t).max_ap)
+
+
+func roll_of(kind: String, d20: int, acc_bonus: int, expr: String, dmg: int, pinpoint := 0) -> Dictionary:
+	return {"kind": kind, "weapon": "", "d20": d20, "acc_bonus": acc_bonus, "accuracy": d20 + acc_bonus,
+		"expr": expr, "damage": dmg, "dice": [], "sure_hit": false, "full_pierce": false, "pinpoint": pinpoint}
+
+
+func test_combat_profiles() -> void:
+	var c := combat_setup()
+	var ac := c.profile(c.state.tokens[1])
+	eq(ac.rank, "grunt", "Acolyte is a grunt")
+	eq([ac.evasion, ac.dodge, ac.guard, ac.block], [7, 20, 5, 16], "Acolyte Evasion / Dodge / Guard / Block from the stat block")
+	eq([ac.light.acc, ac.light.dmg, ac.heavy.dmg], [2, "2d4+3", "4d6+6"], "Acolyte attacks")
+	eq([ac.max_ap, ac.max_rp, ac.init_bonus], [2, 1, 1], "Acolyte AP / RP / initiative")
+	var pc := c.profile(c.state.tokens[0])
+	eq([pc.evasion, pc.dodge, pc.guard, pc.block], [11, 24, 5, 6], "PC defences (Dodge = Evasion + 13)")
+	eq([pc.light.acc, pc.heavy.dmg, pc.heavy_2h_dmg], [4, "4d6+10", "5d6+10"], "PC attacks")
+	var rd := RulesData.open()
+	var bow := Combat.weapon_info(rd.find("items", "name", "Bow (Two-Handed)"))
+	eq([bow.ranged, bow.range], [true, 240], "Bow range 240 ft")
+	var pole := Combat.weapon_info(rd.find("items", "name", "Polearm (Two-Handed)"))
+	eq([pole.ranged, pole.reach, pole.two_handed], [false, 10, true], "Polearm reach 10 ft, two-handed")
+	eq(Combat.weapon_info(rd.find("items", "name", "Longsword (One-Handed/Two-Handed)")).two_handed, true, "Longsword can be two-handed")
+	eq(Combat.weapon_info(rd.find("items", "name", "Light Sword (One-Handed)")).two_handed, false, "Light Sword one-handed")
+	eq(Combat.weapon_info(rd.find("items", "name", "Thrown (One-Handed)")).ranged, false, "Thrown weapons use the Thrown Attack")
+	var boss := Combat.monster_profile({"type": "Boss Humanoid", "evasion": "10 / 23 (20/43 when underground)", "guard": "8 / 24", "lightAttack": "+3, 2d4+5", "heavyAttack": "None", "ap": "6", "rp": "8", "initiative": "+3 (+6 During a Storm)"})
+	eq([boss.rank, boss.evasion, boss.dodge, boss.light.acc, boss.light.dmg, boss.heavy.none, boss.init_bonus], ["boss", 10, 23, 3, "2d4+5", true, 3], "messy stat blocks parse")
+
+
+func test_combat_start_and_turns() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start([], int(ac.id))
+	eq(c.state.combat.order[0], int(ac.id), "first shot goes to the top of the order")
+	eq(c.current_id(), int(ac.id), "first shot acts first")
+	eq([int(pc.ap), int(pc.rp), int(ac.ap), int(ac.rp)], [4, 6, 2, 1], "AP / RP filled at the start")
+	check(int(pc.initiative) >= 5 and int(pc.initiative) <= 8, "PC initiative 1d4 + 4")
+	c.end_turn()
+	eq(c.current_id(), int(pc.id), "next turn")
+	pc.ap = 0
+	c.end_turn()
+	eq(int(c.state.combat.round), 2, "round 2 after everyone acted")
+	c.end_turn()
+	eq(int(pc.ap), 4, "AP back to max at the start of the turn")
+	eq(int(pc.rp), 6, "RP is not refilled each turn")
+	# surprise: the surprised side has 0 RP until its first turn or it is attacked; others +1
+	var c2 := combat_setup()
+	var ac2: Dictionary = c2.state.tokens[1]
+	c2.start([int(ac2.id)])
+	check(c2.flag(ac2, "surprised") and c2.rp_now(ac2) == 0, "surprised: 0 RP")
+	check(int(c2.state.tokens[0].initiative) >= 6, "not surprised: +1 initiative")
+	var pc2: Dictionary = c2.state.tokens[0]
+	make_current(c2, pc2)
+	c2.resolve(pc2, ac2, roll_of("light", 1, 4, "2d4+5", 7), "none", "none")
+	check(not c2.flag(ac2, "surprised") and c2.rp_now(ac2) == 1, "being attacked ends surprise")
+
+
+func test_combat_attack_math() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	var heavy := roll_of("heavy", 10, 4, "4d6+10", 24)
+	eq(c.preview(pc, ac, heavy, "none", "none").damage, 19, "hit 14 vs Evasion 7: 24 - Guard 5")
+	eq(c.preview(pc, ac, heavy, "dodge", "none").hit, false, "Dodge: 14 vs 20 misses")
+	eq(c.preview(pc, ac, heavy, "block", "none").damage, 8, "Block: always hit, 24 - Guard 16")
+	eq(c.preview(pc, ac, heavy, "none", "low").evasion, 11, "low cover +4 Evasion")
+	eq(c.preview(pc, ac, heavy, "none", "high").guard, 6, "high cover +1 Guard")
+	var crit := roll_of("heavy", 20, 4, "4d6+10", 15)
+	var r := c.preview(pc, ac, crit, "none", "none")
+	eq([r.crit, r.damage], [true, 34], "crit: max 34, half-pierce ignores Guard")
+	eq(c.preview(pc, ac, crit, "dodge", "none").damage, 29, "crit through a Dodge: Guard applies again")
+	var b := c.preview(pc, ac, crit, "block", "none")
+	eq([b.crit, b.nat20, b.damage], [false, true, 0], "Block can't be crit (natural 20 still recorded); 15 - 16 -> 0")
+	eq(c.preview(pc, ac, roll_of("precise", 5, 8, "2d4+5", 9, 4), "none", "none").damage, 8, "Precise: Pinpoint 4 vs Guard 5")
+	eq(c.preview(ac, pc, roll_of("opp_light", 15, 2, "2d4+3", 3), "none", "none").damage, 3, "opportunity attack: at least Power (3)")
+	eq(c.preview(pc, ac, roll_of("opp_light", 15, 4, "2d4+5", 4), "none", "none").damage, 5, "opportunity attack: 4 - 5 Guard -> min Power 5")
+	eq(c.preview(pc, ac, roll_of("opp_light", 15, 4, "2d4+5", 4), "block", "none").damage, 0, "...unless blocked")
+
+
+func test_combat_resolve_and_downed() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	make_current(c, pc)
+	var chk := c.attack_check(pc, ac, "heavy", c.profile(pc).weapons[-1])
+	check(chk.ok, "heavy attack on an adjacent enemy is allowed (%s)" % chk.why)
+	c.resolve(pc, ac, roll_of("heavy", 10, 4, "4d6+10", 24), "none", "none")
+	eq([int(ac.hp), int(pc.ap)], [11, 2], "19 damage, 2 AP spent")
+	c.resolve(pc, ac, roll_of("heavy", 10, 4, "4d6+10", 24), "none", "none")
+	check(c.flag(ac, "dead"), "a grunt at 0 HP dies")
+	eq(c.attack_check(pc, ac, "light", c.profile(pc).weapons[-1]).ok, false, "can't attack the dead")
+	c.apply_damage(pc, 55)
+	check(c.flag(pc, "downed") and c.flag(pc, "prone") and int(pc.downed_count) == 1, "PC at -5 is downed and prone")
+	var re := c.reactions_for(pc)
+	check(re[1].ok == false and re[2].ok == false, "downed characters can't Dodge or Block")
+	var v := c.preview(ac, pc, roll_of("light", 2, 2, "2d4+3", 5), "none", "none")
+	check(v.hit and v.damage == 5, "attacks on the downed: sure hit, full pierce")
+	c.apply_damage(pc, 45)
+	check(c.flag(pc, "mortal"), "at -50 (negative max HP) mortally wounded")
+	c.heal(pc, 60)
+	check(not c.flag(pc, "mortal") and not c.flag(pc, "downed") and c.flag(pc, "prone"), "healing above 0: no longer downed, still prone")
+
+
+func test_combat_monster_kinds() -> void:
+	var p := Combat.monster_profile({"type": "Heroic Beast", "hp": "40"})
+	check(p.rank == "heroic" and not p.humanoid, "heroic beast profile")
+	var h := Combat.monster_profile({"type": "Heroic Humanoid"})
+	check(h.rank == "heroic" and h.humanoid, "heroic humanoid profile")
+
+
+func test_combat_opportunity_attacks() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	c.start()
+	eq(c.opportunity_attackers(pc, Vector2i(2, 2), Vector2i(1, 2)), [int(c.state.tokens[1].id)], "stepping away provokes")
+	eq(c.opportunity_attackers(pc, Vector2i(2, 2), Vector2i(2, 3)), [], "staying adjacent (diagonal) doesn't")
+	pc.disengage = true
+	eq(c.opportunity_attackers(pc, Vector2i(2, 2), Vector2i(1, 2)), [], "Disengage stops it")
+
+
+func test_combat_cover() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	ac.cell = [8, 2]
+	eq(c.cover_between(pc, ac), "none", "open ground")
+	c.state.map.set_terrain(Vector2i(7, 2), BattleMap.T.LOW_COVER)
+	eq(c.cover_between(pc, ac), "low", "crate next to the target: low cover")
+	ac.hunker = true
+	eq(c.cover_between(pc, ac), "high", "Hunker Down: low counts as high")
+	ac.erase("hunker")
+	c.state.map.set_terrain(Vector2i(7, 2), BattleMap.T.FLOOR)
+	c.state.map.set_terrain(Vector2i(3, 2), BattleMap.T.LOW_COVER)
+	eq(c.cover_between(pc, ac), "none", "the attacker's own cover doesn't count (peeking)")
+	c.state.map.set_terrain(Vector2i(5, 2), BattleMap.T.WALL)
+	eq(c.cover_between(pc, ac), "full", "a wall in between: no line of sight")
+	c.start()
+	make_current(c, pc)
+	var bow := {"name": "Bow", "ranged": true, "range": 240, "reach": 5, "reach_min": 5, "two_handed": true}
+	eq(c.attack_check(pc, ac, "light", bow).ok, false, "can't shoot through a wall")
+	c.state.map.set_terrain(Vector2i(5, 2), BattleMap.T.FLOOR)
+	eq(c.attack_check(pc, ac, "light", bow).ok, true, "bow at 30 ft")
+	eq(c.attack_check(pc, ac, "light", c.profile(pc).weapons[-1]).ok, false, "unarmed can't reach 30 ft")
+	eq(c.attack_check(pc, ac, "thrown_light", bow).ok, false, "thrown only 15 ft")
+
+
+func test_combat_actions_and_movement() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	make_current(c, pc)
+	eq(c.move_budget(pc), 80, "4 AP x 20 ft")
+	eq(c.pay_move(pc, 25), 2, "25 ft = 2 Move actions")
+	eq(c.move_budget(pc), 40, "2 AP left = 40 ft")
+	pc.prone = true
+	eq([c.move_budget(pc), c.move_budget(pc, "crawl")], [0, 5], "prone: no Move, Crawl 5 ft")
+	check(c.do_action(pc, "stand").ok and not c.flag(pc, "prone") and int(pc.ap) == 1, "Stand: 1 AP")
+	pc.ap = 4
+	check(c.do_action(pc, "defend").ok and c.flag(pc, "defend") and int(pc.ap) == 1, "Defend: 3 AP")
+	eq(c.reactions_for(pc)[1].rp, 0, "Defend: next Dodge costs 0 RP")
+	make_current(c, ac)
+	c.resolve(ac, pc, roll_of("light", 5, 2, "2d4+3", 6), "dodge", "none")
+	check(int(pc.rp) == 6 and not c.flag(pc, "defend"), "the free Dodge used Defend, not RP")
+	c.resolve(ac, pc, roll_of("opp_light", 5, 2, "2d4+3", 6), "block", "none")
+	eq(int(pc.rp), 5, "a normal Block costs 1 RP")
+	make_current(c, pc)
+	var r := c.push(pc, ac, false)
+	check(r.ok and r.moved and TableState.cell_of(ac) == Vector2i(4, 2), "Push moves the target 5 ft away")
+	make_current(c, pc)
+	ac.cell = [3, 2]
+	ac.rp = 1
+	r = c.push(pc, ac, true)
+	check(r.ok and not r.moved and int(ac.rp) == 0, "the target can spend 1 RP to resist a Push")
+	eq(c.do_action(pc, "hunker").ok, false, "Hunker Down needs low cover next to you")
+
+
+func test_combat_conclusion_and_save() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	c.start()
+	c.apply_damage(pc, 52)
+	var copy := TableState.from_dict(JSON.parse_string(JSON.stringify(c.state.to_dict())))
+	eq(copy.combat.order, c.state.combat.order, "combat order survives save / load")
+	check(bool(copy.token(int(pc.id)).downed) and int(copy.token(int(pc.id)).hp) == -2, "downed state survives save / load")
+	c.begin_conclusion()
+	eq(c.current_id(), -1, "no turns during the conclusion")
+	eq(c.can_conclude(pc), false, "downed characters can't take conclusion actions")
+	c.finish_conclusion()
+	check(int(pc.hp) == 1 and not c.flag(pc, "downed"), "downed -> 1 HP at the end")
+	eq((pc.injuries as Array).size(), 1, "one injury roll for being downed")
+	check(Combat.INJURIES.has(pc.injuries[0]), "injury from the table")
+	check(c.state.combat.is_empty() and not pc.has("ap"), "fight state cleared")

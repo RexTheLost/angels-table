@@ -31,6 +31,7 @@ var class_filter := ""
 var class_tier := 0
 var item_filter := ""
 var item_type := ""
+var show_unproficient := false   # Equipment: list gear the character can't use well
 var status_msg := ""
 
 
@@ -1152,48 +1153,91 @@ func _step_equipment() -> void:
 		for w in b.equipment_warnings():
 			cart.add_child(_rich("[color=#%s]%s[/color]" % [C_WARN.to_html(false), w], 14))
 
-	var count := 0
+	# gear the character is proficient with comes first; the rest is folded away below
+	var trained := []
+	var usable := []
+	var locked := []
 	for it in b.rd.get_list("items"):
 		if item_type != "" and it.type != item_type:
 			continue
 		var hay: String = (it.name + " " + str(it.subType) + " " + _tx(it, "description")).to_lower()
 		if item_filter != "" and not item_filter.to_lower() in hay:
 			continue
+		var need := b.item_needs(it.itemId)
+		if need == "":
+			usable.append(it)
+		elif b.is_proficient(need):
+			trained.append(it)
+		else:
+			locked.append([it, need])
+	var count := 0
+	for group in [["Your weapons and armour (proficient)", trained], ["Other gear (no proficiency needed)", usable]]:
+		if (group[1] as Array).is_empty():
+			continue
+		content.add_child(_label("%s — %d" % [group[0], (group[1] as Array).size()], 17, C_ACCENT))
+		for it in group[1]:
+			count += 1
+			if count > 80:
+				break
+			_item_card(it, "")
+	if count > 80:
+		content.add_child(_label("…more items: narrow the search.", 15, C_DIM))
+	if locked.is_empty():
+		return
+	var tog := Button.new()
+	tog.text = ("Hide" if show_unproficient else "Show") + " %d item%s you're not proficient with" % [locked.size(), "" if locked.size() == 1 else "s"]
+	tog.pressed.connect(func(): show_unproficient = not show_unproficient; _rebuild())
+	content.add_child(tog)
+	if not show_unproficient:
+		return
+	content.add_child(_label("Without the proficiency: armour and shields give -1 Guard and +1 Evasion penalty; weapons count as improvised.", 14, C_WARN))
+	count = 0
+	for pair in locked:
 		count += 1
 		if count > 80:
 			content.add_child(_label("…more items: narrow the search.", 15, C_DIM))
 			break
-		var c := _card()
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		c.add_child(row)
-		var price := CharacterBuilder.leading_int(it.get("cost", ""))
-		var info := _rich("[b]%s[/b]  [color=#%s]%s%s  ·  %s  ·  burden %s[/color]" % [it.name, C_DIM.to_html(false), it.type, (" / " + it.subType) if str(it.subType) != "" else "", str(it.cost) if str(it.cost) != "" else "no price", it.get("burden", "?") if str(it.get("burden", "")) != "" else "-"], 15, false)
-		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(info)
-		var qty := int(b.items.get(it.itemId, 0))
-		var minus := Button.new()
-		minus.text = " − "
-		minus.disabled = qty == 0
-		minus.pressed.connect(func():
-			var q := int(b.items.get(it.itemId, 0)) - 1
-			if q <= 0:
-				b.items.erase(it.itemId)
-			else:
-				b.items[it.itemId] = q
-			_rebuild())
-		row.add_child(minus)
-		row.add_child(_label(" %d " % qty, 16, C_ACCENT))
-		var plus := Button.new()
-		plus.text = " + "
-		plus.tooltip_text = "" if price >= 0 else "Price set after buying: base weapon, variant or GM price"
-		plus.pressed.connect(func():
-			b.items[it.itemId] = int(b.items.get(it.itemId, 0)) + 1
-			_rebuild())
-		row.add_child(plus)
-		var desc := _tx(it, "description")
-		if desc != "":
-			c.add_child(_rich(_short(desc, 400), 14))
+		_item_card(pair[0], pair[1])
+
+
+## One shop row. `need` = the proficiency the character lacks for it ("" = fine); those rows
+## are dimmed and say what's missing, but can still be bought.
+func _item_card(it: Dictionary, need: String) -> void:
+	var c := _card()
+	if need != "":
+		c.modulate = Color(1, 1, 1, 0.6)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	c.add_child(row)
+	var price := CharacterBuilder.leading_int(it.get("cost", ""))
+	var info := _rich("[b]%s[/b]  [color=#%s]%s%s  ·  %s  ·  burden %s[/color]%s" % [it.name, C_DIM.to_html(false), it.type, (" / " + it.subType) if str(it.subType) != "" else "", str(it.cost) if str(it.cost) != "" else "no price", it.get("burden", "?") if str(it.get("burden", "")) != "" else "-",
+		("
+[color=#%s]Needs %s proficiency[/color]" % [C_WARN.to_html(false), need]) if need != "" else ""], 15, false)
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(info)
+	var qty := int(b.items.get(it.itemId, 0))
+	var minus := Button.new()
+	minus.text = " − "
+	minus.disabled = qty == 0
+	minus.pressed.connect(func():
+		var q := int(b.items.get(it.itemId, 0)) - 1
+		if q <= 0:
+			b.items.erase(it.itemId)
+		else:
+			b.items[it.itemId] = q
+		_rebuild())
+	row.add_child(minus)
+	row.add_child(_label(" %d " % qty, 16, C_ACCENT))
+	var plus := Button.new()
+	plus.text = " + "
+	plus.tooltip_text = "" if price >= 0 else "Price set after buying: base weapon, variant or GM price"
+	plus.pressed.connect(func():
+		b.items[it.itemId] = int(b.items.get(it.itemId, 0)) + 1
+		_rebuild())
+	row.add_child(plus)
+	var desc := _tx(it, "description")
+	if desc != "":
+		c.add_child(_rich(_short(desc, 400), 14))
 
 
 # ================================================================ 7. review
