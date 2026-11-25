@@ -2131,6 +2131,8 @@ func _target_click(c: Vector2i) -> void:
 		await _push_flow(att, t)
 		return
 	var mt := state.mount_of(t)
+	if not mt.is_empty() and has_passive(t, "mount_as_one") and not bool(mt.get("flying", false)):
+		mt = {}      # Rider & Mount As One: the mount can't be picked while riding on the ground
 	if not mt.is_empty() and int(mt.id) != int(att.id):
 		# a mounted target: the rider or the mount (rulebook: both are valid targets)
 		var pick: String = await _ask("Attack whom?", "%s is riding %s." % [t.name, mt.name],
@@ -2421,7 +2423,7 @@ func _ability_list(t: Dictionary) -> void:
 		var row := HBoxContainer.new()
 		info_box.add_child(row)
 		var chk := a.check(t, ab, {"x": 1} if (ab.x_ap or ab.x_mana or ab.x_rp) else {})
-		var auto := "" if a.spec(ab).is_empty() else "  ✦"
+		var auto := "  ✦" if a.automated(ab) else ""
 		var b := _button("%s%s  (%s)" % [ab.name, auto, _cost_text(ab) if _cost_text(ab) != "" else "free"], _use_ability.bind(int(t.id), ab))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = not chk.ok
@@ -3439,6 +3441,18 @@ func _toggle_panels() -> void:
 # ================================================================ mounts (step 12)
 
 ## Keeps each ridden mount under its rider (the rider is the one who moves).
+## A character's table passive from ability_effects.json ("passive": name).
+func has_passive(t: Dictionary, name: String) -> bool:
+	var ch: Character = characters.get(int(t.get("id", -1)))
+	if ch == null:
+		return false
+	for idx in ch.abilities:
+		var ab := rd.find("abilities", "indexId", str(idx))
+		if str(Abilities.effects_table().get(str(ab.get("trueAbilityId", "")), {}).get("passive", "")) == name:
+			return true
+	return false
+
+
 func _sync_mounts() -> void:
 	for t in state.tokens:
 		if not t.has("mount"):

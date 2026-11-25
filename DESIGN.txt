@@ -622,6 +622,19 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   Shop without IP, workshop crafting bonuses, building work as a crafting session on a project.
   Not yet: Dojo / Appraiser effects are shown but only partly applied (Appraiser bonus not added
   to the roll yet), mounted ability edge cases are the GM's call.
+- Built 2026-11-25 (push 2): rules/airships.gd (Aerial Staff catalogue parsed from the official
+  item text: 4 models, 14 parts; staff stats; turn rating; Strafe; fire arcs; airship damage),
+  table staff tools (set-up on the sheet, fly / land 1 AP, Aerial / Hover Mode with the Aerial
+  Mode Switch ability, Strafe target, weapons with ammo + reload, Aerial Mode blocks normal
+  attacks) and GM "Airship..." (HP / shield / size entered from official material). Our reading:
+  a staff has shields but no HP of its own, so its shield soaks attacks on the rider first.
+  Ability batch 1 = every tier 1 class ability (112) has an entry: crafting abilities run in the
+  crafting session (Steady Craft II, In The Zone, Thermal Quench, Perfect Seasoning, Overclock,
+  Light Work, Pull the Weeds), gathering ones in the gathering session (Power Rock Strike,
+  Efficient Strike, Divining Petalfall, Verdant Instinct), Rider & Mount As One on the table,
+  Reinforce Armor (+armor Guard), lasting effects tracked; story / downtime / terrain-shaping
+  abilities are cards with a short how-to note (the star only marks ones the app resolves).
+  Next batches: tier 2 classes (452 abilities), then tier 3 (188).
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------

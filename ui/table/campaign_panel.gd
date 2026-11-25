@@ -1122,8 +1122,16 @@ func _craft_session_ui(key: String, s: Dictionary) -> void:
 		b.tooltip_text = str(a.text)
 		b.disabled = not Crafting.can_craft(s, id).ok
 		r.add_child(b)
+	var auto_abs := _session_abilities(key, "craft")
+	if not auto_abs.is_empty():
+		var ra := _row()
+		for a in auto_abs:
+			var aid: String = a.id
+			var b: Button = tb._button("%s (%d)" % [a.name, int(a.spec.get("dice", 0))], func(): craft_op(key, "class_craft", {"ability": aid}))
+			b.tooltip_text = str(a.get("note", ""))
+			ra.add_child(b)
 	var r2 := _row()
-	r2.add_child(tb._button("Class ability...", _ability_dialog.bind(key)))
+	r2.add_child(tb._button("Other class ability...", _ability_dialog.bind(key)))
 	r2.add_child(tb._button("Add a mod...", _mod_dialog.bind(key)))
 	r2.add_child(tb._button("End crafting", func(): craft_op(key, "craft_end", {})))
 
@@ -1152,6 +1160,14 @@ func _gather_session_ui(key: String, s: Dictionary) -> void:
 		b.tooltip_text = str(a.text)
 		b.disabled = not ok
 		r.add_child(b)
+	var auto_abs := _session_abilities(key, "gather")
+	if not auto_abs.is_empty():
+		var ra := _row()
+		for a in auto_abs:
+			var aid: String = a.id
+			var b: Button = tb._button("%s (%d)" % [a.name, int(a.spec.get("dice", 1))], func(): craft_op(key, "class_gather", {"ability": aid}))
+			b.tooltip_text = str(a.get("note", ""))
+			ra.add_child(b)
 	body.add_child(tb._button("Stop gathering", func(): craft_op(key, "gather_end", {})))
 
 
@@ -1422,6 +1438,23 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 				var l3 := Crafting.add_mod(s3, str(args.get("name", "Mod")).substr(0, 60), maxi(0, int(args.get("cost", 0))))
 				if l3 != "":
 					_say(t, l3)
+		"class_craft", "class_gather":
+			for a in _session_abilities(key, "craft" if op == "class_craft" else "gather"):
+				if str(a.id) != str(args.get("ability", "")):
+					continue
+				var sess: Dictionary = (c.crafts if op == "class_craft" else c.gathers).get(key, {})
+				if sess.is_empty() or bool(sess.get("pending", false)):
+					break
+				var res := Crafting.class_craft(sess, str(a.name), a.spec, tb.dice) if op == "class_craft" else Crafting.class_gather(sess, str(a.name), a.spec, tb.dice)
+				if res.begins_with("!"):
+					if peer > 0:
+						tb.net.toast(peer, res.substr(1))
+					else:
+						tb._log("[color=#ee7a6e]%s: %s[/color]" % [a.name, res.substr(1)])
+				else:
+					_say(t, res)
+					if op == "class_gather" and Crafting.GATHER_ACTIONS.keys().all(func(x): return not Crafting.can_gather(sess, x).ok):
+						_gather_done(t, sess)
 		"craft_end":
 			var s4: Dictionary = c.crafts.get(key, {})
 			if s4.get("kind", "") == "craft" and not bool(s4.get("pending", false)) and not bool(s4.get("ended", true)):
@@ -1462,6 +1495,21 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 				c.gathers.erase(key)
 	c.save()
 	refresh()
+
+
+## The character's class abilities that run themselves in a crafting / gathering session.
+func _session_abilities(key: String, kind: String) -> Array:
+	var t := token_of_key(key)
+	var ch: Character = tb.characters.get(int(t.get("id", -1)))
+	var out: Array = []
+	if ch == null:
+		return out
+	for idx in ch.abilities:
+		var ab: Dictionary = tb.rd.find("abilities", "indexId", str(idx))
+		var sp: Dictionary = Abilities.effects_table().get(str(ab.get("trueAbilityId", "")), {})
+		if sp.has(kind):
+			out.append({"id": str(ab.trueAbilityId), "name": str(ab.name), "spec": sp[kind], "note": str(sp.get("note", ""))})
+	return out
 
 
 func _say(t: Dictionary, text: String) -> void:

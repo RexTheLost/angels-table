@@ -1,91 +1,864 @@
 {
-	"_about": "Hand-written effects for abilities, keyed by the ability id from the rules data (trueAbilityId). Read by rules/abilities.gd. Anything not listed still works as a card: costs and keyword limits are enforced and the GM resolves the text. Expressions may use power, focus, agility, toughness, x (the X cost chosen) and dice (2d6). until: caster_start = until the start of the user's next turn, target_end_next = until the end of the target's next turn, this_turn = until the end of the user's turn, empty = until removed / end of combat.",
-
-	"cure-touch": {"target": "ally_or_self", "effects": [{"heal": "11+power*2"}]},
-	"light-s-care": {"target": "ally_or_self", "effects": [{"heal": "11+power*2"}], "note": "Also grants First Aid: the target may spend an Encounter Conclusion action to prevent one injury."},
-	"angel-s-embrace": {"reaction": {"for": "ally", "trigger": "attacked", "shield": "5+toughness*2"}},
-	"miracle--sanctuary": {"target": "self", "effect": {"kind": "concentration", "upkeep": {"mana": 1}}, "note": "Shield sphere with 20 + Toughness x 8 HP: nothing enters or leaves, blocks line of sight. Mark it on the map; the GM tracks the shield's HP."},
-
-	"presence-concealment": {"target": "self", "self": [{"cond": "presence_concealment"}]},
-	"mana-razor": {"target": "self", "self": [{"cond": "mana_razor", "value": "30", "until": "this_turn"}], "note": "Two-handed melee weapon: +45 ft instead (raise the value with the condition tool). Overcharge 1 mana: ranged basic attacks too."},
-	"steel-aura": {"target": "self", "self": [{"cond": "guard_up", "value": "3", "until": "caster_start"}, {"cond": "steel_aura", "until": "caster_start"}]},
-	"secret-art--efficient-spirit-control": {"target": "self", "self": [{"mana_discount": 2}, {"reset_circuits": true}]},
-	"power-jump": {"target": "self", "self": [{"cond": "airborne", "until": "this_turn"}], "note": "Jump up to 60 ft straight up (+5 ft sideways); land at the end of the turn or for 0 AP, no fall damage."},
-
-	"canter": {"target": "self", "move": {"feet": "10", "sidestep": true}},
-	"horse-whistle": {"target": "self", "note": "Your mount sidesteps up to its speed towards you; if it reaches you, mount for 0 RP (and stop being prone)."},
-
-	"ki-circulation": {"target": "self", "self": [{"remove": ["bleeding", "shaken", "unbalanced", "toxic"]}]},
-	"ki-recovery": {"target": "self", "self": [{"mana": "2"}]},
-	"ki-sense": {"target": "self", "note": "You know roughly where every creature without Presence Concealment within 40 ft is; their attacks on you get no Trick Attack or stealth bonus until the start of your next turn."},
-
-	"plow-the-fields": {"target": "multi", "range": 15, "attack": {"kind": "light", "weapon": "none"}, "note": "15 ft wide line. The ground becomes difficult terrain until the start of your next turn (paint it)."},
-	"wither-the-stalk": {"target": "enemy", "attack": {"kind": "light"}, "on_damage": [{"cond": "no_power", "until": ""}]},
-	"scarecrow-s-gaze": {"target": "enemies_in_range", "save": {"on_fail": [{"cond": "fear", "until": "caster_start"}]}, "note": "Feared: may not walk closer to you unless it has no other valid targets."},
-
-	"power-strike": {"target": "enemy", "attack": {"kind": "choose"}},
-	"slam": {"target": "enemy", "attack": {"kind": "light"}, "on_damage": [{"push": 5}], "note": "Push only works on a Grunt, or if your Power is higher than theirs (1 mana ignores that), and on targets no more than one size larger."},
-	"charge": {"target": "self", "move": {"feet": "speed*2", "sidestep": false}, "note": "2 AP: move as if you spent 2 AP on movement (for the 4 AP version use it, then move normally with 2 more AP). Afterwards spend half the AP used on basic melee attacks."},
-
-	"lifebeat-sense": {"target": "enemy", "effects": [{"cond": "expose", "value": "1", "until": ""}], "note": "You can see its HP percentage until the end of combat."},
-	"vivisect": {"target": "enemy", "requires": {"grunt": true, "cond": "expose"}, "effects": [{"kill": true}]},
-
-	"one-beat--one-heart": {"target": "self", "effect": {"kind": "song", "aura": {"stat": "accuracy", "value": 1, "radius": 30}, "upkeep": {"ap": 1}}},
-	"this-is-our-moment-": {"target": "self", "effect": {"kind": "song", "aura": {"stat": "damage", "value": 1, "radius": 30}, "upkeep": {"ap": 1}}},
-	"twinkle-step": {"target": "self", "effect": {"kind": "song", "aura": {"stat": "evasion", "value": 1, "radius": 30}, "upkeep": {"ap": 1}}},
-	"stay-here-with-me-": {"target": "allies_in_range", "effects": [{"heal": "8"}], "effect": {"kind": "song", "upkeep": {"ap": 1, "mana": 2}, "upkeep_heal": "8", "radius": 30}},
-
-	"arcane-barrier": {"reaction": {"for": "self", "trigger": "attacked", "barrier": "15+focus"}},
-	"magic-missile": {"target": "enemy", "attack": {"kind": "precise", "weapon": "none", "lock_on": true, "no_pinpoint": true}},
-
-	"please-hold-still-": {"target": "enemy", "effects": [{"cond": "illumination", "value": "focus", "until": ""}]},
-
-	"phantasmal-uppercut": {"target": "enemy", "attack": {"kind": "heavy", "weapon": "none"}, "note": "Your Manifestation moves next to the target (range 25 ft from you)."},
-	"infinite-punches": {"target": "enemy", "attack": {"kind": "light", "count": "x", "weapon": "none"}, "note": "X = AP spent; with 2+ AP it makes one extra light attack (add it with a basic Light attack) and gains Dual Wield."},
-	"converging-blow": {"target": "enemy", "attack": {"kind": "heavy", "count": "2"}},
-
-	"leg-sweep": {"target": "enemy", "attack": {"kind": "light"}, "on_damage": [{"prone": true}]},
-	"vital-drive": {"target": "self", "self": [{"heal": "5*x"}]},
-	"rushing-knee-drop": {"target": "enemy", "range": 15, "requires": {"prone": true}, "attack": {"kind": "light", "weapon": "none", "range": 20}, "note": "You leap up to 15 ft next to the target (move your token); the leap doesn't provoke."},
-	"double-punch": {"target": "enemy", "attack": {"kind": "light", "count": "2"}},
-
-	"code-blue": {"target": "self", "move": {"feet": "speed", "sidestep": true}, "note": "Must end within 5 ft of an ally."},
-	"painkiller-injection": {"target": "ally", "effects": [{"temp_hp": "focus*x"}]},
-	"first-aid": {"reaction": {"for": "ally", "trigger": "manual"}, "note": "Give the damaged ally First Aid X (X = damage taken) with the condition tool. Later, 1 AP within 5 ft: heal them for your Focus, up to X."},
-
-	"dramatic-death": {"target": "self", "self": [{"prone": true}, {"cond": "play_dead"}]},
-
-	"excavation-crash": {"target": "enemy", "attack": {"kind": "heavy"}, "note": "The target may instead move to the space you chose for 0 RP (then don't roll)."},
-	"rock-fang": {"target": "enemy", "attack": {"kind": "heavy", "sunder_first": 2}, "on_damage": [{"cond": "sunder", "value": "2", "until": "caster_start"}]},
-
-	"pie-toss": {"target": "enemy", "attack": {"kind": "light", "expr": "2", "weapon": "none"}},
-	"flower-squirt": {"target": "enemy", "attack": {"kind": "light", "weapon": "none"}, "on_damage": [{"cond": "soaked", "value": "focus", "until": ""}]},
-	"honk-": {"target": "enemy", "save": {"on_fail": [{"cond": "challenge", "until": "caster_start"}]}},
-	"banana-peel": {"target": "enemy", "save": {"on_fail": [{"prone": true}]}, "note": "If it falls prone you may Pie Toss it for 0 RP."},
-
-	"guided-aim": {"target": "self", "self": [{"cond": "aim", "value": "x", "until": ""}]},
-	"crippling-attack": {"target": "enemy", "attack": {"kind": "light"}, "on_damage": [{"cond": "slow", "until": "target_end_next"}]},
-	"snap-shot": {"target": "enemy", "attack": {"kind": "heavy", "weapon": "ranged", "no_focus": true}},
-
-	"feint": {"target": "enemy", "requires": {"grunt_or_slower": true}, "effects": [{"cond": "feinted", "until": "caster_start"}]},
-	"evasive-maneuver": {"target": "self", "move": {"feet": "5", "sidestep": true}},
-	"movement-burst": {"target": "self", "move": {"feet": "speed+15*x", "sidestep": false}},
-	"sneak-attack": {"target": "enemy", "attack": {"kind": "heavy"}},
-	"devastating-strike": {"target": "enemy", "requires": {"rp0": true}, "attack": {"kind": "light"}},
-
-	"magic-blast": {"target": "enemy", "attack": {"kind": "choose", "weapon": "none"}},
-	"arcane-rapidfire": {"target": "enemy", "attack": {"kind": "light", "count": "4", "weapon": "none"}},
-	"arcane-blast": {"target": "enemy", "attack": {"kind": "heavy", "weapon": "none"}},
-	"circuit-reset": {"target": "self", "self": [{"reset_circuits": true}]},
-
-	"vampire-bite": {"target": "enemy", "attack": {"kind": "light", "weapon": "none"}, "on_damage": [{"drain_mana": 1}], "note": "Damage also lowers the target's max HP until it rests. A target killed by this may turn (GM)."},
-	"vampiric-fascination": {"target": "enemy", "requires": {"grunt": true}, "effects": [{"cond": "charm", "until": "caster_start"}]},
-	"cloak-of-bats": {"reaction": {"for": "self", "trigger": "attacked", "auto_miss": true}, "move": {"feet": "40", "sidestep": true}},
-	"blood-frenzy": {"target": "self", "note": "Attack the nearest enemy with unarmed attacks each turn; heal half the damage dealt; lose 2 mana at the start of each turn."},
-
-	"hammer-and-nail": {"target": "enemy", "attack": {"kind": "light"}},
-	"felling-strike": {"target": "enemy", "attack": {"kind": "heavy"}, "on_damage": [{"push": 10}], "note": "You also sidestep next to the target (move your token)."},
-	"pepper-spray": {"target": "multi", "range": 15, "effects": [{"cond": "blinded", "value": "4", "until": "target_end_next"}], "note": "15 ft cube in front of you. 1 AP (by it or an ally within 5 ft) wipes it off."},
-	"transmute-wall": {"reaction": {"for": "ally", "trigger": "ranged", "per_x": "2*focus"}},
-	"defensive-flexibility": {"reaction": {"for": "self", "trigger": "manual"}, "note": "React with the opposite basic reaction to the one you used last time (pick it in the reaction box)."}
+ "_about": "Hand-written effects for abilities, keyed by the ability id from the rules data (trueAbilityId). Read by rules/abilities.gd. Anything not listed still works as a card: costs and keyword limits are enforced and the GM resolves the text. Expressions may use power, focus, agility, toughness, x (the X cost chosen) and dice (2d6). until: caster_start = until the start of the user's next turn, target_end_next = until the end of the target's next turn, this_turn = until the end of the user's turn, empty = until removed / end of combat.",
+ "cure-touch": {
+  "target": "ally_or_self",
+  "effects": [
+   {
+    "heal": "11+power*2"
+   }
+  ]
+ },
+ "light-s-care": {
+  "target": "ally_or_self",
+  "effects": [
+   {
+    "heal": "11+power*2"
+   }
+  ],
+  "note": "Also grants First Aid: the target may spend an Encounter Conclusion action to prevent one injury."
+ },
+ "angel-s-embrace": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "5+toughness*2"
+  }
+ },
+ "miracle--sanctuary": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration",
+   "upkeep": {
+    "mana": 1
+   }
+  },
+  "note": "Shield sphere with 20 + Toughness x 8 HP: nothing enters or leaves, blocks line of sight. Mark it on the map; the GM tracks the shield's HP."
+ },
+ "presence-concealment": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "presence_concealment"
+   }
+  ]
+ },
+ "mana-razor": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "mana_razor",
+    "value": "30",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Two-handed melee weapon: +45 ft instead (raise the value with the condition tool). Overcharge 1 mana: ranged basic attacks too."
+ },
+ "steel-aura": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "guard_up",
+    "value": "3",
+    "until": "caster_start"
+   },
+   {
+    "cond": "steel_aura",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "secret-art--efficient-spirit-control": {
+  "target": "self",
+  "self": [
+   {
+    "mana_discount": 2
+   },
+   {
+    "reset_circuits": true
+   }
+  ]
+ },
+ "power-jump": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "airborne",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Jump up to 60 ft straight up (+5 ft sideways); land at the end of the turn or for 0 AP, no fall damage."
+ },
+ "canter": {
+  "target": "self",
+  "move": {
+   "feet": "10",
+   "sidestep": true
+  }
+ },
+ "horse-whistle": {
+  "target": "self",
+  "note": "Your mount sidesteps up to its speed towards you; if it reaches you, mount for 0 RP (and stop being prone)."
+ },
+ "ki-circulation": {
+  "target": "self",
+  "self": [
+   {
+    "remove": [
+     "bleeding",
+     "shaken",
+     "unbalanced",
+     "toxic"
+    ]
+   }
+  ]
+ },
+ "ki-recovery": {
+  "target": "self",
+  "self": [
+   {
+    "mana": "2"
+   }
+  ]
+ },
+ "ki-sense": {
+  "target": "self",
+  "note": "You know roughly where every creature without Presence Concealment within 40 ft is; their attacks on you get no Trick Attack or stealth bonus until the start of your next turn."
+ },
+ "plow-the-fields": {
+  "target": "multi",
+  "range": 15,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "15 ft wide line. The ground becomes difficult terrain until the start of your next turn (paint it)."
+ },
+ "wither-the-stalk": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "no_power",
+    "until": ""
+   }
+  ]
+ },
+ "scarecrow-s-gaze": {
+  "target": "enemies_in_range",
+  "save": {
+   "on_fail": [
+    {
+     "cond": "fear",
+     "until": "caster_start"
+    }
+   ]
+  },
+  "note": "Feared: may not walk closer to you unless it has no other valid targets."
+ },
+ "power-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose"
+  }
+ },
+ "slam": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 5
+   }
+  ],
+  "note": "Push only works on a Grunt, or if your Power is higher than theirs (1 mana ignores that), and on targets no more than one size larger."
+ },
+ "charge": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": false
+  },
+  "note": "2 AP: move as if you spent 2 AP on movement (for the 4 AP version use it, then move normally with 2 more AP). Afterwards spend half the AP used on basic melee attacks."
+ },
+ "lifebeat-sense": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "expose",
+    "value": "1",
+    "until": ""
+   }
+  ],
+  "note": "You can see its HP percentage until the end of combat."
+ },
+ "vivisect": {
+  "target": "enemy",
+  "requires": {
+   "grunt": true,
+   "cond": "expose"
+  },
+  "effects": [
+   {
+    "kill": true
+   }
+  ]
+ },
+ "one-beat--one-heart": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "aura": {
+    "stat": "accuracy",
+    "value": 1,
+    "radius": 30
+   },
+   "upkeep": {
+    "ap": 1
+   }
+  }
+ },
+ "this-is-our-moment-": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "aura": {
+    "stat": "damage",
+    "value": 1,
+    "radius": 30
+   },
+   "upkeep": {
+    "ap": 1
+   }
+  }
+ },
+ "twinkle-step": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "aura": {
+    "stat": "evasion",
+    "value": 1,
+    "radius": 30
+   },
+   "upkeep": {
+    "ap": 1
+   }
+  }
+ },
+ "stay-here-with-me-": {
+  "target": "allies_in_range",
+  "effects": [
+   {
+    "heal": "8"
+   }
+  ],
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "ap": 1,
+    "mana": 2
+   },
+   "upkeep_heal": "8",
+   "radius": 30
+  }
+ },
+ "arcane-barrier": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "barrier": "15+focus"
+  }
+ },
+ "magic-missile": {
+  "target": "enemy",
+  "attack": {
+   "kind": "precise",
+   "weapon": "none",
+   "lock_on": true,
+   "no_pinpoint": true
+  }
+ },
+ "please-hold-still-": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "illumination",
+    "value": "focus",
+    "until": ""
+   }
+  ]
+ },
+ "phantasmal-uppercut": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Your Manifestation moves next to the target (range 25 ft from you)."
+ },
+ "infinite-punches": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "x",
+   "weapon": "none"
+  },
+  "note": "X = AP spent; with 2+ AP it makes one extra light attack (add it with a basic Light attack) and gains Dual Wield."
+ },
+ "converging-blow": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "count": "2"
+  }
+ },
+ "leg-sweep": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "prone": true
+   }
+  ]
+ },
+ "vital-drive": {
+  "target": "self",
+  "self": [
+   {
+    "heal": "5*x"
+   }
+  ]
+ },
+ "rushing-knee-drop": {
+  "target": "enemy",
+  "range": 15,
+  "requires": {
+   "prone": true
+  },
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "range": 20
+  },
+  "note": "You leap up to 15 ft next to the target (move your token); the leap doesn't provoke."
+ },
+ "double-punch": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "2"
+  }
+ },
+ "code-blue": {
+  "target": "self",
+  "move": {
+   "feet": "speed",
+   "sidestep": true
+  },
+  "note": "Must end within 5 ft of an ally."
+ },
+ "painkiller-injection": {
+  "target": "ally",
+  "effects": [
+   {
+    "temp_hp": "focus*x"
+   }
+  ]
+ },
+ "first-aid": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "manual"
+  },
+  "note": "Give the damaged ally First Aid X (X = damage taken) with the condition tool. Later, 1 AP within 5 ft: heal them for your Focus, up to X."
+ },
+ "dramatic-death": {
+  "target": "self",
+  "self": [
+   {
+    "prone": true
+   },
+   {
+    "cond": "play_dead"
+   }
+  ]
+ },
+ "excavation-crash": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "The target may instead move to the space you chose for 0 RP (then don't roll)."
+ },
+ "rock-fang": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "sunder_first": 2
+  },
+  "on_damage": [
+   {
+    "cond": "sunder",
+    "value": "2",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "pie-toss": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "expr": "2",
+   "weapon": "none"
+  }
+ },
+ "flower-squirt": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "soaked",
+    "value": "focus",
+    "until": ""
+   }
+  ]
+ },
+ "honk-": {
+  "target": "enemy",
+  "save": {
+   "on_fail": [
+    {
+     "cond": "challenge",
+     "until": "caster_start"
+    }
+   ]
+  }
+ },
+ "banana-peel": {
+  "target": "enemy",
+  "save": {
+   "on_fail": [
+    {
+     "prone": true
+    }
+   ]
+  },
+  "note": "If it falls prone you may Pie Toss it for 0 RP."
+ },
+ "guided-aim": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "aim",
+    "value": "x",
+    "until": ""
+   }
+  ]
+ },
+ "crippling-attack": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "slow",
+    "until": "target_end_next"
+   }
+  ]
+ },
+ "snap-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "ranged",
+   "no_focus": true
+  }
+ },
+ "feint": {
+  "target": "enemy",
+  "requires": {
+   "grunt_or_slower": true
+  },
+  "effects": [
+   {
+    "cond": "feinted",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "evasive-maneuver": {
+  "target": "self",
+  "move": {
+   "feet": "5",
+   "sidestep": true
+  }
+ },
+ "movement-burst": {
+  "target": "self",
+  "move": {
+   "feet": "speed+15*x",
+   "sidestep": false
+  }
+ },
+ "sneak-attack": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  }
+ },
+ "devastating-strike": {
+  "target": "enemy",
+  "requires": {
+   "rp0": true
+  },
+  "attack": {
+   "kind": "light"
+  }
+ },
+ "magic-blast": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  }
+ },
+ "arcane-rapidfire": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "4",
+   "weapon": "none"
+  }
+ },
+ "arcane-blast": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  }
+ },
+ "circuit-reset": {
+  "target": "self",
+  "self": [
+   {
+    "reset_circuits": true
+   }
+  ]
+ },
+ "vampire-bite": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "drain_mana": 1
+   }
+  ],
+  "note": "Damage also lowers the target's max HP until it rests. A target killed by this may turn (GM)."
+ },
+ "vampiric-fascination": {
+  "target": "enemy",
+  "requires": {
+   "grunt": true
+  },
+  "effects": [
+   {
+    "cond": "charm",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "cloak-of-bats": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "auto_miss": true
+  },
+  "move": {
+   "feet": "40",
+   "sidestep": true
+  }
+ },
+ "blood-frenzy": {
+  "target": "self",
+  "note": "Attack the nearest enemy with unarmed attacks each turn; heal half the damage dealt; lose 2 mana at the start of each turn."
+ },
+ "hammer-and-nail": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  }
+ },
+ "felling-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "push": 10
+   }
+  ],
+  "note": "You also sidestep next to the target (move your token)."
+ },
+ "pepper-spray": {
+  "target": "multi",
+  "range": 15,
+  "effects": [
+   {
+    "cond": "blinded",
+    "value": "4",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "15 ft cube in front of you. 1 AP (by it or an ally within 5 ft) wipes it off."
+ },
+ "transmute-wall": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "ranged",
+   "per_x": "2*focus"
+  }
+ },
+ "defensive-flexibility": {
+  "reaction": {
+   "for": "self",
+   "trigger": "manual"
+  },
+  "note": "React with the opposite basic reaction to the one you used last time (pick it in the reaction box)."
+ },
+ "steady-craft-ii": {
+  "craft": {
+   "dice": 1,
+   "die": 7
+  },
+  "note": "Crafting: add a check with the die set to 7."
+ },
+ "in-the-zone": {
+  "craft": {
+   "dice": 1,
+   "bonus_per_die_spent": 1
+  },
+  "note": "Crafting: a check +X, X = crafting dice spent this session."
+ },
+ "thermal-quench": {
+  "craft": {
+   "dice": 1,
+   "bonus_per_high_roll": 1
+  },
+  "note": "Crafting: a check, +1 for each 5+ rolled this craft."
+ },
+ "perfect-seasoning": {
+  "craft": {
+   "dice": 1,
+   "bonus": 3,
+   "rapid": true
+  },
+  "note": "Crafting: a check +3 (needs a special ingredient added)."
+ },
+ "overclock": {
+  "craft": {
+   "dice": 0,
+   "points": "1d10",
+   "broken": true,
+   "not_type": "Alchemy"
+  },
+  "note": "Crafting: +1d10 points; the item starts Broken. Not for alchemy."
+ },
+ "light-work": {
+  "craft": {
+   "dice": 1,
+   "first": true,
+   "double": true
+  },
+  "note": "Crafting: the first action only; materials and items doubled; basic actions only after."
+ },
+ "pull-the-weeds": {
+  "craft": {
+   "dice": 0,
+   "points": "5",
+   "only_type": "Farming"
+  },
+  "note": "Farming craft: destroy a planted seed for +5 points."
+ },
+ "power-rock-strike": {
+  "gather": {
+   "dice": 1,
+   "half_bonus": true,
+   "both": true
+  },
+  "note": "Gathering: half your bonus, the total goes to both NP and LP."
+ },
+ "efficient-strike": {
+  "gather": {
+   "dice": 1,
+   "overflow": true
+  },
+  "note": "Gathering: into NP; anything past the NP needed spills into LP."
+ },
+ "divining-petalfall": {
+  "gather": {
+   "dice": 1,
+   "bonus": 5,
+   "parity": true
+  },
+  "note": "Gathering: +5; an even die goes to NP, odd to LP."
+ },
+ "verdant-instinct": {
+  "gather": {
+   "dice": 1,
+   "preroll": 2
+  },
+  "note": "Gathering: a check into NP, then your next 2 strike dice are rolled now (you may set one to 5)."
+ },
+ "rider---mount-as-one": {
+  "passive": "mount_as_one",
+  "note": "While mounted and not flying, attackers can't pick your mount (handled on the table)."
+ },
+ "reinforce-armor": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "guard_up",
+    "value": "armor",
+    "until": "caster_start"
+   }
+  ],
+  "note": "The armor's Guard counted twice until your next turn (armor plates excluded)."
+ },
+ "vampire-shapeshift": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "Rat or bat form: no attacks or abilities; your size becomes the animal's (change it on the token). Leave for 0 RP."
+ },
+ "glittershards": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "Mark the 5 ft radius on the map (paint High cover / a fog patch): it blocks line of sight beyond 5 ft. Up to 10 minutes; end it for 0 AP."
+ },
+ "snack-time-everyone--": {
+  "target": "self",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 0,
+    "mana": 1
+   }
+  },
+  "note": "Allies within 5 ft may spend 0 RP: 2 Mana to heal 15 HP, or recover 1 Mana (once a day, counts as their food). Use the heal tool for each."
+ },
+ "trample": {
+  "note": "After moving 20+ ft mounted: Trample until you stop (no opportunity attacks; move into smaller enemies, who may pay 1 RP to step aside, otherwise they take the mount's trample damage). The GM resolves the overrun."
+ },
+ "forged-knowledge": {
+  "note": "Rage: with a weapon you crafted, maximise one damage die of the attack (set it by hand in the roll)."
+ },
+ "whisper-of-the-streets": {
+  "note": "Flashback: +5 to one Reason check (add it with the check's bonus)."
+ },
+ "share-armor": {
+  "note": "An ally uses your armour's Guard / Block until the end of their turn (raise their Guard with the condition tool)."
+ },
+ "oil-slick": {
+  "note": "Mark a 15x15 area: anyone moving more than 5 ft through it falls prone (use Prone). Lasts until your next turn."
+ },
+ "invisible-wall": {
+  "note": "Paint a 5 ft Low cover square (it counts as High cover against the first ranged attack)."
+ },
+ "allow-me-to-clean-that-": {
+  "note": "Remove a terrain effect (up to 15x15) and step onto it, or remove 1 negative physical condition from an ally (condition tool)."
+ },
+ "phantom-step": {
+  "note": "Teleport: swap places with your Manifestation (GM move both tokens)."
+ },
+ "mashup": {
+  "note": "Start a second Idol song: 2 AP cheaper, past your song limit."
+ },
+ "throw-potion": {
+  "note": "Throw a potion to an ally within 30 ft; they pay its mana cost to get the effect (apply it with the heal / condition tools)."
+ },
+ "doctor-jekyll": {
+  "note": "Encounter Start: drink a potion or elixir, or throw one to an ally within 30 ft who drinks it."
+ },
+ "quickdraw-alchemy": {
+  "note": "Draw an alchemy item from your combat inventory (0 RP)."
+ },
+ "quick-artifice-reload": {
+  "note": "Reload one shell into an artifice within 5 ft (a staff: Reload)."
+ },
+ "weapon-maintenance": {
+  "note": "Encounter Start / Flashback: a smithed weapon gets +1 Power or Focus material bonus (both if you smithed it); if no bonus applies, its crit range improves by 1."
+ },
+ "transmute-weapon": {
+  "note": "Transmute a basic weapon or shield into your or an ally's hand (lasts the encounter). The GM decides if materials are there."
+ },
+ "transmute-terrain": {
+  "note": "Per mana: 4 connected squares of solid or difficult terrain (paint them). Can push creatures; segments have HP (GM)."
+ },
+ "imaginary-weapon": {
+  "note": "Draw an imaginary weapon or shield you're proficient with; it works as a real one, only you can use it."
+ },
+ "imaginary-consumables": {
+  "note": "Draw an imaginary basic consumable worth up to 100 Clim per mana (500 max); lasts the encounter."
+ },
+ "track": {
+  "note": "Find tracks that aren't hidden and follow them at normal speed without checks."
+ },
+ "decipher-magic": {
+  "note": "Start a skill challenge against a magic effect you see (GM tools, Events); disables tier 1 bounded fields."
+ },
+ "blackbird": {
+  "note": "A walnut-sized scouting drone (3000 ft range, grainy image). The GM describes what it sees."
+ },
+ "sword-riding-art": {
+  "note": "Ride your weapon: Flight for up to 5 minutes; damage above 5 ft drops you 20 ft."
+ },
+ "always-prepared": {
+  "note": "Flashback, once per arc: buy a base item worth up to 1000 Clim and draw it (add it with GM tools, Awards)."
+ },
+ "repair-armor": {
+  "note": "Errand: repair a broken armour."
+ },
+ "repair-artifice": {
+  "note": "Errand: repair a broken artifice."
+ },
+ "repair-weapon": {
+  "note": "Errand: repair a broken smithed weapon."
+ },
+ "repair-wood-weapon": {
+  "note": "Errand: repair a broken carpentry weapon."
+ },
+ "craft-pemmican": {
+  "note": "Errand: up to 1000 food units into 25 Pemmican Bars (an IP: 2000 into 50). Adjust materials / items with GM tools."
+ },
+ "procurement": {
+  "note": "Interlude: a long purchase goal; +500 points per IP gained (or spent). The GM tracks it in Notes."
+ },
+ "bulk-orders": {
+  "note": "Passive: 10% off when buying 5+ of the same item (4000+ units of a commodity)."
+ },
+ "overtime-again-": {
+  "note": "Passive: repeat Heal Injury, Appraise or Mentor for an errand; your Rest can go to another character."
+ },
+ "field-medic": {
+  "note": "Passive: medical and surgery kits weigh 1 burden less."
+ },
+ "deconstruction": {
+  "note": "Errand / IP: break up to 5 basic items into materials (500 per ingot or block, else 1 per Clim of value)."
+ }
 }

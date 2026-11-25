@@ -113,6 +113,16 @@ func spec(ab: Dictionary) -> Dictionary:
 	return effects_table().get(str(ab.id), {})
 
 
+## Does the app do this ability's effect itself (not just check its costs)? Notes alone don't count;
+## crafting / gathering abilities count (their sessions run them), and so do table passives.
+func automated(ab: Dictionary) -> bool:
+	var sp := spec(ab)
+	for k in sp:
+		if k != "note":
+			return true
+	return false
+
+
 ## Every ability card a token has: a character's race / class / breakthrough abilities (key
 ## abilities give their associated ability), or a monster's active actions and passive abilities.
 func list_for(t: Dictionary) -> Array:
@@ -389,6 +399,7 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 		m = dre.search(s)
 	var names := {"power": int(p.power), "focus": int(p.focus), "agility": int(p.agility),
 		"toughness": int(p.toughness), "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
+		"armor": int((c.characters.get(int(user.id)) as Character).armor_guard) if c.characters.get(int(user.id)) != null else 0,
 		"damage": int(vars.get("damage", 0))}
 	for n in names:
 		s = RegEx.create_from_string("\\b%s\\b" % n).sub(s, str(names[n]), true)

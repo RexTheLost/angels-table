@@ -1632,3 +1632,39 @@ func test_airships() -> void:
 	var d := Airships.damage(20, 50, 30)
 	eq([d.shield, d.hp, d.crashed], [0, 40, false], "an airship's shield takes damage first")
 	check(Airships.damage(0, 10, 15).crashed, "at 0 HP it crashes")
+
+
+func test_tier1_ability_batch() -> void:
+	var rd := RulesData.open()
+	var eff := Abilities.effects_table()
+	var tier1 := 0
+	var covered := 0
+	for c in rd.get_list("classes"):
+		if str(c.tier) != "1":
+			continue
+		for f in ["keyAbility", "ability1", "ability2", "ability3", "heart", "soul", "ultimateAbility"]:
+			var a := rd.find("abilities", "indexId", str(c.get(f, "")))
+			if not a.is_empty():
+				tier1 += 1
+				if eff.has(str(a.trueAbilityId)):
+					covered += 1
+	eq(covered, tier1, "every tier 1 class ability has an entry (%d)" % tier1)
+	# crafting abilities run themselves
+	var s := {"kind": "craft", "name": "Sword", "type": "Blacksmithing", "hp": 30, "bonus": 5, "dice": 5, "points": 0, "used": [], "mods": [], "log": [], "ended": false}
+	var dice := Dice.new(5)
+	Crafting.class_craft(s, "Steady Craft II", eff["steady-craft-ii"].craft, dice)
+	eq(int(s.points), 12, "Steady Craft II: 7 + 5")
+	check(Crafting.class_craft(s, "Steady Craft II", eff["steady-craft-ii"].craft, dice).begins_with("!"), "once per craft")
+	var before := int(s.points)
+	Crafting.class_craft(s, "In The Zone", eff["in-the-zone"].craft, dice)
+	var gained := int(s.points) - before
+	check(gained >= 1 + 5 + 2 and gained <= 10 + 5 + 2, "In The Zone: d10 + 5 + 2 dice spent (%d)" % gained)
+	var lw := {"kind": "craft", "name": "Potion", "type": "Alchemy", "hp": 30, "bonus": 0, "dice": 5, "points": 0, "used": ["basic"], "mods": [], "log": [], "ended": false}
+	check(Crafting.class_craft(lw, "Light Work", eff["light-work"].craft, dice).begins_with("!"), "Light Work only as the first action")
+	check(Crafting.class_craft(lw, "Overclock", eff["overclock"].craft, dice).begins_with("!"), "Overclock not for alchemy")
+	# gathering abilities
+	var g := {"kind": "gather", "dice": 5, "np": 30, "lp": 0, "need_np": 35, "need_lp": 15, "bonus": 4, "focus": 0, "die": 10, "used": [], "log": [], "ended": false}
+	Crafting.class_gather(g, "Efficient Strike", eff["efficient-strike"].gather, dice)
+	check(int(g.np) == 35 and int(g.lp) > 0, "Efficient Strike: NP topped up, the rest spills into LP (LP %d)" % int(g.lp))
+	Crafting.class_gather(g, "Verdant Instinct", eff["verdant-instinct"].gather, dice)
+	check((g.preroll as Array).size() == 2 and int(g.preroll[1]) >= 5 or int(g.preroll[0]) >= 5, "Verdant Instinct pre-rolls the next 2 strike dice (one at least 5)")

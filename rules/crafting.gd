@@ -75,6 +75,8 @@ static func can_craft(s: Dictionary, action: String) -> Dictionary:
 		return {"ok": false, "why": "not enough crafting dice"}
 	if not bool(a.rapid) and (s.used as Array).has(action):
 		return {"ok": false, "why": "once per craft"}
+	if bool(s.get("basic_only", false)) and action != "basic":
+		return {"ok": false, "why": "basic actions only (Light Work)"}
 	if action == "finish" and bool(s.modified):
 		return {"ok": false, "why": "the item is modified"}
 	return {"ok": true, "why": ""}
@@ -91,6 +93,7 @@ static func craft_action(s: Dictionary, action: String, dice: Dice) -> String:
 	match action:
 		"basic":
 			var r := int(dice.roll(1, 10).total)
+			s.rolls = (s.get("rolls", []) as Array) + [r]
 			s.points = int(s.points) + r + int(s.bonus)
 			line = "Basic Craft: d10 %d + %d = %d" % [r, int(s.bonus), r + int(s.bonus)]
 		"luck":
@@ -149,7 +152,7 @@ static func end_craft(s: Dictionary) -> void:
 static func craft_result(rd: RulesData, sheet: Dictionary, s: Dictionary) -> Dictionary:
 	if not bool(s.get("success", false)):
 		return sheet
-	var n := 3 if str(s.type) == "Alchemy" else 1
+	var n := (3 if str(s.type) == "Alchemy" else 1) * (2 if bool(s.get("double", false)) else 1)
 	var out := Encounter.adjust_sheet(rd, sheet, 0, 0, 0, {str(s.item): n})
 	if not (s.mods as Array).is_empty():
 		var crafted: Array = out.get("crafted", []) if typeof(out.get("crafted")) == TYPE_ARRAY else []
@@ -211,10 +214,11 @@ static func start_gather(o: Dictionary, sheet: Dictionary, tool_bonus := 0) -> D
 
 
 static func _die(s: Dictionary, dice: Dice) -> int:
-	var r := int(dice.roll(1, int(s.die)).total)
-	if bool(s.volatile):
+	var pre: Array = s.get("preroll", [])
+	var r := int(pre.pop_front()) if not pre.is_empty() else int(dice.roll(1, int(s.die)).total)      # Verdant Instinct's pre-rolled dice first
+	if bool(s.get("volatile", false)):
 		r = 1 if r <= 5 else 10
-	if bool(s.hazard):
+	if bool(s.get("hazard", false)):
 		var hurt := int(dice.roll(1, 4).total)
 		s.damage = int(s.damage) + hurt
 	return r
@@ -272,7 +276,7 @@ static func gather_action(s: Dictionary, action: String, dice: Dice, into := "np
 			s.focus = int(s.focus) + 5
 			line = "Iron Focus: -5 LP, %d + %d into NP; +5 from now on" % [r4, bonus]
 	line += "  (NP %d / %d, LP %d / %d)" % [int(s.np), int(s.need_np), int(s.lp), int(s.need_lp)]
-	if bool(s.hazard):
+	if bool(s.get("hazard", false)):
 		line += "  [hazard: %d damage so far]" % int(s.damage)
 	(s.log as Array).append(line)
 	return line
@@ -312,3 +316,107 @@ static func add_materials(sheet: Dictionary, got: Dictionary) -> Dictionary:
 		m[k] = mini(1000, int(m.get(k, 0)) + int(got[k]))
 	out.materials = m
 	return out
+
+
+# ================================================================ class abilities in sessions (step 12)
+
+## A class crafting ability with an automatic effect (ability_effects.json "craft"). Returns the log
+## line, or why it can't be used ("!" + reason).
+static func class_craft(s: Dictionary, ab_name: String, sp: Dictionary, dice: Dice) -> String:
+	var key := "ab:" + ab_name
+	if bool(s.get("ended", false)):
+		return "!crafting has ended"
+	var need := int(sp.get("dice", 0))
+	if int(s.dice) < need:
+		return "!not enough crafting dice"
+	if not bool(sp.get("rapid", false)) and (s.used as Array).has(key):
+		return "!once per craft"
+	if bool(sp.get("first", false)) and not (s.used as Array).is_empty():
+		return "!only as the first crafting action"
+	if str(sp.get("only_type", "")) != "" and str(s.type) != str(sp.only_type):
+		return "!only for %s" % sp.only_type
+	if str(sp.get("not_type", "")) != "" and str(s.type) == str(sp.not_type):
+		return "!not for %s" % sp.not_type
+	var spent_before := 5 - int(s.dice)
+	s.dice = int(s.dice) - need
+	(s.used as Array).append(key)
+	var line := ab_name + ": "
+	if sp.has("points"):
+		var expr := str(sp.points)
+		var pts := int(dice.roll_expr(expr).total) if "d" in expr else int(expr)
+		s.points = int(s.points) + pts
+		line += "+%d points" % pts
+		if bool(sp.get("broken", false)):
+			s.broken = true
+			line += " (the item will start Broken)"
+	else:
+		var die := int(sp.get("die", 0))
+		if die <= 0:
+			die = int(dice.roll(1, 10).total)
+		var rolls: Array = s.get("rolls", [])
+		rolls.append(die)
+		s.rolls = rolls
+		var bonus := int(s.bonus) + int(sp.get("bonus", 0))
+		if sp.has("bonus_per_die_spent"):
+			bonus += int(sp.bonus_per_die_spent) * (spent_before + need)
+		if sp.has("bonus_per_high_roll"):
+			bonus += int(sp.bonus_per_high_roll) * rolls.filter(func(r): return int(r) >= 5).size()
+		s.points = int(s.points) + die + bonus
+		line += "d10 %d + %d = %d" % [die, bonus, die + bonus]
+	if bool(sp.get("double", false)):
+		s.double = true
+		s.basic_only = true
+		line += "; materials and items doubled, basic actions only from now"
+	line += " → %d / %d" % [int(s.points), int(s.hp)]
+	(s.log as Array).append(line)
+	return line
+
+
+## A class gathering ability with an automatic effect (ability_effects.json "gather").
+static func class_gather(s: Dictionary, ab_name: String, sp: Dictionary, dice: Dice) -> String:
+	var key := "ab:" + ab_name
+	if bool(s.get("ended", false)):
+		return "!gathering has ended"
+	var need := int(sp.get("dice", 1))
+	if int(s.dice) < need:
+		return "!not enough strike dice"
+	if not bool(sp.get("rapid", false)) and (s.used as Array).has(key):
+		return "!once per session"
+	s.dice = int(s.dice) - need
+	(s.used as Array).append(key)
+	var die := _die(s, dice)
+	var bonus := int(s.bonus) + int(s.focus) + int(sp.get("bonus", 0))
+	if bool(sp.get("half_bonus", false)):
+		bonus = (int(s.bonus) + int(s.focus)) / 2
+	var total := die + bonus
+	var line := "%s: %d + %d = %d" % [ab_name, die, bonus, total]
+	if bool(sp.get("both", false)):
+		s.np = int(s.np) + total
+		s.lp = int(s.lp) + total
+		line += " into NP and LP"
+	elif bool(sp.get("overflow", false)):
+		var room := maxi(0, int(s.need_np) - int(s.np))
+		var to_np := mini(room, total)
+		s.np = int(s.np) + to_np
+		s.lp = int(s.lp) + (total - to_np)
+		line += " into NP%s" % ((", %d spills into LP" % (total - to_np)) if total > to_np else "")
+	elif bool(sp.get("parity", false)):
+		var into := "np" if die % 2 == 0 else "lp"
+		s[into] = int(s[into]) + total
+		line += " (an %s die) into %s" % ["even" if into == "np" else "odd", into.to_upper()]
+	else:
+		s.np = int(s.np) + total
+		line += " into NP"
+	if int(sp.get("preroll", 0)) > 0:
+		var pre: Array = []
+		for i in int(sp.preroll):
+			pre.append(int(dice.roll(1, int(s.die)).total))
+		pre.sort()
+		if int(pre[0]) < 5:
+			pre[0] = 5      # you may replace one with a 5: the lowest
+		pre.reverse()
+		s.preroll = pre
+		line += "; your next strike dice: %s" % str(pre)
+	line += "  (NP %d / %d, LP %d / %d)" % [int(s.np), int(s.need_np), int(s.lp), int(s.need_lp)]
+	(s.log as Array).append(line)
+	return line
