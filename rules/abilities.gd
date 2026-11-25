@@ -400,7 +400,7 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 	var names := {"power": int(p.power), "focus": int(p.focus), "agility": int(p.agility),
 		"toughness": int(p.toughness), "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
 		"armor": int((c.characters.get(int(user.id)) as Character).armor_guard) if c.characters.get(int(user.id)) != null else 0,
-		"damage": int(vars.get("damage", 0))}
+		"damage": int(vars.get("damage", 0)), "hp": int(user.get("hp", 0)), "max_hp": int(user.get("max_hp", 0))}
 	for n in names:
 		s = RegEx.create_from_string("\\b%s\\b" % n).sub(s, str(names[n]), true)
 	var e := Expression.new()
@@ -448,6 +448,14 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 			lines.append("   %s regains %d mana (%d / %d)." % [target.name, v, int(target.mana), mx])
 		if ef.get("prone", false):
 			lines.append_array(c.add_condition(target, "prone"))
+		if ef.has("heal_self"):
+			var hs := eval_expr(str(ef.heal_self), user, vars)
+			lines.append_array(c.heal(user, int(hs.value)))
+		if ef.get("grunt_ko", false) and c.profile(target).rank == "grunt":
+			target.hp = mini(0, int(target.get("hp", 0)))
+			target.dead = true
+			target.prone = true
+			lines.append("   [color=#ee7a6e][b]%s drops to 0 HP, unconscious.[/b][/color]" % target.name)
 		if ef.has("dmg"):
 			# direct damage: "light" / "heavy" = the user's basic damage, or an expression ("2d6+focus")
 			var what := str(ef.dmg)

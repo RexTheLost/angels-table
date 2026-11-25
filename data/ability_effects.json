@@ -1322,5 +1322,539 @@
    }
   ],
   "note": "Your next spell this turn doesn't provoke opportunity attacks."
+ },
+ "shooting-form": {
+  "note": "Turn a held melee weapon into a wand (or back); it keeps its enchants and you're proficient. Pick it as a ranged weapon by hand."
+ },
+ "circle-swing": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 5
+   }
+  ],
+  "note": "On damage you may first move the target anywhere in your reach (max 10 ft, same height). Your next Spell / Channeling attack this turn costs 1 AP less."
+ },
+ "mordschlag": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Block Crush (from its keyword)."
+ },
+ "skillfull-blow": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "lock_on": true
+  }
+ },
+ "unconventional-weapon": {
+  "note": "Your weapon also counts as another weapon group for the next attack (both groups' properties; meets ability requirements; may change its damage type)."
+ },
+ "disarming-attack": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "cond": "disarmed",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "rage-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "self": [
+   {
+    "cond": "rage",
+    "until": ""
+   }
+  ],
+  "note": "+2 AP each turn for melee attacks only; no RP actions except opportunity attacks and Rage abilities. Lasts the encounter, until downed, or an hour."
+ },
+ "into-the-fray": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2"
+  },
+  "note": "You must end next to an enemy you can attack in melee. On your turn only."
+ },
+ "break-free": {
+  "note": "When an enemy would Stun, Root or Fear you: enter Rage Stance for free and be immune to that effect while the Rage lasts."
+ },
+ "reckless-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  }
+ },
+ "gene-activation": {
+  "note": "Consume a gene: one chimera racial ability until the end of your next turn."
+ },
+ "helix-siphon": {
+  "note": "Hitting a Chimera in melee (or touching an ally Chimera / downed enemy): copy a gene until the end of combat."
+ },
+ "g--shift": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   }
+  ],
+  "note": "Then lose 1 RP or 1 AP for your first turn, and gain the effect of a Rabbit, Reaper, Shark, Tunnel, Bull or Bear elixir."
+ },
+ "secret-art--anima-synthesis-form": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "note": "Consume a gene: all abilities of that chimera subrace until the encounter ends. +1 gene inventory."
+ },
+ "inexorable-shadow-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "When an unarmed attack hits: deal Light or Heavy true damage to yourself to add the same to the attack (apply both by hand)."
+ },
+ "eclipse-breaker": {
+  "target": "multi",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Setup. Everyone in a 15x15 ft line in the direction you choose."
+ },
+ "focused-power": {
+  "note": "Maximise the Inexorable Shadow Stance damage (both to you and to the enemy) instead of rolling."
+ },
+ "shadow-counter": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "dmg": "(max_hp-hp)/2"
+   }
+  ],
+  "note": "Setup: charge it; if that enemy provokes an opportunity attack meanwhile, release it at once. Extra damage = half your missing HP."
+ },
+ "crimson-enmity": {
+  "note": "Passive: at or below half HP in an encounter, your Bloodbinder heals are x1.5."
+ },
+ "blood-drain": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "heal_self": "toughness+3"
+   }
+  ],
+  "note": "Dark damage."
+ },
+ "blood-shield": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "5"
+  },
+  "note": "The ally gets 1 RP for a Block with +5 Guard, then heals half the damage blocked."
+ },
+ "secret-art--life-sacrifice": {
+  "note": "Drop yourself to 1 HP (can't be reduced); an ally within 40 ft heals that much (extra becomes temporary HP). Set both HP by hand."
+ },
+ "shelter": {
+  "note": "An attack on your VIP targets you instead, and you get the Block action against it."
+ },
+ "temporary_protection": {
+  "note": "An ally within 30 ft is also your VIP until the encounter ends."
+ },
+ "vengeance": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "If your VIP is at 0 HP or lower: Lock On and Block Crush."
+ },
+ "at-your-side": {
+  "note": "Teleport up to 40 ft to a square next to your VIP (move your token)."
+ },
+ "memory-of-the-grove": {
+  "note": "Gathering: after a check you may reroll the die and keep the first result to swap in later (track it by hand)."
+ },
+ "trail-mix": {
+  "note": "Camp action: up to 5 trail meals (20 food units each): 1 mana, keeps starvation away."
+ },
+ "stalks-of-comparison": {
+  "gather": {
+   "dice": 1
+  },
+  "note": "Gathering: a check into NP (or LP by hand); if the die beats your previous roll, add your Foraging skill (max +10) by hand."
+ },
+ "forager-s-eye": {
+  "note": "Search a 30x30 ft area within 120 ft for hidden plants, fungi or creatures (or all hostile units); the GM reveals what's there."
+ },
+ "counter-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "After an attack on you resolves, make a melee opportunity attack against the attacker. No Dodge or Block while in it; end it for 0 AP or 1 RP."
+ },
+ "wind-up-punch": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Overcharge: extra AP for +1 Light damage each (add before Guard)."
+ },
+ "suckerpunch": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "unbalanced"
+   }
+  ]
+ },
+ "knockout-punch": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "grunt_ko": true
+   }
+  ]
+ },
+ "cannonball": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "count": "2"
+  },
+  "note": "Also a Light attack against every other enemy within 5 ft of the target (use Light attacks on them)."
+ },
+ "high-power-shell": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "push": 10
+   }
+  ],
+  "note": "You're pushed 5 ft away from the target either way (move your token)."
+ },
+ "armor-crushing-shell": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "sunder",
+    "value": "2",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "quantum-bomb": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Setup."
+ },
+ "accelerating-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Afterwards +2 Initiative (Accelerating Strike); change your initiative by hand."
+ },
+ "delayed-hit": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Deals no damage now: on hit (even guarded) the target takes Heavy damage at the start of your next turn, against its Guard then. Undo the damage now and apply it then."
+ },
+ "attacks-from-the-past": {
+  "note": "After a melee weapon attack: repeat it from one of your past-self tokens (base cost 2 AP or lower; pay any mana; no Secret Arts or limited attacks)."
+ },
+ "secret-art--everything--everywhere--all-at-once": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Then repeat this attack from each of your past selves (same enemy allowed)."
+ },
+ "slow": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "caster_start"
+   }
+  ],
+  "note": "The target may pay 1 RP to resist (remove it)."
+ },
+ "accelerando": {
+  "note": "Encounter Start: you or an ally within 120 ft gets +4 initiative."
+ },
+ "haste": {
+  "target": "ally_or_self",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "haste",
+    "until": "this_turn"
+   }
+  ],
+  "note": "+2 AP for the rest of this turn (add by hand); once per target per turn."
+ },
+ "secret-art--galaxy-stop": {
+  "note": "2000 ft radius: every non-heroic unit can take no actions until the end of its next turn (stun them with the condition tool)."
+ },
+ "icicle-nail": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_hit": [
+   {
+    "cond": "slow",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Frost damage."
+ },
+ "sheet-ice": {
+  "note": "20x20 ft of difficult terrain within 120 ft until the end of your next turn; 1 mana per instance keeps it another turn. Mark it on the map."
+ },
+ "glacial-wall": {
+  "note": "4 x X connected 5 ft ice cubes within 30 ft for up to 24 hours: HP 20 + Focus each, low cover, double damage from Fire. Mark them on the map."
+ },
+ "frost-coffin": {
+  "target": "enemy",
+  "range": 30,
+  "requires": {
+   "grunt": true
+  },
+  "effects": [
+   {
+    "kill": true
+   }
+  ],
+  "note": "Leaves a two-cube Glacial Wall stack there (HP 15 + Focus each, cover, double damage from Fire)."
+ },
+ "backlash": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Full Pierce. You take true damage equal to half the damage dealt (apply it by hand)."
+ },
+ "devil-s-curse": {
+  "note": "Reaction (0 RP, 2 mana) when hit: the attacker takes damage equal to the attack's damage roll; it can't Dodge or Block. Not against Secret / Climax Arts."
+ },
+ "devil-s-blow": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "If you roll a 1 for accuracy you take full pierce damage equal to the damage roll, and regain the mana spent."
+ },
+ "secret-art--life-bet": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "First drop to 1 HP; add the HP lost to the damage roll. If the attack misses the target's base evasion, the HP comes back."
+ },
+ "exposing-stab": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "On damage, your Devastating Strike treats the target as having 0 RP until the end of your turn."
+ },
+ "feinting-stab": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "If they react in any way you may cancel and attack another enemy in range instead (their RP stays spent)."
+ },
+ "devastating-strike-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Sure Hit, Full Pierce, and the damage dice are maximised (set the damage by hand)."
+ },
+ "artery-cut": {
+  "note": "Reaction (1 RP): turn your hit into a critical hit."
+ },
+ "gloom-infusion": {
+  "target": "ally_or_self",
+  "range": 30,
+  "effects": [
+   {
+    "cond": "gloom",
+    "until": ""
+   }
+  ],
+  "note": "Dark II type: half damage from Dark (not true), +50% from Holy. See the full text for the rest."
+ },
+ "dark-healing": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "heal": "light"
+   }
+  ],
+  "note": "You take Light damage (1 AP) or Heavy (2 AP) first, then heal the target that much. Apply your own damage by hand; for Heavy, heal by hand."
+ },
+ "dark-barrier": {
+  "target": "allies_in_range",
+  "range": 40,
+  "note": "You and up to 4 willing allies take Light Dark damage, then gain double that as temporary HP until the encounter ends."
+ },
+ "stygian-screen": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "A straight 20 ft x 5 ft x 10 ft wall of darkness within 30 ft that blocks line of sight; inside it you see 5 ft. Mark it on the map."
+ },
+ "strata-cut": {
+  "target": "enemy",
+  "attack": {
+   "kind": "precise"
+  },
+  "note": "Half Pierce. Combo: after Tectonic Overhead it costs 1 mana less."
+ },
+ "tectonic-overhead": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Half Pierce. The target's evasion (not Dodge) is doubled for this attack."
+ },
+ "weight-of-the-mountain": {
+  "note": "Your next two-handed melee attack this turn loses Lock On / Sure Hit and Focus accuracy; see the full text for the power it gains."
+ },
+ "measured-collapse": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Full Pierce. Accuracy is always a 2 on the d20 (+2 vs Large, +4 vs Huge); set the roll by hand."
+ },
+ "zap": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "lock_on": true
+  },
+  "on_damage": [
+   {
+    "cond": "static",
+    "value": "focus*3"
+   }
+  ],
+  "note": "Lightning damage."
+ },
+ "bolting": {
+  "target": "enemy",
+  "range": 360,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "static",
+    "value": "focus*3"
+   }
+  ],
+  "note": "Lightning damage, Rapid, Artillery."
+ },
+ "forked-lightning": {
+  "target": "multi",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "static",
+    "value": "focus*2"
+   }
+  ],
+  "note": "Two different targets no more than 20 ft apart. Lightning damage."
+ },
+ "chain-lightning": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "static",
+    "value": "focus*3"
+   }
+  ],
+  "note": "Lightning damage. On damage, repeat it for free against another target within 30 ft (each creature once)."
+ },
+ "magic-blast-ii": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  },
+  "note": "Arcane damage (or a mastered element). Light 1 AP, Heavy / Precise 2 AP."
+ },
+ "elemental-bolt": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Damage of a mastered element; on damage the element's effect (Arcane -1 mana, Fire Burning Focus x3, Water Soaked, ...): apply it with the condition tool."
  }
 }

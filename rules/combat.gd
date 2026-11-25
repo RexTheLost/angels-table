@@ -68,6 +68,8 @@ const CONDITIONS := {
 	"circuit_crash": "Spirit Circuit Crash (no Secret Arts, mana abilities or mana upkeep)",
 	"anti_shield": "Anti-Shield (no Shield abilities on it)", "arcane_power": "Arcane Power +X (Arcane damage)",
 	"dirge": "Dirge of Despair (-1d4 to one roll)", "battle_cast": "Battle Cast (next spell safe)",
+	"disarmed": "Disarmed", "rage": "Rage (melee +2 AP; only opportunity / Rage reactions)",
+	"static": "Static", "haste": "Haste (+2 AP this turn)", "gloom": "Gloom (Dark II type)",
 	"first_aid": "First Aid X", "play_dead": "Playing dead"}
 
 var state: TableState
