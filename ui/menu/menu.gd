@@ -12,11 +12,11 @@ func _ready() -> void:
 	# launch option for checks and shortcuts:  "Angels Table.exe" -- --open=table  (or creator)
 	for a in OS.get_cmdline_user_args():
 		if a == "--open=table":
-			get_tree().change_scene_to_file.call_deferred("res://ui/table/table.tscn")
+			Session.go.call_deferred("res://ui/table/table.tscn")
 		elif a == "--open=creator":
-			get_tree().change_scene_to_file.call_deferred("res://ui/creator/creator.tscn")
+			Session.go.call_deferred("res://ui/creator/creator.tscn")
 		elif a == "--open=lobby":
-			get_tree().change_scene_to_file.call_deferred("res://ui/lobby/lobby.tscn")
+			Session.go.call_deferred("res://ui/lobby/lobby.tscn")
 	var bg := ColorRect.new()
 	bg.color = Color("1b1d26")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -48,7 +48,7 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(360, 56)
 		b.add_theme_font_size_override("font_size", 20)
 		var path: String = item[1]
-		b.pressed.connect(func(): get_tree().change_scene_to_file(path))
+		b.pressed.connect(func(): Session.go(path))
 		v.add_child(b)
 	var rep_b := Button.new()
 	rep_b.text = "Report a bug / suggestion"

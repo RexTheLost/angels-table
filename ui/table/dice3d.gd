@@ -20,7 +20,8 @@ var gravity := 2.5                 # gravity scale (the PC map is 1 unit = 5 ft,
 var spawn_hint := Vector3.ZERO     # where pressed rolls land (the PC camera target)
 var spawn_from := Vector3.ZERO     # where they are thrown from (set by the Quest rig)
 var use_spawn_from := false
-var labels_hidden := false         # online player on Quest: the host rolls, the faces stay blank
+var labels_hidden := false
+var claim: RigidBody3D = null      # Quest: a die you just threw takes the next roll of its size
 var tray: StaticBody3D
 var area := Rect2(0, 0, 10, 10)
 var floor_y := 0.0
@@ -73,6 +74,10 @@ func show_roll(sides: int, value: int) -> void:
 		return
 	if not is_inside_tree():
 		return
+	if claim and is_instance_valid(claim) and int(claim.get_meta("sides")) == sides:
+		set_value(claim, value)
+		claim = null
+		return
 	var d := make_die(sides)
 	add_child(d)
 	var c := Vector3(area.get_center().x, floor_y, area.get_center().y)
@@ -103,7 +108,7 @@ func set_value(d: RigidBody3D, value: int) -> void:
 
 
 func live_dice() -> Array:
-	return get_children().filter(func(n): return n is RigidBody3D and n.has_meta("sides"))
+	return get_children().filter(func(n): return n is RigidBody3D and n.has_meta("sides") and not n.has_meta("tray"))
 
 
 func _trim() -> void:
@@ -173,7 +178,7 @@ func _draw_labels(b: RigidBody3D) -> void:
 	var vals: Array = b.get_meta("vals")
 	for l in b.get_meta("labels"):
 		var v: int = vals[int(l.get_meta("slot"))]
-		(l as Label3D).text = "" if labels_hidden else (str(v) + ("." if (v == 6 or v == 9) and vals.size() > 8 else ""))
+		(l as Label3D).text = "" if labels_hidden or b.get_meta("blank", false) else (str(v) + ("." if (v == 6 or v == 9) and vals.size() > 8 else ""))
 
 
 ## Which result direction points up right now (a face for most dice, a corner for the d4).
@@ -197,6 +202,8 @@ func shown_value(b: RigidBody3D) -> int:
 ## Puts `value` on the slot that faces up (swaps two labels).
 func _force_up(b: RigidBody3D) -> void:
 	var value := int(b.get_meta("value"))
+	if value < 1:
+		return      # an online player's throw: the host rolls it, the faces are blank
 	var vals: Array = b.get_meta("vals")
 	var u := up_slot(b)
 	if vals[u] == value:

@@ -65,7 +65,7 @@ func _ready() -> void:
 	msg.add_theme_color_override("font_color", Color("ee7a6e"))
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(msg)
-	v.add_child(_button("Back", func(): get_tree().change_scene_to_file("res://ui/menu/menu.tscn")))
+	v.add_child(_button("Back", func(): Session.go("res://ui/menu/menu.tscn")))
 	var hint := Label.new()
 	hint.text = "Rejoining with the same PC gives you your character back. Typing needs a keyboard (or Steam's on-screen one)."
 	hint.add_theme_color_override("font_color", Color("6c7186"))
@@ -128,7 +128,7 @@ func _host(code: String, key: String) -> void:
 	Session.mode = "host"
 	Session.code = code
 	Session.resume_key = key
-	get_tree().change_scene_to_file("res://ui/table/table.tscn")
+	Session.go("res://ui/table/table.tscn")
 
 
 func _join() -> void:
@@ -139,4 +139,4 @@ func _join() -> void:
 	Session.mode = "join"
 	Session.code = c
 	Session.sheet_path = str(char_pick.get_item_metadata(char_pick.selected))
-	get_tree().change_scene_to_file("res://ui/table/table.tscn")
+	Session.go("res://ui/table/table.tscn")

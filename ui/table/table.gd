@@ -174,7 +174,7 @@ func _flat_multimesh(size: float, color: Color, per_instance_color: bool) -> Mul
 func _rebuild_map() -> void:
 	var m := state.map
 	if dice3d and vr == null:
-		dice3d.set_area(Rect2(0, 0, m.width, m.height), 0.0, 0.7, 2.5)
+		dice3d.set_area(Rect2(0, 0, m.width, m.height), 0.0, 1.0, 2.5)
 	var img := Image.create(m.width, m.height, false, Image.FORMAT_RGB8)
 	for y in m.height:
 		for x in m.width:
@@ -505,8 +505,11 @@ func _pan(v: Vector2) -> void:
 
 
 func _mouse_cell(screen: Vector2) -> Vector2i:
-	var o := cam.project_ray_origin(screen)
-	var d := cam.project_ray_normal(screen)
+	return cell_from_ray(cam.project_ray_origin(screen), cam.project_ray_normal(screen))
+
+
+## The map square a world-space ray hits (-1, -1 if none). Used by the mouse and the Quest lasers.
+func cell_from_ray(o: Vector3, d: Vector3) -> Vector2i:
 	var inv := map_root.global_transform.affine_inverse()
 	o = inv * o
 	d = (inv.basis * d).normalized()
@@ -522,6 +525,8 @@ func _mouse_cell(screen: Vector2) -> Vector2i:
 func _unhandled_input(ev: InputEvent) -> void:
 	if modal:
 		return
+	if vr and ev is InputEventMouse:
+		return     # Quest: the lasers work the map directly (vr/vr_rig.gd)
 	if touch_ui():
 		if _touch_input(ev):
 			return
@@ -953,6 +958,11 @@ func _build_ui() -> void:
 	var top := _panel(root)
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_bottom = 46
+	var in_vr := Session.vr != null
+	var fold := touch_ui() or in_vr       # phone + Quest: less-used buttons fold into "Menu"
+	if in_vr:
+		top.set_anchors_preset(Control.PRESET_TOP_LEFT)   # Quest: a compact bar (own floating panel)
+		top.offset_bottom = 46
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
 	top.add_child(bar)
@@ -963,12 +973,12 @@ func _build_ui() -> void:
 	# phone: the less-used buttons fold into one "Menu" dropdown so the bar fits the screen
 	var menu_items := []
 	var bar_button := func(label: String, cb: Callable) -> void:
-		if touch_ui():
+		if fold:
 			menu_items.append([label, cb])
 		else:
 			bar.add_child(_button(label, cb))
 	var more: MenuButton = null
-	if touch_ui():
+	if fold:
 		more = MenuButton.new()
 		more.text = "Menu ▾"
 		more.flat = false
@@ -979,7 +989,7 @@ func _build_ui() -> void:
 		if net:
 			net.link.close()
 		Session.mode = ""
-		get_tree().change_scene_to_file("res://ui/menu/menu.tscn"))
+		Session.go("res://ui/menu/menu.tscn"))
 	bar_button.call("Save table", _save_table)
 	bar_button.call("Load table", _load_table_dialog)
 	bar_button.call("New map", _new_map_dialog)
@@ -992,7 +1002,7 @@ func _build_ui() -> void:
 	net_label = Label.new()
 	net_label.add_theme_color_override("font_color", C_ACCENT)
 	bar.add_child(net_label)
-	if not touch_ui():
+	if not fold:
 		bar.add_child(VSeparator.new())
 	var paint := CheckButton.new()
 	paint.text = "Paint"
@@ -1012,10 +1022,11 @@ func _build_ui() -> void:
 	po.item_selected.connect(func(i): paint_terrain = i; _show_hover())
 	bar.add_child(po)
 	paint_opt = po
-	if not touch_ui():
+	if not fold:
 		bar.add_child(VSeparator.new())
-	bar_button.call("Top view", func(): pitch = 1.55; yaw = 0; _update_camera())
-	bar_button.call("Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera())
+	if not in_vr:     # Quest: the wrist menu's Tabletop / Life size replace the camera views
+		bar_button.call("Top view", func(): pitch = 1.55; yaw = 0; _update_camera())
+		bar_button.call("Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera())
 	if more:
 		var pm := more.get_popup()
 		for i in menu_items.size():
@@ -1026,6 +1037,8 @@ func _build_ui() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_label.clip_text = true
+	if in_vr:
+		status_label.custom_minimum_size.x = 320
 	bar.add_child(status_label)
 
 	# controller hints (shown while a controller is in use)
@@ -3186,7 +3199,7 @@ var panels_hidden := false
 
 
 static func touch_ui() -> bool:
-	return (DisplayServer.is_touchscreen_available() and OS.get_name() == "Android") or OS.get_cmdline_user_args().has("--phone")
+	return Session.touch_ui()
 
 
 ## Fingers on the map: tap = select / preview (a second tap on the same square confirms a move

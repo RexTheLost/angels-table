@@ -10,11 +10,16 @@ var settings := {}
 var relay_override := ""  # tests / --relay=: a different relay for this run only (not saved)
 
 
+var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or --vrsim
+
+
 func _ready() -> void:
 	load_settings()
-	if OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone"):
+	vr = VrRig.start(self)
+	if touch_ui():
 		add_child(TouchScroll.new())   # finger-drag scrolling for every menu and list
-	add_child(HoverText.new())         # cut-off labels / buttons show their full text on hover or tap
+	if vr == null:
+		add_child(HoverText.new())     # cut-off labels / buttons show their full text on hover or tap
 	get_tree().node_added.connect(_on_node_added)
 	if OS.get_cmdline_user_args().has("--phone") and OS.get_name() != "Android":
 		get_tree().root.content_scale_size = Vector2i(1067, 600)   # the phone layout (project.godot .android)
@@ -31,9 +36,20 @@ func _on_node_added(n: Node) -> void:
 		(n as BaseButton).action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 
 
-## Phone controls: the Android app, or --phone on the PC.
+## Phone controls: the Android app, or --phone on the PC (never the Quest app).
 static func touch_ui() -> bool:
+	if OS.has_feature("quest"):
+		return false
 	return OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone")
+
+
+## Open another screen (menu, creator, lobby, table). On Quest the screens live inside the VR
+## rig's off-screen UI, so it loads them there.
+func go(path: String) -> void:
+	if vr:
+		vr.load_scene(path)
+	else:
+		get_tree().change_scene_to_file(path)
 
 
 ## Where an exported app keeps its files: next to the exe on Windows, the app's own data folder
