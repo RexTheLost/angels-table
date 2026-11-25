@@ -69,6 +69,7 @@ var monster_search := ""
 var gm: GmTools
 var camp_ui: CampaignPanel       # step 9: scenes, sessions, interludes, log, journal, quests, notes
 var campaign_view := {}          # online player: the campaign as the GM's game shares it
+var ai_gm: AiDirector            # step 11: the AI GM (host only; settings in the campaign)
 var net: TableNet                # online play (step 8); null when playing offline
 var my_tokens: Array = []        # player: the token ids that are yours
 var net_label: Label
@@ -87,6 +88,8 @@ func _ready() -> void:
 	add_child(gm)
 	camp_ui = CampaignPanel.new(self)
 	add_child(camp_ui)
+	ai_gm = AiDirector.new(self)
+	add_child(ai_gm)
 	_build_world()
 	_build_ui()
 	_rebuild_map()
@@ -1321,23 +1324,29 @@ func _check_tools(t: Dictionary) -> void:
 	info_box.add_child(_button("Roll initiative", func(): do_check(t, "init", "", 0)))
 
 
-func do_check(t: Dictionary, what: String, skill: String, dc: int) -> void:
+## Rolls a check / save / initiative for a character and logs it; returns the result ({} for a
+## player's game, which asks the GM's game to roll).
+func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary:
 	if is_client():
 		net.intent({"what": "check", "id": int(t.id), "check": what, "skill": skill, "dc": dc})
-		return
+		return {}
 	var ch: Character = characters.get(int(t.id))
 	if ch == null:
-		return
+		return {}
 	match what:
 		"skill":
 			var r := Checks.skill_check(dice, ch, skill, dc)
 			_log("[b]%s[/b] %s check (DC %d %s): d20 [%d] %+d = [b]%d[/b] %s" % [t.name, skill, r.dc, r.rank, r.d20, r.bonus, r.total, _mark(r.success)])
+			return r
 		"save":
 			var r := Checks.save(dice, ch, dc)
 			_log("[b]%s[/b] save vs Potency %d: 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [t.name, r.potency, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
+			return r
 		"init":
 			var r := Checks.initiative_roll(dice, ch)
 			_log("[b]%s[/b] initiative: 1d4 [%d] %+d = [b]%d[/b]" % [t.name, r.d4, r.bonus, r.total])
+			return r
+	return {}
 
 
 func _mark(ok: bool) -> String:
@@ -1702,13 +1711,7 @@ func _refresh_combat_panel() -> void:
 				row.add_child(b)
 		if is_client():
 			return
-		combat_box.add_child(_button("Finish encounter", func():
-			for l in c.finish_conclusion():
-				_log(l)
-			injuries_to_sheets()
-			if Session.campaign:
-				Session.campaign.add_log("fight", "A fight ended.")
-			_after_combat_change()))
+		combat_box.add_child(_button("Finish encounter", finish_encounter))
 		return
 	var mode_txt := "Skill encounter — " if c.mode() == "skill" else ""
 	if c.phase() == "start":
@@ -2641,6 +2644,18 @@ func _upkeep_prompts() -> void:
 		var lines := abl().pay_upkeep(t, ef) if keep else abl().drop_effect(t, ef)
 		for l in lines:
 			_log(l)
+	_after_combat_change()
+
+
+## The encounter's end: deaths, recovery, injuries onto the sheets, the campaign log.
+func finish_encounter() -> void:
+	if not in_combat():
+		return
+	for l in cmb().finish_conclusion():
+		_log(l)
+	injuries_to_sheets()
+	if Session.campaign:
+		Session.campaign.add_log("fight", "A fight ended.")
 	_after_combat_change()
 
 

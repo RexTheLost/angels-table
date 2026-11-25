@@ -1,0 +1,372 @@
+class_name AiDirector
+extends Node
+## Runs the AI GM on the host's table (step 11). Settings live in the campaign
+## (Campaign.settings.ai, never sent to players); the API key in this device's settings file.
+## State in Campaign.ai: {"declared": {character: text}, "since": unix, "pending": [checks to roll],
+##   "results": [check results since the last answer], "history": [chat turns], "proposals": [...]}
+## Full GM: actions happen. Co-GM: actions wait for the human GM (Do it / Skip); notes don't.
+
+const ROUND_TIMEOUT := 60.0          # seconds after the first declaration before it answers anyway
+const CONCLUSION_WAIT := 30          # full GM: seconds for the party's encounter-conclusion actions
+
+var tb: Node3D
+var llm: LlmClient
+var thinking := false
+var status := ""
+var _enemy_turn := ""                # "<round>:<token id>" being decided
+var _conclusion_at := 0
+
+
+func _init(table: Node3D) -> void:
+	tb = table
+
+
+func _ready() -> void:
+	llm = LlmClient.new()
+	add_child(llm)
+
+
+## The Session autoload, looked up at run time (scripts compiled before autoloads can't name it).
+static func _session() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root.get_node("Session")
+
+
+func camp() -> Campaign:
+	return _session().campaign if not tb.is_client() else null
+
+
+func cfg() -> Dictionary:
+	var c := camp()
+	if c == null:
+		return {}
+	if typeof(c.settings.get("ai")) != TYPE_DICTIONARY:
+		c.settings.ai = {"enabled": false, "mode": "full", "tone": "heroic", "provider": "ollama",
+			"url": LlmClient.default_url("ollama"), "model": "", "outline": "", "enemies": true}
+	return c.settings.ai
+
+
+func enabled() -> bool:
+	return camp() != null and bool(cfg().get("enabled", false))
+
+
+## The API key for a provider, kept only in this device's settings (never in the campaign).
+static func key_for(provider: String) -> String:
+	var keys = _session().settings.get("ai_keys", {})
+	return str(keys.get(provider, "")) if typeof(keys) == TYPE_DICTIONARY else ""
+
+
+static func set_key(provider: String, key: String) -> void:
+	var keys = _session().settings.get("ai_keys", {})
+	if typeof(keys) != TYPE_DICTIONARY:
+		keys = {}
+	keys[provider] = key.strip_edges()
+	_session().settings.ai_keys = keys
+	_session().save_settings()
+
+
+func _apply_cfg() -> void:
+	var cf := cfg()
+	llm.configure(cf, key_for(str(cf.get("provider", "ollama"))))
+
+
+func ai() -> Dictionary:
+	var c := camp()
+	if c == null:
+		return {}
+	for k in ["declared", "pending", "results", "history", "proposals"]:
+		if not c.ai.has(k):
+			c.ai[k] = {} if k == "declared" else []
+	if not c.ai.has("since"):
+		c.ai.since = 0
+	return c.ai
+
+
+func _log(bb: String) -> void:
+	tb._log("[color=#c9a0ff][AI GM][/color] " + bb)
+
+
+# ---------------------------------------------------------------- rounds
+
+## A player (or the GM for an offline character) says what their character does this round.
+func declare(who: String, text: String) -> void:
+	if not enabled() or text.strip_edges() == "":
+		return
+	var a := ai()
+	if (a.declared as Dictionary).is_empty():
+		a.since = Campaign.now()
+	a.declared[who] = text.strip_edges().left(500)
+	_log("[b]%s[/b]: %s" % [who, text.strip_edges().left(500)])
+	camp().save()
+
+
+func party_names() -> Array:
+	return tb.state.tokens.filter(func(t): return str(t.get("kind", "")) == "pc").map(func(t): return str(t.name))
+
+
+func _process(_delta: float) -> void:
+	if not enabled() or thinking or tb.busy or tb.moving or tb.modal != null:
+		return
+	var a := ai()
+	if tb.in_combat():
+		var ph: String = tb.cmb().phase()
+		if str(cfg().mode) == "full" and ph == "start":
+			_log("The fight begins!")
+			tb.begin_round()      # full GM: nobody presses Begin, it does
+		elif str(cfg().mode) == "full" and ph == "conclusion":
+			# the party gets a moment for their encounter-conclusion actions, then it wraps up
+			if _conclusion_at == 0:
+				_conclusion_at = Campaign.now()
+			elif Campaign.now() - _conclusion_at >= CONCLUSION_WAIT:
+				_conclusion_at = 0
+				tb.finish_encounter()
+				run_round("The fight is over. Describe the aftermath.")
+		elif bool(cfg().get("enemies", true)):
+			_maybe_enemy_turn()
+		return
+	_conclusion_at = 0
+	var declared: Dictionary = a.declared
+	if declared.is_empty():
+		return
+	var waiting: Array = (a.pending as Array).filter(func(p): return not bool(p.get("done", false)))
+	if not waiting.is_empty():
+		return
+	var everyone := party_names().all(func(n): return declared.has(n))
+	if everyone or Campaign.now() - int(a.since) >= ROUND_TIMEOUT:
+		run_round()
+
+
+## Asks the model for the next beat of the story (the round's declarations + check results).
+func run_round(extra := "") -> void:
+	if thinking or not enabled():
+		return
+	thinking = true
+	status = "Thinking..."
+	_apply_cfg()
+	var c := camp()
+	var a := ai()
+	var cf := cfg()
+	var sys := AiGm.system_prompt(tb.rd, str(cf.mode), str(cf.tone), AiGm.monster_menu(tb.rd))
+	var user := AiGm.state_text(tb, c, str(cf.get("outline", ""))) + "\n\n" + AiGm.round_text(a.declared, a.results, extra)
+	var msgs: Array = [{"role": "system", "content": sys}]
+	msgs.append_array((a.history as Array).slice(maxi(0, (a.history as Array).size() - AiGm.HISTORY * 2)))
+	msgs.append({"role": "user", "content": user})
+	var r: Dictionary = await llm.chat(msgs)
+	var parsed := {}
+	var errors: Array = []
+	if r.ok:
+		parsed = AiGm.parse(str(r.text))
+		errors = _check_all(parsed.actions)
+		if parsed.error != "" or not errors.is_empty():
+			# ask again once, telling it what was wrong
+			var fix := msgs.duplicate()
+			fix.append({"role": "assistant", "content": str(r.text)})
+			fix.append({"role": "user", "content": "That answer had problems: %s. Answer again with ONE valid JSON object." % "; ".join(errors + ([parsed.error] if parsed.error != "" else []))})
+			var r2: Dictionary = await llm.chat(fix)
+			if r2.ok:
+				var p2 := AiGm.parse(str(r2.text))
+				if p2.error == "":
+					parsed = p2
+					r = r2
+					errors = _check_all(parsed.actions)
+	thinking = false
+	if not r.ok:
+		status = str(r.error)
+		_log("[color=#ee7a6e]%s[/color]" % str(r.error))
+		return
+	status = ""
+	(a.history as Array).append({"role": "user", "content": AiGm.round_text(a.declared, a.results, extra)})
+	(a.history as Array).append({"role": "assistant", "content": JSON.stringify({"narration": parsed.narration, "actions": parsed.actions})})
+	while (a.history as Array).size() > AiGm.HISTORY * 2:
+		(a.history as Array).pop_front()
+	a.declared = {}
+	a.results = []
+	if str(parsed.narration) != "":
+		tb._log("[color=#c9a0ff][b]GM:[/b][/color] " + str(parsed.narration))
+		c.add_log("story", str(parsed.narration).left(400))
+	for act in parsed.actions:
+		if AiGm.check_action(act, tb, c) != "":
+			continue
+		if str(cf.mode) == "co" and AiGm.needs_confirm(act):
+			(a.proposals as Array).append({"id": c.new_id(), "action": act})
+		else:
+			apply_action(act)
+	c.save()
+	tb.camp_ui.refresh()
+
+
+func _check_all(actions: Array) -> Array:
+	var errs: Array = []
+	for act in actions:
+		var why := AiGm.check_action(act, tb, camp())
+		if why != "":
+			errs.append(why)
+	return errs
+
+
+## Carries out one action the AI asked for (already checked).
+func apply_action(act: Dictionary) -> void:
+	var c := camp()
+	var a := ai()
+	match str(act.type):
+		"check", "save":
+			var t := AiGm.find_pc(tb, str(act.get("who", "")))
+			var skill := AiGm.find_skill(str(act.get("skill", ""))) if str(act.type) == "check" else ""
+			var dc := clampi(int(act.get("dc", 15)), 5, 40)
+			(a.pending as Array).append({"id": c.new_id(), "token": int(t.id), "who": str(t.name), "kind": str(act.type),
+				"skill": skill, "dc": dc, "done": false})
+			_log("asks [b]%s[/b] for %s (DC %d). Roll it in Campaign, Story." % [t.name, ("a %s check" % skill) if skill != "" else "a save", dc])
+		"spawn":
+			var m := AiGm.find_monster(tb.rd, str(act.get("monster", "")))
+			for i in clampi(int(act.get("count", 1)), 1, 6):
+				tb.add_monster(str(m.monsterId), "enemy")
+		"combat":
+			if bool(act.get("start", true)) and not tb.in_combat():
+				tb.start_combat()
+		"award":
+			var names := []
+			for t in tb.state.tokens:
+				if str(t.get("kind", "")) == "pc" and tb.adjust_character(t, int(act.get("exp", 0)), 0, int(act.get("clim", 0)), {}):
+					names.append(str(t.name))
+			c.add_log("award", "AI GM: %s +%d EXP%s." % [", ".join(names), int(act.get("exp", 0)), (", +%d Clim" % int(act.get("clim", 0))) if int(act.get("clim", 0)) > 0 else ""])
+		"quest":
+			var title := str(act.get("title", "")).strip_edges()
+			var found := false
+			for q in c.quests:
+				if str(q.title).to_lower() == title.to_lower():
+					found = true
+					c.set_quest_done(str(q.id), bool(act.get("done", false)))
+			if not found and not bool(act.get("done", false)):
+				c.add_quest(title)
+		"note":
+			c.add_note("[AI GM] " + str(act.get("text", "")).left(500))
+		"scene":
+			for s in c.scenes:
+				if str(s.name).to_lower() == str(act.get("name", "")).strip_edges().to_lower():
+					tb.camp_ui.switch_scene(str(s.id))
+	if str(act.type) != "check" and str(act.type) != "save" and str(act.type) != "note":
+		_log(AiGm.describe(act))
+
+
+## Co-GM: the human GM's answer to a proposal.
+func decide(pid: String, accept: bool) -> void:
+	var a := ai()
+	for i in (a.proposals as Array).size():
+		var p: Dictionary = a.proposals[i]
+		if str(p.id) == pid:
+			a.proposals.remove_at(i)
+			if str(p.action.get("type", "")) == "enemy":
+				if accept:
+					await do_enemy(tb.state.token(int(p.action.token)), p.action.option)
+				else:
+					var et: Dictionary = tb.state.token(int(p.action.token))
+					if tb.in_combat() and int(tb.cmb().current_id()) == int(et.get("id", -1)):
+						tb._end_turn()
+			elif accept and AiGm.check_action(p.action, tb, camp()) == "":
+				apply_action(p.action)
+			else:
+				_log("[color=#9aa0b4]Skipped: %s[/color]" % AiGm.describe(p.action))
+			break
+	camp().save()
+	tb.camp_ui.refresh()
+
+
+## Rolls a check the AI asked for (the character's player or the GM presses Roll).
+func roll_pending(pid: String) -> void:
+	var a := ai()
+	for p in a.pending:
+		if str(p.id) == pid and not bool(p.done):
+			var t: Dictionary = tb.state.token(int(p.token))
+			if t.is_empty():
+				p.done = true
+				continue
+			var r: Dictionary = tb.do_check(t, "skill" if str(p.kind) == "check" else "save", str(p.skill), int(p.dc))
+			p.done = true
+			if not r.is_empty():
+				(a.results as Array).append("%s %s: %d vs DC %d, %s" % [t.name, str(p.skill) if str(p.kind) == "check" else "save",
+					int(r.total), int(p.dc), "success" if bool(r.success) else "failure"])
+	a.pending = (a.pending as Array).filter(func(p): return not bool(p.done))
+	camp().save()
+	# all rolled: the story goes on (full GM); a co-GM waits for "Ask the AI"
+	if (a.pending as Array).is_empty() and str(cfg().mode) == "full" and not (a.results as Array).is_empty():
+		run_round()
+	tb.camp_ui.refresh()
+
+
+# ---------------------------------------------------------------- enemy turns
+
+func _maybe_enemy_turn() -> void:
+	var c: Combat = tb.cmb()
+	var cur := int(c.current_id())
+	var t: Dictionary = tb.state.token(cur)
+	if t.is_empty() or str(t.get("side", "")) != "enemy" or c.phase() != "turns":
+		return
+	var turn := "%d:%d" % [int(tb.state.combat.get("round", 0)), cur]
+	if turn == _enemy_turn:
+		return
+	_enemy_turn = turn
+	enemy_turn(t)
+
+
+## The moves the rules allow this enemy right now: [{label, kind, target, move}].
+func enemy_options(t: Dictionary) -> Array:
+	var opts: Array = []
+	var c: Combat = tb.cmb()
+	var foes: Array = tb.state.tokens.filter(func(x): return str(x.get("side", "")) == "party" and c.alive(x) and not bool(x.get("downed", false)))
+	for f in foes:
+		for kind in ["light", "heavy"]:
+			if bool(c.attack_check(t, f, kind, tb._weapon_of(t)).ok):
+				opts.append({"label": "%s attack on %s (HP %d/%d)" % [kind.capitalize(), f.name, int(f.hp), int(f.max_hp)], "kind": kind, "target": int(f.id), "move": false})
+	if opts.is_empty():
+		for f in foes:
+			opts.append({"label": "Move toward %s and attack if it reaches" % f.name, "kind": "light", "target": int(f.id), "move": true})
+	opts.append({"label": "Hold back (end its turn)", "kind": "", "target": -1, "move": false})
+	return opts
+
+
+func enemy_turn(t: Dictionary) -> void:
+	thinking = true
+	_apply_cfg()
+	var opts := enemy_options(t)
+	var r: Dictionary = await llm.chat([{"role": "system", "content": "You control the enemies in a tabletop RPG fight. Answer only with JSON."},
+		{"role": "user", "content": AiGm.enemy_prompt(t, opts, str(cfg().tone))}], true, 200)
+	thinking = false
+	var pick := {"index": -1, "narration": ""}
+	if r.ok:
+		pick = AiGm.parse_option(str(r.text), opts.size())
+	if int(pick.index) < 0:
+		pick.index = 0          # the model's answer didn't fit: the first option (the rules list it first)
+	var opt: Dictionary = opts[int(pick.index)]
+	if str(pick.narration) != "":
+		tb._log("[color=#c9a0ff][b]GM:[/b][/color] " + str(pick.narration))
+	if str(cfg().mode) == "co":
+		var a := ai()
+		(a.proposals as Array).append({"id": camp().new_id(), "action": {"type": "enemy", "token": int(t.id), "option": opt}})
+		tb.camp_ui.refresh()
+		return
+	await do_enemy(t, opt)
+
+
+func do_enemy(t: Dictionary, opt: Dictionary) -> void:
+	if not tb.in_combat() or int(tb.cmb().current_id()) != int(t.id):
+		return
+	var target: Dictionary = tb.state.token(int(opt.get("target", -1)))
+	if bool(opt.get("move", false)) and not target.is_empty():
+		var rb: Dictionary = tb.reach_budget(t, "move")
+		if int(rb.budget) > 0:
+			var rch: Dictionary = tb.state.reach_for(t, int(rb.budget))
+			var tc := TableState.cell_of(target)
+			var best := Vector2i(-1, -1)
+			var best_d := 999
+			for cell in rch:
+				var d := maxi(absi(cell.x - tc.x), absi(cell.y - tc.y))
+				if d >= 1 and d < best_d and tb.state.token_at(cell).is_empty():
+					best_d = d
+					best = cell
+			if best != Vector2i(-1, -1):
+				var path := BattleMap.path_to(rch, best)
+				if not path.is_empty():
+					await tb._move_token(t, path, rch, str(rb.mode), false)
+	if str(opt.get("kind", "")) != "" and not target.is_empty() and bool(tb.cmb().attack_check(t, target, str(opt.kind), tb._weapon_of(t)).ok):
+		await tb.attack(t, target, str(opt.kind))
+	if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
+		tb._end_turn()

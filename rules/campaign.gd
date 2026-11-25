@@ -26,6 +26,7 @@ var interlude := {}              # rules/interlude.gd: {"active", "ip", "chars":
 var crafts := {}                 # char key -> crafting session (rules/crafting.gd), or {"pending": true}
 var gathers := {}                # char key -> gathering session
 var outcrops: Array = []         # resource nodes the GM placed (rules/crafting.gd make_outcrop)
+var ai := {}                     # AI GM (ui/table/ai_director.gd): declared, pending checks, history, proposals
 var _next := 1
 
 
@@ -105,7 +106,7 @@ func to_dict() -> Dictionary:
 	return {"format": 1, "name": name, "created": created, "settings": settings, "party": party,
 		"scenes": scenes, "current_scene": current_scene, "log": log, "journal": journal,
 		"quests": quests, "notes": notes, "sessions": sessions, "session": session,
-		"interlude": interlude, "crafts": crafts, "gathers": gathers, "outcrops": outcrops, "next": _next}
+		"interlude": interlude, "crafts": crafts, "gathers": gathers, "outcrops": outcrops, "ai": ai, "next": _next}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -114,7 +115,7 @@ func from_dict(d: Dictionary) -> void:
 	var st = d.get("settings", {})
 	if typeof(st) == TYPE_DICTIONARY:
 		settings.merge(st, true)
-	for k in ["party", "interlude", "crafts", "gathers"]:
+	for k in ["party", "interlude", "crafts", "gathers", "ai"]:
 		var v = d.get(k, {})
 		set(k, v if typeof(v) == TYPE_DICTIONARY else {})
 	for k in ["scenes", "log", "journal", "quests", "notes", "sessions", "outcrops"]:
@@ -330,5 +331,8 @@ func public_view() -> Dictionary:
 		"sessions": sessions.map(func(s): return {"n": s.n, "summary": s.summary}), "session": session,
 		"interlude": {"active": bool(interlude.get("active", false)), "ip": int(interlude.get("ip", 0)),
 			"chars": interlude.get("chars", {})},
-		"scenes": scenes, "current_scene": current_scene, "settings": settings,
-		"crafts": crafts, "gathers": gathers, "outcrops": outcrops}
+		"scenes": scenes, "current_scene": current_scene,
+		"settings": {"interlude_mode": settings.get("interlude_mode", "approve")},      # never the room key / AI settings
+		"crafts": crafts, "gathers": gathers, "outcrops": outcrops,
+		"ai_on": bool((settings.get("ai", {}) as Dictionary).get("enabled", false)) if typeof(settings.get("ai")) == TYPE_DICTIONARY else false,
+		"ai_round": {"declared": ai.get("declared", {}), "pending": ai.get("pending", [])}}

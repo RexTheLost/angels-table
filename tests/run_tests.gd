@@ -1522,3 +1522,28 @@ func test_gathering() -> void:
 	var o2 := o.duplicate(true)
 	o2.variation = "Exposed Rich"
 	eq(int(Crafting.start_gather(o2, {}).dice), 6, "Exposed: +1 die")
+
+
+func test_ai_gm_parse() -> void:
+	var p := AiGm.parse('Sure! {"narration": "Wolves howl.", "actions": [{"type": "check", "who": "Rhea", "skill": "perception", "dc": 15}]} hope that helps')
+	eq(p.narration, "Wolves howl.", "narration read from JSON with text around it")
+	eq(p.actions.size(), 1, "one action")
+	eq(AiGm.find_skill("perception"), "Perception", "skill names match case-insensitively")
+	check(AiGm.parse("no json here").error != "", "no JSON: an error to ask again with")
+	eq(AiGm.describe({"type": "spawn", "monster": "acolyte", "count": 2}), "2 x acolyte appear", "action described")
+	check(not AiGm.needs_confirm({"type": "note", "text": "x"}) and AiGm.needs_confirm({"type": "award", "exp": 50}), "co-GM confirms rules effects, not notes")
+	var o := AiGm.parse_option('{"option": 2, "narration": "It lunges."}', 3)
+	eq([o.index, o.narration], [1, "It lunges."], "enemy option picked (1-based in the answer)")
+	eq(AiGm.parse_option('{"option": 9}', 3).index, -1, "an option out of range is refused")
+	var rd := RulesData.open()
+	check(AiGm.monster_menu(rd).size() > 10 and AiGm.monster_menu(rd).size() <= AiGm.MAX_MONSTERS, "a monster menu for the prompt")
+	check(not AiGm.find_monster(rd, "Acolyte").is_empty(), "monsters found by name too")
+	check("Perception" in AiGm.system_prompt(rd, "full", "grim", AiGm.monster_menu(rd)), "the system prompt lists the skills")
+
+
+func test_campaign_view_has_no_secrets() -> void:
+	var c := Campaign.new()
+	c.settings.room = {"code": "ABC123", "key": "secret-host-key"}
+	c.settings.ai = {"provider": "openai", "model": "x"}
+	var v := JSON.stringify(c.public_view())
+	check(not "secret-host-key" in v and not "openai" in v, "players never get the room key or AI settings")

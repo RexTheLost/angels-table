@@ -5,8 +5,8 @@ extends Node
 ## Journal (they write too), Quests and Interlude from the view the GM's game shares.
 ## The campaign itself (rules/campaign.gd) lives in Session.campaign on the GM's device only.
 
-const GM_TABS := ["Scenes", "Session", "Interlude", "Spend", "Craft", "Log", "Journal", "Quests", "Notes"]
-const PLAYER_TABS := ["Interlude", "Spend", "Craft", "Log", "Journal", "Quests"]
+const GM_TABS := ["Scenes", "Session", "Story", "AI GM", "Interlude", "Spend", "Craft", "Log", "Journal", "Quests", "Notes"]
+const PLAYER_TABS := ["Story", "Interlude", "Spend", "Craft", "Log", "Journal", "Quests"]
 const AUTOSAVE := 20.0
 
 var tb: Node3D
@@ -188,6 +188,10 @@ func refresh() -> void:
 			_spend_tab()
 		"Craft":
 			_craft_tab()
+		"Story":
+			_story_tab()
+		"AI GM":
+			_ai_tab()
 		"Log":
 			_log_tab()
 		"Journal":
@@ -891,6 +895,17 @@ func remote(peer: int, key: String, who: String, m: Dictionary) -> void:
 				tb.net.toast(peer, "That isn't your character.")
 			else:
 				craft_op(ck, str(m.get("op", "")), m.get("args", {}) if typeof(m.get("args")) == TYPE_DICTIONARY else {}, peer)
+		"camp_declare":
+			var dt: Dictionary = tb.state.token(int(m.get("token", -1)))
+			var own: Array = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
+			if not dt.is_empty() and own.has(int(dt.id)):
+				tb.ai_gm.declare(str(dt.name), str(m.get("text", "")).left(500))
+		"camp_roll":
+			var own2: Array = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
+			for p in tb.ai_gm.ai().get("pending", []):
+				if str(p.id) == str(m.get("id", "")) and own2.has(int(p.token)):
+					tb.ai_gm.roll_pending(str(p.id))
+					break
 		"camp_journal_edit":
 			if not c.edit_journal(str(m.get("eid", "")), str(m.get("text", "")).substr(0, 4000), key, false):
 				tb.net.toast(peer, "You can only change your own journal entries.")
@@ -1434,3 +1449,208 @@ func _gather_done(t: Dictionary, g: Dictionary) -> void:
 		tb._update_token_label(t)
 	tb._log("[color=#e2b55a][Gather][/color] %s: %s" % [t.name, res.text])
 	c.add_log("gather", "%s: %s" % [t.name, res.text])
+
+
+# ================================================================ AI GM (step 11)
+
+var _declare_text := {}
+
+
+## Everyone: what your character does this round, checks the AI asked for, and (GM) its proposals.
+func _story_tab() -> void:
+	var v := view()
+	var on: bool = tb.ai_gm.enabled() if camp() else bool(v.get("ai_on", false))
+	if not on:
+		body.add_child(_t(_dim("The AI GM is off. %s" % ("Turn it on in the AI GM tab." if is_gm() else "The GM can turn it on."))))
+		return
+	var rnd: Dictionary = v.get("ai_round", {})
+	if camp():
+		rnd = {"declared": tb.ai_gm.ai().declared, "pending": tb.ai_gm.ai().pending}
+	var declared: Dictionary = rnd.get("declared", {})
+	if camp() and tb.ai_gm.thinking:
+		body.add_child(_t("[color=#c9a0ff]The AI GM is thinking...[/color]"))
+	elif camp() and tb.ai_gm.status != "":
+		body.add_child(_t("[color=#ee7a6e]%s[/color]" % tb.ai_gm.status))
+	if tb.in_combat():
+		body.add_child(_t(_dim("A fight is on: use the normal table controls; the AI GM plays the enemies.")))
+	else:
+		body.add_child(_t(_dim("Say what your character does (or press Pass). When everyone has, or after a minute, the GM answers the whole group.")))
+		for t in _my_party():
+			var nm := str(t.name)
+			var r := _row()
+			var l := Label.new()
+			l.text = nm + " "
+			r.add_child(l)
+			if declared.has(nm):
+				var done: RichTextLabel = _t(_dim(str(declared[nm])))
+				done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				r.add_child(done)
+				continue
+			var e := LineEdit.new()
+			e.placeholder_text = "What %s does or says..." % nm
+			e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			e.text = str(_declare_text.get(nm, ""))
+			e.text_changed.connect(func(x): _declare_text[nm] = x)
+			var tid := int(t.id)
+			e.text_submitted.connect(func(x): declare(tid, x))
+			r.add_child(e)
+			r.add_child(tb._button("Say it", func(): declare(tid, str(_declare_text.get(nm, "")))))
+			r.add_child(tb._button("Pass", func(): declare(tid, "(waits / does nothing special)")))
+		var waiting := party_tokens().map(func(t): return str(t.name)).filter(func(n): return not declared.has(n))
+		if not waiting.is_empty():
+			body.add_child(_t(_dim("Waiting for: %s" % ", ".join(waiting))))
+		if camp():
+			body.add_child(tb._button("Ask the GM now", func(): tb.ai_gm.run_round()))
+	var pend: Array = rnd.get("pending", [])
+	if not pend.is_empty():
+		body.add_child(tb._heading("Checks to roll"))
+	for p in pend:
+		var r2 := _row()
+		var l2: RichTextLabel = _t("[b]%s[/b]: %s (DC %d)" % [p.who, ("%s check" % p.skill) if str(p.kind) == "check" else "save", int(p.dc)])
+		l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r2.add_child(l2)
+		var mine: bool = is_gm() or tb.my_tokens.has(int(p.token))
+		if mine:
+			var pid := str(p.id)
+			r2.add_child(tb._button("Roll", func(): roll_check(pid)))
+	if camp():
+		var props: Array = tb.ai_gm.ai().proposals
+		if not props.is_empty():
+			body.add_child(tb._heading("The AI suggests"))
+		for p in props:
+			var r3 := _row()
+			var act: Dictionary = p.action
+			var txt := AiGm.describe(act) if str(act.get("type", "")) != "enemy" else "%s: %s" % [tb.state.token(int(act.token)).get("name", "?"), act.option.label]
+			var l3: RichTextLabel = _t(txt)
+			l3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			r3.add_child(l3)
+			var pid2 := str(p.id)
+			r3.add_child(tb._button("Do it", func(): tb.ai_gm.decide(pid2, true)))
+			r3.add_child(tb._button("Skip", func(): tb.ai_gm.decide(pid2, false)))
+
+
+func declare(token_id: int, text: String) -> void:
+	if text.strip_edges() == "":
+		return
+	var t: Dictionary = tb.state.token(token_id)
+	_declare_text.erase(str(t.get("name", "")))
+	if camp():
+		tb.ai_gm.declare(str(t.name), text)
+	else:
+		tb.net.intent({"what": "camp_declare", "token": token_id, "text": text})
+	refresh()
+
+
+func roll_check(pid: String) -> void:
+	if camp():
+		tb.ai_gm.roll_pending(pid)
+	else:
+		tb.net.intent({"what": "camp_roll", "id": pid})
+
+
+## GM: the AI GM's settings (kept in the campaign; the API key only on this device).
+func _ai_tab() -> void:
+	var cf: Dictionary = tb.ai_gm.cfg()
+	var c := camp()
+	var save := func() -> void:
+		c.save()
+	var en := CheckButton.new()
+	en.text = "AI GM on"
+	en.button_pressed = bool(cf.get("enabled", false))
+	en.toggled.connect(func(on): cf.enabled = on; save.call(); refresh())
+	body.add_child(en)
+	var r := _row()
+	var mo := OptionButton.new()
+	mo.add_item("Full GM: it runs the game")
+	mo.add_item("Co-GM: it helps you (you confirm its moves)")
+	mo.select(0 if str(cf.get("mode", "full")) == "full" else 1)
+	mo.item_selected.connect(func(i): cf.mode = "full" if i == 0 else "co"; save.call())
+	r.add_child(mo)
+	var to := OptionButton.new()
+	var tones := AiGm.TONES.keys()
+	for k in tones:
+		to.add_item("Tone: %s" % k)
+	to.select(maxi(0, tones.find(str(cf.get("tone", "heroic")))))
+	to.item_selected.connect(func(i): cf.tone = tones[i]; save.call())
+	r.add_child(to)
+	var ec := CheckBox.new()
+	ec.text = "Plays the enemies' turns"
+	ec.button_pressed = bool(cf.get("enemies", true))
+	ec.toggled.connect(func(on): cf.enemies = on; save.call())
+	body.add_child(ec)
+	body.add_child(tb._heading("Model"))
+	var pr := _row()
+	var po := OptionButton.new()
+	var provs := ["ollama", "openai", "anthropic"]
+	for p in ["Ollama (this PC, or a PC on your network)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API"]:
+		po.add_item(p)
+	po.select(maxi(0, provs.find(str(cf.get("provider", "ollama")))))
+	po.item_selected.connect(func(i):
+		cf.provider = provs[i]
+		cf.url = LlmClient.default_url(provs[i])
+		cf.model = ""
+		save.call()
+		refresh())
+	pr.add_child(po)
+	var ur := _row()
+	var ul := Label.new()
+	ul.text = "Address "
+	ur.add_child(ul)
+	var ue := LineEdit.new()
+	ue.text = str(cf.get("url", ""))
+	ue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ue.text_changed.connect(func(x): cf.url = x.strip_edges(); save.call())
+	ur.add_child(ue)
+	if str(cf.get("provider", "ollama")) != "ollama":
+		var kr := _row()
+		var kl := Label.new()
+		kl.text = "API key "
+		kr.add_child(kl)
+		var ke := LineEdit.new()
+		ke.secret = true
+		ke.placeholder_text = "stored only on this device"
+		ke.text = AiDirector.key_for(str(cf.provider))
+		ke.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var prov := str(cf.provider)
+		ke.text_changed.connect(func(x): AiDirector.set_key(prov, x))
+		kr.add_child(ke)
+	var mr := _row()
+	var ml := Label.new()
+	ml.text = "Model "
+	mr.add_child(ml)
+	var me := LineEdit.new()
+	me.text = str(cf.get("model", ""))
+	me.placeholder_text = "e.g. gemma4:e2b"
+	me.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	me.text_changed.connect(func(x): cf.model = x.strip_edges(); save.call())
+	mr.add_child(me)
+	var models_box := HFlowContainer.new()
+	mr.add_child(tb._button("List models", func():
+		tb.ai_gm._apply_cfg()
+		for ch in models_box.get_children():
+			ch.queue_free()
+		var names: Array = await tb.ai_gm.llm.list_models()
+		if names.is_empty():
+			models_box.add_child(_t("[color=#ee7a6e]No models found at that address (is it running? right key?).[/color]"))
+		for n in names.slice(0, 40):
+			var nm := str(n)
+			models_box.add_child(tb._button(nm, func(): cf.model = nm; save.call(); refresh()))))
+	body.add_child(models_box)
+	if str(cf.get("provider", "ollama")) == "ollama":
+		body.add_child(_t(_dim("A phone or Quest host uses the PC's Ollama by its network address, e.g. http://192.168.1.20:11434 (Ollama on the PC must allow network connections: OLLAMA_HOST=0.0.0.0).")))
+	body.add_child(tb._heading("Story outline (optional)"))
+	body.add_child(_t(_dim("A premise, places, villains, what the party is after. Leave it empty and the AI invents the adventure. Quests, notes and the session summaries are its memory too.")))
+	var ol := TextEdit.new()
+	ol.custom_minimum_size.y = 110
+	ol.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	ol.text = str(cf.get("outline", ""))
+	ol.text_changed.connect(func(): cf.outline = ol.text; save.call())
+	body.add_child(ol)
+	var tr := _row()
+	var res: RichTextLabel = _t("")
+	tr.add_child(tb._button("Test the connection", func():
+		tb.ai_gm._apply_cfg()
+		res.text = "[color=#9aa0b4]Asking the model...[/color]"
+		var r2: Dictionary = await tb.ai_gm.llm.chat([{"role": "user", "content": 'Reply with the JSON {"ok": true}'}], true, 30)
+		res.text = ("[color=#7fcf8a]It answers: %s[/color]" % str(r2.text).left(120)) if r2.ok else ("[color=#ee7a6e]%s[/color]" % str(r2.error))))
+	body.add_child(res)

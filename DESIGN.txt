@@ -548,6 +548,41 @@ AI GM
 - Context per turn: GM persona, a compact state block, only the rule cards relevant to the current
   mode, a rolling story summary, and the last few turns.
 - The human GM can take over mid-session at any time.
+- User's answers (2026-11-25):
+  - Modes, picked per campaign: Full GM (no human GM: story, NPCs, enemies, checks, awards) or
+    Co-GM (a human GM is in charge; the AI plays enemies and narrates). As co-GM, anything with
+    rules effects (an enemy action, a check, an award, spawning) is a proposal the GM confirms:
+    Do it / Change / Skip. Narration posts straight away.
+  - Story: from the GM's outline (premise, quests, notes) when there is one, otherwise it invents
+    (tone + region); the campaign log, session summaries and quests are its memory.
+  - Model: chosen in the AI GM settings. Only the HOST's device talks to a model; players' devices
+    never do. Providers: Ollama (this PC at 127.0.0.1:11434, or a PC on the network by address -
+    how a phone or Quest host uses the PC's model), any OpenAI-compatible API (URL + API key +
+    model: OpenRouter, Groq, LM Studio, OpenAI...), and the Anthropic API (key). The model list
+    is fetched from the provider. API keys stay in the host's settings file and are never sent
+    to players or put in reports.
+  - Talking: players type what they do or say in the chat; the AI answers in the log and asks
+    for checks, which are rolled with the usual buttons. Combat uses the normal table controls;
+    the AI picks enemy actions from the moves the rules allow.
+  - Pacing outside combat: rounds. Each player declares an action (or passes); when everyone
+    has, or a timer runs out, it answers the whole group at once.
+  - Tone: picked per campaign (heroic, grim, comedic, mystery).
+- Output format: one JSON object {"narration": "...", "actions": [...]}; actions: check (who,
+  skill, dc), save (who, kind, dc), spawn (monster, count, side), enemy (enemy, option id from
+  the list it was given), award (exp, clim, ip, items), quest (title, notes / done), note (GM
+  memory), scene (switch to a named scene), combat (start / end). The host validates each one
+  and asks again once with the errors if something isn't allowed.
+- Built 2026-11-25: ai/llm_client.gd (providers ollama / openai / anthropic + "script" for tests),
+  rules/ai_gm.gd (prompt, state block, parsing, action checks, enemy option prompt),
+  ui/table/ai_director.gd (rounds, checks to roll, co-GM proposals, enemy turns, full GM begins
+  fights and wraps them up after 30 s for conclusion actions), Campaign tabs Story (everyone) and
+  AI GM (settings). Players' chat lines become their declaration while it runs. Campaign.ai holds
+  the round state; the public view only carries the declarations and checks to roll; settings.ai
+  and the room key never leave the host. Enemy options: attacks the rules allow now, else "move
+  toward X and attack if it reaches", or hold back; an answer that doesn't fit takes the first.
+  tests/capture_ai_gm.gd (scripted model) + one real round on the local Ollama: gemma4:e2b
+  answered in ~55 s cold with a sensible narration and a Negotiation check.
+  Not yet: enemy abilities (only basic attacks + moves), voice.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
@@ -561,7 +596,7 @@ BUILD ORDER (each step playable before the next)
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [x]
  9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [x] (not yet released)
 10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [~] built, not tried on a headset
-11. AI GM via Ollama with constrained output.                                    [ ]
+11. AI GM via Ollama with constrained output.                                    [x] (not yet released)
 12. Remaining content: tier 2/3 classes, mounts, airships, crafting, housing.    [ ]
 
 DESIGN TODO

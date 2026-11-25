@@ -160,7 +160,13 @@ func _on_msg(from: int, m: Dictionary) -> void:
 		"intent":
 			tb.remote_intent(from, key_of(from), m)
 		"chat":
-			tb._log("[b]%s[/b]: %s" % [peers.get(from, {}).get("name", "?"), str(m.get("text", "")).substr(0, 300)])
+			var said := str(m.get("text", "")).substr(0, 300)
+			var seat_t: Array = tb.state.seats.get(key_of(from), {}).get("tokens", [])
+			if tb.ai_gm.enabled() and not tb.in_combat() and not seat_t.is_empty():
+				# with the AI GM running, what a player says is their character's action this round
+				tb.ai_gm.declare(str(tb.state.token(int(seat_t[0])).get("name", "?")), said)
+			else:
+				tb._log("[b]%s[/b]: %s" % [peers.get(from, {}).get("name", "?"), said])
 		"whisper":
 			# fully private: passed on, never shown to the GM unless it's for the GM
 			var text := str(m.get("text", "")).substr(0, 500)
