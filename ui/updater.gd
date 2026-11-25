@@ -2,8 +2,7 @@ class_name Updater
 extends Node
 ## Update checker (relay /latest and /download, published by tools/publish.py).
 ## Windows: downloads the zip next to the exe, swaps the exe (a running exe can be renamed on
-## Windows) and restarts. Android: opens the download in the browser (Android installs it).
-## Quest: says where to get the APK (it has to be sideloaded from a PC).
+## Windows) and restarts. Android + Quest: downloads the APK and opens Android's installer on it.
 
 signal progress(text: String)
 
@@ -31,7 +30,12 @@ static func newer(a: String, b: String) -> bool:
 
 ## Remove what the last update left behind.
 static func cleanup() -> void:
-	if not OS.has_feature("template") or platform() != "windows":
+	if not OS.has_feature("template"):
+		return
+	if platform() != "windows":
+		var apk := OS.get_user_data_dir().path_join("update.apk")
+		if FileAccess.file_exists(apk):
+			DirAccess.remove_absolute(apk)
 		return
 	var dir := OS.get_executable_path().get_base_dir()
 	for f in ["Angels Table.old.exe", "update.zip", "Angels Table.new.exe"]:
@@ -40,6 +44,9 @@ static func cleanup() -> void:
 
 
 ## {version, notes, size, file} if the relay has something newer than this build, else {}.
+var latest := {}      # what the relay offers for this platform (set by check(), even when not newer)
+
+
 func check() -> Dictionary:
 	var http := HTTPRequest.new()
 	http.timeout = 10
@@ -52,45 +59,34 @@ func check() -> Dictionary:
 	if int(res[0]) != HTTPRequest.RESULT_SUCCESS or int(res[1]) != 200:
 		return {}
 	var d = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	if typeof(d) == TYPE_DICTIONARY and d.has("version"):
+		latest = d
 	if typeof(d) != TYPE_DICTIONARY or not d.has("version") or not newer(str(d.version), current_version()):
 		return {}
 	return d
 
 
-## Download and install. Returns an error text, or "" (Windows restarts before returning).
+## Download and install. Returns an error text, or "" when the install started (Windows restarts
+## the app; Android and Quest open Android's installer on the downloaded APK - you press Install,
+## and the first time Android asks you to allow installs from Angel's Table).
 func install(info: Dictionary) -> String:
 	var url: String = _session().relay() + "/download?platform=" + platform()
-	if platform() == "android":
-		OS.shell_open(url)
-		return ""
-	if platform() == "quest":
-		# the headset can't install an APK by itself: it's sideloaded from a PC or phone
-		return "Get AngelsTable-quest.apk from rexthelost.github.io/angels-table-builds and install it with Meta Quest Developer Hub or SideQuest."
 	if not OS.has_feature("template"):
 		return "Updates install only in the exported app."
-	var dir := OS.get_executable_path().get_base_dir()
-	var zip_path := dir.path_join("update.zip")
-	var http := HTTPRequest.new()
-	http.download_file = zip_path
-	http.download_chunk_size = 1 << 20
-	add_child(http)
-	if http.request(url) != OK:
-		http.queue_free()
-		return "Couldn't start the download."
-	var size := int(info.get("size", 0))
-	var st := {"done": false, "res": []}
-	http.request_completed.connect(func(a, b, _c, _d): st.res = [a, b]; st.done = true)
-	while not st.done:
-		await get_tree().create_timer(0.25).timeout
-		if size > 0:
-			progress.emit("Downloading %d / %d MB…" % [http.get_downloaded_bytes() >> 20, size >> 20])
-	http.queue_free()
-	var result: Array = st.res
-	if int(result[0]) != HTTPRequest.RESULT_SUCCESS or int(result[1]) != 200:
-		return "The download failed (%s)." % str(result[1])
+	var android := platform() != "windows"
+	var dir := OS.get_user_data_dir() if android else OS.get_executable_path().get_base_dir()
+	var file_path := dir.path_join("update.apk" if android else "update.zip")
+	var err := await _download(url, file_path, int(info.get("size", 0)))
+	if err != "":
+		return err
+	if android:
+		progress.emit("Installing… press Install in the window that opens (allow Angel's Table to install apps if Android asks).")
+		if OS.shell_open(file_path) != OK:
+			return "Couldn't open the installer. Get the new version from rexthelost.github.io/angels-table-builds."
+		return ""
 	progress.emit("Installing…")
 	var zr := ZIPReader.new()
-	if zr.open(zip_path) != OK:
+	if zr.open(file_path) != OK:
 		return "The download is damaged."
 	var data := zr.read_file("Angels Table.exe")
 	zr.close()
@@ -111,6 +107,30 @@ func install(info: Dictionary) -> String:
 	DirAccess.rename_absolute(new_exe, exe)
 	OS.create_process(exe, [])
 	get_tree().quit()
+	return ""
+
+
+func _download(url: String, file_path: String, size: int) -> String:
+	if FileAccess.file_exists(file_path):
+		DirAccess.remove_absolute(file_path)
+	var http := HTTPRequest.new()
+	http.download_file = file_path
+	http.download_chunk_size = 1 << 20
+	http.timeout = 600
+	add_child(http)
+	if http.request(url, PackedStringArray(["User-Agent: angels-table"])) != OK:
+		http.queue_free()
+		return "Couldn't start the download."
+	var st := {"done": false, "res": []}
+	http.request_completed.connect(func(a, b, _c, _d): st.res = [a, b]; st.done = true)
+	while not st.done:
+		await get_tree().create_timer(0.25).timeout
+		if size > 0:
+			progress.emit("Downloading %d / %d MB…" % [http.get_downloaded_bytes() >> 20, size >> 20])
+	http.queue_free()
+	var result: Array = st.res
+	if int(result[0]) != HTTPRequest.RESULT_SUCCESS or int(result[1]) != 200:
+		return "The download failed (%s)." % str(result[1])
 	return ""
 
 

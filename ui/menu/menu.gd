@@ -84,17 +84,27 @@ func _check_updates() -> void:
 	updater = Updater.new()
 	add_child(updater)
 	var info := await updater.check()
-	if info.is_empty() or not is_instance_valid(update_box):
+	if not is_instance_valid(update_box):
 		return
+	var reinstall := false
+	if info.is_empty():
+		# phone / Quest: a quiet "Reinstall" lets you check the in-app installer works (or repair the app)
+		if Updater.platform() == "windows" or updater.latest.is_empty() or not OS.has_feature("template"):
+			return
+		info = updater.latest
+		reinstall = true
 	var l := Label.new()
-	l.text = "Version %s is available (you have %s).%s" % [info.version, Updater.current_version(),
-		("\n" + str(info.notes)) if str(info.get("notes", "")) != "" else ""]
-	l.add_theme_color_override("font_color", Color("7fcf8a"))
+	if reinstall:
+		l.text = "You have the newest version (%s)." % Updater.current_version()
+	else:
+		l.text = "Version %s is available (you have %s).%s" % [info.version, Updater.current_version(),
+			("\n" + str(info.notes)) if str(info.get("notes", "")) != "" else ""]
+	l.add_theme_color_override("font_color", Color("9aa0b4") if reinstall else Color("7fcf8a"))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 360
 	update_box.add_child(l)
 	var b := Button.new()
-	b.text = "Update now" if Updater.platform() == "windows" else "Download the update"
+	b.text = "Reinstall it (tests the updater)" if reinstall else "Update now"
 	b.custom_minimum_size = Vector2(360, 44)
 	b.pressed.connect(func():
 		b.disabled = true
