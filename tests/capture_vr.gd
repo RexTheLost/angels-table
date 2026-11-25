@@ -235,6 +235,8 @@ func _run() -> void:
 	ok(await until(func(): return landed.any(func(x): return x[0] == d20), 10.0), "the thrown d20 lands")
 	var row: Array = landed.filter(func(x): return x[0] == d20)[0] if not landed.is_empty() else [null, -1, -2]
 	ok(row[1] == row[2] and ("rolled 1d20: [%d]" % row[1]) in t.log_label.get_parsed_text(), "it shows the rolled value (%d, face %d)" % [row[1], row[2]])
+	var tag: Label3D = d20.get_node_or_null("Result") if is_instance_valid(d20) else null
+	ok(tag != null and tag.text == str(row[1]) and tag.global_position.y > d20.global_position.y, "the result floats above the die")
 	await shots3("6_dice_thrown")
 
 	# two hands: grab empty air over the map and pull apart
@@ -242,12 +244,13 @@ func _run() -> void:
 	var mc := cell_world(t, Vector2i(1, 1))
 	rig.hands.left.global_position = Vector3(-0.15, 1.0, -0.2)
 	rig.hands.right.global_position = Vector3(0.15, 1.0, -0.2)
-	aim("left", cell_world(t, Vector2i(0, t.state.map.height - 1)))
-	aim("right", cell_world(t, Vector2i(t.state.map.width - 1, t.state.map.height - 1)))
+	aim("left", cell_world(t, Vector2i(t.state.map.width / 2 - 3, t.state.map.height - 2)))
+	aim("right", cell_world(t, Vector2i(t.state.map.width / 2 + 3, t.state.map.height - 2)))
 	await frames(2)
 	press("left", "grip", true)
 	press("right", "grip", true)
 	await frames(2)
+	print("   two-hand grab: ", rig._grab.get("left", {}).get("kind", "-"), " / ", rig._grab.get("right", {}).get("kind", "-"))
 	rig.hands.left.global_position += Vector3(-0.15, 0, 0)
 	rig.hands.right.global_position += Vector3(0.15, 0, 0)
 	await frames(3)
@@ -255,6 +258,38 @@ func _run() -> void:
 	press("right", "grip", false)
 	await frames(2)
 	ok(rig.map_scale > s0 * 1.8, "two-hand grab pulled apart zooms the map (%.3f -> %.3f)" % [s0, rig.map_scale])
+
+	# the map stays on the table; the left stick walks you around it; right stick snap-turns
+	ok(absf(t.map_root.global_position.y - (VrRoom.TABLE_TOP.y + 0.004)) < 0.01, "the zoomed map still lies on the table")
+	var o0: Vector3 = rig.origin.global_position
+	rig.sim_input("left", {"stick": Vector2(0, 1)})
+	await frames(20)
+	rig.sim_input("left", {})
+	await frames(2)
+	var moved: Vector3 = rig.origin.global_position - o0
+	ok(moved.length() > 0.1 and absf(moved.y) < 0.001, "left stick walks you (%.2f m)" % moved.length())
+	var yaw0: float = rig.origin.global_rotation.y
+	aim("right", rig.hands.right.global_position + Vector3(0, -1, 0.3))     # not at a panel
+	await frames(2)
+	rig.sim_input("right", {"stick": Vector2(1, 0)})
+	await frames(3)
+	rig.sim_input("right", {})
+	await frames(2)
+	ok(absf(absf(angle_difference(yaw0, rig.origin.global_rotation.y)) - deg_to_rad(30)) < 0.01, "right stick snap-turns 30 degrees")
+	rig.origin.global_transform = Transform3D()
+	await frames(2)
+	# one-hand grip on the map doesn't drag it off the table
+	var mc0: Vector3 = rig.map_center
+	rig.hands.right.global_position = Vector3(0.15, 1.0, -0.2)
+	aim("right", cell_world(t, Vector2i(1, 1)))
+	await frames(2)
+	press("right", "grip", true)
+	await frames(2)
+	rig.hands.right.global_position += Vector3(0, 0.3, 0.2)
+	await frames(3)
+	press("right", "grip", false)
+	await frames(2)
+	ok(rig.map_center.distance_to(mc0) < 0.001, "a one-hand grip doesn't move the map")
 
 	# wrist: Life size, then Tabletop
 	rig.hands.left.global_transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(30)), Vector3(-0.15, 0.95, -0.25))

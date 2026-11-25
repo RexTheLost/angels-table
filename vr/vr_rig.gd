@@ -7,9 +7,10 @@ extends Node3D
 ## so VR reuses the PC UI as is. The table's 3D map is moved and scaled here (map_root), sitting on
 ## a real-size table in a small room (or your real room with passthrough).
 ##
-## Controls: trigger = click (panels, squares, tokens) - grip = grab (token, panel, die, or the air
-## to move the map; both grips scale + turn it) - right stick: scroll a panel, or turn (left/right)
-## and zoom (up/down) the map - B = back / cancel - Y = wrist menu - X = panels on/off.
+## Controls: trigger = click (panels, squares, tokens) - grip = grab (token, panel, die; both grips
+## on the map zoom + turn it on the table) - left stick: walk around the table - right stick:
+## snap turn (left/right), zoom the map (up/down), scroll a panel you point at - B = back /
+## cancel - Y = wrist menu - X = panels on/off.
 
 const UI_SIZE := Vector2i(1920, 1080)
 const PX_FLOAT := 0.0008         # metres per UI pixel, floating panels
@@ -20,6 +21,7 @@ const PX_SCREEN := 0.0008        # full-screen menus
 const LIFE := 1.524              # 5 ft
 const RAY_LEN := 4.0
 const DIE := 0.022
+const WALK_SPEED := 1.4          # m/s at full left stick
 const TRAY_AT := Vector3(0.3, 0.0, -0.12)    # dice tray, relative to the table top's front-right
 
 var sim := false
@@ -275,6 +277,12 @@ func life_size() -> void:
 func _place_map() -> void:
 	if table == null:
 		return
+	# the map lies on the table top (tabletop), or on the floor (life size): never in the air
+	map_center.y = VrRoom.TABLE_TOP.y + 0.004 if map_scale < 0.2 else 0.012
+	if map_scale < 0.2:
+		var half := VrRoom.TABLE_SIZE * 0.5
+		map_center.x = clampf(map_center.x, VrRoom.TABLE_TOP.x - half.x, VrRoom.TABLE_TOP.x + half.x)
+		map_center.z = clampf(map_center.z, VrRoom.TABLE_TOP.z - half.y, VrRoom.TABLE_TOP.z + half.y)
 	var m = table.state.map
 	var b := Basis(Vector3.UP, map_yaw).scaled(Vector3.ONE * map_scale)
 	table.map_root.transform = Transform3D(b, map_center) * Transform3D(Basis(), Vector3(-m.width * 0.5, 0, -m.height * 0.5))
@@ -377,10 +385,12 @@ func _default_pose(key: String, kind: String, r: Rect2) -> Transform3D:
 	var y := e.y + 0.42 - cy * px
 	if r.position.y > 40:
 		y -= 0.08      # a gap under the top bar, so a laser from below can't clip the panel under it
-	var eye := Vector3(0, e.y, 0)
-	var pos := eye + Vector3(sin(a), 0, -cos(a)) * ARC_R
+	var eye := Vector3(e.x, e.y, e.z)
+	var yaw := atan2(-fwd.x, -fwd.z)
+	var dir := Basis(Vector3.UP, yaw) * Vector3(sin(a), 0, -cos(a))
+	var pos := eye + dir * ARC_R
 	pos.y = y
-	return _facing(pos, Vector3(0, y + (e.y - y) * 0.5, 0))
+	return _facing(pos, Vector3(e.x, y + (e.y - y) * 0.5, e.z))
 
 
 ## A transform at `pos` whose +Z faces `look`.
@@ -753,7 +763,7 @@ func _sticks(delta: float) -> void:
 		var v := _stick(side)
 		var t: Dictionary = _target[side]
 		var kind: String = t.get("kind", "")
-		if kind in ["ui", "kb", "wrist"]:
+		if kind in ["ui", "kb", "wrist"] and side == "right":   # the left stick always walks
 			if absf(v.y) > 0.5 and _scroll_t <= 0.0:
 				_scroll_t = 0.07
 				var vp := _vp_of(t)
@@ -761,15 +771,36 @@ func _sticks(delta: float) -> void:
 				_send_button(vp, t.pixel, b, true)
 				_send_button(vp, t.pixel, b, false)
 			continue
-		if side != "right" or table == null:
+		if side == "left":
+			# left stick: walk around the table (the way you look, flattened)
+			if v.length() > 0.15:
+				var fwd := -head.global_transform.basis.z
+				fwd.y = 0
+				fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+				var right := fwd.cross(Vector3.UP)
+				var step := (right * v.x + fwd * v.y) * WALK_SPEED * delta
+				origin.global_position += step
+				var p := origin.global_position
+				origin.global_position = Vector3(clampf(p.x, -3.2, 3.2), p.y, clampf(p.z, -3.7, 2.7))
 			continue
+		# right stick: left / right snap-turns you, up / down zooms the map
 		if absf(v.x) > 0.7 and not _stick_flick[side]:
 			_stick_flick[side] = true
-			map_yaw += deg_to_rad(30.0) * -signf(v.x)
+			_snap_turn(deg_to_rad(30.0) * -signf(v.x))
 		elif absf(v.x) < 0.3:
 			_stick_flick[side] = false
-		if absf(v.y) > 0.2:
+		if table and absf(v.y) > 0.2:
 			map_scale = clampf(map_scale * exp(v.y * delta * 1.4), 0.015, 2.0)
+
+
+## Turns you around your head (the room and the table stay put).
+func _snap_turn(angle: float) -> void:
+	var pivot := head.global_position
+	var xf := origin.global_transform
+	xf.origin -= pivot
+	xf = Transform3D(Basis(Vector3.UP, angle), Vector3.ZERO) * xf
+	xf.origin += pivot
+	origin.global_transform = xf
 
 
 # ---------------------------------------------------------------- grabbing
@@ -805,6 +836,8 @@ func _grip_down(side: String) -> void:
 			_grab[side] = {"kind": "token", "id": int(tok.id), "node": table.token_nodes[int(tok.id)],
 				"near": not near.is_empty(), "lift": 0.02 + 0.3 * map_scale}
 			return
+		# grip on the map / air: only both hands together do something (zoom + turn the map on
+		# the table); you walk with the left stick instead of dragging the map around
 		_grab[side] = {"kind": "map", "h0": h.global_position, "c0": map_center}
 		var other := "left" if side == "right" else "right"
 		if _grab.has(other) and _grab[other].kind == "map":
@@ -928,13 +961,7 @@ func _update_grabs() -> void:
 		var m1 := (l + r) * 0.5
 		map_center = m1 + Basis(Vector3.UP, dyaw) * ((_two.center as Vector3) - m0) * ratio
 	elif lg or rg:
-		var side := "left" if lg else "right"
-		var g: Dictionary = _grab[side]
-		if not _two.is_empty():      # one hand let go of a two-hand grab: carry on from here
-			_two = {}
-			g.h0 = (hands[side] as Node3D).global_position
-			g.c0 = map_center
-		map_center = (g.c0 as Vector3) + ((hands[side] as Node3D).global_position - (g.h0 as Vector3))
+		_two = {}
 
 
 # ---------------------------------------------------------------- wrist + keyboard

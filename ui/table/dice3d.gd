@@ -237,12 +237,38 @@ func _physics_process(delta: float) -> void:
 			_force_up(d)
 			d.set_meta("done", true)
 			settled.emit(d, int(d.get_meta("value")))
+			var tag := _result_tag(d)
 			var tw := create_tween()
 			tw.tween_interval(LINGER)
 			tw.tween_property(d.get_node("Mesh"), "scale", Vector3.ONE * 0.001, 0.4)
 			tw.tween_callback(d.queue_free)
+			if tag:
+				tw.parallel().tween_property(tag, "modulate:a", 0.0, 0.4)
 		elif d.global_position.y < floor_y - die_size * 4.0:
 			d.queue_free()      # fell out of the tray
+
+
+## The rolled number floating above a die that has landed: big, bright yellow on a black outline,
+## always facing you and drawn over everything, so it reads at a glance (PC and Quest).
+func _result_tag(d: RigidBody3D) -> Label3D:
+	var v := int(d.get_meta("value"))
+	if v < 1:
+		return null      # an online player's throw: the host's result is in the log
+	var l := Label3D.new()
+	l.name = "Result"
+	l.text = str(v)
+	l.font_size = 96
+	l.outline_size = 22
+	l.modulate = Color(1.0, 0.93, 0.15)
+	l.outline_modulate = Color(0, 0, 0, 1)
+	l.pixel_size = die_size * 1.6 / 96.0
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.render_priority = 20
+	l.top_level = true
+	d.add_child(l)
+	l.global_position = d.global_position + Vector3.UP * die_size * 1.8
+	return l
 
 
 # ------------------------------------------------------------------ geometry

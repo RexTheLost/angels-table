@@ -419,10 +419,13 @@ QUEST VR (step 10; user's answers 2026-11-25)
 - Headsets: Quest 3 and Quest 3S (colour passthrough). A separate "Quest" export (OpenXR, feature
   tag "quest"); the phone APK and the Windows exe stay flat. Same rules, same UI content.
 - Controllers only (no hand tracking). Both controllers have a laser.
-  Trigger = click (panels, map squares, tokens). Grip = grab: a token, a panel, a die, or empty
-  air to move the map (one hand drags it, two hands scale and turn it). Right stick on a panel
-  scrolls it; on the map, left/right turns the map and up/down zooms it. B = back / cancel.
-  Y = wrist menu on/off. X = panels on/off.
+  Trigger = click (panels, map squares, tokens). Grip = grab: a token, a panel, a die; both grips
+  on the map zoom and turn it. The map always lies on the table (or the floor at life size): it
+  is never dragged into the air (user, 2026-11-25). You move with the joysticks: left stick walks
+  around the table, right stick left/right snap-turns 30 degrees, up/down zooms the map; the right
+  stick scrolls a panel you point at. B = back / cancel. Y = wrist menu on/off. X = panels on/off.
+- Dice show their rolled number above them once they land: big bright yellow with a black
+  outline, always facing you (PC too).
 - Map scale: a tabletop by default (miniatures on a real-size table in front of you, ~5 cm per
   square). Grab and stretch to dive in, all the way to life size (1.5 m per square). The wrist
   has Tabletop / Life size buttons that jump to either.
