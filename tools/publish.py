@@ -7,16 +7,21 @@
 Steps: reads the version from project.godot (bump it first: application/config/version, and
 the Android preset's version/code + version/name), builds the Windows exe and the Android APK,
 uploads each to the relay (the in-app update checker offers it on the next start), pushes the
-code to the private repo and makes a GitHub release vX.Y.Z there with both files.
+code to the private repo and makes a GitHub release vX.Y.Z there with both files, and the same
+release in the PUBLIC builds repo (download page https://rexthelost.github.io/angels-table-builds/,
+source D:/AI/angels-table-site) with fixed names AngelsTable-windows.zip / AngelsTable-android.apk
+so the page's .../releases/latest/download/<name> links always get the newest. Code stays private.
 The relay admin key is ANGELS_TABLE_ADMIN_KEY in D:/AI/.env (never printed).
 """
-import json, re, subprocess, sys, urllib.request, zipfile
+import json, re, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = r"D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
 RELAY = "https://angels-table-relay.pinball-leaderboard.workers.dev"
-REPO = "RexTheLost/angels-table"
+REPO = "RexTheLost/angels-table"            # private: code + versioned files
+PUBLIC = "RexTheLost/angels-table-builds"    # public: download page + builds only
+SITE = Path("D:/AI/angels-table-site")
 PART = 20 * 1024 * 1024       # KV values are limited to 25 MiB
 UA = {"User-Agent": "angels-table-tools"}
 
@@ -90,6 +95,23 @@ def main() -> None:
     else:
         subprocess.run(["gh", "release", "create", tag, *files, "--repo", REPO, "--title", f"Angel's Table {version()}",
                         "--notes", notes, "--target", "main"], check=True)
+    # public builds repo: fixed names, newest marked latest
+    pub = []
+    for f in files:
+        fixed = ROOT / "build" / ("AngelsTable-windows.zip" if f.endswith(".zip") else "AngelsTable-android.apk")
+        shutil.copyfile(f, fixed)
+        pub.append(str(fixed))
+    if subprocess.run(["gh", "release", "view", tag, "--repo", PUBLIC], capture_output=True).returncode == 0:
+        subprocess.run(["gh", "release", "upload", tag, *pub, "--repo", PUBLIC, "--clobber"], check=True)
+    else:
+        subprocess.run(["gh", "release", "create", tag, *pub, "--repo", PUBLIC, "--title", f"Angel's Table {version()}",
+                        "--notes", notes, "--latest"], check=True)
+    # the page shows the newest version
+    vj = SITE / "version.json"
+    if vj.exists():
+        vj.write_text(json.dumps({"version": version(), "page": "https://rexthelost.github.io/angels-table-builds/"}), encoding="utf8")
+        subprocess.run(["git", "-C", str(SITE), "commit", "-qam", f"v{version()}"])
+        subprocess.run(["git", "-C", str(SITE), "push", "-q", "origin", "main"])
     print("done:", tag)
 
 
