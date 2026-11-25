@@ -1358,3 +1358,51 @@ func test_campaign_keys_survive_awards() -> void:
 	eq(int(out.get("materials", {}).get("Iron", 0)), 300, "materials survive an award rebuild")
 	var ch := Character.from_dict(out)
 	eq(int(ch.materials.Iron), 300, "Character reads materials")
+
+
+func test_interlude() -> void:
+	var rd := RulesData.open()
+	var root := ProjectSettings.globalize_path("res://saves/test-campaigns")
+	DirAccess.make_dir_recursive_absolute(root)
+	var c := Campaign.create("Interlude Test", root)
+	var b := CharacterBuilder.new(rd)
+	var sheet := b.build().to_dict()
+	sheet.creation = b.to_dict()
+	sheet.name = "Rhea"
+	sheet.injuries = ["Leg Injury", "Head Injury"]
+	var dice := Dice.new(7)
+	Interlude.start(c, 2, [{"key": "k:Rhea", "name": "Rhea"}])
+	eq(int(c.interlude.chars["k:Rhea"].ip), 2, "interlude gives IP")
+	eq(int(c.interlude.chars["k:Rhea"].ep), 2, "and as many errand points")
+	var clim0 := int(sheet.get("clim", 0))
+	var r := Interlude.resolve(rd, c, "k:Rhea", "job", sheet, {}, dice, "auto")
+	eq(int(r.sheet.clim) - clim0, 300, "Job pays 300 Clim")
+	sheet = r.sheet
+	check(Interlude.can(c, "k:Rhea", "recover", sheet, rd).ok, "Recover allowed with an injury")
+	r = Interlude.resolve(rd, c, "k:Rhea", "recover", sheet, {"injury": "Head Injury"}, dice, "auto")
+	eq(r.sheet.injuries, ["Leg Injury"], "Recover removes the chosen injury")
+	sheet = r.sheet
+	check(not Interlude.can(c, "k:Rhea", "train", sheet, rd).ok, "no IP left after two actions")
+	check(Interlude.can(c, "k:Rhea", "mentor_errand", sheet, rd).ok, "errands still possible with errand points")
+	r = Interlude.resolve(rd, c, "k:Rhea", "mentor_errand", sheet, {}, dice, "auto")
+	eq(int(r.sheet.class_credits), 1, "learning from a mentor gives a class credit")
+	eq(int(c.interlude.chars["k:Rhea"].ep), 1, "errand used an errand point")
+	# approve mode: judgment actions become requests
+	Interlude.start(c, 3, [{"key": "k:Rhea", "name": "Rhea"}])
+	r = Interlude.resolve(rd, c, "k:Rhea", "research", sheet, {"topic": "Red Halo", "skill": "History"}, dice, "approve")
+	check(r.request and c.interlude.requests.size() == 1, "approve mode: Research goes to the GM")
+	var req: Dictionary = Interlude.answer(c, str(c.interlude.requests[0].id), "They meet under the old bridge.")
+	eq(str(req.status), "answered", "the GM answers the request")
+	r = Interlude.resolve(rd, c, "k:Rhea", "gather", sheet, {"material": "Iron"}, dice, "auto")
+	eq(int(r.sheet.materials.Iron), 600, "Gather: 600 units")
+	r = Interlude.resolve(rd, c, "k:Rhea", "train", r.sheet, {}, dice, "tracking")
+	check(r.sheet.is_empty() and int(c.interlude.chars["k:Rhea"].ip) == 0, "tracking mode spends IP and changes nothing")
+	r = Interlude.resolve(rd, c, "k:Rhea", "rest", sheet, {}, dice, "auto") if Interlude.can(c, "k:Rhea", "rest", sheet, rd).ok else {}
+	check(r.is_empty(), "no IP: Rest refused")
+	Interlude.finish(c)
+	check(not bool(c.interlude.active), "interlude ends")
+	for f in DirAccess.get_files_at(c.dir.path_join("scenes")):
+		DirAccess.remove_absolute(c.dir.path_join("scenes").path_join(f))
+	DirAccess.remove_absolute(c.dir.path_join("scenes"))
+	DirAccess.remove_absolute(c.dir.path_join("campaign.json"))
+	DirAccess.remove_absolute(c.dir)

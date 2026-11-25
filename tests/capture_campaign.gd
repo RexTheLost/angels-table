@@ -68,7 +68,9 @@ func _run() -> void:
 	ok(t.camp_ui.active(), "the table knows it's a campaign")
 	var cb: Control = t.ui.get_child(0).find_child("CampaignButton", true, false)
 	ok(cb != null and cb.visible, "Campaign button in the top bar")
-	var pc_path := ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json")
+	var src_pc := ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json")
+	var pc_path := ProjectSettings.globalize_path("res://saves/test-campaign-rhea.json")
+	DirAccess.copy_absolute(src_pc, pc_path)      # awards write into the file: never the real one
 	var pc: Dictionary = t.add_character_file(pc_path)
 	var mon: Dictionary = t.add_monster("acolyte")
 	await frames(2)
@@ -109,11 +111,54 @@ func _run() -> void:
 	await frames(3)
 	ok(t.state.tokens.any(func(x): return x.get("name", "") == mon.get("name", "#")), "back in the first scene the monster is there")
 	ok(t.state.tokens.filter(func(x): return x.get("kind", "") == "pc").size() == (1 if not pc.is_empty() else 0), "and the party is not doubled")
-	# end the session; reopen from disk
-	c.end_session("The party found tracks at the ford.")
+	# a fight's injury goes onto the sheet
+	var pct: Dictionary = t.state.tokens.filter(func(x): return x.get("kind", "") == "pc")[0]
+	pct.injuries = ["Leg Injury"]
+	t.injuries_to_sheets()
+	ok(t.sheet_of(pct).get("injuries", []) == ["Leg Injury"], "a fight's injury is written onto the sheet")
+	# end-session wizard: awards + a 2 IP interlude
+	var exp0 := int(t.sheet_of(pct).get("exp_unspent", 0))
+	var clim0 := int(t.sheet_of(pct).get("clim", 0))
+	t.camp_ui.end_session_wizard()
+	await frames(3)
+	await shot("5_end_session_wizard")
+	t._close_modal()
+	t.camp_ui.finish_session("The party found tracks at the ford.", 150, 0, 2, [int(pct.id)])
+	ok(int(t.sheet_of(pct).get("exp_unspent", 0)) - exp0 == 150, "the wizard's EXP award reaches the sheet")
+	ok(bool(c.interlude.get("active", false)) and c.interlude.chars.size() == 1, "an interlude starts with the party")
+	var key: String = t.camp_ui.key_of_token(pct)
+	c.settings.interlude_mode = "approve"
+	t.camp_ui.do_action(key, "job", {})
+	ok(int(t.sheet_of(pct).get("clim", 0)) - clim0 == 300, "Job: +300 Clim on the sheet")
+	t.camp_ui.do_action(key, "recover", {"injury": "Leg Injury"})
+	ok((t.sheet_of(pct).get("injuries", []) as Array).is_empty() and (pct.get("injuries", []) as Array).is_empty(), "Recover heals the injury (sheet and token)")
+	t.camp_ui.tab = "Interlude"
+	t.camp_ui.refresh()
+	await frames(3)
+	await shot("6_interlude")
+	t.camp_ui.action_dialog(key)
+	await frames(3)
+	await shot("7_action_picker")
+	t._close_modal()
+	ok(int(c.interlude.chars[key].ip) == 0, "two actions used both IP")
+	# a new interlude: Research goes to the GM, the GM answers
+	Interlude.start(c, 2, [{"key": key, "name": str(pct.name)}])
+	t.camp_ui.do_action(key, "research", {"topic": "Red Halo", "skill": "History"})
+	ok(c.interlude.requests.size() == 1, "approve mode: Research waits for the GM")
+	t.camp_ui.refresh()
+	await frames(3)
+	await shot("8_request")
+	Interlude.answer(c, str(c.interlude.requests[0].id), "Red Halo meets under the old bridge.")
+	t.camp_ui.do_action(key, "rest", {})
+	Interlude.finish(c)
+	c.start_session()
+	t.camp_ui._apply_rest()
+	ok(int(pct.get("rest_temp_hp", 0)) > 0 and int(t.sheet_of(pct).get("temp_hp", 0)) == 0, "Rest: temporary HP waits on the token for the first fight")
+	c.end_session("")
 	t.camp_ui.save_now()
 	var o := Campaign.open(c.dir)
-	ok(o != null and o.session == 1 and str(o.sessions[0].summary).begins_with("The party found"), "session + summary saved")
+	ok(o != null and o.session == 2 and str(o.sessions[0].summary).begins_with("The party found"), "sessions + summary saved")
+	ok(o.log.any(func(l): return "Red Halo meets" in str(l.text)), "the GM's answer is in the campaign log")
 	ok(o.quests.size() == 2 and o.notes.size() == 1 and o.journal.size() == 1, "quests, notes and journal saved")
 	var sd := o.load_scene(o.current_scene)
 	ok((sd.get("tokens", []) as Array).size() >= 1, "the current scene's tokens saved")
@@ -132,7 +177,7 @@ func _run() -> void:
 	session.mode = "join"
 	session.code = host.net.link.code
 	var player_file := ProjectSettings.globalize_path("res://saves/net-test-player.json")
-	DirAccess.copy_absolute(pc_path, player_file)
+	DirAccess.copy_absolute(src_pc, player_file)
 	session.sheet_path = player_file
 	var saved_campaign = session.campaign
 	session.campaign = null      # the player's device has no campaign of its own
@@ -145,6 +190,15 @@ func _run() -> void:
 	cl.camp_ui.journal_add("Rhea: the wolves were following us.")
 	ok(await until(func(): return session.campaign.journal.size() == 2, 10.0), "the player's journal entry reaches the GM")
 	ok(await until(func(): return cl.campaign_view.get("journal", []).size() == 2, 10.0), "and comes back to the player")
+	# the player takes an interlude action from their own game
+	var hkey := ""
+	for x in host.state.tokens:
+		if x.get("kind", "") == "pc" and str(x.get("owner", "")) != "":
+			hkey = host.camp_ui.key_of_token(x)
+	Interlude.start(session.campaign, 1, [{"key": hkey, "name": "Rhea"}])
+	ok(await until(func(): return bool(cl.campaign_view.get("interlude", {}).get("active", false)), 10.0), "the player sees the interlude")
+	cl.camp_ui.do_action(hkey, "train", {})
+	ok(await until(func(): return int(session.campaign.interlude.chars.get(hkey, {}).get("ip", 1)) == 0, 10.0), "the player's Train reaches the GM's game")
 	cl._open_campaign_panel()
 	cl.camp_ui.tab = "Journal"
 	cl.camp_ui.refresh()
@@ -155,6 +209,7 @@ func _run() -> void:
 		if x.net:
 			x.net.link.close()
 	DirAccess.remove_absolute(player_file)
+	DirAccess.remove_absolute(pc_path)
 	session.campaign = null
 	await frames(3)
 	rm_dir(test_root)

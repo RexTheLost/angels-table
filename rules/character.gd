@@ -45,7 +45,8 @@ var injuries: Array = []      # [{"roll": 1-10, "name", "text"}] until Recover /
 var materials := {}           # material name -> units (max 1000 of the same material)
 var temp_hp := 0              # Rest interlude action: +20% at the next adventure
 var temp_mana := 0
-const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana"]
+var class_credits := 0        # Learn Class / mentor errands taken: new classes you may buy in Spend
+const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits"]
 
 
 func stat(n: String) -> int:
@@ -162,7 +163,7 @@ func to_dict() -> Dictionary:
 		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
 		"size": size, "burden_limit": burden_limit, "extra": extra,
-		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana}
+		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits}
 
 
 static func from_dict(d: Dictionary) -> Character:
@@ -179,6 +180,6 @@ static func from_dict(d: Dictionary) -> Character:
 	for k in c.expertises:
 		c.expertises[k].points = int(c.expertises[k].points)
 	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip",
-			"shield_block", "burden_limit", "temp_hp", "temp_mana"]:
+			"shield_block", "burden_limit", "temp_hp", "temp_mana", "class_credits"]:
 		c.set(f, int(c.get(f)))
 	return c

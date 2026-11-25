@@ -342,11 +342,10 @@ func switch_scene(sid: String) -> void:
 		nt.cell = [cell.x, cell.y]
 		var added: Dictionary = tb.state.add_token(nt)
 		remap[old] = int(added.id)
-		if nt.has("sheet"):
-			tb.characters[int(added.id)] = Character.from_dict(nt.sheet)
 	for k in seats:
 		seats[k].tokens = (seats[k].get("tokens", []) as Array).map(func(x): return remap.get(int(x), -1)).filter(func(x): return x >= 0)
 	tb.state.seats = seats
+	tb.reload_characters()      # the travelling characters under their new token ids
 	tb._rebuild_tokens()
 	tb._refresh_token_list()
 	c.current_scene = sid
@@ -366,6 +365,7 @@ func _session_tab() -> void:
 		body.add_child(_t("No session running. %s" % _dim("Sessions so far: %d." % c.sessions.size())))
 		body.add_child(tb._button("Start session %d" % (c.session + 1), func():
 			c.start_session()
+			_apply_rest()
 			c.save()
 			tb._log("[color=#e2b55a]Session %d started.[/color]" % c.session)
 			refresh()))
@@ -379,30 +379,314 @@ func _session_tab() -> void:
 			body.add_child(_t("[b]Session %d[/b] %s  %s" % [int(s.n), _dim(when(int(s.started))), str(s.get("summary", ""))]))
 
 
-## Filled in by the end-session wizard (step 9 C).
+## Rest from the last interlude: the party's temporary HP / Mana wait for the first fight.
+func _apply_rest() -> void:
+	for t in party_tokens():
+		var s: Dictionary = tb.sheet_of(t)
+		if int(s.get("temp_hp", 0)) > 0 or int(s.get("temp_mana", 0)) > 0:
+			t.rest_temp_hp = int(s.get("temp_hp", 0))
+			t.rest_temp_mana = int(s.get("temp_mana", 0))
+			s.temp_hp = 0
+			s.temp_mana = 0
+			tb.store_sheet(t, s)
+			tb._log("[b]%s[/b] is well rested: +%d temporary HP / +%d Mana in the first fight." % [t.name, int(t.rest_temp_hp), int(t.rest_temp_mana)])
+
+
+## The party at the table: character tokens.
+func party_tokens() -> Array:
+	return tb.state.tokens.filter(func(t): return str(t.get("kind", "")) == "pc")
+
+
+func key_of_token(t: Dictionary) -> String:
+	return Campaign.char_key(tb.sheet_of(t), str(t.get("owner", "")))
+
+
+func token_of_key(key: String) -> Dictionary:
+	for t in party_tokens():
+		if key_of_token(t) == key:
+			return t
+	return {}
+
+
+## End of session: summary, awards for the party, then the interlude's IP (rulebook guide).
 func end_session_wizard() -> void:
 	var c := camp()
 	var v: VBoxContainer = tb._open_modal("End session %d" % c.session)
 	v.add_child(_t("What happened this session? (goes into the campaign log)"))
 	var te := TextEdit.new()
-	te.custom_minimum_size = Vector2(520, 120)
+	te.custom_minimum_size = Vector2(540, 100)
 	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(te)
+	v.add_child(_t("[b]Awards[/b] for the ticked characters (written into their sheets):"))
+	var picks := {}
+	for t in party_tokens():
+		var cb := CheckBox.new()
+		cb.text = str(t.name)
+		cb.button_pressed = true
+		picks[int(t.id)] = cb
+		v.add_child(cb)
+	if picks.is_empty():
+		v.add_child(_t(_dim("No characters on the table.")))
+	var ar := HBoxContainer.new()
+	v.add_child(ar)
+	var exp_box := SpinBox.new()
+	exp_box.max_value = 5000
+	exp_box.step = 25
+	exp_box.value = 100
+	exp_box.prefix = "EXP"
+	ar.add_child(exp_box)
+	var clim_box := SpinBox.new()
+	clim_box.max_value = 100000
+	clim_box.step = 50
+	clim_box.prefix = "Clim"
+	ar.add_child(clim_box)
+	v.add_child(_t("[b]Interlude[/b] before the next session:"))
+	var ip_opt := OptionButton.new()
+	for i in 4:
+		ip_opt.add_item(["0 IP: no break (not much happened)", "1 IP: days (a short adventure)",
+			"2 IP: weeks (a medium adventure)", "3 IP: months (a long adventure)"][i], i)
+	ip_opt.select(1)
+	v.add_child(ip_opt)
 	var r := HBoxContainer.new()
 	v.add_child(r)
 	r.add_child(tb._button("End session", func():
-		c.end_session(te.text.strip_edges())
-		save_now()
-		tb._close_modal()
-		tb._log("[color=#e2b55a]Session %d ended.[/color]" % c.session)
-		refresh()))
+		finish_session(te.text.strip_edges(), int(exp_box.value), int(clim_box.value), ip_opt.get_selected_id(),
+			picks.keys().filter(func(id): return (picks[id] as CheckBox).button_pressed))
+		tb._close_modal()))
 	r.add_child(tb._button("Cancel", tb._close_modal))
 
 
-# ---------------------------------------------------------------- interlude (step 9 C)
+## What the wizard does (tests call it directly).
+func finish_session(summary: String, e: int, cl: int, ip: int, token_ids: Array) -> void:
+	var c := camp()
+	var names := []
+	for id in token_ids:
+		var t: Dictionary = tb.state.token(int(id))
+		if (e > 0 or cl > 0) and tb.adjust_character(t, e, 0, cl, {}):
+			names.append(str(t.name))
+	c.end_session(summary)
+	if not names.is_empty():
+		c.add_log("award", "%s: +%d EXP%s." % [", ".join(names), e, (", +%d Clim" % cl) if cl > 0 else ""])
+	if ip > 0:
+		Interlude.start(c, ip, party_tokens().map(func(t): return {"key": key_of_token(t), "name": str(t.name)}))
+	save_now()
+	tb._log("[color=#e2b55a]Session %d ended.%s[/color]" % [c.session, (" Interlude: %d IP each (Campaign, Interlude tab)." % ip) if ip > 0 else ""])
+	tab = "Interlude" if ip > 0 else "Session"
+	refresh()
+
+
+# ---------------------------------------------------------------- interlude
+
+const MODE_TEXT := {"auto": "Auto: the app resolves every action",
+	"approve": "Approve: clear-cut actions apply; judgment ones come to you",
+	"tracking": "Tracking: actions are recorded; you apply the effects"}
+
 
 func _interlude_tab() -> void:
-	body.add_child(_t(_dim("Interludes come with the end-session wizard.")))
+	var v := view()
+	var il: Dictionary = v.get("interlude", {})
+	var c := camp()
+	if c:
+		var mr := _row()
+		var ml := Label.new()
+		ml.text = "Actions: "
+		mr.add_child(ml)
+		var mo := OptionButton.new()
+		for i in Campaign.INTERLUDE_MODES.size():
+			mo.add_item(MODE_TEXT[Campaign.INTERLUDE_MODES[i]], i)
+		mo.select(maxi(0, Campaign.INTERLUDE_MODES.find(str(c.settings.get("interlude_mode", "approve")))))
+		mo.item_selected.connect(func(i): c.settings.interlude_mode = Campaign.INTERLUDE_MODES[i]; c.save())
+		mo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mr.add_child(mo)
+	if not bool(il.get("active", false)):
+		body.add_child(_t("No interlude running. %s" % _dim("The end-session wizard starts one, or start one here.")))
+		if c:
+			var r := _row()
+			for ip in [1, 2, 3]:
+				r.add_child(tb._button("Start: %d IP" % ip, func():
+					Interlude.start(c, ip, party_tokens().map(func(t): return {"key": key_of_token(t), "name": str(t.name)}))
+					c.save()
+					refresh()))
+		return
+	body.add_child(_t("[b]Interlude[/b]: %d IP each this arc. Unspent IP is lost when it ends; the first errand is free." % int(il.get("ip", 0))))
+	if c:
+		var reqs: Array = (c.interlude.get("requests", []) as Array).filter(func(q): return str(q.status) == "waiting")
+		if not reqs.is_empty():
+			body.add_child(tb._heading("Waiting for you"))
+		for q in reqs:
+			body.add_child(_t("[b]%s[/b]: %s%s %s" % [str(q.name), str(Interlude.ACTIONS[q.action].name), Interlude._detail_text(q.detail),
+				_dim(str(q.get("roll", "")))]))
+			var rr := _row()
+			var ans := LineEdit.new()
+			ans.placeholder_text = "Your answer (what they find, the price, the item's properties...)"
+			ans.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rr.add_child(ans)
+			var qid := str(q.id)
+			rr.add_child(tb._button("Send", func():
+				Interlude.answer(c, qid, ans.text.strip_edges() if ans.text.strip_edges() != "" else "Done.")
+				c.save()
+				refresh()))
+	var chars: Dictionary = il.get("chars", {})
+	for key in chars:
+		var me: Dictionary = chars[key]
+		body.add_child(tb._heading("%s: %d IP, %d errand%s left" % [str(me.name), int(me.ip), int(me.ep), "" if int(me.ep) == 1 else "s"]))
+		for e in me.get("done", []):
+			body.add_child(_t("  - " + str(e.get("result", e.get("name", "")))))
+		var t := token_of_key(str(key))
+		var mine: bool = c != null or (not t.is_empty() and tb.my_tokens.has(int(t.id)))
+		if mine and (int(me.ip) > 0 or int(me.ep) > 0):
+			body.add_child(tb._button("Choose an action for %s..." % str(me.name), action_dialog.bind(str(key))))
+	if c:
+		body.add_child(tb._button("End the interlude (next arc)", func():
+			Interlude.finish(c)
+			c.save()
+			refresh()))
+
+
+## Pick an interlude action, then its details.
+func action_dialog(key: String) -> void:
+	var t := token_of_key(key)
+	var sheet: Dictionary = tb.sheet_of(t) if not t.is_empty() else {}
+	var outer: VBoxContainer = tb._open_modal("Interlude action: %s" % str(sheet.get("name", key)))
+	var sc := ScrollContainer.new()      # the list is taller than a phone screen
+	sc.custom_minimum_size = Vector2(560, minf(560.0, tb.get_viewport().get_visible_rect().size.y - 200.0))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	for id in Interlude.ORDER:
+		var a: Dictionary = Interlude.ACTIONS[id]
+		var chk: Dictionary = Interlude.can(camp(), key, id, sheet, tb.rd) if camp() else _client_can(key, id, sheet)
+		var cost := ("%d IP" % int(a.ip)) if not bool(a.get("errand", false)) else "errand"
+		var b: Button = tb._button("%s (%s): %s" % [a.name, cost, a.text], _action_details.bind(key, id))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.disabled = not bool(chk.ok)
+		if b.disabled:
+			b.text += "  [%s]" % str(chk.why)
+		v.add_child(b)
+	outer.add_child(tb._button("Cancel", tb._close_modal))
+
+
+## Online player's own check (the GM's game checks again).
+func _client_can(key: String, id: String, sheet: Dictionary) -> Dictionary:
+	var me: Dictionary = tb.campaign_view.get("interlude", {}).get("chars", {}).get(key, {})
+	var a: Dictionary = Interlude.ACTIONS[id]
+	if me.is_empty():
+		return {"ok": false, "why": "not in this interlude"}
+	if bool(a.get("errand", false)):
+		return {"ok": int(me.ep) > 0 or int(me.ip) > 0, "why": "no points left"}
+	if id == "recover" and (sheet.get("injuries", []) as Array).is_empty():
+		return {"ok": false, "why": "no injuries"}
+	return {"ok": int(me.ip) >= int(a.ip), "why": "no IP left"}
+
+
+func _action_details(key: String, id: String) -> void:
+	var t := token_of_key(key)
+	var sheet: Dictionary = tb.sheet_of(t) if not t.is_empty() else {}
+	var a: Dictionary = Interlude.ACTIONS[id]
+	var v: VBoxContainer = tb._open_modal(str(a.name))
+	v.add_child(_t(str(a.text)))
+	var detail := {}
+	match id:
+		"recover":
+			_detail_opt(v, detail, "injury", "Injury ", sheet.get("injuries", []))
+		"heal":
+			var opts := []
+			for o in party_tokens():
+				if int(o.id) != int(t.get("id", -1)):
+					for inj in o.get("injuries", []):
+						opts.append("%s: %s" % [o.name, inj])
+			if opts.is_empty():
+				v.add_child(_t(_dim("Nobody else at the table has an injury.")))
+			else:
+				_detail_opt(v, detail, "pick", "Heal ", opts)
+		"gather":
+			_detail_opt(v, detail, "material", "Material ", Interlude.GATHER_MATERIALS)
+		"research":
+			_detail_text(v, detail, "topic", "Topic (e.g. the history of Westria)")
+			_detail_opt(v, detail, "skill", "Skill ", RulesConst.SKILLS.keys())
+		"investigate":
+			_detail_text(v, detail, "topic", "Topic, person or organization")
+		"appraise":
+			_detail_text(v, detail, "items", "Which items (up to two)")
+		"shop":
+			_detail_text(v, detail, "items", "What you sell")
+		"mentor":
+			_detail_text(v, detail, "student", "Who you teach")
+		"class_action":
+			_detail_text(v, detail, "note", "Which ability, and what you do")
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(tb._button("Do it", func():
+		tb._close_modal()
+		do_action(key, id, detail)))
+	r2.add_child(tb._button("Back", action_dialog.bind(key)))
+
+
+func _detail_opt(v: Control, detail: Dictionary, field: String, label: String, items: Array) -> void:
+	var r := HBoxContainer.new()
+	var l := Label.new()
+	l.text = label
+	r.add_child(l)
+	var o := OptionButton.new()
+	for it in items:
+		o.add_item(str(it))
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail[field] = str(items[0]) if not items.is_empty() else ""
+	o.item_selected.connect(func(i): detail[field] = str(items[i]))
+	r.add_child(o)
+	v.add_child(r)
+
+
+func _detail_text(v: Control, detail: Dictionary, field: String, placeholder: String) -> void:
+	var e := LineEdit.new()
+	e.placeholder_text = placeholder
+	e.text_changed.connect(func(x): detail[field] = x)
+	v.add_child(e)
+
+
+## Takes an interlude action (the GM's game runs it; a player's game asks the GM's game).
+func do_action(key: String, id: String, detail: Dictionary, peer := 0) -> void:
+	var c := camp()
+	if c == null:
+		tb.net.intent({"what": "camp_interlude", "key": key, "action": id, "detail": detail})
+		return
+	var t := token_of_key(key)
+	if t.is_empty() or not Interlude.ACTIONS.has(id):
+		return
+	var sheet: Dictionary = tb.sheet_of(t)
+	var chk := Interlude.can(c, key, id, sheet, tb.rd)
+	if not chk.ok:
+		if peer > 0:
+			tb.net.toast(peer, "%s: %s" % [Interlude.ACTIONS[id].name, chk.why])
+		return
+	var target := {}
+	var target_sheet := {}
+	if id == "heal" and str(detail.get("pick", "")) != "":
+		var parts := str(detail.pick).split(": ", true, 1)
+		for o in party_tokens():
+			if str(o.name) == parts[0]:
+				target = o
+				target_sheet = tb.sheet_of(o)
+				detail.injury = parts[1] if parts.size() > 1 else ""
+	var mode := str(c.settings.get("interlude_mode", "approve"))
+	var res := Interlude.resolve(tb.rd, c, key, id, sheet, detail, tb.dice, mode, target_sheet)
+	if not (res.sheet as Dictionary).is_empty():
+		tb.store_sheet(t, res.sheet)
+	if not target.is_empty() and not (res.target_sheet as Dictionary).is_empty():
+		tb.store_sheet(target, res.target_sheet)
+	tb._log("[color=#e2b55a][Interlude][/color] " + str(res.text))
+	c.save()
+	if id == "craft" and mode != "tracking":
+		open_crafting(key)
+	refresh()
+
+
+## Crafting sessions (step 9 E).
+func open_crafting(_key: String) -> void:
+	pass
 
 
 # ---------------------------------------------------------------- log
@@ -573,6 +857,14 @@ func remote(peer: int, key: String, who: String, m: Dictionary) -> void:
 			if text != "":
 				c.add_journal(str(m.get("author", who)).substr(0, 60), key, text)
 				c.save()
+		"camp_interlude":
+			var ckey := str(m.get("key", ""))
+			var tk := token_of_key(ckey)
+			var seat_tokens: Array = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
+			if tk.is_empty() or not seat_tokens.has(int(tk.id)):
+				tb.net.toast(peer, "That isn't your character.")
+			else:
+				do_action(ckey, str(m.get("action", "")), m.get("detail", {}) if typeof(m.get("detail")) == TYPE_DICTIONARY else {}, peer)
 		"camp_journal_edit":
 			if not c.edit_journal(str(m.get("eid", "")), str(m.get("text", "")).substr(0, 4000), key, false):
 				tb.net.toast(peer, "You can only change your own journal entries.")

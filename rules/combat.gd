@@ -470,6 +470,13 @@ func start(surprised: Array = [], first_shot := -1, start_phase := false, mode :
 		t.rp = int(p.max_rp)
 		if not t.has("mana"):
 			t.mana = int(p.max_mana)
+		# Rest (interlude action): +20% HP / Mana as temporary at the next adventure's first fight
+		if t.has("rest_temp_hp"):
+			t.temp_hp = int(t.rest_temp_hp)
+			t.erase("rest_temp_hp")
+		if t.has("rest_temp_mana"):
+			t.mana = int(t.mana) + int(t.rest_temp_mana)
+			t.erase("rest_temp_mana")
 		t.downed_count = 0
 		var is_surprised := surprised.has(int(t.id))
 		if is_surprised:

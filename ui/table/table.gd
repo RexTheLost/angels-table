@@ -1384,8 +1384,11 @@ func add_character_file(path: String) -> Dictionary:
 	var n := BattleMap.size_cells(ch.size)
 	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
 	var t := state.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [cell.x, cell.y],
-		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "character": path})
+		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "character": path,
+		"injuries": ch.injuries.duplicate()})
 	characters[int(t.id)] = ch
+	if Session.campaign and not is_client():
+		Session.campaign.keep_sheet(Campaign.char_key(d, ""), d, "")
 	_make_token(t)
 	_select(int(t.id))
 	_log("[b]%s[/b] joins the table." % ch.name)
@@ -1516,12 +1519,7 @@ func load_table(path: String) -> void:
 ## Replace the whole table with a saved one (a table file or a campaign scene).
 func apply_state_dict(d: Dictionary) -> void:
 	state = TableState.from_dict(d)
-	characters.clear()
-	for t in state.tokens:
-		if t.get("kind", "") == "pc" and t.has("sheet"):
-			characters[int(t.id)] = Character.from_dict(t.sheet)
-		elif t.get("kind", "") == "pc" and FileAccess.file_exists(str(t.get("character", ""))):
-			characters[int(t.id)] = Character.from_dict(JSON.parse_string(FileAccess.get_file_as_string(t.character)))
+	reload_characters()
 	selected = -1
 	log_label.clear()
 	for e in state.roll_log:
@@ -1531,6 +1529,16 @@ func apply_state_dict(d: Dictionary) -> void:
 	_recompute_reach()
 	_refresh_token_list()
 	_show_info()
+
+
+## The built characters behind the table's character tokens (from the sheet they carry or their file).
+func reload_characters() -> void:
+	characters.clear()
+	for t in state.tokens:
+		if t.get("kind", "") == "pc" and t.has("sheet"):
+			characters[int(t.id)] = Character.from_dict(t.sheet)
+		elif t.get("kind", "") == "pc" and FileAccess.file_exists(str(t.get("character", ""))):
+			characters[int(t.id)] = Character.from_dict(JSON.parse_string(FileAccess.get_file_as_string(t.character)))
 
 
 func _load_table_dialog() -> void:
@@ -1697,6 +1705,9 @@ func _refresh_combat_panel() -> void:
 		combat_box.add_child(_button("Finish encounter", func():
 			for l in c.finish_conclusion():
 				_log(l)
+			injuries_to_sheets()
+			if Session.campaign:
+				Session.campaign.add_log("fight", "A fight ended.")
 			_after_combat_change()))
 		return
 	var mode_txt := "Skill encounter — " if c.mode() == "skill" else ""
@@ -2820,7 +2831,10 @@ func add_character_sheet(sheet: Dictionary, owner_key: String) -> Dictionary:
 	var n := BattleMap.size_cells(ch.size)
 	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
 	var t := state.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [cell.x, cell.y],
-		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "sheet": sheet, "owner": owner_key})
+		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "sheet": sheet, "owner": owner_key,
+		"injuries": ch.injuries.duplicate()})
+	if Session.campaign and not is_client():
+		Session.campaign.keep_sheet(Campaign.char_key(sheet, owner_key), sheet, owner_key)
 	characters[int(t.id)] = ch
 	_make_token(t)
 	_refresh_token_list()
@@ -3043,31 +3057,67 @@ func _submit_line(text: String) -> void:
 ## Change a character sheet (awards, trades): the GM's copy, the token, the file if it's on this
 ## PC, and the player's own file on their PC when they're connected.
 func adjust_character(t: Dictionary, exp: int, ip: int, clim: int, items: Dictionary) -> bool:
-	var ch: Character = characters.get(int(t.id))
-	if ch == null:
+	var sheet := sheet_of(t)
+	if sheet.is_empty():
 		return false
+	store_sheet(t, Encounter.adjust_sheet(rd, sheet, exp, ip, clim, items))
+	return true
+
+
+## A character token's current sheet (its file, the copy it carries, or the built character).
+func sheet_of(t: Dictionary) -> Dictionary:
+	var ch: Character = characters.get(int(t.get("id", -1)))
+	if ch == null:
+		return {}
 	var path := str(t.get("character", ""))
-	var sheet: Dictionary
 	if path != "" and FileAccess.file_exists(path):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-		sheet = d if typeof(d) == TYPE_DICTIONARY else ch.to_dict()
-	elif t.has("sheet"):
-		sheet = t.sheet
-	else:
-		sheet = ch.to_dict()
-	var out := Encounter.adjust_sheet(rd, sheet, exp, ip, clim, items)
+		if typeof(d) == TYPE_DICTIONARY:
+			return d
+	if t.has("sheet") and typeof(t.sheet) == TYPE_DICTIONARY:
+		return t.sheet
+	return ch.to_dict()
+
+
+## Saves a changed sheet everywhere it lives: the token, its file, the campaign's copy, and the
+## player's own device (online).
+func store_sheet(t: Dictionary, out: Dictionary) -> void:
 	characters[int(t.id)] = Character.from_dict(out)
+	if typeof(out.get("injuries")) == TYPE_ARRAY:
+		t.injuries = (out.injuries as Array).duplicate()      # Recover / Heal Injury lift the effects
 	if t.has("sheet"):
 		t.sheet = out
+	var path := str(t.get("character", ""))
 	if path != "" and FileAccess.file_exists(path):
 		var f := FileAccess.open(path, FileAccess.WRITE)
-		f.store_string(JSON.stringify(out, "\\t"))
+		f.store_string(JSON.stringify(out, "\t"))
 		f.close()
+	if Session.campaign and not is_client():
+		Session.campaign.keep_sheet(Campaign.char_key(out, str(t.get("owner", ""))), out, str(t.get("owner", "")))
 	if net and net.role == "host":
 		var peer := net.peer_for_token(int(t.id))
 		if peer > 0:
 			net.link.send(peer, {"k": "sheet", "token": int(t.id), "sheet": out})
-	return true
+
+
+## After a fight: injuries rolled at the encounter's end go onto the characters' sheets (they last
+## until a Recover / Heal Injury interlude action), and into the campaign log.
+func injuries_to_sheets() -> void:
+	for t in state.tokens:
+		if str(t.get("kind", "")) != "pc":
+			continue
+		var tok_inj: Array = t.get("injuries", [])
+		var sheet := sheet_of(t)
+		if sheet.is_empty():
+			continue
+		var have: Array = sheet.get("injuries", []) if typeof(sheet.get("injuries")) == TYPE_ARRAY else []
+		var added := tok_inj.filter(func(x): return not have.has(x))
+		if added.is_empty():
+			continue
+		sheet.injuries = have + added
+		store_sheet(t, sheet)
+		if Session.campaign:
+			Session.campaign.add_log("injury", "%s: %s." % [t.name, ", ".join(added)])
 
 
 # ---------------------------------------------------------------- trades

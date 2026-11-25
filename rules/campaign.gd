@@ -326,5 +326,5 @@ func public_view() -> Dictionary:
 	return {"name": name, "log": log.slice(maxi(0, log.size() - 300)), "journal": journal, "quests": quests,
 		"sessions": sessions.map(func(s): return {"n": s.n, "summary": s.summary}), "session": session,
 		"interlude": {"active": bool(interlude.get("active", false)), "ip": int(interlude.get("ip", 0)),
-			"spent": interlude.get("spent", {})},
+			"chars": interlude.get("chars", {})},
 		"scenes": scenes, "current_scene": current_scene, "settings": settings}
