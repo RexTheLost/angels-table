@@ -637,7 +637,8 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   Built: every tier 2 class (451 abilities) has an entry. Attacks, heals, temporary HP, conditions,
   saves, pushes and direct damage run by themselves; summons, walls, traps and map tricks are
   notes for the GM. New effects: heal_self (life drain), grunt_ko (a grunt drops to 0 HP).
-  Next batch: tier 3 (188).
+  Built: every tier 3 class (186 abilities) too, so all tier 1-3 abilities have entries. A test runs
+  every effect list once to catch broken expressions.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------

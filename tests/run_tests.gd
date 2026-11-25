@@ -1054,6 +1054,27 @@ func test_ability_effects() -> void:
 	c.add_condition(ac, "regrowth", 5)
 	a.apply_effects(pc, ac, a.spec({"id": "full-bloom"}).effects)
 	check(not c.has_cond(ac, "regrowth"), "Full Bloom consumes Regrowth")
+	# every effect list in the table runs without a script error, and every expression evaluates
+	var ran := 0
+	var bad: Array[String] = []
+	for id in a.effects_table():
+		if not (a.effects_table()[id] is Dictionary):
+			continue
+		var sp: Dictionary = a.effects_table()[id]
+		for key in ["effects", "self", "on_hit", "on_damage"]:
+			if sp.has(key):
+				var u := pc.duplicate(true)
+				var tg := ac.duplicate(true)
+				a.apply_effects(u, tg, sp[key], {"x": 1, "damage": 6})
+				ran += 1
+		if sp.has("save") and sp.save.has("on_fail"):
+			a.apply_effects(pc.duplicate(true), ac.duplicate(true), sp.save.on_fail, {"x": 1, "damage": 6})
+			ran += 1
+		if sp.has("move") and not str(sp.move.get("feet", "0")).is_valid_int():
+			var mv := a.eval_expr(str(sp.move.feet), pc)
+			if int(mv.value) <= 0:
+				bad.append(str(id))
+	check(ran > 150 and bad.is_empty(), "every effect list runs (%d), move expressions valid %s" % [ran, str(bad)])
 	a.apply_effects(pc, pc, a.spec(card_of(a, pc, "steel-aura")).self)
 	eq(c.guard_of(pc), 8, "Steel Aura: Guard 5 + 3")
 	eq(c.reactions_for(pc)[1].ok, false, "Steel Aura: no Dodge")

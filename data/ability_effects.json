@@ -4146,5 +4146,1340 @@
    "shield": "0"
   },
   "note": "The ally gets 1 RP for a basic Dodge (+Focus) or Block; the attack loses Lock On and Sure Hit."
+ },
+ "wind-blast-ii": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "push": 20
+   }
+  ],
+  "note": "Wind damage. Light 1 AP, Precise / Heavy 2 AP."
+ },
+ "cyclone": {
+  "target": "multi",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "prone": true
+    }
+   ]
+  },
+  "note": "Everyone in a 15x15 ft area: knocked 10 ft up, then Prone on landing (falling damage by hand)."
+ },
+ "downburst-ii": {
+  "target": "enemy",
+  "range": 720,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none",
+   "lock_on": true
+  },
+  "note": "Reaction (1 RP). Wind damage. On damage it plummets and takes falling damage that can't be negated."
+ },
+ "secret-art--razor-hurricane": {
+  "target": "multi",
+  "range": 30,
+  "effect": {
+   "kind": "concentration"
+  },
+  "effects": [
+   {
+    "dmg": "light"
+   }
+  ],
+  "note": "A 15x15 ft, 50 ft tall hurricane: everyone inside takes Light Wind damage (Full Pierce) and is pushed out. Entering it: Light damage and a save (see the text). Mark it on the map."
+ },
+ "ruin-formula": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  },
+  "note": "Arcane. Final Theorem Power +1 (Overcharge 1 mana or AP: +1 more). Track the levels by hand."
+ },
+ "secret-art---final-theorem--unanswerable-equation": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Arcane. Bonuses from your theorem levels: +1d6 per Power level, +Power per 3 levels; see the text for Expanse and Inevitability."
+ },
+ "expand-boundary": {
+  "target": "multi",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Every enemy in a 15x15 ft square, Arcane. Light 2 AP or Heavy 4 AP. Final Theorem Expanse +1."
+ },
+ "eliminate-variance": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Sure Hit, Half Pierce, Arcane. Final Theorem Inevitability +1."
+ },
+ "vital-drain": {
+  "target": "enemy",
+  "range": 20,
+  "attack": {
+   "kind": "precise",
+   "weapon": "none"
+  },
+  "note": "Earth damage equal to its Toughness, Full Pierce (set the damage); your Spore host heals that much. May cast from the host."
+ },
+ "hyphal-force": {
+  "note": "Reaction (1 RP): your Spore host's melee attack deals your Light damage extra as Earth damage."
+ },
+ "spore-burst": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "effects": [
+   {
+    "push": 5
+   }
+  ],
+  "note": "Poison damage. You're knocked back 5 ft too. Doesn't provoke."
+ },
+ "secret-art--mushroomize": {
+  "target": "ally",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "mana": 1
+   }
+  },
+  "note": "Your Spore host is no longer Downed and can't be while it lasts (stand it up by hand)."
+ },
+ "clearcasting": {
+  "note": "Encounter Start: your next Spell this encounter costs 2 mana less."
+ },
+ "presence-of-mind": {
+  "note": "Your next Spell this turn costs 2 AP less."
+ },
+ "secret-art--ultimate-spell": {
+  "note": "Your next Spell this turn (under 5 AP) deals true damage."
+ },
+ "death-mark": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "death_mark",
+    "until": ""
+   }
+  ],
+  "note": "Encounter Start. On a Killing Blow against it: sidestep up to your speed and Hide for 0 RP."
+ },
+ "study-target": {
+  "note": "Your next basic attack on it gains Lock On, or apply Death Mark. Overcharge 2 AP: Sure Hit and Full Pierce instead."
+ },
+ "devastating-strike-iii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose"
+  },
+  "note": "Full Pierce, Sure Hit. Light 1 AP or Heavy 2 AP."
+ },
+ "secret-art--assassinate": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Full Pierce, Sure Hit. Double Heavy damage if you surprised it while stealthed and unspotted all encounter."
+ },
+ "mighty-leap": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Jump to it first. Enemies within 5 ft of it save or become Unbalanced."
+ },
+ "double-slam": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "2"
+  },
+  "on_damage": [
+   {
+    "cond": "unbalanced"
+   }
+  ],
+  "note": "1 AP + 1 mana each (one attack with a single two-hander). Already Unbalanced: Prone instead."
+ },
+ "two-sword-crush": {
+  "note": "Reaction (1 RP): add your Light damage to the attack."
+ },
+ "secret-art--titan-blade": {
+  "target": "multi",
+  "range": 40,
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Sure Hit, Full Pierce. A 15 ft wide line; then a shockwave Heavy attack on anyone still in it."
+ },
+ "prepared-talisman": {
+  "note": "Place a talisman on a surface or target within 5 ft (its normal cost; unwilling: accuracy roll). Removing it costs its AP."
+ },
+ "spiritual-reading": {
+  "note": "Read the aura of a creature or object within 120 ft: how strong it is compared with you, concealment. The GM tells you."
+ },
+ "talisman-recursion": {
+  "note": "Reaction (0 RP, 1 mana): after a talisman, pay its cost again to repeat it on the same target (not Secret Talismans)."
+ },
+ "secret-art--within-this-ink--the-perfect-answer": {
+  "note": "Flashback: draw and use a talisman of any base-game spell (not Secret / Esoteric), paying its costs and calligraphy units."
+ },
+ "disarming-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "If it beat its passive evasion: Disarmed until your next turn (it may pay 1 RP to avoid)."
+ },
+ "countershot": {
+  "note": "Reaction (1 RP): a Precise attack at an incoming shot; match or beat its accuracy to negate it."
+ },
+ "aimed-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "lock_on": true
+  }
+ },
+ "secret-art--perfect-repetition": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "On damage you may repeat it next turn with the same accuracy, and on, until you skip it or it deals no damage."
+ },
+ "unholy-pact": {
+  "target": "self",
+  "effects": [
+   {
+    "heal": "power*2"
+   }
+  ],
+  "note": "Remove your Bone Armor; +2 Power on your next attack."
+ },
+ "call-of-the-grave": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_hit": [
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Dark damage. On hit, Large or smaller: pull it to you (move its token). Doesn't provoke."
+ },
+ "can-t-escape-death": {
+  "note": "Reaction (0 RP; 1 RP for double): after an enemy leaves your reach, sidestep up to your speed toward it."
+ },
+ "secret-art--unholy-strength": {
+  "target": "self",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "mana": 1
+   }
+  },
+  "self": [
+   {
+    "cond": "unholy_strength",
+    "until": ""
+   }
+  ],
+  "note": "+2 Power and Focus; melee physical damage becomes Dark; Bone Armor doesn't break."
+ },
+ "skydive": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "An enemy below you: +1 damage per 10 ft fallen (max +10)."
+ },
+ "dragonfire-dive": {
+  "target": "multi",
+  "range": 40,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Jump to it (no opportunity attacks): it and everyone within 5 ft, Fire damage."
+ },
+ "jump-back": {
+  "note": "Jump back to your previous location without provoking (move your token)."
+ },
+ "secret-art--dragonslaying-jump": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit, Full Pierce. On damage it plummets (falling damage). Overcharge: +60 ft range per AP."
+ },
+ "forward-momentum": {
+  "note": "Until your next turn: on damage of each single-target melee attack, push it 5 ft and follow 5 ft without provoking."
+ },
+ "riposte-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Counter (0 RP) against the target you Parried."
+ },
+ "duelist-blow": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Your next Block or Dodge against it costs 0 RP (lost if you use RP against another)."
+ },
+ "secret-art--endless-waltz": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "2"
+  },
+  "note": "On damage, another Light attack. Killing Blow: move up to twice your speed without provoking."
+ },
+ "thunderstorm": {
+  "target": "enemies_in_range",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Lightning damage; cover counts from above."
+ },
+ "static-overload": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "daze"
+    }
+   ]
+  },
+  "note": "On a fail it also takes Lightning damage equal to its Static (apply by hand)."
+ },
+ "static-discharge": {
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "remove": "static"
+   }
+  ],
+  "note": "On a failed save its Static discharges first as at its turn end (apply by hand); it loses all Static either way."
+ },
+ "secret-art--lightning-field": {
+  "target": "enemies_in_range",
+  "range": 30,
+  "effects": [
+   {
+    "cond": "static",
+    "value": "focus*3"
+   }
+  ],
+  "effect": {
+   "kind": "upkeep"
+  },
+  "note": "Those already Static take 3 + half the value first. Static isn't removed at turn end in the field."
+ },
+ "undying-justice": {
+  "note": "Reaction (0 RP, 2 mana): damage that would drop you to 0 or lower leaves you at 1 HP instead (set it by hand)."
+ },
+ "divine-storm": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Against your Mark of Justice target; then a Light attack (your god's damage type) on every other enemy within 5 ft, pushing them 10 ft hit or miss."
+ },
+ "crusader-s-advance": {
+  "note": "Teleport next to the enemy under your Mark of Justice (within 60 ft; move your token)."
+ },
+ "secret-art--divine-judgement": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit, Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage."
+ },
+ "aura-of-resistance": {
+  "target": "self",
+  "aura": 30,
+  "note": "Until the encounter ends: when an ally fails a save you may pay 1 mana to use your Toughness for it."
+ },
+ "holy-declaration": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "0"
+  },
+  "note": "Block, then Challenge every enemy within 5 ft until your next turn (condition tool)."
+ },
+ "secret-art--divine-shield": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "divine_shield",
+    "until": "caster_start"
+   }
+  ],
+  "note": "First action of your turn: DR 1000 against everything but you deal half damage; +2 AP (add by hand)."
+ },
+ "fae-knight-style--carapace": {
+  "note": "Reaction (0 RP): a Fluttering Blade returns and you Dodge or Block (cancels it). Overcharge 1 RP or mana: help an ally within 30 ft."
+ },
+ "fae-knight-style--megasoma": {
+  "target": "enemy",
+  "range": 30,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Reaction (0 RP) with a Heavy Spin Fluttering Blade in sight of the target; cancels it after."
+ },
+ "fae-knight-style--gadfly": {
+  "target": "enemy",
+  "range": 90,
+  "attack": {
+   "kind": "light"
+  },
+  "effects": [
+   {
+    "cond": "challenge",
+    "until": ""
+   }
+  ],
+  "note": "The blade follows it everywhere and Challenges it; see the text for its opportunity attacks."
+ },
+ "secret-art---faerie-light-eyes--jade-shelterbelt": {
+  "note": "Create 5 illusionary Heavy Spin Fluttering Blades within 20 ft for the encounter (outside your limit)."
+ },
+ "earthen-divide": {
+  "note": "A straight wall 20 ft high, 5 ft wide, 20 ft long (HP 20 + Focus per segment). Overcharge X mana: +20 ft per X. Mark it on the map."
+ },
+ "pillar-of-earth": {
+  "note": "A 5x5 ft, 20 ft pillar under someone within 60 ft (1 RP to step aside); HP 20 + Focus per block. Mark it."
+ },
+ "spike-field": {
+  "target": "self",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "mana": 1
+   }
+  },
+  "note": "A 20x20 ft field within 30 ft: Focus full pierce damage per 5 ft moved across it (beyond 5 ft per move; forced movement once)."
+ },
+ "second-tremor": {
+  "target": "enemy",
+  "range": 120,
+  "effects": [
+   {
+    "prone": true
+   },
+   {
+    "dmg": "light"
+   }
+  ],
+  "note": "Reaction (1 RP)."
+ },
+ "gravitational-push": {
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "push": 20
+   }
+  ],
+  "note": "Or pull it 20 ft toward you (move it by hand)."
+ },
+ "singularity-collapse": {
+  "note": "Everyone in a 25x25 ft square within 60 ft saves or is pulled 10 ft toward the centre."
+ },
+ "weight-of-the-world": {
+  "note": "Reaction (1 RP): a target within 40 ft loses 40 ft of elevation; hitting the ground: falling damage for the rest and Prone."
+ },
+ "secret-art--black-hole": {
+  "note": "A black hole within 60 ft: on cast and upkeep (1 mana), enemies within 120 ft save or are pulled 20 ft toward it; moving away from it they're Slowed."
+ },
+ "compression": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Physical (Crushing). 1 mana less against Large or bigger."
+ },
+ "density-break": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "precise",
+   "weapon": "none"
+  },
+  "note": "Full Pierce: damage equal to the target's Toughness (set it by hand)."
+ },
+ "localized-collapse": {
+  "target": "multi",
+  "range": 60,
+  "effects": [
+   {
+    "dmg": "focus/2",
+    "true": true
+   }
+  ],
+  "note": "Everyone in a 15x15 ft square (per square they fill; 1 RP to avoid). Full Pierce."
+ },
+ "secret-art--absolute-compression": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "dmg": "heavy",
+    "true": true
+   }
+  ],
+  "note": "Double Heavy Physical (Crushing), Full Pierce, Trick Attack."
+ },
+ "unrelenting-assault": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Reaction (1 RP) when an enemy willingly leaves your reach, even when disengaging (not teleports)."
+ },
+ "single-minded-fury": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "fury_target",
+    "until": ""
+   }
+  ],
+  "note": "Double speed toward it, immune to Slow, difficult terrain and mind effects that stop the chase; +1d4 accuracy against it."
+ },
+ "smash-through-the-pain": {
+  "note": "Reaction (1 RP): the next attack's damage is reduced by 3 + Power."
+ },
+ "victory_or_death": {
+  "note": "Your melee weapon attacks this turn deal maximum damage, and so do weapon attacks on you until your next turn. Once per encounter."
+ },
+ "slide---shoot": {
+  "target": "enemy",
+  "move": {
+   "feet": "20",
+   "sidestep": true
+  },
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Slide through enemies toward it without provoking and shoot during it. Combo for your next unarmed ability."
+ },
+ "point-blank-shot": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit."
+ },
+ "pistol-whip": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "unbalanced"
+   }
+  ],
+  "note": "Uses your pistol's alloys and materials."
+ },
+ "secret-art--whirling-death": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "2 AP: a basic Light pistol attack on every enemy within 20 ft; repeat it when one dies or is downed."
+ },
+ "cure-touch-ii": {
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "heal": "22+4*power"
+   }
+  ]
+ },
+ "purification-circle": {
+  "note": "Remove all stacks of one debuff from every ally within 20 ft of a point within 120 ft (condition tool)."
+ },
+ "radiant-halo": {
+  "target": "allies_in_range",
+  "range": 120,
+  "effects": [
+   {
+    "heal": "11+2*power"
+   }
+  ],
+  "note": "Allies within 15 ft of a point (pick them). 2 AP, or 1 RP even off your turn."
+ },
+ "secret-art--walking-church": {
+  "target": "ally_or_self",
+  "range": 120,
+  "effects": [
+   {
+    "cond": "walking_church",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Reaction: DR 1000 against everything until the end of your next turn."
+ },
+ "frost-driver": {
+  "target": "enemy",
+  "range": 80,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_hit": [
+   {
+    "cond": "slow",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Frost damage; not over 5 ft up. Already Slowed: Rooted instead (swap it)."
+ },
+ "white-thunder": {
+  "target": "multi",
+  "attack": {
+   "kind": "precise",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "slow",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Shatter a Glacial Wall within 80 ft: every enemy within 5 ft of it. Frost damage."
+ },
+ "glacial-bastion": {
+  "note": "Reaction (1 RP): encase yourself in a Glacial Wall (HP 20 + Focus) until your next turn: untargetable; leftover damage goes to you."
+ },
+ "secret-art--whiteout": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "Encounter Start: a 2500 ft snowstorm: everyone else -Focus accuracy, sight 60 ft (not Frost-immune)."
+ },
+ "kugeki-zan": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Sure Hit, Full Pierce."
+ },
+ "en-dama": {
+  "note": "Smoke in a 15x15 ft area within 5 ft blocks sight; inside you may Hide at once."
+ },
+ "kage-bunshin--kyomei": {
+  "note": "Your clone helps: your next Ninjutsu costs 1 AP less."
+ },
+ "ougi--taju-bunshin-no-jutsu": {
+  "note": "3 illusionary copies (1 HP each) act with 2 AP from your next turn. The GM adds tokens."
+ },
+ "blocking-move": {
+  "note": "Reaction (1 RP): step in front of a moving target; its move ends, it's Challenged, your next Block on it is free; leaving you: a Sure Hit Heavy attack."
+ },
+ "heavy-trample": {
+  "note": "Passive: Trample may use your Toughness instead of your mount's Power."
+ },
+ "armored-blow": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Your next Block against it costs 0 RP with +10."
+ },
+ "secret-art--unstoppable-onslaught": {
+  "target": "multi",
+  "move": {
+   "feet": "speed"
+  },
+  "effects": [
+   {
+    "dmg": "light"
+   },
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   },
+   {
+    "cond": "shaken",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Move in a line: every enemy you pass and within 15 ft of your end (pick them). Sure Hit."
+ },
+ "destroy": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "dmg": "heavy"
+    }
+   ]
+  },
+  "note": "Dark (Curse) damage."
+ },
+ "unmake": {
+  "note": "Destroy a 5x5 ft piece of a magic wall, or an unattended object, within 120 ft."
+ },
+ "doom": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "doom",
+     "until": ""
+    }
+   ]
+  },
+  "note": "The next non-true damage it takes is +Light damage (add it then)."
+ },
+ "secret-art--void": {
+  "note": "Remove one buff or passive you can identify from a target within 60 ft for the rest of the encounter."
+ },
+ "charm": {
+  "target": "enemy",
+  "range": 120,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "charm",
+     "until": ""
+    }
+   ]
+  },
+  "note": "Until the encounter ends."
+ },
+ "kneel": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "prone": true
+    }
+   ]
+  }
+ },
+ "decree": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "decree",
+     "until": ""
+    }
+   ]
+  },
+  "note": "Approach or Flee: on a fail it moves up to its speed toward or away from you at once (move it by hand)."
+ },
+ "secret-art--forbid": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "forbid",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Pick basic actions or abilities: each time it uses one it takes Focus full pierce damage per AP spent."
+ },
+ "petrifying-gaze": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "petrified",
+    "until": ""
+   },
+   {
+    "kill": true
+   }
+  ],
+  "note": "Permanently petrified (out of the fight)."
+ },
+ "medusa-s-glance": {
+  "note": "Reaction (1 RP): the attacker is Blinded 5 for this attack, or loses 1 RP and gains 1 Calcification."
+ },
+ "partial-petrification": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "calcification",
+     "value": "1"
+    }
+   ]
+  },
+  "note": "On a fail it also loses 1 RP."
+ },
+ "petrify": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "petrified",
+    "until": ""
+   },
+   {
+    "kill": true
+   }
+  ],
+  "note": "Permanently petrified (check the requirement, usually Calcification stacks, in the text)."
+ },
+ "raise-undead-ii": {
+  "note": "Raise a corpse within 60 ft as a zombie group token (up to Necromancer level + 1). The GM adds / updates the token."
+ },
+ "thanergetic-bloom": {
+  "note": "Opener: a temporary zombie within 60 ft for the encounter."
+ },
+ "command-undead": {
+  "note": "One Necromancer summon acts as if it spent 1 AP."
+ },
+ "secret-art--skeletal-champion": {
+  "note": "Form a Skeletal Champion within 40 ft until the encounter ends (Monster page stats; zombies become 5 temp HP each). The GM adds the token."
+ },
+ "stolen-power": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  },
+  "note": "Arcane, using the target's Power for damage (adjust); doesn't provoke."
+ },
+ "duplicate": {
+  "note": "Reaction (1 RP, 1 mana): after a spell resolves, cast a copy of it (pay its extra costs)."
+ },
+ "grand-theft-horse": {
+  "target": "enemy",
+  "range": 5,
+  "save": {
+   "on_fail": [
+    {
+     "prone": true
+    }
+   ]
+  },
+  "note": "On a fail it's dismounted next to its mount; you may mount it for 0 RP."
+ },
+ "steal-heart": {
+  "target": "enemy",
+  "range": 40,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "charm",
+     "until": ""
+    }
+   ]
+  },
+  "note": "A charmed grunt acts as you choose. One at a time."
+ },
+ "no-getting-past-": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose"
+  },
+  "on_damage": [
+   {
+    "cond": "slow",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Opportunity attack, Sure Hit: Light 0 RP or Heavy 1 RP. Already Slowed: Rooted instead."
+ },
+ "provoke-ii": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "challenge",
+    "until": ""
+   }
+  ],
+  "note": "Until the encounter ends; one at a time."
+ },
+ "bullet-magnet": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "bullet_magnet",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Single-target ranged weapon attacks on allies within 20 ft target you instead."
+ },
+ "secret-art--shield-wall": {
+  "note": "Reaction (1 RP, 6 mana): you and allies within 20 ft take 75 less damage from this attack."
+ },
+ "blast-wave": {
+  "target": "enemies_in_range",
+  "range": 10,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "push": 10
+   }
+  ],
+  "note": "Fire damage to everyone within 10 ft (allies too). Doesn't provoke."
+ },
+ "fireball-ii": {
+  "target": "multi",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "burning",
+    "value": "power*3"
+   }
+  ],
+  "note": "A 15x15 ft area (Overcharge: +5 ft per mana). Fire."
+ },
+ "fireball-barrage": {
+  "target": "multi",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Three 15x15 ft areas; each unit once. Fire."
+ },
+ "secret-art--meteor": {
+  "note": "Mark a 30x30 ft area within 120 ft: at the start of your next turn everyone there takes Heavy Fire damage (Sure Hit). Overcharge: bigger and harder."
+ },
+ "sweeping-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Opportunity attack on any enemy entering your reach (not moving within it)."
+ },
+ "full-power-swing": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "dmg": "heavy"
+   }
+  ],
+  "note": "Double Heavy damage."
+ },
+ "shieldcrusher": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "If it Blocks with a shield or greatshield, the shield is Broken."
+ },
+ "secret-art--bladestorm": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "heavy"
+  },
+  "effect": {
+   "kind": "stance",
+   "upkeep": {}
+  },
+  "note": "Every enemy in reach now and at the start of each of your turns while the stance lasts."
+ },
+ "hide-in-shadows": {
+  "note": "Teleport into a target's shadow within 40 ft and travel with it; damage forces you out. See the text."
+ },
+ "darkness": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "15x15 ft of darkness within 40 ft blocks sight; those inside without darkvision are Blinded. Mark it."
+ },
+ "sable-grace": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "auto_miss": true
+  },
+  "note": "Dodge as 99 and remove Lock On."
+ },
+ "secret-art--nightcaller": {
+  "note": "Until the encounter ends it counts as night for your abilities and items."
+ },
+ "lifesense": {
+  "note": "You know your Soulmate's direction (exact place within 300 ft) and current HP, mana and RP."
+ },
+ "faithful-shield": {
+  "note": "Until your next turn: one free Shelter for your Soulmate (Overcharge 4 AP: two)."
+ },
+ "quick-assist": {
+  "note": "Reaction (1 RP, 2 mana): teleport next to your Soulmate; the attack resolves against you with a Block; they may then make an opportunity attack."
+ },
+ "secret-art--dynamic-duo": {
+  "target": "enemies_in_range",
+  "effects": [
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Your Soulmate may take your opportunity attacks, sidestepping first."
+ },
+ "penetrating-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Ignores thin cover (GM's call)."
+ },
+ "concealed-shot": {
+  "note": "Reaction (1 RP): become Hidden from anyone you have cover or concealment from."
+ },
+ "killshot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "dmg": "heavy"
+   }
+  ],
+  "note": "Double Heavy damage, Trick Attack. Round 1 unseen: it pays 1 more RP to react."
+ },
+ "draw-in": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "On damage pull it 5 ft toward you. Combo after Lunge: double range and pull."
+ },
+ "wild-thrusts": {
+  "target": "multi",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Every enemy in a 15 ft wide, 10 ft long box; until your next turn opportunity attacks on anyone crossing it (no others)."
+ },
+ "spear-charge": {
+  "note": "Spend 2 or 4 AP moving, then half of it on one Light or Heavy attack: +1 damage per 10 ft (max +10). See the text for the 4 AP bonus."
+ },
+ "secret-art--gae-bolg": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit; unless you roll a 1 it counts as a 20 and a critical hit (unless it Blocks)."
+ },
+ "spellblade-s-preparation": {
+  "note": "Encounter Start: draw a melee weapon with a mastered element's damage and +1 Power until the encounter ends."
+ },
+ "elemental-sweep": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Every enemy in reach; on damage the element's effect (condition tool)."
+ },
+ "double-elements": {
+  "note": "Your next Elemental Strike / Sweep this turn adds a second mastered element's effect."
+ },
+ "secret-art--spectrum-blade": {
+  "note": "Until the encounter ends: every element on your weapon; pick any effect for Elemental Strike / Sweep and the best damage type."
+ },
+ "seismic-reversal": {
+  "target": "enemy",
+  "effects": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Reaction (0 RP, 2 mana): pull it next to you and slam it Prone (no more than 1 size larger). Also after it defies your Mandate within 10 ft."
+ },
+ "mountain-s-verdict": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "mandate"
+   }
+  ],
+  "note": "Your next Stone Rebuke on it before your next turn gains Lockstep."
+ },
+ "stone-rebuke": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "unbalanced"
+   }
+  ],
+  "note": "Reaction (0 RP)."
+ },
+ "unmoving-mountain": {
+  "note": "Reaction (0 RP, 1 mana): take the attack on your Guard without the Block bonus; if you take no damage, Mandate the attacker."
+ },
+ "wall-formation": {
+  "target": "allies_in_range",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "wall_formation",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Next to another ally: +1 Guard and +4 Block."
+ },
+ "feigned-retreat": {
+  "note": "Allies in a 15x15 ft square within 40 ft may sidestep up to their speed toward you; those who got clear get a free opportunity attack on the first enemy to close in."
+ },
+ "anvil-tactics": {
+  "note": "An ally within 80 ft moves up to its speed; ending in melee with an ally opposite: an opportunity attack with Lock On."
+ },
+ "secret-art--shock---awe": {
+  "note": "You and up to 3 allies within 40 ft gain 3 AP to spend now (not on Setup); 1 less AP next turn."
+ },
+ "kiri-tsuke-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "On a Killing Blow you regain the Iai state. Combo after Iai Strike: 1 AP less."
+ },
+ "flash-cut": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Iaijutsu, Sure Hit; doesn't break the Iai state."
+ },
+ "chiburi-noto-ii": {
+  "note": "Encounter Conclusion: your next Iai Strike hit this arc has maximised damage and Full Pierce."
+ },
+ "secret-art--tsubame-gaeshi": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "count": "3"
+  },
+  "note": "After the first miss the rest gain Lock On; after the second, Sure Hit."
+ },
+ "position-rewind": {
+  "note": "Reaction (0 RP, 1 mana): teleport back to where you started your last turn (mark it)."
+ },
+ "stasis": {
+  "target": "any",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "stasis",
+    "until": "caster_start"
+   }
+  ],
+  "note": "A grunt or willing ally: nothing can affect it and it can't act."
+ },
+ "delay-time": {
+  "note": "Reaction (0 RP, 1 mana): one or more start / end of turn negative effects on a target trigger a turn later."
+ },
+ "secret-art--double-accel": {
+  "note": "+4 AP now; AP recovery -3 until the end of your next turn (adjust by hand)."
+ },
+ "heavenly-lightning-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Your first move each turn is a sidestep through enemies."
+ },
+ "lightning-lariat": {
+  "target": "enemy",
+  "move": {
+   "feet": "speed"
+  },
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "A straight line; over 60 ft moved: Trick Attack. Overcharge X mana: +2X speed."
+ },
+ "living-lightning": {
+  "note": "Reaction (1 RP) on a move: Light Lightning damage (Sure Hit, Full Pierce) to everyone you pass through."
+ },
+ "secret-art--lightning-release": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "self": [
+   {
+    "cond": "lightning_release",
+    "until": ""
+   }
+  ],
+  "note": "Lightning unarmed damage, Heavenly Lightning Stance, double speed and more (see the text)."
+ },
+ "assign-decoy": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Challenged by a willing ally you choose, not you."
+ },
+ "swap": {
+  "note": "Swap places with a willing ally or non-heroic enemy within 20 ft. AP or RP."
+ },
+ "misdirected-blow": {
+  "note": "Reaction (1 RP, 2 mana): Dodge; if it misses, the attack hits another enemy within 5 ft with the same roll."
+ },
+ "secret-art--the-grand-theater": {
+  "note": "Allies within 40 ft sidestep up to their speed, you sidestep the enemies; then everyone gets 2 AP to attack others."
+ },
+ "cut-away": {
+  "note": "Reaction (1 RP): a Precise attack against the save's Potency instead of saving."
+ },
+ "point-of-death-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Full Pierce, maximum damage. Killing Blow: refund the AP and mana."
+ },
+ "cut-magic": {
+  "note": "A Heavy attack on a temporary magic effect: at or above its Potency it's removed. Overcharge 1 AP: Precise."
+ },
+ "secret-art--7-points-of-death": {
+  "target": "enemy",
+  "attack": {
+   "kind": "precise"
+  },
+  "note": "One Precise attack per Mark of Death on it, each Focus + Power damage, Full Pierce."
+ },
+ "shield-burst": {
+  "note": "Reaction (1 RP or 1 AP): a target within 40 ft heals half its temporary HP and loses it all; enemies within 5 ft save or are pushed 10 ft."
+ },
+ "redistribute": {
+  "note": "Move temporary HP you gave (Shieldwarden / Veilguard) from one ally to others within 80 ft; same total."
+ },
+ "purifying-shields": {
+  "note": "Remove all stacks of a debuff from every ally within 40 ft with temporary HP."
+ },
+ "power-word--guardian-shield": {
+  "target": "ally_or_self",
+  "range": 40,
+  "effects": [
+   {
+    "temp_hp": "11+2*power"
+   }
+  ],
+  "note": "While it lasts, on-damage effects only trigger if real HP is hit."
+ },
+ "x-attack": {
+  "note": "Your summon gets +1 Focus and +1 Power."
+ },
+ "quick-revive": {
+  "note": "Resummon the animal killed most recently this encounter within 40 ft."
+ },
+ "leashing": {
+  "note": "Teleport your summoned animal next to you."
+ },
+ "secret-art--bestial-wrath": {
+  "note": "Your summon gets AP up to its max to use now, +2 Focus and Power, and can't drop below 1 HP for 3 rounds."
+ },
+ "flying-kick": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Sidestep next to it first, flying. Combo: Strike of Still Water 1 AP less."
+ },
+ "ki-burst": {
+  "note": "Reaction (0 RP, X mana): +X damage, or +2X with a basic attack or Double Punch (max +10)."
+ },
+ "redirected_force": {
+  "note": "Counter (1 RP): turn the attack back on the attacker with the same roll."
+ },
+ "secret-art--true-serenity": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Reaction: enter Serene Water Stance with +17 more evasion until your next turn."
  }
 }
