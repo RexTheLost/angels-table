@@ -21,7 +21,7 @@ var spawn_hint := Vector3.ZERO     # where pressed rolls land (the PC camera tar
 var spawn_from := Vector3.ZERO     # where they are thrown from (set by the Quest rig)
 var use_spawn_from := false
 var labels_hidden := false
-var claim: RigidBody3D = null      # Quest: a die you just threw takes the next roll of its size
+var claims: Array = []             # Quest: dice you just threw take the next rolls of their size
 var tray: StaticBody3D
 var area := Rect2(0, 0, 10, 10)
 var floor_y := 0.0
@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 ## The tray: a rectangle on the plane y = floor (world space), with walls `wall_h` high.
-func set_area(rect: Rect2, y: float, size: float, grav: float, wall_h := -1.0) -> void:
+func set_area(rect: Rect2, y: float, size: float, grav: float, wall_h := -1.0, open_front := false, room_floor := false) -> void:
 	area = rect
 	floor_y = y
 	die_size = size
@@ -55,8 +55,14 @@ func set_area(rect: Rect2, y: float, size: float, grav: float, wall_h := -1.0) -
 	_box(c3 + Vector3(-rect.size.x * 0.5 - t * 0.5, h * 0.5, 0), Vector3(t, h, rect.size.y + t * 2))
 	_box(c3 + Vector3(rect.size.x * 0.5 + t * 0.5, h * 0.5, 0), Vector3(t, h, rect.size.y + t * 2))
 	_box(c3 + Vector3(0, h * 0.5, -rect.size.y * 0.5 - t * 0.5), Vector3(rect.size.x + t * 2, h, t))
-	_box(c3 + Vector3(0, h * 0.5, rect.size.y * 0.5 + t * 0.5), Vector3(rect.size.x + t * 2, h, t))
-	_box(c3 + Vector3(0, h + t * 0.5, 0), Vector3(rect.size.x + t * 2, t, rect.size.y + t * 2))
+	if open_front:
+		# your side (Quest): only a low lip, so dice thrown from your hand fly in over it
+		_box(c3 + Vector3(0, size * 0.75, rect.size.y * 0.5 + t * 0.5), Vector3(rect.size.x + t * 2, size * 1.5, t))
+	else:
+		_box(c3 + Vector3(0, h * 0.5, rect.size.y * 0.5 + t * 0.5), Vector3(rect.size.x + t * 2, h, t))
+		_box(c3 + Vector3(0, h + t * 0.5, 0), Vector3(rect.size.x + t * 2, t, rect.size.y + t * 2))
+	if room_floor:
+		_box(Vector3(c3.x, -0.05, c3.z), Vector3(12, 0.1, 12))     # dice that fall off land on the floor
 
 
 func _box(pos: Vector3, size: Vector3) -> void:
@@ -74,10 +80,12 @@ func show_roll(sides: int, value: int) -> void:
 		return
 	if not is_inside_tree():
 		return
-	if claim and is_instance_valid(claim) and int(claim.get_meta("sides")) == sides:
-		set_value(claim, value)
-		claim = null
-		return
+	for i in claims.size():
+		var cd: RigidBody3D = claims[i]
+		if is_instance_valid(cd) and int(cd.get_meta("sides")) == sides:
+			claims.remove_at(i)
+			set_value(cd, value)
+			return
 	var d := make_die(sides)
 	add_child(d)
 	var c := Vector3(area.get_center().x, floor_y, area.get_center().y)
@@ -236,15 +244,15 @@ func _physics_process(delta: float) -> void:
 		if float(d.get_meta("still")) > 0.35 or age > 8.0:
 			_force_up(d)
 			d.set_meta("done", true)
-			settled.emit(d, int(d.get_meta("value")))
 			var tag := _result_tag(d)
+			settled.emit(d, int(d.get_meta("value")))
 			var tw := create_tween()
 			tw.tween_interval(LINGER)
 			tw.tween_property(d.get_node("Mesh"), "scale", Vector3.ONE * 0.001, 0.4)
 			tw.tween_callback(d.queue_free)
 			if tag:
 				tw.parallel().tween_property(tag, "modulate:a", 0.0, 0.4)
-		elif d.global_position.y < floor_y - die_size * 4.0:
+		elif d.global_position.y < minf(floor_y - die_size * 4.0, -0.5):
 			d.queue_free()      # fell out of the tray
 
 

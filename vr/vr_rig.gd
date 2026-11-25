@@ -7,6 +7,8 @@ extends Node3D
 ## so VR reuses the PC UI as is. The table's 3D map is moved and scaled here (map_root), sitting on
 ## a real-size table in a small room (or your real room with passthrough).
 ##
+## Dice: trigger or grip at a die adds it to that hand (one after another, up to 10); swing and let
+## go of the grip to throw them all as one roll, or press A / X to toss them; B puts them back.
 ## Controls: trigger = click (panels, squares, tokens) - grip = grab (token, panel, die; both grips
 ## on the map zoom + turn it on the table) - left stick: walk around the table - right stick:
 ## snap turn (left/right), zoom the map (up/down), scroll a panel you point at - B = back /
@@ -22,6 +24,7 @@ const LIFE := 1.524              # 5 ft
 const RAY_LEN := 4.0
 const DIE := 0.022
 const WALK_SPEED := 1.4          # m/s at full left stick
+const THROW_SPEED := 0.8         # m/s: letting go of the grip faster than this throws the dice
 const TRAY_AT := Vector3(0.3, 0.0, -0.12)    # dice tray, relative to the table top's front-right
 
 var sim := false
@@ -47,6 +50,8 @@ var layout := "floating"         # or "screens"
 var panels_on := true
 var passthrough := false
 var wrist_on := true
+var turn_mode := "snap"          # "snap" (30 degree steps) or "smooth"
+var turn_speed := 90.0           # smooth turning, degrees per second at full stick (wrist slider)
 var map_center := Vector3(0, 0.744, -0.62)
 var map_yaw := 0.0
 var map_scale := 0.05
@@ -89,6 +94,8 @@ func _ready() -> void:
 	process_priority = 100        # after the table, so the map pose wins each frame
 	_prefs = _session().settings.get("vr", {}) if typeof(_session().settings.get("vr")) == TYPE_DICTIONARY else {}
 	layout = str(_prefs.get("layout", "floating"))
+	turn_mode = str(_prefs.get("turn_mode", "snap"))
+	turn_speed = clampf(float(_prefs.get("turn_speed", 90.0)), 20.0, 240.0)
 	panels_on = bool(_prefs.get("panels_on", true))
 	passthrough = bool(_prefs.get("passthrough", false))
 	if sim:
@@ -157,7 +164,7 @@ func _ready() -> void:
 	ui_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(ui_vp)
 
-	_wrist_vp = _sub_vp(Vector2i(540, 380))
+	_wrist_vp = _sub_vp(Vector2i(540, 470))
 	wrist_ui = VrWrist.new(self)
 	_wrist_vp.add_child(wrist_ui)
 	wrist = VrPanel.new(_wrist_vp, 0.00026, 5)
@@ -240,7 +247,7 @@ func _attach_table(t: Node3D) -> void:
 			c.queue_free()      # the room lights the map
 	var top := VrRoom.TABLE_TOP
 	var sz := VrRoom.TABLE_SIZE
-	t.dice3d.set_area(Rect2(top.x - sz.x * 0.5, top.z - sz.y * 0.5, sz.x, sz.y), top.y, DIE, 1.0, 1.3)
+	t.dice3d.set_area(Rect2(top.x - sz.x * 0.5, top.z - sz.y * 0.5, sz.x, sz.y), top.y, DIE, 1.0, 1.3, true, true)
 	t.dice3d.use_spawn_from = true
 	t.dice3d.spawn_from = top + Vector3(0, 0.18, sz.y * 0.4)
 	t.dice3d.spawn_hint = top
@@ -413,6 +420,8 @@ func _arr_xform(a: Array) -> Transform3D:
 func _save_prefs() -> void:
 	_prefs.layout = layout
 	_prefs.panels_on = panels_on
+	_prefs.turn_mode = turn_mode
+	_prefs.turn_speed = turn_speed
 	_prefs.passthrough = passthrough
 	_session().settings.vr = _prefs
 	_session().save_settings()
@@ -432,6 +441,7 @@ func relayout() -> void:
 
 
 func wrist_action(what: String) -> void:
+	# (the wrist menu redraws at the end of this, so its buttons and slider show the new state)
 	match what:
 		"end_turn":
 			if table:
@@ -455,11 +465,14 @@ func wrist_action(what: String) -> void:
 			if not sim:
 				XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
 			relayout()
+		"turn":
+			turn_mode = "smooth" if turn_mode == "snap" else "snap"
 		"tabletop":
 			tabletop()
 		"life":
 			life_size()
 	_save_prefs()
+	wrist_ui._redraw()
 
 
 func _set_passthrough(on: bool) -> void:
@@ -580,6 +593,8 @@ func _pick(side: String) -> Dictionary:
 		for die in table.dice3d.get_children():
 			if not (die is RigidBody3D) or not (die as Node3D).is_visible_in_tree() or (not die.has_meta("tray") and not (die as RigidBody3D).sleeping):
 				continue
+			if _held_dice().has(die):
+				continue
 			var c: Vector3 = (die as Node3D).global_position
 			var t := (c - o).dot(d)
 			if t > 0 and t < RAY_LEN and (o + d * t).distance_to(c) < DIE * 0.9 and (bd < 0 or t < bd):
@@ -619,7 +634,7 @@ func _process(delta: float) -> void:
 		for b in ["trigger", "grip", "ax_button", "by_button", "menu_button"]:
 			now[side][b] = _btn(side, b)
 	for side in ["right", "left"]:
-		_target[side] = _pick(side) if not _grab.has(side) else _target[side]
+		_target[side] = _pick(side) if not _grab.has(side) or _grab[side].kind == "dice" else _target[side]
 		var down := func(b): return now[side][b] and not _was[side].get(b, false)
 		var up := func(b): return not now[side][b] and _was[side].get(b, false)
 		if down.call("trigger"):
@@ -631,11 +646,20 @@ func _process(delta: float) -> void:
 			_grip_down(side)
 		if up.call("grip"):
 			_grip_up(side)
+	for side in ["right", "left"]:      # A / X with dice in hand: roll them (a gentle toss)
+		if now[side].ax_button and not _was[side].get("ax_button", false) and _grab.has(side) and _grab[side].kind == "dice":
+			var g: Dictionary = _grab[side]
+			_grab.erase(side)
+			_hand_hist[side] = []
+			_throw(side, g.dice, true)
 	if now.right.by_button and not _was.right.get("by_button", false):
-		_back()
+		if _grab.has("right") and _grab.right.kind == "dice":
+			_drop_dice("right")
+		else:
+			_back()
 	if now.left.by_button and not _was.left.get("by_button", false):
 		wrist_on = not wrist_on
-	if now.left.ax_button and not _was.left.get("ax_button", false):
+	if now.left.ax_button and not _was.left.get("ax_button", false) and not (_grab.has("left") and _grab.left.kind == "dice"):
 		panels_on = not panels_on
 		_save_prefs()
 	_was = now
@@ -726,8 +750,7 @@ func _trigger_down(side: String) -> void:
 		table._left_click(t.cell)
 		_press[side] = {"map": true, "vp": null}
 	elif kind == "die":
-		_grip_down(side)    # the trigger picks dice up too
-		_press[side] = {"die": true, "vp": null}
+		_take_die(side, t.die)     # one after another: each trigger at a die adds it to the handful
 
 
 func _trigger_up(side: String) -> void:
@@ -735,9 +758,7 @@ func _trigger_up(side: String) -> void:
 		return
 	var p: Dictionary = _press[side]
 	_press.erase(side)
-	if p.get("die", false):
-		_grip_up(side)
-	elif p.vp:
+	if p.vp:
 		_send_button(p.vp, p.pixel, MOUSE_BUTTON_LEFT, false)
 
 
@@ -783,8 +804,11 @@ func _sticks(delta: float) -> void:
 				var p := origin.global_position
 				origin.global_position = Vector3(clampf(p.x, -3.2, 3.2), p.y, clampf(p.z, -3.7, 2.7))
 			continue
-		# right stick: left / right snap-turns you, up / down zooms the map
-		if absf(v.x) > 0.7 and not _stick_flick[side]:
+		# right stick: left / right turns you (snap steps or smooth, wrist setting), up / down zooms
+		if turn_mode == "smooth":
+			if absf(v.x) > 0.2:
+				_snap_turn(deg_to_rad(turn_speed) * -v.x * delta)
+		elif absf(v.x) > 0.7 and not _stick_flick[side]:
 			_stick_flick[side] = true
 			_snap_turn(deg_to_rad(30.0) * -signf(v.x))
 		elif absf(v.x) < 0.3:
@@ -807,6 +831,8 @@ func _snap_turn(angle: float) -> void:
 
 func _grip_down(side: String) -> void:
 	if _grab.has(side):
+		if _grab[side].kind == "dice":
+			_grab[side].grip = true      # squeeze to throw the handful when you let go
 		return
 	var t: Dictionary = _target[side]
 	var kind: String = t.get("kind", "")
@@ -816,16 +842,7 @@ func _grip_down(side: String) -> void:
 		_grab[side] = {"kind": "panel", "panel": p, "rel": h.global_transform.affine_inverse() * p.global_transform}
 		return
 	if kind == "die":
-		var die: RigidBody3D = t.die
-		die.freeze = true
-		die.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-		if die.has_meta("tray"):
-			die.remove_meta("tray")
-			for s in _tray_slots:
-				if _tray_slots[s] == die:
-					_tray_slots.erase(s)
-					break
-		_grab[side] = {"kind": "die", "die": die}
+		_take_die(side, t.die)
 		return
 	if table:
 		var near := _token_near(h.global_position)
@@ -876,8 +893,14 @@ func _grip_up(side: String) -> void:
 			lay[p.key] = _xform_arr(p.global_transform)
 			_prefs[layout] = lay
 			_save_prefs()
-		"die":
-			_throw(side, g.die)
+		"dice":
+			# a swing throws the handful; letting go gently keeps the dice in your hand, so you can
+			# grab one after another until you have the roll you want
+			if _hand_velocity(side).length() > THROW_SPEED:
+				_throw(side, g.dice)
+			else:
+				g.grip = false
+				_grab[side] = g
 		"token":
 			var n: Node3D = g.node
 			var drop: Vector2i = table.cell_from_ray(n.global_position + Vector3.UP * 0.5, Vector3.DOWN)
@@ -899,28 +922,83 @@ func _hand_velocity(side: String) -> Vector3:
 	return ((hist[-1][0] as Vector3) - (hist[0][0] as Vector3)) / maxf(dt, 0.001)
 
 
-## A thrown die: the rules roll it now and it lands on that value (online players: the host rolls,
-## so their die's faces stay blank and the result arrives in the log).
-func _throw(side: String, die: RigidBody3D) -> void:
+## Picks a die up into a hand's handful (up to 10). The tray refills its slot straight away, so
+## you can take another of the same size.
+func _take_die(side: String, die: RigidBody3D) -> void:
+	if _grab.has(side) and _grab[side].kind != "dice":
+		return
+	var g: Dictionary = _grab.get(side, {"kind": "dice", "dice": [], "grip": false})
+	if (g.dice as Array).size() >= 10:
+		return
+	die.freeze = true
+	die.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	die.sleeping = false
+	if die.has_meta("tray"):
+		die.remove_meta("tray")
+		for s in _tray_slots.keys():
+			if _tray_slots[s] == die:
+				_tray_slots.erase(s)
+		_fill_tray.call_deferred()
+	(g.dice as Array).append(die)
+	if _btn(side, "grip"):
+		g.grip = true
+	_grab[side] = g
+
+
+func _held_dice() -> Array:
+	var out: Array = []
+	for side in _grab:
+		if _grab[side].kind == "dice":
+			out.append_array(_grab[side].dice)
+	return out
+
+
+## B with dice in hand: put them back down (no roll).
+func _drop_dice(side: String) -> void:
+	var g: Dictionary = _grab.get(side, {})
+	if g.get("kind", "") != "dice":
+		return
+	_grab.erase(side)
+	for d in g.dice:
+		(d as RigidBody3D).queue_free()
+	_fill_tray.call_deferred()
+
+
+## Throws the handful as one roll ("2d6+1d20"): the rules roll it, each die lands on its own
+## value (online players: the host rolls, so their dice stay blank and the log has the result).
+func _throw(side: String, dice: Array, toss := false) -> void:
 	var v := _hand_velocity(side)
+	if toss:      # rolled with a button: a little forward toss onto the table
+		var f := -(hands[side] as Node3D).global_transform.basis.z
+		f.y = 0
+		v = f.normalized() * 1.2 + Vector3.UP * 0.6
 	if v.length() > 6.0:
 		v = v.normalized() * 6.0
-	die.freeze = false
-	die.linear_velocity = v
-	die.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 20.0
-	var sides := int(die.get_meta("sides"))
+	var counts := {}
+	for d in dice:
+		var die := d as RigidBody3D
+		die.freeze = false
+		die.linear_velocity = v + Vector3(randf_range(-1, 1), randf_range(0, 0.5), randf_range(-1, 1)) * 0.25
+		die.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 20.0
+		var sides := int(die.get_meta("sides"))
+		counts[sides] = int(counts.get(sides, 0)) + 1
+	var keys := counts.keys()
+	keys.sort()
+	keys.reverse()
+	var expr := "+".join(keys.map(func(k): return "%dd%d" % [int(counts[k]), int(k)]))
 	if table.is_client():
-		die.set_meta("blank", true)
-		table.dice3d.set_value(die, 0)
-		table.dice3d._draw_labels(die)
-		table._roll_expr("1d%d" % sides)
+		for d in dice:
+			d.set_meta("blank", true)
+			table.dice3d.set_value(d, 0)
+			table.dice3d._draw_labels(d)
+		table._roll_expr(expr)
 	else:
-		table.dice3d.claim = die
-		table._roll_expr("1d%d" % sides)
-		if table.dice3d.claim == die:      # nothing rolled it (shouldn't happen): let it land
-			table.dice3d.claim = null
-			table.dice3d.set_value(die, 0)
-	get_tree().create_timer(1.2).timeout.connect(_fill_tray)
+		table.dice3d.claims = dice.duplicate()
+		table._roll_expr(expr)
+		for d in table.dice3d.claims:      # nothing rolled them (shouldn't happen): let them land
+			table.dice3d.set_value(d, 0)
+		table.dice3d.claims = []
+	_fill_tray.call_deferred()
 
 
 func _update_grabs() -> void:
@@ -930,8 +1008,12 @@ func _update_grabs() -> void:
 		match g.kind:
 			"panel":
 				(g.panel as VrPanel).global_transform = h.global_transform * (g.rel as Transform3D)
-			"die":
-				(g.die as RigidBody3D).global_position = h.global_position + (-h.global_transform.basis.z) * 0.04
+			"dice":
+				# the handful sits in a little cluster in front of the controller
+				var arr: Array = g.dice
+				for i in arr.size():
+					var off := Vector3(((i % 3) - 1) * DIE * 1.1, floorf(i / 3.0) * DIE * 1.1, 0)
+					(arr[i] as RigidBody3D).global_position = h.global_transform * (Vector3(0, 0, -0.045) + off)
 			"token":
 				var n: Node3D = g.node
 				if g.near:

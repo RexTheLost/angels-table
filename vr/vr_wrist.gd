@@ -7,6 +7,8 @@ var rig: Node
 var status: Label
 var end_btn: Button
 var buttons := {}
+var speed: HSlider
+var speed_label: Label
 var _t := 0.0
 
 
@@ -41,6 +43,27 @@ func _ready() -> void:
 	for row in [["panels", "Panels: on"], ["layout", "Floating"], ["room", "Room"], ["recentre", "Recentre"],
 			["tabletop", "Tabletop"], ["life", "Life size"]]:
 		buttons[row[0]] = _btn(g, row[1], rig.wrist_action.bind(row[0]))
+	# turning: snap steps or smooth, with a speed slider for smooth
+	var tr := HBoxContainer.new()
+	tr.add_theme_constant_override("separation", 8)
+	v.add_child(tr)
+	buttons["turn"] = _btn(tr, "Turn: snap", rig.wrist_action.bind("turn"))
+	buttons.turn.custom_minimum_size.x = 200
+	buttons.turn.size_flags_horizontal = Control.SIZE_FILL
+	speed = HSlider.new()
+	speed.min_value = 20
+	speed.max_value = 240
+	speed.step = 10
+	speed.value = rig.turn_speed
+	speed.focus_mode = Control.FOCUS_NONE
+	speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	speed.custom_minimum_size.y = 40
+	speed.value_changed.connect(func(x): rig.turn_speed = x; rig._save_prefs())
+	tr.add_child(speed)
+	speed_label = Label.new()
+	speed_label.custom_minimum_size.x = 80
+	tr.add_child(speed_label)
 
 
 func _btn(parent: Control, text: String, cb: Callable) -> Button:
@@ -58,10 +81,18 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
+	_redraw()
+
+
+func _redraw() -> void:
 	_t = 0.25
 	buttons.panels.text = "Panels: on" if rig.panels_on else "Panels: off"
 	buttons.layout.text = "Table screens" if rig.layout == "screens" else "Floating"
 	buttons.room.text = "Passthrough" if rig.passthrough else "Room"
+	buttons.turn.text = "Turn: smooth" if rig.turn_mode == "smooth" else "Turn: snap"
+	speed.editable = rig.turn_mode == "smooth"
+	speed.modulate.a = 1.0 if rig.turn_mode == "smooth" else 0.4
+	speed_label.text = "%d°/s" % int(rig.turn_speed)
 	var t: Node = rig.table
 	end_btn.visible = t != null and t.in_combat()
 	if t == null:

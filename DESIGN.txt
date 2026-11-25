@@ -424,6 +424,10 @@ QUEST VR (step 10; user's answers 2026-11-25)
   is never dragged into the air (user, 2026-11-25). You move with the joysticks: left stick walks
   around the table, right stick left/right snap-turns 30 degrees, up/down zooms the map; the right
   stick scrolls a panel you point at. B = back / cancel. Y = wrist menu on/off. X = panels on/off.
+- Quest dice: trigger or grip at a die takes it into that hand; keep taking dice one after another
+  (up to 10; the tray refills) - letting go of the grip gently keeps them, a swing and let go
+  throws the whole handful as ONE roll (e.g. 2d6+1d20); A / X tosses them; B puts them back.
+- Turning (wrist): snap 30 degrees, or smooth with a speed slider (20-240 deg/s); remembered.
 - Dice show their rolled number above them once they land: big bright yellow with a black
   outline, always facing you (PC too).
 - Map scale: a tabletop by default (miniatures on a real-size table in front of you, ~5 cm per

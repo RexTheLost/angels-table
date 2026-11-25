@@ -217,27 +217,56 @@ func _run() -> void:
 	rig.ui_vp.gui_release_focus()
 	await frames(3)
 
-	# dice tray: pick up the d20 and throw it
-	var d20: RigidBody3D = rig._tray_slots.get(20)
-	ok(d20 != null, "the dice tray has a d20")
-	var landed := []
-	t.dice3d.settled.connect(func(d, v): landed.append([d, v, t.dice3d.shown_value(d)]))
-	rig.hands.right.global_position = d20.global_position + Vector3(0, 0.12, 0.15)
-	aim("right", d20.global_position)
-	await frames(2)
+	# dice tray: grab a handful one die after another (d6, d6, d20), then throw them as one roll
+	var landed := []      # [instance id, value, face, tag text, tag above]
+	t.dice3d.settled.connect(func(d, v):
+		var tg: Label3D = d.get_node_or_null("Result")
+		landed.append([d.get_instance_id(), v, t.dice3d.shown_value(d), tg.text if tg else "", tg != null and tg.global_position.y > d.global_position.y]))
+	var first6: RigidBody3D = rig._tray_slots.get(6)
+	ok(first6 != null, "the dice tray has a d6")
+	rig.hands.right.global_position = first6.global_position + Vector3(0, 0.12, 0.15)
+	aim("right", first6.global_position)
+	await frames(8)      # hold still (the jump into place would read as a swing)
 	press("right", "grip", true)
 	await frames(2)
-	ok(rig._grab.has("right") and rig._grab.right.kind == "die", "grip on a tray die picks it up")
+	press("right", "grip", false)      # a gentle release: it stays in the hand
+	await frames(3)
+	ok(rig._held_dice().size() == 1, "grip on a d6 takes it; letting go gently keeps it in the hand")
+	var second6: RigidBody3D = rig._tray_slots.get(6)
+	ok(second6 != null and second6 != first6, "the tray refills so you can take another d6")
+	await click("right", second6.global_position)
+	var d20: RigidBody3D = rig._tray_slots.get(20)
+	await click("right", d20.global_position)
+	ok(rig._held_dice().size() == 3, "trigger at more dice adds them to the handful (3)")
+	await shot("6a_handful")
+	press("right", "grip", true)
+	await frames(2)
 	for i in 6:
 		rig.hands.right.global_position += Vector3(0, 0.01, -0.03)
 		await frames(1)
 	press("right", "grip", false)
-	ok(await until(func(): return landed.any(func(x): return x[0] == d20), 10.0), "the thrown d20 lands")
-	var row: Array = landed.filter(func(x): return x[0] == d20)[0] if not landed.is_empty() else [null, -1, -2]
-	ok(row[1] == row[2] and ("rolled 1d20: [%d]" % row[1]) in t.log_label.get_parsed_text(), "it shows the rolled value (%d, face %d)" % [row[1], row[2]])
-	var tag: Label3D = d20.get_node_or_null("Result") if is_instance_valid(d20) else null
-	ok(tag != null and tag.text == str(row[1]) and tag.global_position.y > d20.global_position.y, "the result floats above the die")
+	await frames(2)
+	ok(rig._held_dice().is_empty(), "a swing and let go throws the whole handful")
+	var ids := [first6.get_instance_id(), second6.get_instance_id(), d20.get_instance_id()]
+	ok(await until(func(): return ids.all(func(id): return landed.any(func(x): return x[0] == id)), 12.0), "all three land")
+	var rows: Array = landed.filter(func(x): return ids.has(x[0]))
+	ok(rows.size() == 3 and rows.all(func(x): return x[1] == x[2]), "each shows its rolled value (%s)" % str(rows.map(func(x): return [x[1], x[2]])))
+	ok("rolled 1d20+2d6" in t.log_label.get_parsed_text() or "rolled 2d6+1d20" in t.log_label.get_parsed_text(), "logged as one roll")
+	ok(rows.size() == 3 and rows.all(func(x): return x[3] == str(x[1]) and x[4]), "each landed die shows its number above it")
 	await shots3("6_dice_thrown")
+	# A tosses what you hold; B puts it back
+	await click("right", rig._tray_slots.get(4).global_position)
+	rig.sim_input("right", {"ax_button": true})
+	await frames(2)
+	rig.sim_input("right", {})
+	await frames(2)
+	ok(rig._held_dice().is_empty() and "rolled 1d4" in t.log_label.get_parsed_text(), "A tosses the dice in your hand")
+	await click("right", rig._tray_slots.get(8).global_position)
+	rig.sim_input("right", {"by_button": true})
+	await frames(2)
+	rig.sim_input("right", {})
+	await frames(2)
+	ok(rig._held_dice().is_empty() and not "rolled 1d8" in t.log_label.get_parsed_text(), "B puts them back without rolling")
 
 	# two hands: grab empty air over the map and pull apart
 	var s0: float = rig.map_scale
@@ -302,6 +331,30 @@ func _run() -> void:
 	await shots3("8_life_size")
 	await click("right", panel_point(rig.wrist, rig.wrist_ui.buttons.tabletop.get_global_rect().get_center()))
 	ok(rig.map_scale < 0.08, "wrist 'Tabletop' brings the miniatures back")
+	# smooth turning: switch it on and set the speed with the slider
+	await click("right", panel_point(rig.wrist, rig.wrist_ui.buttons.turn.get_global_rect().get_center()))
+	ok(rig.turn_mode == "smooth", "wrist switches to smooth turning")
+	var sl: HSlider = rig.wrist_ui.speed
+	var sr: Rect2 = sl.get_global_rect()
+	await click("right", panel_point(rig.wrist, Vector2(sr.position.x + sr.size.x * 0.9, sr.get_center().y)))
+	print("   slider rect ", sr, " value ", sl.value, " editable ", sl.editable)
+	ok(rig.turn_speed > 180.0, "the speed slider sets the turn speed (%d deg/s)" % int(rig.turn_speed))
+	await shot("7b_wrist_turn")
+	var y0: float = rig.origin.global_rotation.y
+	var spd: float = rig.turn_speed
+	aim("right", rig.hands.right.global_position + Vector3(0, -1, 0.3))
+	await frames(2)
+	var t0 := Time.get_ticks_msec()
+	rig.sim_input("right", {"stick": Vector2(1, 0)})
+	await frames(30)
+	rig.sim_input("right", {})
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	await frames(2)
+	var turned := absf(angle_difference(y0, rig.origin.global_rotation.y))
+	ok(turned > deg_to_rad(spd) * secs * 0.5 and turned < deg_to_rad(spd) * secs * 1.5 + 0.1, "the right stick turns smoothly at that speed (%.0f deg in %.2f s)" % [rad_to_deg(turned), secs])
+	rig.origin.global_transform = Transform3D()
+	rig.turn_mode = "snap"
+	await frames(2)
 
 	# a dialog opens in front of you
 	t._start_combat_dialog()
