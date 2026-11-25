@@ -584,6 +584,34 @@ AI GM
   answered in ~55 s cold with a sensible narration and a Negotiation check.
   Not yet: enemy abilities (only basic attacks + moves), voice.
 
+STEP 12 CONTENT (user's answers 2026-11-25)
+-------------------------------------------
+- Abilities: ALL of them, in batches, by class: every tier 1 class's whole kit first, then tier 2,
+  then tier 3 (hand-written effects in data/ability_effects.json; 67 of 973 done before step 12).
+- Mounts: mounted combat + raising. The 8 mounts in the item data (Boar, Cart, Giant Dragonfly,
+  Horse, Mule, Pegasus, Wolf, Wyvern). On the table: mount / dismount within 5 ft for 1 AP (or a
+  Riding check DC 20 for 0 AP; a failure still costs the 1 AP), rider and mount move together at
+  the mount's speed with the rider's AP, line movement for most mounts, flying mounts, the rider
+  commands the mount's basic actions with their own AP, attacks can target the rider or the
+  mount, opportunity attacks only hit the rider, a slain mount drops its rider prone. Raising:
+  hatch an egg (1 IP + Animal Husbandry check, in a Stable), Growth potion (1 IP), train (1 IP +
+  check); the GM sets each DC (rulebook: depends on the animal).
+- Housing (campaigns): plots by location and size (rulebook price table), houses built with
+  crafting points + lumber / metal / alchemy units (progress kept, a house craft can't fail),
+  upgrades (difference x 125%), facilities (slots by size, level 2 needs a small house, level 3
+  a medium one, uses per interlude) whose effects apply to interlude actions automatically:
+  workshops / ateliers +2 / +4 / +6 to their crafting skill, Infirmary (treat your own injury as
+  an errand), Shrine (Rest: double temp mana), Sauna (Rest: double temp HP), Appraiser's
+  Workshop (+10 / +20 / +30 Appraise, appraise one item for an errand), Shop (Open Shop without
+  IP), Dojo (mentor 1 / 2 / 4 more), Stable (mount slots), Greenhouse (facility bonus).
+- Airships: ONLY official material (user). The Aerial Staff (Sparrow / Custom models): Aerial
+  Mode, line movement + turn rating, Strafe, fixed / gimbaled / turret weapons, shields. Big
+  airships: the rulebook's general rules only (attacks may target the airship; damage goes to
+  its shields first, then HP; at 0 HP it crashes) with the numbers entered by the GM from
+  official material - no presets, nothing made up.
+- Releases: bundle 2 or 3 pieces per push (push 1: mounts + housing; push 2: airships + the
+  first ability batch; then ability batches).
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
