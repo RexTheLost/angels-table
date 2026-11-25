@@ -414,6 +414,35 @@ THE TABLE (WHAT YOU SEE)
 - PC: mouse and keyboard over a tilted table view. Quest: seated at the table, hands move tokens,
   sheets float as wrist/table panels. Same scene, same UI content.
 
+QUEST VR (step 10; user's answers 2026-11-25)
+--------------------------------------------
+- Headsets: Quest 3 and Quest 3S (colour passthrough). A separate "Quest" export (OpenXR, feature
+  tag "quest"); the phone APK and the Windows exe stay flat. Same rules, same UI content.
+- Controllers only (no hand tracking). Both controllers have a laser.
+  Trigger = click (panels, map squares, tokens). Grip = grab: a token, a panel, a die, or empty
+  air to move the map (one hand drags it, two hands scale and turn it). Right stick on a panel
+  scrolls it; on the map, left/right turns the map and up/down zooms it. B = back / cancel.
+  Y = wrist menu on/off. X = panels on/off.
+- Map scale: a tabletop by default (miniatures on a real-size table in front of you, ~5 cm per
+  square). Grab and stretch to dive in, all the way to life size (1.5 m per square). The wrist
+  has Tabletop / Life size buttons that jump to either.
+- Room: a simple tavern room by default; a wrist toggle switches to passthrough (your real room,
+  the map on your real table). The choice is remembered.
+- Panels: the same 2D UI as the PC, drawn once into an off-screen 1920x1080 screen. Each panel
+  of it (top bar, turn order, tokens / sheet, roll log + chat, GM tools, any open dialog) is shown
+  as its own floating panel cut from that screen, so nothing is rebuilt for VR. Modes (wrist
+  toggle): Floating = panels in an arc you can grab and place anywhere (places remembered);
+  Table screens = panels stand along the far edge of the table like GM screens. Dialogs always
+  open in front of you. Full-screen menus (main menu, creator, lobby) show as one big screen.
+  Wrist menu (left wrist): your token's HP / AP, End turn, panels on/off, Floating / Table
+  screens, Room / Passthrough, Tabletop / Life size, Recentre.
+- Typing (names, chat, room codes): a VR keyboard pops up under any text box you click.
+- Dice (PC too, platform parity): 3D dice tumble on the table for every roll you make.
+  Quest: grab a die from the dice tray and throw it, or press the dice buttons. The result
+  always comes from the seeded rules RNG: the die is rolled on release and lands showing it.
+- Testing without a headset: `--vrsim` runs the VR rig on the PC with a plain camera for the
+  head and scripted controllers (tests/capture_vr.gd drives and screenshots it).
+
 MULTIPLAYER
 -----------
 - The host runs the authoritative game state. Clients send intents ("move token to C4", "use

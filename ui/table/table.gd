@@ -73,6 +73,9 @@ var net_label: Label
 var _last_map_json := ""
 var player_view := false         # GM preview of what the players see (fog, hidden tokens)
 var fog_overlay: MultiMeshInstance3D
+var dice3d: Dice3D               # 3D dice for every roll
+var face_cam: Node3D             # what token standees face (the Quest head in VR; else `cam`)
+var vr: Node                     # the Quest rig while in VR (vr/vr_rig.gd), else null
 
 
 func _ready() -> void:
@@ -144,6 +147,10 @@ func _build_world() -> void:
 	cam.far = 400
 	cam_pivot.add_child(cam)
 
+	dice3d = Dice3D.new()
+	add_child(dice3d)
+	dice.rolled.connect(func(sides, value): dice3d.show_roll(sides, value))
+
 
 func _flat_multimesh(size: float, color: Color, per_instance_color: bool) -> MultiMeshInstance3D:
 	var mmi := MultiMeshInstance3D.new()
@@ -166,6 +173,8 @@ func _flat_multimesh(size: float, color: Color, per_instance_color: bool) -> Mul
 
 func _rebuild_map() -> void:
 	var m := state.map
+	if dice3d and vr == null:
+		dice3d.set_area(Rect2(0, 0, m.width, m.height), 0.0, 0.7, 2.5)
 	var img := Image.create(m.width, m.height, false, Image.FORMAT_RGB8)
 	for y in m.height:
 		for x in m.width:
@@ -441,7 +450,7 @@ func _token_pos(t: Dictionary) -> Vector3:
 
 func _process(_delta: float) -> void:
 	_pad_axes(_delta)
-	var cp := cam.global_position
+	var cp := (face_cam if face_cam else cam).global_position
 	for id in token_nodes:
 		var node: Node3D = token_nodes[id]
 		var face: Node3D = node.get_node("Face")
@@ -480,6 +489,8 @@ func _update_camera() -> void:
 	cam_pivot.rotation = Vector3(0, yaw, 0)
 	cam.position = Vector3(0, sin(pitch) * dist, cos(pitch) * dist)
 	cam.look_at(cam_pivot.global_position, Vector3.UP)
+	if dice3d:
+		dice3d.spawn_hint = cam_pivot.global_position
 
 
 func _pan(v: Vector2) -> void:
@@ -489,6 +500,8 @@ func _pan(v: Vector2) -> void:
 	var m := state.map
 	cam_pivot.position.x = clampf(cam_pivot.position.x, -2, m.width + 2)
 	cam_pivot.position.z = clampf(cam_pivot.position.z, -2, m.height + 2)
+	if dice3d:
+		dice3d.spawn_hint = cam_pivot.global_position
 
 
 func _mouse_cell(screen: Vector2) -> Vector2i:

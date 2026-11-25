@@ -3,6 +3,9 @@ extends RefCounted
 ## All randomness in the game goes through here. Seeded, so a session can be replayed and the
 ## host's results are the only results. Every roll returns the individual dice for the roll log.
 
+## Every single die rolled (the table shows them as 3D dice; ui/table/dice3d.gd).
+signal rolled(sides: int, value: int)
+
 var rng := RandomNumberGenerator.new()
 
 
@@ -19,13 +22,16 @@ func roll(count: int, sides: int) -> Dictionary:
 	var total := 0
 	for i in count:
 		var r := rng.randi_range(1, sides)
+		rolled.emit(sides, r)
 		rolls.append(r)
 		total += r
 	return {"rolls": rolls, "total": total}
 
 
 func d20() -> int:
-	return rng.randi_range(1, 20)
+	var r := rng.randi_range(1, 20)
+	rolled.emit(20, r)
+	return r
 
 
 ## Parse a dice expression such as "2d4+3", "4d6 + 6", "5d6+2", "1d4", "3", "2d4-1".
