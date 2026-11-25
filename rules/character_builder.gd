@@ -201,6 +201,18 @@ func breakthrough_exp_left() -> int:
 	return RulesConst.START_BREAKTHROUGH_EXP - breakthrough_exp_spent()
 
 
+## After creation, EXP the GM awarded pays for more breakthroughs and class steps (campaign).
+func breakthrough_overspend() -> int:
+	return maxi(0, -breakthrough_exp_left())
+
+func class_overspend() -> int:
+	return maxi(0, -class_exp_left())
+
+## Awarded EXP not yet spent on anything past the creation budgets.
+func earned_exp_left() -> int:
+	return int(awards.get("exp", 0)) - class_overspend() - breakthrough_overspend()
+
+
 func class_cost(id: String, steps: int) -> Dictionary:
 	if steps <= 0:
 		return {"exp": 0, "ip": 0}
@@ -549,8 +561,9 @@ func stat_errors() -> Array[String]:
 
 func breakthrough_errors() -> Array[String]:
 	var e: Array[String] = []
-	if breakthrough_exp_left() < 0:
-		e.append("Breakthroughs cost %d EXP; only 300 available." % breakthrough_exp_spent())
+	if breakthrough_exp_left() < 0 and earned_exp_left() < 0:
+		e.append("Breakthroughs cost %d EXP; only %d available." % [breakthrough_exp_spent(),
+			RulesConst.START_BREAKTHROUGH_EXP + maxi(0, int(awards.get("exp", 0)) - class_overspend())])
 	var seen := {}
 	for i in breakthroughs.size():
 		var id: String = breakthroughs[i]
@@ -807,9 +820,10 @@ func race_requirement_mismatch(req: String) -> String:
 
 func class_errors() -> Array[String]:
 	var e: Array[String] = []
-	if class_exp_left() < 0:
-		e.append("Classes cost %d EXP; only %d available." % [class_exp_spent(), class_exp_budget()])
-	if ip_left() < 0:
+	if class_exp_left() < 0 and earned_exp_left() < 0:
+		e.append("Classes cost %d EXP; only %d available." % [class_exp_spent(),
+			class_exp_budget() + maxi(0, int(awards.get("exp", 0)) - breakthrough_overspend())])
+	if ip_left() + int(awards.get("ip", 0)) < 0:
 		e.append("Unlocking %d classes needs more than 3 Interlude Points." % classes.size())
 	for c in classes:
 		var cd := class_data(c.id)
@@ -1036,7 +1050,7 @@ func build() -> Character:
 		if int(ch.items[k]) <= 0:
 			ch.items.erase(k)
 	ch.clim = clim_left() + int(awards.get("clim", 0))
-	ch.exp_unspent = class_exp_left() + int(awards.get("exp", 0))
+	ch.exp_unspent = class_exp_left() + int(awards.get("exp", 0)) - breakthrough_overspend()
 	ch.ip = ip_left() + int(awards.get("ip", 0))
 	ch.creation = to_dict()
 	return ch
@@ -1053,8 +1067,9 @@ func to_dict() -> Dictionary:
 		"notes": notes, "awards": awards, "ruleset": rd.version}
 
 
-static func from_dict(d: Dictionary, rules: RulesData = null) -> CharacterBuilder:
+static func from_dict(src: Dictionary, rules: RulesData = null) -> CharacterBuilder:
 	var b := CharacterBuilder.new(rules)
+	var d := src.duplicate(true)      # never share lists with the sheet it came from
 	for k in d:
 		if k != "ruleset" and k in b:
 			b.set(k, d[k])

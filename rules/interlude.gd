@@ -173,8 +173,9 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 					out.text = "%s heals %s's %s." % [who, str(t2.get("name", "?")), w2]
 				s = {}
 			"learn", "mentor_errand":
-				s.class_credits = int(s.get("class_credits", 0)) + 1
-				out.text = "%s can learn a new class (buy it in Campaign → Spend)." % who
+				# the point that unlocks a new class (the class's EXP is paid when it's bought in Spend)
+				s = Encounter.adjust_sheet(rd, s, 0, 1, 0)
+				out.text = "%s can learn a new class: +1 IP to unlock it (Campaign, Spend)." % who
 			"mentor":
 				out.text = "%s mentors %s in a mastered class." % [who, str(detail.get("student", "a student"))]
 				s = {}

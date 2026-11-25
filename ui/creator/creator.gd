@@ -33,6 +33,14 @@ var item_filter := ""
 var item_type := ""
 var show_unproficient := false   # Equipment: list gear the character can't use well
 var status_msg := ""
+# level-up mode (campaign spending, step 9): only the spending steps, Done hands the sheet back
+const LEVELUP_STEPS := ["Breakthroughs", "Classes", "Skills", "Review"]
+var levelup := false
+var levelup_sheet := {}            # the sheet as it was when opened
+var levelup_allow_new := false     # new classes allowed (during an interlude)
+var levelup_done: Callable         # called with the new sheet, or {} for Cancel
+var keep := {}                     # campaign state of a loaded sheet (injuries, materials...)
+var menu_btn_ref: Button
 
 
 func _ready() -> void:
@@ -92,8 +100,13 @@ func _build_shell() -> void:
 	side.add_child(spacer)
 	var menu_btn := Button.new()
 	menu_btn.text = "Main menu"
-	menu_btn.pressed.connect(func(): Session.go("res://ui/menu/menu.tscn"))
+	menu_btn.pressed.connect(func():
+		if levelup:
+			levelup_done.call({})
+		else:
+			Session.go("res://ui/menu/menu.tscn"))
 	side.add_child(menu_btn)
+	menu_btn_ref = menu_btn
 	var load_btn := Button.new()
 	load_btn.text = "Open saved character"
 	load_btn.pressed.connect(_open_load_dialog)
@@ -163,6 +176,12 @@ func _build_shell() -> void:
 
 
 func _show_step(i: int) -> void:
+	if levelup and not LEVELUP_STEPS.has(STEPS[clampi(i, 0, STEPS.size() - 1)]):
+		var dir := 1 if i >= step else -1
+		while i >= 0 and i < STEPS.size() and not LEVELUP_STEPS.has(STEPS[i]):
+			i += dir
+		if i < 0 or i >= STEPS.size():
+			i = step
 	step = clampi(i, 0, STEPS.size() - 1)
 	for c in content.get_children():
 		c.queue_free()
@@ -289,6 +308,11 @@ func _refresh() -> void:
 		col.call(b.clim_left(), str(b.clim_left())),
 		col.call(b.burden_limit() - b.burden(), "%d / %d" % [b.burden(), b.burden_limit()]),
 		b.spirit_core()]
+	if levelup:
+		var ip_have := b.ip_left() + int(b.awards.get("ip", 0))
+		budget_label.text = "Level up %s:  EXP to spend %s    Interlude Points %s    Spirit Core %d" % [b.name,
+			col.call(b.earned_exp_left() + maxi(0, b.class_exp_left()), str(b.earned_exp_left() + maxi(0, b.class_exp_left()))),
+			col.call(ip_have, str(ip_have)), b.spirit_core()]
 	var cur: Array = errs[ERR_KEYS[step]]
 	if status_msg != "":
 		error_label.text = "[color=#%s]%s[/color]" % [C_OK.to_html(false), status_msg]
@@ -1285,9 +1309,11 @@ func _step_review() -> void:
 	nm.text_changed.connect(func(t): b.name = t; _refresh())
 	nrow.add_child(nm)
 	var save := Button.new()
-	save.text = "  Save character  "
-	save.pressed.connect(_save)
+	save.text = "  Save character  " if not levelup else "  Done: keep these purchases  "
+	save.pressed.connect(_save if not levelup else _levelup_finish)
 	nrow.add_child(save)
+	if levelup:
+		nm.editable = false
 	var folder := Button.new()
 	folder.text = "Open save folder"
 	folder.pressed.connect(func():
@@ -1375,6 +1401,7 @@ func _save() -> void:
 	DirAccess.make_dir_recursive_absolute(save_dir())
 	var path := save_dir().path_join(_slug(b.name) + ".json")
 	var data := b.build().to_dict()
+	data.merge(keep, true)      # campaign state (injuries, materials...) isn't the creator's to drop
 	data["complete"] = b.is_complete()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
@@ -1389,6 +1416,10 @@ func load_file(path: String) -> void:
 		error_label.text = "[color=#%s]Not a character file.[/color]" % C_BAD.to_html(false)
 		return
 	b = CharacterBuilder.from_dict(d.creation, b.rd)
+	keep = {}
+	for k in Character.CAMPAIGN_KEYS:
+		if d.has(k):
+			keep[k] = d[k]
 	selected_class = ""
 	status_msg = "Opened %s." % b.name
 	_show_step(STEPS.size() - 1)
@@ -1406,3 +1437,33 @@ func _open_load_dialog() -> void:
 	fd.canceled.connect(fd.queue_free)
 	add_child(fd)
 	fd.popup_centered()
+
+
+# ================================================================ level-up (step 9)
+
+## Opens a character to spend awarded EXP / IP: only Breakthroughs, Classes, Skills and Review;
+## Done checks the purchase (LevelUp.apply) and hands the new sheet to `done` ({} = cancelled).
+func open_levelup(sheet: Dictionary, allow_new_class: bool, done: Callable) -> void:
+	levelup = true
+	levelup_sheet = sheet.duplicate(true)
+	levelup_allow_new = allow_new_class
+	levelup_done = done
+	b = CharacterBuilder.from_dict(sheet.get("creation", {}), b.rd)
+	selected_class = ""
+	for i in STEPS.size():
+		step_buttons[i].visible = LEVELUP_STEPS.has(STEPS[i])
+	for n in step_buttons[0].get_parent().get_children():
+		if n is Button and (n as Button).text in ["Open saved character", "Start over"]:
+			n.visible = false
+	menu_btn_ref.text = "Cancel"
+	status_msg = "Spend %s's EXP%s. Earlier purchases can't be undone here.%s" % [b.name,
+		" and IP" if int(b.awards.get("ip", 0)) > 0 else "", "" if allow_new_class else " New classes are learned during an interlude."]
+	_show_step(STEPS.find("Classes"))
+
+
+func _levelup_finish() -> void:
+	var r := LevelUp.apply(b.rd, levelup_sheet, b.to_dict(), levelup_allow_new)
+	if not r.ok:
+		error_label.text = "[color=#%s]%s[/color]" % [C_BAD.to_html(false), str(r.why)]
+		return
+	levelup_done.call(r.sheet)

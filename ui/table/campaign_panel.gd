@@ -5,8 +5,8 @@ extends Node
 ## Journal (they write too), Quests and Interlude from the view the GM's game shares.
 ## The campaign itself (rules/campaign.gd) lives in Session.campaign on the GM's device only.
 
-const GM_TABS := ["Scenes", "Session", "Interlude", "Log", "Journal", "Quests", "Notes"]
-const PLAYER_TABS := ["Interlude", "Log", "Journal", "Quests"]
+const GM_TABS := ["Scenes", "Session", "Interlude", "Spend", "Log", "Journal", "Quests", "Notes"]
+const PLAYER_TABS := ["Interlude", "Spend", "Log", "Journal", "Quests"]
 const AUTOSAVE := 20.0
 
 var tb: Node3D
@@ -184,6 +184,8 @@ func refresh() -> void:
 			_session_tab()
 		"Interlude":
 			_interlude_tab()
+		"Spend":
+			_spend_tab()
 		"Log":
 			_log_tab()
 		"Journal":
@@ -865,6 +867,15 @@ func remote(peer: int, key: String, who: String, m: Dictionary) -> void:
 				tb.net.toast(peer, "That isn't your character.")
 			else:
 				do_action(ckey, str(m.get("action", "")), m.get("detail", {}) if typeof(m.get("detail")) == TYPE_DICTIONARY else {}, peer)
+		"camp_spend":
+			var st: Dictionary = tb.state.token(int(m.get("token", -1)))
+			var seat_tok: Array = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
+			if st.is_empty() or not seat_tok.has(int(st.id)) or typeof(m.get("creation")) != TYPE_DICTIONARY:
+				tb.net.toast(peer, "That isn't your character.")
+			else:
+				var why := commit_purchase(st, m.creation)
+				if why != "":
+					tb.net.toast(peer, why)
 		"camp_journal_edit":
 			if not c.edit_journal(str(m.get("eid", "")), str(m.get("text", "")).substr(0, 4000), key, false):
 				tb.net.toast(peer, "You can only change your own journal entries.")
@@ -896,3 +907,100 @@ func pick_sheet(player: String, owner_key: String, brought: Dictionary) -> Dicti
 	c.add_log("sheet", "%s joined with %s; the GM used %s." % [player, str(brought.get("name", "?")),
 		"the campaign's copy" if pick == "campaign" else "the sheet they brought"])
 	return kept if pick == "campaign" else brought
+
+
+# ================================================================ spending (step 9 D)
+
+## New classes: only during an interlude (or at a table that isn't a campaign).
+func new_class_allowed() -> bool:
+	return bool(view().get("interlude", {}).get("active", false))
+
+
+func _my_party() -> Array:
+	if is_gm():
+		return party_tokens()
+	return party_tokens().filter(func(t): return tb.my_tokens.has(int(t.id)))
+
+
+func _spend_tab() -> void:
+	body.add_child(_t(_dim("Spend awarded EXP on class steps and breakthroughs at any rest. New classes are learned during an interlude (Learn Class gives the IP to unlock one). %s" %
+		("An interlude is running: new classes are open." if new_class_allowed() else ""))))
+	var mine := _my_party()
+	if mine.is_empty():
+		body.add_child(_t(_dim("No character of yours at the table.")))
+	for t in mine:
+		var sheet: Dictionary = tb.sheet_of(t)
+		var ch := Character.from_dict(sheet)
+		body.add_child(tb._heading("%s: %d EXP to spend, %d IP" % [ch.name, ch.exp_unspent, ch.ip]))
+		if (sheet.get("creation", {}) as Dictionary).is_empty():
+			body.add_child(_t(_dim("Made outside the creator: spend by hand.")))
+			continue
+		var b := CharacterBuilder.from_dict(sheet.creation, tb.rd)
+		var r := _row()
+		for c in b.classes:
+			if int(c.steps) >= 8:
+				continue
+			var nm := str(b.class_data(c.id).get("name", c.id))
+			var cid := str(c.id)
+			var tid := int(t.id)
+			var btn: Button = tb._button("%s step %d (100 EXP)" % [nm, int(c.steps) + 1], func(): quick_buy(tid, cid))
+			btn.disabled = ch.exp_unspent < 100
+			r.add_child(btn)
+		body.add_child(tb._button("Level up %s: classes, breakthroughs, skill points..." % ch.name, open_levelup.bind(int(t.id))))
+
+
+## Buys the next step of a class straight from the table. Steps that need choices (class skill
+## points, heart, soul) send you to the level-up screen.
+func quick_buy(token_id: int, class_id: String) -> void:
+	var t: Dictionary = tb.state.token(token_id)
+	var sheet: Dictionary = tb.sheet_of(t)
+	var b := CharacterBuilder.from_dict(sheet.creation, tb.rd)
+	b.set_class_steps(class_id, int(b.class_entry(class_id).steps) + 1)
+	var r := LevelUp.apply(tb.rd, sheet, b.to_dict(), new_class_allowed())
+	if not r.ok:
+		tb._log("[color=#ee7a6e]%s — use Level up to make the choices this step needs.[/color]" % str(r.why))
+		return
+	send_purchase(t, b.to_dict())
+
+
+## The level-up screen (the creator's spending steps) over the table.
+func open_levelup(token_id: int) -> void:
+	var t: Dictionary = tb.state.token(token_id)
+	var sheet: Dictionary = tb.sheet_of(t)
+	var cr: Control = load("res://ui/creator/creator.tscn").instantiate()
+	cr.set_meta("vr_screen", true)      # Quest: one big screen, not cut into panels
+	tb.ui.get_child(0).add_child(cr)
+	cr.open_levelup(sheet, new_class_allowed(), func(out: Dictionary):
+		cr.queue_free()
+		if not out.is_empty():
+			send_purchase(t, out.get("creation", {}))
+		refresh())
+
+
+## GM: apply; player: the GM's game checks and applies it.
+func send_purchase(t: Dictionary, creation: Dictionary) -> void:
+	if is_gm():
+		var why := commit_purchase(t, creation)
+		if why != "":
+			tb._log("[color=#ee7a6e]%s[/color]" % why)
+	else:
+		tb.net.intent({"what": "camp_spend", "token": int(t.id), "creation": creation})
+	refresh()
+
+
+## Checks a purchase against the current sheet and saves it. Returns "" or why not.
+func commit_purchase(t: Dictionary, creation: Dictionary) -> String:
+	var before: Dictionary = tb.sheet_of(t)
+	var r := LevelUp.apply(tb.rd, before, creation, new_class_allowed())
+	if not r.ok:
+		return str(r.why)
+	var what := LevelUp.describe(tb.rd, before, r.sheet)
+	if what == "":
+		return ""
+	tb.store_sheet(t, r.sheet)
+	tb._log("[b]%s[/b] spends EXP: %s." % [t.name, what])
+	if camp():
+		camp().add_log("spend", "%s learned %s." % [t.name, what])
+		camp().save()
+	refresh()
+	return ""

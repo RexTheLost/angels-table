@@ -1384,8 +1384,9 @@ func test_interlude() -> void:
 	sheet = r.sheet
 	check(not Interlude.can(c, "k:Rhea", "train", sheet, rd).ok, "no IP left after two actions")
 	check(Interlude.can(c, "k:Rhea", "mentor_errand", sheet, rd).ok, "errands still possible with errand points")
+	var ip0 := int(sheet.get("ip", 0))
 	r = Interlude.resolve(rd, c, "k:Rhea", "mentor_errand", sheet, {}, dice, "auto")
-	eq(int(r.sheet.class_credits), 1, "learning from a mentor gives a class credit")
+	eq(int(r.sheet.ip) - ip0, 1, "learning from a mentor gives the IP that unlocks a class")
 	eq(int(c.interlude.chars["k:Rhea"].ep), 1, "errand used an errand point")
 	# approve mode: judgment actions become requests
 	Interlude.start(c, 3, [{"key": "k:Rhea", "name": "Rhea"}])
@@ -1406,3 +1407,54 @@ func test_interlude() -> void:
 	DirAccess.remove_absolute(c.dir.path_join("scenes"))
 	DirAccess.remove_absolute(c.dir.path_join("campaign.json"))
 	DirAccess.remove_absolute(c.dir)
+
+
+## Campaign spending: EXP the GM awarded pays for class steps and breakthroughs past the creation
+## budgets; awarded IP unlocks a new class.
+func test_levelup_budgets() -> void:
+	var rd := RulesData.open()
+	var b := CharacterBuilder.new(rd)
+	var t1: Array = rd.get_list("classes").filter(func(c): return str(c.tier) == "1")
+	b.set_class_steps(str(t1[0].classId), 8)      # 100 + 700 = 800 of the 1000 creation EXP
+	eq(b.class_exp_left(), 200, "creation class EXP left")
+	b.set_class_steps(str(t1[1].classId), 3)      # 100 + 200 = 300: 100 over the budget
+	check(b.class_errors().any(func(e): return "EXP" in e), "over budget without awards: an error")
+	b.awards.exp = 150
+	check(not b.class_errors().any(func(e): return "EXP" in e), "awarded EXP covers the extra steps")
+	eq(b.earned_exp_left(), 50, "50 awarded EXP still unspent")
+	eq(b.build().exp_unspent, 50, "the sheet shows 50 EXP unspent")
+	b.set_class_steps(str(t1[2].classId), 1)
+	b.set_class_steps(str(t1[3].classId), 1)      # a 4th class: 4 IP needed, 3 at creation
+	check(b.class_errors().any(func(e): return "Interlude" in e), "a 4th class needs another IP")
+	b.awards.ip = 1
+	b.awards.exp = 350
+	check(not b.class_errors().any(func(e): return "Interlude" in e), "awarded IP unlocks it")
+
+
+func test_levelup_apply() -> void:
+	var rd := RulesData.open()
+	var b := CharacterBuilder.new(rd)
+	var t1: Array = rd.get_list("classes").filter(func(c): return str(c.tier) == "1")
+	var cid := str(t1[0].classId)
+	b.set_class_steps(cid, 2)
+	b.class_entry(cid).req_ok = true
+	b.awards.exp = 300
+	var sheet := b.build().to_dict()
+	sheet.injuries = ["Leg Injury"]
+	var nb := CharacterBuilder.from_dict(sheet.creation, rd)
+	nb.set_class_steps(cid, 1)
+	var r := LevelUp.apply(rd, sheet, nb.to_dict(), true)
+	check(not r.ok and "undone" in str(r.why), "can't lower a class's steps")
+	nb = CharacterBuilder.from_dict(sheet.creation, rd)
+	nb.awards.exp = 99999      # a player's game claiming more EXP: ignored (awards come from the GM's sheet)
+	nb.set_class_steps(cid, 2)
+	var t2 := str(t1[1].classId)
+	nb.set_class_steps(t2, 1)
+	nb.class_entry(t2).req_ok = true
+	r = LevelUp.apply(rd, sheet, nb.to_dict(), false)
+	check(not r.ok and "interlude" in str(r.why), "new classes only during an interlude")
+	r = LevelUp.apply(rd, sheet, nb.to_dict(), true)
+	check(r.ok, "a new class in an interlude (%s)" % r.why)
+	eq(int(r.sheet.creation.awards.exp), 300, "the GM's awards are kept, not the player's")
+	eq(r.sheet.get("injuries", []), ["Leg Injury"], "campaign state kept")
+	check("(new class)" in LevelUp.describe(rd, sheet, r.sheet), "described for the log")

@@ -154,6 +154,34 @@ func _run() -> void:
 	c.start_session()
 	t.camp_ui._apply_rest()
 	ok(int(pct.get("rest_temp_hp", 0)) > 0 and int(t.sheet_of(pct).get("temp_hp", 0)) == 0, "Rest: temporary HP waits on the token for the first fight")
+	# spending: the next step of a class from the Spend tab, then the level-up screen
+	var sb := CharacterBuilder.from_dict(t.sheet_of(pct).creation, t.rd)
+	var buy := ""
+	for cc in sb.classes:
+		if int(cc.steps) < 8 and int(cc.steps) != 2 and int(cc.steps) != 4 and int(cc.steps) != 6:
+			buy = str(cc.id)      # (steps 3 / 5 / 7 need choices: those go to Level up)
+			break
+	t.adjust_character(pct, 400, 0, 0, {})
+	var steps0 := int(sb.class_entry(buy).steps) if buy != "" else 0
+	t.camp_ui.tab = "Spend"
+	t.camp_ui.refresh()
+	await frames(3)
+	await shot("10_spend")
+	if buy != "":
+		t.camp_ui.quick_buy(int(pct.id), buy)
+		var after := CharacterBuilder.from_dict(t.sheet_of(pct).creation, t.rd)
+		ok(int(after.class_entry(buy).steps) == steps0 + 1, "Spend buys the next class step (%s %d -> %d)" % [buy, steps0, int(after.class_entry(buy).steps)])
+		ok(c.log.any(func(l): return str(l.kind) == "spend"), "the purchase is in the campaign log")
+	else:
+		ok(false, "Rhea has a class step to buy")
+	t.camp_ui.open_levelup(int(pct.id))
+	await frames(6)
+	await shot("11_levelup")
+	var lv: Control = t.ui.get_child(0).get_children().filter(func(n): return n.has_meta("vr_screen")).back()
+	ok(lv != null and lv.levelup and not lv.step_buttons[0].visible, "the level-up screen shows only the spending steps")
+	lv.levelup_done.call({})
+	await frames(3)
+	ok(t.ui.get_child(0).get_children().filter(func(n): return n.has_meta("vr_screen") and not n.is_queued_for_deletion()).is_empty(), "Cancel closes it")
 	c.end_session("")
 	t.camp_ui.save_now()
 	var o := Campaign.open(c.dir)
@@ -218,6 +246,23 @@ func _run() -> void:
 	ok(await until(func(): return bool(cl.campaign_view.get("interlude", {}).get("active", false)), 10.0), "the player sees the interlude")
 	cl.camp_ui.do_action(hkey, "train", {})
 	ok(await until(func(): return int(session.campaign.interlude.chars.get(hkey, {}).get("ip", 1)) == 0, 10.0), "the player's Train reaches the GM's game")
+	# the player buys a class step from their own game; the GM's game checks it
+	var htok: Dictionary = {}
+	for x in host.state.tokens:
+		if x.get("kind", "") == "pc" and str(x.get("owner", "")) == pkey:
+			htok = x
+	host.adjust_character(htok, 200, 0, 0, {})
+	await frames(10)
+	var cb2 := CharacterBuilder.from_dict(host.sheet_of(htok).creation, host.rd)
+	var buy2 := ""
+	for cc in cb2.classes:
+		if int(cc.steps) < 8 and not [2, 4, 6].has(int(cc.steps)):
+			buy2 = str(cc.id)
+			break
+	var s20 := int(cb2.class_entry(buy2).steps)
+	ok(await until(func(): return cl.my_tokens.size() > 0 and cl.characters.has(int(cl.my_tokens[0])), 10.0), "the player has their character")
+	cl.camp_ui.quick_buy(int(cl.my_tokens[0]), buy2)
+	ok(await until(func(): return int(CharacterBuilder.from_dict(host.sheet_of(htok).creation, host.rd).class_entry(buy2).steps) == s20 + 1, 10.0), "the player's purchase is checked and applied by the GM's game")
 	cl._open_campaign_panel()
 	cl.camp_ui.tab = "Journal"
 	cl.camp_ui.refresh()

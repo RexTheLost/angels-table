@@ -348,7 +348,9 @@ func _collect(c: Control, want: Dictionary, modal: bool) -> void:
 		var r := (ch as Control).get_global_rect()
 		if r.size.x < 4 or r.size.y < 4:
 			continue
-		if r.size.x >= UI_SIZE.x * 0.95 and r.size.y >= UI_SIZE.y * 0.95:
+		if ch.has_meta("vr_screen"):
+			want["modal%d" % ch.get_instance_id()] = [r, "screen"]      # a whole screen (level-up)
+		elif r.size.x >= UI_SIZE.x * 0.95 and r.size.y >= UI_SIZE.y * 0.95:
 			_collect(ch, want, true)
 		elif modal:
 			want["modal%d" % ch.get_instance_id()] = [r, "modal"]
