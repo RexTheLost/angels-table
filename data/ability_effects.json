@@ -2412,5 +2412,513 @@
  },
  "earth-armor": {
   "note": "Touch an ally's armour: +1 Guard and +4 Block until the encounter ends (adjust the sheet)."
+ },
+ "earth-infusion": {
+  "target": "ally_or_self",
+  "range": 30,
+  "effects": [
+   {
+    "cond": "earth_type",
+    "until": ""
+   }
+  ],
+  "note": "Earth II type: half damage from Lightning and Earth (not true), +50% from Wind."
+ },
+ "earth-shield": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "focus*2"
+  },
+  "note": "The ally gets 1 RP that must go to a Block with +Focus x 2."
+ },
+ "rescue---drop": {
+  "note": "Put a willing adjacent ally on your mount; they ride along (no other actions) until either of you drops them (0 AP or 1 RP). One at a time."
+ },
+ "intercept": {
+  "note": "Reaction (1 RP, 1 mana): move to an ally, sidestep them 5 ft and take their square; the attack targets you and you Block it automatically."
+ },
+ "shared-defense": {
+  "note": "Passive: your mount within 120 ft may use your defences, and you may spend RP for it while dismounted."
+ },
+ "secret-art--moving-castle": {
+  "target": "self",
+  "aura": 15,
+  "effect": {
+   "kind": "upkeep"
+  },
+  "note": "Allies (not you) in 15 ft have Bulwark: 3 less damage. Once per round, sidestep up to your speed for 0 RP."
+ },
+ "provoke": {
+  "target": "enemy",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "hold-the-line": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "immovable",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Your next Block costs 0 RP. Immovable ends if you Dodge."
+ },
+ "threatening-aura": {
+  "target": "enemies_in_range",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Every enemy in your melee range (use your reach)."
+ },
+ "last-stand": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Until the start of your next turn: Block for 0 RP and +Guard equal to the mana spent. Once per encounter."
+ },
+ "judgement-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Then an ally within 30 ft of you may make a Light attack on it (1 RP: Heavy or Precise)."
+ },
+ "twin-verdict": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "count": "2"
+  }
+ },
+ "sanctity-aura": {
+  "target": "self",
+  "aura": 30,
+  "note": "Allies attacking through your Gun Paladin abilities may use your Holy Weapon damage type."
+ },
+ "divine-barrage": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "X allies within 30 ft of you (X = mana spent) may also make a Light attack on it."
+ },
+ "ricochet": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose"
+  },
+  "note": "Light (1 AP) or Heavy (2 AP); ignores Light Cover."
+ },
+ "warning-shot": {
+  "note": "Your next basic attack or Ricochet with a pistol against that target gains Trick Attack."
+ },
+ "quickdraw": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Encounter Start: draw a pistol and shoot; the target can't react."
+ },
+ "secret-art--fan-the-hammer": {
+  "target": "enemy",
+  "range": 20,
+  "attack": {
+   "kind": "heavy",
+   "count": "4"
+  },
+  "note": "Salvo. That weapon can't be used again this encounter."
+ },
+ "knockback-shot": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 20
+   }
+  ]
+ },
+ "pinning-shot": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "On damage with a wall or object right behind it: pinned, Rooted until it spends 2 AP (condition tool)."
+ },
+ "rapid-correction": {
+  "note": "Reaction (1 RP): turn your Light attack into a Precise attack."
+ },
+ "flushing-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "The target may sidestep out of cover to avoid it; otherwise it has Sure Hit."
+ },
+ "steady-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "self": [
+   {
+    "cond": "immovable",
+    "until": ""
+   }
+  ],
+  "note": "Not against enemies with more Power, unless you pay 1 more mana that turn."
+ },
+ "meteor-cleave": {
+  "target": "enemy",
+  "range": 15,
+  "move": {
+   "feet": "10",
+   "sidestep": true
+  },
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "On damage, if your Power is at least the target's, it's knocked Prone (condition tool)."
+ },
+ "cleave": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "On damage every other enemy within 5 ft of it takes Half Pierce damage equal to your Power. On a miss, Aftershock costs 1 mana less."
+ },
+ "overpower": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "+2 damage per point of Power over the target's. Combo after Meteor Cleave: 1 AP less."
+ },
+ "cavalry-charge": {
+  "note": "Spend up to 4 AP moving; after 20 ft you get the Trample effect, +1 damage per 10 ft moved (max +10)."
+ },
+ "break-away": {
+  "target": "self",
+  "move": {
+   "feet": "speed/2",
+   "sidestep": true
+  },
+  "note": "Disengage away from the nearest enemy."
+ },
+ "momentum": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "+1 damage per 10 ft moved in your last action this turn (max +10; not teleports)."
+ },
+ "secret-art--override": {
+  "target": "multi",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit. Every enemy in a line; move through them until an empty spot (move your token)."
+ },
+ "aqua-drill": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Water damage; AP or RP. The water spills within 5 ft of the target."
+ },
+ "crashing-foam-wave": {
+  "note": "From water within 30 ft: shove an adjacent Large or smaller target 10 ft away from it (any direction if it's on the water). AP or RP."
+ },
+ "cure-water": {
+  "target": "ally_or_self",
+  "range": 30,
+  "effects": [
+   {
+    "heal": "11+power*2"
+   }
+  ],
+  "note": "Cast on water within 15 ft; AP or RP."
+ },
+ "refreshing-stream": {
+  "note": "Cast on water within 15 ft: a target within 15 ft of it recovers fatigue and gets 1 RP (not over max)."
+ },
+ "iai-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "lock_on": true
+  },
+  "note": "From the Sheathed state; you lose it afterwards."
+ },
+ "kiri-tsuke": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "On a Killing Blow you regain the Iai state."
+ },
+ "chiburi-noto": {
+  "note": "Encounter Conclusion: sheath your katana; if your next Iai Strike with it this arc hits, its damage is maximised."
+ },
+ "uke-nagashi": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "0"
+  },
+  "note": "Counter (1 RP): roll Heavy damage as your Block. At 0 damage the attacker is Unbalanced (no on-hit effects); then Iai Strike it for 0 RP."
+ },
+ "never-miss-the-beat": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Once per round per ally within 30 ft: when it misses the base evasion, spend 2 mana to add its Focus to that attack."
+ },
+ "until-my-voice-breaks": {
+  "note": "Passive: pay Idol mana costs with 8 current and max HP per mana instead (max HP returns at the encounter's end)."
+ },
+ "offbeat-recovery": {
+  "note": "Reaction (1 RP): give an ally's attack Lock On, but its damage is minimised and loses Full Pierce, Block Crush and on-hit / on-damage effects."
+ },
+ "secret-art--full-combo": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Allies within 30 ft: +4 damage (doubled on Heavy); after a miss it drops to +1."
+ },
+ "piercing-stab": {
+  "target": "multi",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "A target in reach and the one directly behind it."
+ },
+ "extending-spear": {
+  "target": "multi",
+  "range": 30,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Everyone in a line up to 30 ft."
+ },
+ "crescent-sweep": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Every enemy in your melee reach."
+ },
+ "cavalry-heal": {
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "heal": "11+power*2"
+   }
+  ],
+  "note": "A mounted target's mount heals the same (heal it too)."
+ },
+ "mounted-casting": {
+  "note": "Reaction (1 RP): cast a Spell with AP cost 2 or less without paying the AP."
+ },
+ "rescue": {
+  "note": "Teleport a willing ally within 60 ft (and its mount) to an empty square next to you (move the tokens)."
+ },
+ "secret-art--ride-of-the-valkyrie": {
+  "target": "self",
+  "move": {
+   "feet": "speed",
+   "sidestep": true
+  },
+  "effects": [
+   {
+    "heal": "11+power*2"
+   }
+  ],
+  "note": "A straight line through enemies; every ally you pass through heals the same (heal them too)."
+ },
+ "craft-artificer-s-glove": {
+  "note": "Create your personal Artificer's Glove with one property (change it as an errand). See the full text for glove types."
+ },
+ "reverse-polarity": {
+  "note": "Crafting / gathering: invert the die result (1 becomes 10, 2 becomes 9...)."
+ },
+ "expertise-study--artificing-": {
+  "note": "Passive: 5 Expertise Points in 3 Artificing crafts, and one weapon proficiency."
+ },
+ "secret-art--entropic-magic-pulse": {
+  "note": "Reaction: cancel every temporary Spell / Enchantment effect within 200 ft (remove those conditions and effects by hand)."
+ },
+ "blast-away": {
+  "target": "enemy",
+  "range": 5,
+  "save": {
+   "on_fail": [
+    {
+     "push": 5
+    },
+    {
+     "dmg": "light"
+    }
+   ]
+  },
+  "note": "Doesn't provoke opportunity attacks."
+ },
+ "prone-cover": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "self": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Low cover against ranged attacks; your ranged attacks gain the Prone keyword."
+ },
+ "consistent-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "precise"
+  },
+  "note": "Deals Heavy damage instead and doesn't gain Pinpoint (adjust the damage)."
+ },
+ "perfect-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "dmg": "heavy",
+    "true": true
+   }
+  ],
+  "note": "Setup, Sure Hit, Full Pierce: double Heavy damage. Fails if the target has cover when it finishes."
+ },
+ "grindstone-echo": {
+  "craft": {
+   "dice": 1
+  },
+  "note": "You may use a die result from an earlier check this session instead (set it by hand)."
+ },
+ "armor-up": {
+  "note": "Temporary HP equal to your armour and shield Block, up to 40."
+ },
+ "expertise-study--armorsmithing-": {
+  "note": "Passive: 5 Expertise Points in 2 armorsmithing crafts, Heavy Armor or Greatshield proficiency, expertise when making your own armour."
+ },
+ "spiked-armor": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "spiked",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Each melee hit on you deals 4 full pierce damage to the attacker."
+ },
+ "mist-of-the-vale": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Everyone in the mist saves to move out of it; on a fail you finish their move inside it."
+ },
+ "phantoms-of-the-mist": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Everyone in your Mist of the Vale (1 mana: not allies)."
+ },
+ "despair-of-isolation": {
+  "target": "enemies_in_range",
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "target_end_next"
+   }
+  ],
+  "save": {
+   "on_fail": [
+    {
+     "cond": "daze",
+     "until": "target_end_next"
+    }
+   ]
+  },
+  "note": "Everyone in your Mist; on a fail they also can't help allies there."
+ },
+ "traveler-s-end": {
+  "note": "Song: +3 Potency for Mist of the Vale and Despair of Isolation; the mist can't be removed. See the full text for the finale."
+ },
+ "lord-of-mercenary": {
+  "note": "Flashback: hire an NPC for the adventure (weekly cost). The GM adds the token."
+ },
+ "overcharge-and-discount": {
+  "note": "Passive: 5% off with NPC vendors and sell for 10% more; 1 IP shares it with up to 9 others for an interlude."
+ },
+ "obvious-intent": {
+  "note": "Reaction (0 RP, 1 mana): when an enemy moves to melee you, move up to your speed away."
+ },
+ "secret-art--shot-from-the-blue": {
+  "note": "Flashback reaction: your hired sniper fires one Heavy shot with Sure Hit and Full Pierce (Sniper NPC stats: +6 accuracy...)."
+ },
+ "ki-blast": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Arcane damage, Rapid."
+ },
+ "flowing-kick": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Combo after a missed unarmed attack: 1 AP less, 1 mana more."
+ },
+ "serene-water-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "+3 evasion; move 5 ft each time an attack misses you (no opportunity attacks). Ends if you Block or move."
  }
 }
