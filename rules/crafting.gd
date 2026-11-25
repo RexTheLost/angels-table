@@ -351,7 +351,9 @@ static func class_craft(s: Dictionary, ab_name: String, sp: Dictionary, dice: Di
 			line += " (the item will start Broken)"
 	else:
 		var die := int(sp.get("die", 0))
-		if die <= 0:
+		if sp.has("die_expr"):
+			die = int(dice.roll_expr(str(sp.die_expr)).total)
+		elif die <= 0:
 			die = int(dice.roll(1, 10).total)
 		var rolls: Array = s.get("rolls", [])
 		rolls.append(die)

@@ -860,5 +860,467 @@
  },
  "deconstruction": {
   "note": "Errand / IP: break up to 5 basic items into materials (500 per ingot or block, else 1 per Clim of value)."
+ },
+ "abjurer-s-blast": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  },
+  "note": "Arcane damage."
+ },
+ "mana-shield": {
+  "target": "self",
+  "effects": [
+   {
+    "temp_hp": "max(toughness,focus)+3"
+   }
+  ],
+  "note": "In armour only 2/3 (light), 1/3 (medium) or none (heavy): lower the temporary HP by hand. While it lasts you don't provoke opportunity attacks with spells."
+ },
+ "arcane-barrier-ii": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "barrier": "15+focus"
+  },
+  "note": "The barrier has your Guard; it lasts until the start of your next turn."
+ },
+ "arcane-pull": {
+  "note": "Pull the target to an empty square next to you (move its token; no opportunity attacks). Your next Block or Dodge against it before your next turn costs 0 RP."
+ },
+ "take-off": {
+  "note": "Encounter Start: mount your staff and fly up to double your speed (Fly the staff, then move)."
+ },
+ "airheart-gravity-turn": {
+  "note": "Drop 25 ft of altitude to change direction mid-move; the rest of the move carries on (the turn rating doesn't apply)."
+ },
+ "barrel-roll": {
+  "note": "A Dodge that removes Lock On; spend 1 more RP and the attack misses outright, even with Sure Hit."
+ },
+ "secret-art--arlan-heaven-s-fall-dive": {
+  "note": "Your next airship shot has Sure Hit and Full Pierce."
+ },
+ "wind-blast": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "push": 20
+   }
+  ],
+  "note": "Wind damage. Knocked into someone or something: falling damage for the distance it couldn't move."
+ },
+ "downburst": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Wind damage. On damage the target plummets to the ground and takes falling damage (it can't be negated)."
+ },
+ "wind-scatter": {
+  "target": "multi",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "push": 15
+    }
+   ]
+  },
+  "note": "Pick everyone in a 15x15 area: a save or pushed 15 ft away from the point (falling damage if they hit something)."
+ },
+ "wind-buffet": {
+  "target": "multi",
+  "range": 30,
+  "save": {
+   "on_fail": [
+    {
+     "push": 30
+    },
+    {
+     "prone": true
+    }
+   ]
+  },
+  "note": "A 30 ft cone: a save or blown to the end of the cone and Prone. Smaller targets -1d4 on the save, bigger +1d4."
+ },
+ "psychometry": {
+  "note": "Touch a door: learn the room's layout and sense the creatures inside (brighter = stronger). The GM describes it."
+ },
+ "conduit": {
+  "note": "With Mind Connection: channel abilities through a connected creature (not ones needing an object or touch)."
+ },
+ "tap-cracker": {
+  "note": "Open a door or use an object up to 45 ft away (also through Mind Connection). Overcharge 1 mana: unlock most doors."
+ },
+ "spirit-circuit-crash": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "circuit_crash",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "It can't use Secret Arts or mana abilities, or pay mana upkeep, until the end of its next turn. It may take your heavy attack's damage to end it instead."
+ },
+ "separate-wheat-from-chaff": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 5
+   }
+  ],
+  "note": "With a Killing Blow, everyone who took damage becomes Shaken too (condition tool)."
+ },
+ "terracing": {
+  "note": "Raise the natural ground in a 25x25 ft square around you by 10 ft (Overcharge 1 AP + 1 mana: 10 ft more). Mark it on the map."
+ },
+ "four-field-system": {
+  "craft": {
+   "dice": 1
+  },
+  "note": "Crafting: a check; afterwards every crafting ability you haven't used yet this session gives +2 points (add it by hand)."
+ },
+ "harvest-moon": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration",
+   "upkeep": {
+    "mana": 1
+   }
+  },
+  "note": "60 ft radius: allies may pay 2 Mana at the start of their turn to heal 15 HP; enemies starting there save or are Slowed."
+ },
+ "combat-chemistry": {
+  "note": "Once per encounter: jury-rig a base elixir, poison, flask or potion worth up to 300 Clim (no burden); use it before your next turn."
+ },
+ "counter-potion": {
+  "note": "Use a potion, elixir, salve, poison or flask in your hand right away (RP = its AP cost)."
+ },
+ "detailed-finish": {
+  "craft": {
+   "dice": 1,
+   "die_expr": "2d8"
+  },
+  "note": "Crafting: a check rolling 2d8 instead of the d10."
+ },
+ "secret-art--all-of-creation": {
+  "note": "Change an attack's damage type to anything but True."
+ },
+ "transmute-effective-implement": {
+  "note": "Make a tool from the surroundings: +5 to one skill check (explain how it helps; the GM decides)."
+ },
+ "alchemical-detonation": {
+  "note": "Destroy a 5x5 ft segment of wall, a door or a container of common materials (and any wall made by an ability)."
+ },
+ "siphon-material": {
+  "note": "Errand: take the special material out of an item, losing that item's material effect."
+ },
+ "secret-art--transmute-proto-armatae": {
+  "note": "Build and pilot a 15 ft Proto Armatae (Large, 15x15 ft); creatures around are pushed out. The GM sets its stats from the full text."
+ },
+ "true-divine-release": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation",
+   "upkeep": {
+    "mana": 2
+   }
+  },
+  "note": "Up to an hour: controlled flight, +5 speed. Once per interlude rest."
+ },
+ "divine-guard": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "5"
+  },
+  "note": "A Block with +5 Guard against the attack."
+ },
+ "divine-might": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  }
+ },
+ "god's_blessing": {
+  "note": "Passive: True Divine Release costs 4 AP less and has no upkeep."
+ },
+ "emergency-recall": {
+  "note": "Your summon takes 100 less damage from the attack, then it's unsummoned if still alive."
+ },
+ "half-restore": {
+  "target": "ally",
+  "range": 5,
+  "effects": [
+   {
+    "heal": "11+power*2"
+   }
+  ],
+  "note": "For your summoned animal: also remove 1 negative effect; healing past its max becomes temporary HP."
+ },
+ "independent-action": {
+  "note": "Your summon acts on its own at initiative 0 with 2 AP and 1 RP (you pay any mana)."
+ },
+ "bestial-command": {
+  "note": "Your summon takes basic actions with 2 AP. With Independent Action: Bestial Command for the encounter (+2 max AP / recovery for it; see the full text for your side)."
+ },
+ "dispel-magic": {
+  "note": "Dispel the temporary Spell / Enchantment effects in range (remove their conditions / effects by hand). Not timeless or permanent ones, Bounded Fields or Secret Arts."
+ },
+ "anti-shield": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "anti_shield",
+    "until": "caster_start"
+   }
+  ],
+  "note": "It can't be the target of Shield abilities until the start of your next turn."
+ },
+ "anti-magic-shield": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "focus"
+  },
+  "note": "Also grants the ally 1 RP that must go to a basic Dodge or Block against this attack."
+ },
+ "counterspell": {
+  "note": "Counter a spell: RP equal to half its AP (rounded up) or its RP; non-grunts also cost mana (see text). The spell is cancelled, its AP is not refunded."
+ },
+ "arcane-buster": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Arcane damage, Shieldbreaker."
+ },
+ "arcane-explosion": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Arcane damage to everyone within 10 ft."
+ },
+ "arcane-power": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "arcane_power",
+    "value": "3",
+    "until": "caster_start"
+   }
+  ],
+  "note": "+3 to each of your Arcane damage rolls until your next turn (add it to the damage)."
+ },
+ "magic-missile-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "precise",
+   "weapon": "none",
+   "lock_on": true
+  },
+  "note": "Arcane damage."
+ },
+ "unerring_aim": {
+  "note": "Passive: an aimed shot at an unattended object in range always hits."
+ },
+ "volley": {
+  "target": "multi",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Everyone in a 25x25 ft area within your ranged weapon's range."
+ },
+ "snap-shot-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "no_focus": true
+  }
+ },
+ "multishot": {
+  "target": "multi",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Two different targets (Overcharge X mana: 2 + X targets)."
+ },
+ "send-to-armory": {
+  "note": "Teleport an unheld item you touch into your Dimensional Armory (if there's room)."
+ },
+ "fast-dimensional-equip": {
+  "note": "Summon an item from your Dimensional Armory into your hand, or swap a held weapon with one there (1 RP: cheaper)."
+ },
+ "dimensional-armory-expansion": {
+  "note": "Passive: +4 burden in your Dimensional Armory and one 'dimensional set' (armour, cloak, weapons)."
+ },
+ "full-dimensional-equip": {
+  "note": "Swap your armour and weapons with your dimensional set (change the sheet's gear)."
+ },
+ "aurora-blade-style--winter-s-edge": {
+  "target": "enemy",
+  "attack": {
+   "kind": "precise"
+  },
+  "on_hit": [
+   {
+    "cond": "slow",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Frost damage; Slowed until the end of your next turn."
+ },
+ "aurora-blade-style--aurora-slash": {
+  "target": "enemy",
+  "range": 80,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_hit": [
+   {
+    "cond": "slow",
+    "until": "caster_start"
+   }
+  ],
+  "note": "The first target in an 80 ft line. Frost damage. The slash leaves a 300 ft high wall of light that blocks vision (mark it)."
+ },
+ "aurora-blade-style--rimestep": {
+  "target": "self",
+  "move": {
+   "feet": "speed",
+   "sidestep": true
+  },
+  "note": "When a target is slowed by your Frost attack: sidestep toward it (Overcharge 1 mana: triple your speed)."
+ },
+ "aurora-blade-style-secret-art--permafrost-guilotine": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose"
+  },
+  "on_damage": [
+   {
+    "cond": "root",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Frost damage; Rooted until the end of your next turn. Enter the stance: you may use it again while in it."
+ },
+ "double-palm-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "push": 15
+   }
+  ]
+ },
+ "zhen-jiao": {
+  "note": "Passive: moving toward an enemy as part of a Martial Artist / Bajiquan ability: +3 damage per 5 ft moved (once per attack)."
+ },
+ "elbow-uppercut": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Combo (after an Unarmed Strike ability): Full Pierce."
+ },
+ "tetsuzanko": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "dmg": "light"
+   }
+  ],
+  "note": "Combo (after an ability that moved the target): push it the same distance again."
+ },
+ "inspiring-song": {
+  "target": "self",
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Allies within 30 ft (you too) may add 1d4 to one roll before your next turn."
+ },
+ "dirge-of-despair": {
+  "target": "enemies_in_range",
+  "save": {
+   "on_fail": [
+    {
+     "cond": "dirge",
+     "until": "caster_start"
+    }
+   ]
+  },
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "You may subtract 1d4 from one roll of each affected enemy before your next turn."
+ },
+ "shatter": {
+  "target": "enemies_in_range",
+  "save": {
+   "on_fail": [
+    {
+     "dmg": "light"
+    }
+   ]
+  },
+  "note": "Unattended glass and similar objects shatter too."
+ },
+ "siren-song": {
+  "target": "enemies_in_range",
+  "save": {
+   "on_fail": [
+    {
+     "cond": "charm",
+     "until": "target_end_next"
+    }
+   ]
+  },
+  "note": "On their next turn they may only spend AP moving closer to you by the most direct path, and can't attack before that."
+ },
+ "dragon-breaks-the-ranks": {
+  "target": "enemy",
+  "range": 80,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Fly-sidestep in a line to the target (move your token), destroying low cover you pass, then this melee Heavy attack."
+ },
+ "battle-cast": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "battle_cast",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Your next spell this turn doesn't provoke opportunity attacks."
  }
 }

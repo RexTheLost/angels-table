@@ -448,6 +448,13 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 			lines.append("   %s regains %d mana (%d / %d)." % [target.name, v, int(target.mana), mx])
 		if ef.get("prone", false):
 			lines.append_array(c.add_condition(target, "prone"))
+		if ef.has("dmg"):
+			# direct damage: "light" / "heavy" = the user's basic damage, or an expression ("2d6+focus")
+			var what := str(ef.dmg)
+			var expr := str(c.profile(user).get(what, {}).get("dmg", "")) if what in ["light", "heavy"] else what
+			var r := eval_expr(expr, user, vars)
+			lines.append("   %s takes %s damage %s = %d." % [target.name, what, str(r.rolls), int(r.value)])
+			lines.append_array(c.apply_damage(target, int(r.value), bool(ef.get("true", false))))
 		if ef.has("push"):
 			lines.append_array(_knockback(user, target, int(ef.push)))
 		if ef.get("kill", false):

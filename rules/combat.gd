@@ -65,6 +65,9 @@ const CONDITIONS := {
 	"mana_razor": "Mana Razor (basic melee attacks +X ft range, ranged)",
 	"no_power": "Sapped (no Power on its next attack's damage)",
 	"airborne": "Airborne", "sickened": "Sickened", "steel_aura": "Steel Aura (only Block / Rage reactions)",
+	"circuit_crash": "Spirit Circuit Crash (no Secret Arts, mana abilities or mana upkeep)",
+	"anti_shield": "Anti-Shield (no Shield abilities on it)", "arcane_power": "Arcane Power +X (Arcane damage)",
+	"dirge": "Dirge of Despair (-1d4 to one roll)", "battle_cast": "Battle Cast (next spell safe)",
 	"first_aid": "First Aid X", "play_dead": "Playing dead"}
 
 var state: TableState
