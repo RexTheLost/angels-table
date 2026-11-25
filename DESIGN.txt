@@ -526,6 +526,17 @@ CAMPAIGN LAYER (step 9; user's answers 2026-11-25)
 - Build order inside step 9: A campaign files + menu + scenes; B world log / journal / quests /
   notes; C end-session wizard + interludes + injuries on the sheet; D spending (panel + creator
   level-up); E materials + crafting + gathering; F online: sheet sync both ways + clash picker.
+- Built 2026-11-25 (all six parts): rules/campaign.gd, rules/interlude.gd, rules/levelup.gd,
+  rules/crafting.gd (crafting + gathering), ui/campaign/campaign_menu.gd, ui/table/campaign_panel.gd
+  (tabs Scenes, Session, Interlude, Spend, Craft, Log, Journal, Quests, Notes). Sheets: injuries,
+  materials, temp HP / Mana (Character.CAMPAIGN_KEYS) survive rebuilds; table.store_sheet() saves a
+  changed sheet to the token, its file, the campaign copy and the player's device. Every campaign
+  action a player takes is an intent ("camp_*") the GM's game checks and runs. LevelUp keeps the
+  GM's awards (a player's game can't add EXP), forbids undoing purchases and new classes outside
+  an interlude, and only rejects problems the purchase itself creates. Learn Class / mentor
+  errands give +1 awarded IP (the unlock point). Crafting material costs aren't in the data: the
+  player picks the material and units (the GM sets the cost). Class crafting abilities are cards:
+  you enter the points / dice they give. tests/capture_campaign.gd covers it all (offline + online).
 
 AI GM
 -----
@@ -548,7 +559,7 @@ BUILD ORDER (each step playable before the next)
  6. Abilities and keywords from the data, starting with tier 1 classes.          [x]
  7. Human GM tools: monsters, encounters, skill-encounter events.                [x]
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [x]
- 9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [ ]
+ 9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [x] (not yet released)
 10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [~] built, not tried on a headset
 11. AI GM via Ollama with constrained output.                                    [ ]
 12. Remaining content: tier 2/3 classes, mounts, airships, crafting, housing.    [ ]

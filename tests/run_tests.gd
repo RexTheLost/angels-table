@@ -1458,3 +1458,67 @@ func test_levelup_apply() -> void:
 	eq(int(r.sheet.creation.awards.exp), 300, "the GM's awards are kept, not the player's")
 	eq(r.sheet.get("injuries", []), ["Leg Injury"], "campaign state kept")
 	check("(new class)" in LevelUp.describe(rd, sheet, r.sheet), "described for the log")
+
+
+func test_crafting() -> void:
+	var rd := RulesData.open()
+	var items := Crafting.craftable(rd)
+	check(items.size() > 100, "craftable items from the data (%d)" % items.size())
+	var bow: Dictionary = items.filter(func(i): return i.name == "Bow (Two-Handed)")[0]
+	eq([bow.type, bow.hp], ["Carpentry", 30], "a bow: Carpentry, 30 crafting HP")
+	var sheet := {"name": "John", "skills": {"Carpentry": 5}, "materials": {"Pine": 300}}
+	var s := Crafting.start_craft(bow, sheet)
+	eq(int(s.bonus), 5, "crafting bonus = the artisan skill")
+	var dice := Dice.new(3)
+	Crafting.craft_action(s, "steady", dice)
+	eq(int(s.points), 10, "Steady Craft: 5 + 5")
+	check(not Crafting.can_craft(s, "steady").ok, "Steady Craft once per craft")
+	Crafting.craft_action(s, "basic", dice)
+	Crafting.craft_action(s, "basic", dice)
+	check(int(s.points) >= 22 and int(s.dice) == 2, "Basic Craft is Rapid (two used, 2 dice left)")
+	Crafting.ability(s, "Carpenter's Modification A", 0, 0, false)
+	var p := int(s.points)
+	Crafting.add_mod(s, "Recurve", 5)
+	eq(int(s.points), p - 5, "a mod spends points")
+	check(not Crafting.can_craft(s, "finish").ok, "Standard Finish not on a modified item")
+	s.points = 31
+	Crafting.end_craft(s)
+	check(s.success, "31 / 30: crafted")
+	var out := Crafting.craft_result(rd, sheet, s)
+	eq(int(out.items.get(bow.itemId, 0)), 1, "the bow goes into the inventory")
+	eq(out.crafted[0].mods, ["Recurve"], "with its mod noted")
+	var paid := Crafting.pay_material(sheet, "Pine", 200)
+	eq(int(paid.materials.Pine), 100, "materials paid")
+	check(Crafting.pay_material(sheet, "Pine", 500).is_empty(), "can't pay more than you carry")
+	var s2 := Crafting.start_craft(bow, sheet)
+	s2.points = 20
+	Crafting.end_craft(s2)
+	check(not s2.success, "20 / 30: the craft fails")
+
+
+func test_gathering() -> void:
+	var dice := Dice.new(11)
+	var o := Crafting.make_outcrop(dice, "Iron outcrop", 1, "Standard", "Mining", "Iron", "Dark Iron")
+	check(int(o.np) >= 45 and int(o.np) <= 50 and int(o.lp) >= 10 and int(o.lp) <= 15, "tier 1 Standard: NP 45-50, LP 10-15")
+	check(int(o.hp) >= 2 and int(o.hp) <= 4, "outcrop HP 2-4")
+	o.variation = "Normal"
+	o.yield = 750
+	o.lucky_yield = 250
+	var s := Crafting.start_gather(o, {"skills": {"Mining": 5}})
+	eq([int(s.dice), int(s.bonus)], [5, 5], "5 strike dice, Mining bonus")
+	check(not Crafting.can_gather(s, "lucky").ok, "Lucky Strike needs 10 NP")
+	Crafting.gather_action(s, "basic", dice)
+	Crafting.gather_action(s, "basic", dice)
+	var np := int(s.np)
+	Crafting.gather_action(s, "lucky", dice)
+	eq(int(s.np), np - 10, "Lucky Strike pays 10 NP")
+	check(int(s.lp) >= 16, "and adds check + 10 to LP")
+	s.np = 60
+	var res := Crafting.end_gather(s, o)
+	eq(int(res.materials.get("Iron", 0)), 750, "NP cleared: the yield")
+	eq(int(res.materials.get("Dark Iron", 0)), 250 if int(s.lp) >= int(s.need_lp) else 0, "LP cleared: the lucky yield")
+	var sheet := Crafting.add_materials({"materials": {"Iron": 600}}, res.materials)
+	eq(int(sheet.materials.Iron), 1000, "carrying limit: 1000 of the same material")
+	var o2 := o.duplicate(true)
+	o2.variation = "Exposed Rich"
+	eq(int(Crafting.start_gather(o2, {}).dice), 6, "Exposed: +1 die")

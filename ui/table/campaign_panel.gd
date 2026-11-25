@@ -5,8 +5,8 @@ extends Node
 ## Journal (they write too), Quests and Interlude from the view the GM's game shares.
 ## The campaign itself (rules/campaign.gd) lives in Session.campaign on the GM's device only.
 
-const GM_TABS := ["Scenes", "Session", "Interlude", "Spend", "Log", "Journal", "Quests", "Notes"]
-const PLAYER_TABS := ["Interlude", "Spend", "Log", "Journal", "Quests"]
+const GM_TABS := ["Scenes", "Session", "Interlude", "Spend", "Craft", "Log", "Journal", "Quests", "Notes"]
+const PLAYER_TABS := ["Interlude", "Spend", "Craft", "Log", "Journal", "Quests"]
 const AUTOSAVE := 20.0
 
 var tb: Node3D
@@ -186,6 +186,8 @@ func refresh() -> void:
 			_interlude_tab()
 		"Spend":
 			_spend_tab()
+		"Craft":
+			_craft_tab()
 		"Log":
 			_log_tab()
 		"Journal":
@@ -686,9 +688,14 @@ func do_action(key: String, id: String, detail: Dictionary, peer := 0) -> void:
 	refresh()
 
 
-## Crafting sessions (step 9 E).
-func open_crafting(_key: String) -> void:
-	pass
+## The interlude's Crafting action: the character may now pick what to craft (Craft tab).
+func open_crafting(key: String) -> void:
+	var c := camp()
+	if c:
+		c.crafts[key] = {"kind": "craft", "pending": true}
+		c.save()
+	tab = "Craft"
+	refresh()
 
 
 # ---------------------------------------------------------------- log
@@ -876,6 +883,14 @@ func remote(peer: int, key: String, who: String, m: Dictionary) -> void:
 				var why := commit_purchase(st, m.creation)
 				if why != "":
 					tb.net.toast(peer, why)
+		"camp_craft":
+			var ck := str(m.get("key", ""))
+			var ct := token_of_key(ck)
+			var mine: Array = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
+			if ct.is_empty() or not mine.has(int(ct.id)):
+				tb.net.toast(peer, "That isn't your character.")
+			else:
+				craft_op(ck, str(m.get("op", "")), m.get("args", {}) if typeof(m.get("args")) == TYPE_DICTIONARY else {}, peer)
 		"camp_journal_edit":
 			if not c.edit_journal(str(m.get("eid", "")), str(m.get("text", "")).substr(0, 4000), key, false):
 				tb.net.toast(peer, "You can only change your own journal entries.")
@@ -1004,3 +1019,418 @@ func commit_purchase(t: Dictionary, creation: Dictionary) -> String:
 		camp().save()
 	refresh()
 	return ""
+
+
+# ================================================================ crafting + gathering (step 9 E)
+
+func _craft_tab() -> void:
+	var v := view()
+	var crafts: Dictionary = v.get("crafts", {})
+	var gathers: Dictionary = v.get("gathers", {})
+	var mine := _my_party()
+	body.add_child(_t(_dim("Crafting happens in an interlude (the Crafting action, 1 IP). Gathering needs an outcrop the GM places; each one can be worked once per session per character.")))
+	for t in mine:
+		var key := key_of_token(t)
+		var sheet: Dictionary = tb.sheet_of(t)
+		var mats: Dictionary = sheet.get("materials", {}) if typeof(sheet.get("materials")) == TYPE_DICTIONARY else {}
+		var mtxt := ", ".join(mats.keys().map(func(k): return "%s %d" % [k, int(mats[k])]))
+		body.add_child(tb._heading("%s: materials %s" % [t.name, mtxt if mtxt != "" else "none"]))
+		var cs: Dictionary = crafts.get(key, {})
+		if bool(cs.get("pending", false)):
+			body.add_child(tb._button("Choose what %s crafts..." % t.name, _craft_pick_dialog.bind(key)))
+		elif not cs.is_empty():
+			_craft_session_ui(key, cs)
+		var gs: Dictionary = gathers.get(key, {})
+		if not gs.is_empty():
+			_gather_session_ui(key, gs)
+	var outs: Array = v.get("outcrops", [])
+	body.add_child(tb._heading("Outcrops"))
+	if camp():
+		body.add_child(tb._button("Place a new outcrop...", _outcrop_dialog))
+	if outs.is_empty():
+		body.add_child(_t(_dim("None placed.")))
+	for o in outs:
+		var vt := str(o.variation)
+		body.add_child(_t("[b]%s[/b] (%s, tier %d %s): HP %d, NP %d, LP %d, yield %d %s%s. %s%s" % [str(o.name), str(o.skill), int(o.tier),
+			str(o.difficulty), int(o.hp), int(o.np), int(o.lp), int(o.yield), str(o.material),
+			(", lucky %d %s" % [int(o.lucky_yield), str(o.lucky_material)]) if int(o.lucky_yield) > 0 else "",
+			vt, (": " + str(Crafting.VARIATION_TEXT.get(vt, ""))) if vt != "Normal" else ""]))
+		var r := _row()
+		for t in mine:
+			var key2 := key_of_token(t)
+			var done := int((o.get("attempts", {}) as Dictionary).get(key2, -1)) == int(v.get("session", 0))
+			var oid0 := str(o.id)
+			var b: Button = tb._button("%s gathers here" % t.name, func(): craft_op(key2, "gather_start", {"outcrop": oid0}))
+			b.disabled = int(o.hp) <= 0 or done or not (gathers.get(key2, {}) as Dictionary).is_empty()
+			if int(o.hp) <= 0:
+				b.text = "Worked out"
+			elif done:
+				b.text = "%s: again next session" % t.name
+			r.add_child(b)
+		if camp():
+			var oid := str(o.id)
+			r.add_child(tb._button("Remove", func():
+				camp().outcrops = camp().outcrops.filter(func(x): return str(x.id) != oid)
+				camp().save()
+				refresh()))
+
+
+func _craft_session_ui(key: String, s: Dictionary) -> void:
+	var bar := ProgressBar.new()
+	bar.value = clampf(float(s.points) / maxf(1.0, float(s.hp)), 0.0, 1.0) * 100.0
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 14
+	body.add_child(_t("[b]Crafting %s[/b] (%s, crafting bonus %+d): [b]%d / %d[/b] points, %d dice left%s" % [str(s.name), str(s.type), int(s.bonus),
+		int(s.points), int(s.hp), int(s.dice), ("  mods: " + ", ".join(s.mods)) if not (s.mods as Array).is_empty() else ""]))
+	body.add_child(bar)
+	for line in s.log:
+		body.add_child(_t("  " + _dim(str(line))))
+	if bool(s.ended):
+		body.add_child(tb._button("Done", func(): craft_op(key, "craft_clear", {})))
+		return
+	var r := _row()
+	for id in Crafting.CRAFT_ACTIONS:
+		var a: Dictionary = Crafting.CRAFT_ACTIONS[id]
+		var aid: String = id
+		var b: Button = tb._button("%s (%d)" % [a.name, int(a.dice)], func(): craft_op(key, "craft", {"action": aid}))
+		b.tooltip_text = str(a.text)
+		b.disabled = not Crafting.can_craft(s, id).ok
+		r.add_child(b)
+	var r2 := _row()
+	r2.add_child(tb._button("Class ability...", _ability_dialog.bind(key)))
+	r2.add_child(tb._button("Add a mod...", _mod_dialog.bind(key)))
+	r2.add_child(tb._button("End crafting", func(): craft_op(key, "craft_end", {})))
+
+
+func _gather_session_ui(key: String, s: Dictionary) -> void:
+	body.add_child(_t("[b]Gathering at %s[/b] (bonus %+d%s): NP [b]%d / %d[/b], LP [b]%d / %d[/b], %d strike dice left" % [str(s.name), int(s.bonus),
+		(", focus +%d" % int(s.focus)) if int(s.focus) > 0 else "", int(s.np), int(s.need_np), int(s.lp), int(s.need_lp), int(s.dice)]))
+	for line in s.log:
+		body.add_child(_t("  " + _dim(str(line))))
+	if bool(s.ended):
+		body.add_child(tb._button("Done", func(): craft_op(key, "gather_clear", {})))
+		return
+	var r := _row()
+	for id in Crafting.GATHER_ACTIONS:
+		var a: Dictionary = Crafting.GATHER_ACTIONS[id]
+		var aid: String = id
+		var ok: bool = Crafting.can_gather(s, id).ok
+		if id == "novice":
+			for into in ["np", "lp"]:
+				var into_s: String = into
+				var bn: Button = tb._button("%s into %s" % [a.name, into.to_upper()], func(): craft_op(key, "gather", {"action": aid, "into": into_s}))
+				bn.disabled = not ok
+				r.add_child(bn)
+			continue
+		var b: Button = tb._button("%s (%d)" % [a.name, int(a.dice)], func(): craft_op(key, "gather", {"action": aid}))
+		b.tooltip_text = str(a.text)
+		b.disabled = not ok
+		r.add_child(b)
+	body.add_child(tb._button("Stop gathering", func(): craft_op(key, "gather_end", {})))
+
+
+func _craft_pick_dialog(key: String) -> void:
+	var t := token_of_key(key)
+	var sheet: Dictionary = tb.sheet_of(t)
+	var outer: VBoxContainer = tb._open_modal("What does %s craft?" % str(sheet.get("name", "")))
+	var items := Crafting.craftable(tb.rd)
+	var pick := {"item": -1, "material": "", "units": 0, "bonus": 0}
+	var q := LineEdit.new()
+	q.placeholder_text = "Search items..."
+	outer.add_child(q)
+	var list := ItemList.new()
+	list.custom_minimum_size = Vector2(560, 260)
+	outer.add_child(list)
+	var fill := func(text: String) -> void:
+		list.clear()
+		for i in items.size():
+			var it: Dictionary = items[i]
+			if text == "" or text.to_lower() in str(it.name).to_lower() or text.to_lower() in str(it.type).to_lower():
+				var idx := list.add_item("%s: %s, %d crafting HP, your bonus %+d" % [it.name, it.type, int(it.hp), Crafting.craft_bonus(sheet, str(it.type))])
+				list.set_item_metadata(idx, i)
+	fill.call("")
+	q.text_changed.connect(func(x): fill.call(x))
+	list.item_selected.connect(func(i): pick.item = int(list.get_item_metadata(i)))
+	var mats: Dictionary = sheet.get("materials", {}) if typeof(sheet.get("materials")) == TYPE_DICTIONARY else {}
+	var mr := HBoxContainer.new()
+	outer.add_child(mr)
+	var ml := Label.new()
+	ml.text = "Material (the GM sets the cost): "
+	mr.add_child(ml)
+	var mo := OptionButton.new()
+	mo.add_item("none / provided")
+	for k in mats:
+		mo.add_item("%s (%d)" % [k, int(mats[k])])
+	mo.item_selected.connect(func(i): pick.material = "" if i == 0 else str(mats.keys()[i - 1]))
+	mr.add_child(mo)
+	var units := SpinBox.new()
+	units.max_value = 1000
+	units.step = 10
+	units.suffix = "units"
+	units.value_changed.connect(func(x): pick.units = int(x))
+	mr.add_child(units)
+	var br := HBoxContainer.new()
+	outer.add_child(br)
+	var bl := Label.new()
+	bl.text = "Other modifiers (tools, the GM): "
+	br.add_child(bl)
+	var bonus := SpinBox.new()
+	bonus.min_value = -20
+	bonus.max_value = 30
+	bonus.value_changed.connect(func(x): pick.bonus = int(x))
+	br.add_child(bonus)
+	var msg := Label.new()
+	msg.add_theme_color_override("font_color", Color("ee7a6e"))
+	outer.add_child(msg)
+	var r := HBoxContainer.new()
+	outer.add_child(r)
+	r.add_child(tb._button("Start crafting", func():
+		if int(pick.item) < 0:
+			msg.text = "Pick an item first."
+			return
+		tb._close_modal()
+		craft_op(key, "craft_start", {"item": str(items[int(pick.item)].itemId), "material": pick.material, "units": int(pick.units), "bonus": int(pick.bonus)})))
+	r.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _ability_dialog(key: String) -> void:
+	var t := token_of_key(key)
+	var ch := Character.from_dict(tb.sheet_of(t))
+	var v: VBoxContainer = tb._open_modal("Use a class crafting ability")
+	var abil := []
+	for id in ch.abilities:
+		var ab: Dictionary = tb.rd.find("abilities", "indexId", str(id))
+		if "craft" in str(ab.get("description_text", ab.get("description", ""))).to_lower():
+			abil.append(ab)
+	var form := {"name": str(abil[0].name) if not abil.is_empty() else "Ability", "points": 0, "dice": 0, "rapid": false}
+	if abil.is_empty():
+		v.add_child(_t(_dim("None of this character's abilities mention crafting. You can still add points by hand.")))
+	else:
+		var o := OptionButton.new()
+		for ab in abil:
+			o.add_item(str(ab.name))
+		var card: RichTextLabel = _t(tb._card_bb(abil[0]))
+		o.item_selected.connect(func(i): form.name = str(abil[i].name); card.text = tb._card_bb(abil[i]))
+		v.add_child(o)
+		v.add_child(card)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	var pts := SpinBox.new()
+	pts.min_value = -50
+	pts.max_value = 100
+	pts.prefix = "points"
+	pts.value_changed.connect(func(x): form.points = int(x))
+	r.add_child(pts)
+	var dc := SpinBox.new()
+	dc.max_value = 5
+	dc.prefix = "dice"
+	dc.value_changed.connect(func(x): form.dice = int(x))
+	r.add_child(dc)
+	var rp := CheckBox.new()
+	rp.text = "Rapid"
+	rp.toggled.connect(func(on): form.rapid = on)
+	r.add_child(rp)
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(tb._button("Use it", func(): tb._close_modal(); craft_op(key, "ability", form)))
+	r2.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _mod_dialog(key: String) -> void:
+	var v: VBoxContainer = tb._open_modal("Add a modification")
+	v.add_child(_t(_dim("A mod spends crafting points (from your class's modification abilities). The item then counts as modified.")))
+	var form := {"name": "", "cost": 0}
+	var e := LineEdit.new()
+	e.placeholder_text = "Mod name (e.g. Recurve)"
+	e.text_changed.connect(func(x): form.name = x)
+	v.add_child(e)
+	var cost := SpinBox.new()
+	cost.max_value = 200
+	cost.prefix = "costs"
+	cost.suffix = "points"
+	cost.value_changed.connect(func(x): form.cost = int(x))
+	v.add_child(cost)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(tb._button("Add mod", func(): tb._close_modal(); craft_op(key, "mod", form)))
+	r.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _outcrop_dialog() -> void:
+	var v: VBoxContainer = tb._open_modal("Place an outcrop")
+	var form := {"name": "Iron outcrop", "tier": 1, "difficulty": "Standard", "skill": "Mining", "material": "Iron", "lucky": "Dark Iron"}
+	for f in [["name", "Name"], ["material", "Yield material"], ["lucky", "Lucky yield material"]]:
+		var e := LineEdit.new()
+		e.text = str(form[f[0]])
+		e.placeholder_text = f[1]
+		var fk: String = f[0]
+		e.text_changed.connect(func(x): form[fk] = x)
+		v.add_child(e)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	var to := OptionButton.new()
+	to.add_item("Tier 1")
+	to.add_item("Tier 2")
+	to.item_selected.connect(func(i): form.tier = i + 1)
+	r.add_child(to)
+	var diffs := ["Safe", "Easy", "Standard", "Tough", "Greedy"]
+	var dop := OptionButton.new()
+	for d in diffs:
+		dop.add_item(d)
+	dop.select(2)
+	dop.item_selected.connect(func(i): form.difficulty = diffs[i])
+	r.add_child(dop)
+	var so := OptionButton.new()
+	for sk in Crafting.GATHER_SKILLS:
+		so.add_item(sk)
+	so.item_selected.connect(func(i): form.skill = Crafting.GATHER_SKILLS[i])
+	r.add_child(so)
+	v.add_child(_t(_dim("NP, LP, HP and yields come from the rulebook's node table; a d20 picks the variation (explosive, rich, muddy...).")))
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(tb._button("Place it", func():
+		place_outcrop(str(form.name), int(form.tier), str(form.difficulty), str(form.skill), str(form.material), str(form.lucky))
+		tb._close_modal()))
+	r2.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func place_outcrop(title: String, tier: int, difficulty: String, skill: String, material: String, lucky: String) -> Dictionary:
+	var o := Crafting.make_outcrop(tb.dice, title, tier, difficulty, skill, material, lucky)
+	camp().outcrops.append(o)
+	camp().add_log("gather", "An outcrop: %s (%s)." % [o.name, o.variation])
+	camp().save()
+	refresh()
+	return o
+
+
+## Every crafting / gathering step runs in the GM's game (players' games ask it).
+func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
+	var c := camp()
+	if c == null:
+		tb.net.intent({"what": "camp_craft", "key": key, "op": op, "args": args})
+		return
+	var t := token_of_key(key)
+	if t.is_empty():
+		return
+	var sheet: Dictionary = tb.sheet_of(t)
+	match op:
+		"craft_start":
+			if not bool((c.crafts.get(key, {}) as Dictionary).get("pending", false)):
+				if peer > 0:
+					tb.net.toast(peer, "Crafting starts with the interlude's Crafting action.")
+				return
+			var item := {}
+			for it in Crafting.craftable(tb.rd):
+				if str(it.itemId) == str(args.get("item", "")):
+					item = it
+			if item.is_empty():
+				return
+			var paid := Crafting.pay_material(sheet, str(args.get("material", "")), int(args.get("units", 0)))
+			if paid.is_empty():
+				if peer > 0:
+					tb.net.toast(peer, "Not enough of that material.")
+				return
+			if int(args.get("units", 0)) > 0:
+				tb.store_sheet(t, paid)
+			c.crafts[key] = Crafting.start_craft(item, paid, clampi(int(args.get("bonus", 0)), -20, 30))
+			_say(t, "starts crafting %s (%d crafting HP)%s." % [item.name, int(item.hp),
+				(", paying %d %s" % [int(args.units), args.material]) if int(args.get("units", 0)) > 0 else ""])
+		"craft":
+			var s: Dictionary = c.crafts.get(key, {})
+			if s.get("kind", "") != "craft" or bool(s.get("pending", false)):
+				return
+			var line := Crafting.craft_action(s, str(args.get("action", "")), tb.dice)
+			if line != "":
+				_say(t, line)
+			if bool(s.get("ended", false)):
+				_craft_done(t, s)
+		"ability":
+			var s2: Dictionary = c.crafts.get(key, {})
+			if s2.get("kind", "") == "craft" and not bool(s2.get("pending", false)):
+				var l2 := Crafting.ability(s2, str(args.get("name", "Ability")).substr(0, 60), clampi(int(args.get("points", 0)), -50, 100),
+					clampi(int(args.get("dice", 0)), 0, 5), bool(args.get("rapid", false)))
+				if l2 != "":
+					_say(t, l2)
+		"mod":
+			var s3: Dictionary = c.crafts.get(key, {})
+			if s3.get("kind", "") == "craft" and not bool(s3.get("pending", false)):
+				var l3 := Crafting.add_mod(s3, str(args.get("name", "Mod")).substr(0, 60), maxi(0, int(args.get("cost", 0))))
+				if l3 != "":
+					_say(t, l3)
+		"craft_end":
+			var s4: Dictionary = c.crafts.get(key, {})
+			if s4.get("kind", "") == "craft" and not bool(s4.get("pending", false)) and not bool(s4.get("ended", true)):
+				Crafting.end_craft(s4)
+				_craft_done(t, s4)
+		"craft_clear":
+			if bool((c.crafts.get(key, {}) as Dictionary).get("ended", false)):
+				c.crafts.erase(key)
+		"gather_start":
+			var o := {}
+			for x in c.outcrops:
+				if str(x.id) == str(args.get("outcrop", "")):
+					o = x
+			if o.is_empty() or int(o.hp) <= 0 or not (c.gathers.get(key, {}) as Dictionary).is_empty():
+				return
+			if int((o.attempts as Dictionary).get(key, -1)) == c.session:
+				if peer > 0:
+					tb.net.toast(peer, "Once per outcrop per session.")
+				return
+			o.attempts[key] = c.session
+			c.gathers[key] = Crafting.start_gather(o, sheet)
+			_say(t, "starts gathering at %s (%s node)." % [o.name, o.variation])
+		"gather":
+			var g: Dictionary = c.gathers.get(key, {})
+			if g.is_empty() or bool(g.get("ended", false)):
+				return
+			var gl := Crafting.gather_action(g, str(args.get("action", "")), tb.dice, "lp" if str(args.get("into", "np")) == "lp" else "np")
+			if gl != "":
+				_say(t, gl)
+			if Crafting.GATHER_ACTIONS.keys().all(func(a): return not Crafting.can_gather(g, a).ok):
+				_gather_done(t, g)
+		"gather_end":
+			var g2: Dictionary = c.gathers.get(key, {})
+			if not g2.is_empty() and not bool(g2.get("ended", false)):
+				_gather_done(t, g2)
+		"gather_clear":
+			if bool((c.gathers.get(key, {}) as Dictionary).get("ended", false)):
+				c.gathers.erase(key)
+	c.save()
+	refresh()
+
+
+func _say(t: Dictionary, text: String) -> void:
+	tb._log("[color=#e2b55a][Craft][/color] %s: %s" % [t.name, text])
+
+
+func _craft_done(t: Dictionary, s: Dictionary) -> void:
+	if bool(s.success):
+		tb.store_sheet(t, Crafting.craft_result(tb.rd, tb.sheet_of(t), s))
+	var line: String = s.log[-1]
+	_say(t, line)
+	camp().add_log("craft", "%s: %s" % [t.name, line])
+
+
+func _gather_done(t: Dictionary, g: Dictionary) -> void:
+	var c := camp()
+	var o := {}
+	for x in c.outcrops:
+		if str(x.id) == str(g.outcrop):
+			o = x
+	if o.is_empty():
+		g.ended = true
+		return
+	var res := Crafting.end_gather(g, o)
+	var sheet := Crafting.add_materials(tb.sheet_of(t), res.materials)
+	if bool(res.injury):
+		var inj: String = Combat.INJURIES[int(tb.dice.roll(1, 10).total) - 1]
+		var have: Array = sheet.get("injuries", []) if typeof(sheet.get("injuries")) == TYPE_ARRAY else []
+		have.append(inj)
+		sheet.injuries = have
+		res.text += " %s: %s." % [t.name, inj]
+	tb.store_sheet(t, sheet)
+	if int(g.damage) > 0:
+		t.hp = maxi(0, int(t.hp) - int(g.damage))
+		tb._update_token_label(t)
+	tb._log("[color=#e2b55a][Gather][/color] %s: %s" % [t.name, res.text])
+	c.add_log("gather", "%s: %s" % [t.name, res.text])

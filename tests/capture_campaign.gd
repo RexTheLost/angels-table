@@ -182,6 +182,46 @@ func _run() -> void:
 	lv.levelup_done.call({})
 	await frames(3)
 	ok(t.ui.get_child(0).get_children().filter(func(n): return n.has_meta("vr_screen") and not n.is_queued_for_deletion()).is_empty(), "Cancel closes it")
+	# gathering: the GM places an outcrop, Rhea works it until her strike dice run out
+	var oc: Dictionary = t.camp_ui.place_outcrop("Iron outcrop", 1, "Safe", "Mining", "Iron", "Dark Iron")
+	oc.variation = "Normal"
+	oc.np = 5
+	oc.yield = 250
+	t.camp_ui.craft_op(key, "gather_start", {"outcrop": str(oc.id)})
+	ok(not (c.gathers.get(key, {}) as Dictionary).is_empty(), "gathering starts at the outcrop")
+	for i in 6:
+		t.camp_ui.craft_op(key, "gather", {"action": "basic"})
+	ok(bool(c.gathers[key].ended), "the session ends when the strike dice run out")
+	ok(int(t.sheet_of(pct).get("materials", {}).get("Iron", 0)) >= 250, "NP cleared: 250 Iron on the sheet")
+	t.camp_ui.craft_op(key, "gather_clear", {})
+	t.camp_ui.craft_op(key, "gather_start", {"outcrop": str(oc.id)})
+	ok((c.gathers.get(key, {}) as Dictionary).is_empty(), "once per outcrop per session")
+	# crafting: the interlude's Crafting action, then a bow paid with 100 Iron
+	Interlude.start(c, 1, [{"key": key, "name": str(pct.name)}])
+	t.camp_ui.do_action(key, "craft", {})
+	ok(bool(c.crafts.get(key, {}).get("pending", false)), "the Crafting action lets her pick what to craft")
+	var iron0 := int(t.sheet_of(pct).materials.Iron)
+	var bow_id := ""
+	for it in Crafting.craftable(t.rd):
+		if it.name == "Bow (Two-Handed)":
+			bow_id = str(it.itemId)
+	t.camp_ui.craft_op(key, "craft_start", {"item": bow_id, "material": "Iron", "units": 100, "bonus": 20})
+	ok(str(c.crafts[key].get("item", "")) == bow_id and int(t.sheet_of(pct).materials.Iron) == iron0 - 100, "crafting starts; 100 Iron paid")
+	t.camp_ui.tab = "Craft"
+	t.camp_ui.refresh()
+	await frames(3)
+	await shot("12_crafting")
+	t.camp_ui.craft_op(key, "craft", {"action": "steady"})
+	t.camp_ui.craft_op(key, "craft", {"action": "basic"})
+	t.camp_ui.craft_op(key, "craft_end", {})
+	var cs: Dictionary = c.crafts[key]
+	ok(bool(cs.ended) and int(cs.points) >= 30 and bool(cs.success), "Steady + Basic with +20: %d / 30, crafted" % int(cs.points))
+	ok(int(t.sheet_of(pct).get("items", {}).get(bow_id, 0)) >= 1, "the bow is in her inventory")
+	ok(c.log.any(func(l): return str(l.kind) == "craft"), "the craft is in the campaign log")
+	t.camp_ui.refresh()
+	await frames(3)
+	await shot("13_crafted")
+	t.camp_ui.craft_op(key, "craft_clear", {})
 	c.end_session("")
 	t.camp_ui.save_now()
 	var o := Campaign.open(c.dir)
@@ -263,6 +303,12 @@ func _run() -> void:
 	ok(await until(func(): return cl.my_tokens.size() > 0 and cl.characters.has(int(cl.my_tokens[0])), 10.0), "the player has their character")
 	cl.camp_ui.quick_buy(int(cl.my_tokens[0]), buy2)
 	ok(await until(func(): return int(CharacterBuilder.from_dict(host.sheet_of(htok).creation, host.rd).class_entry(buy2).steps) == s20 + 1, 10.0), "the player's purchase is checked and applied by the GM's game")
+	# the player gathers from their own game (the GM's game runs the session)
+	host.camp_ui.place_outcrop("Herb patch", 1, "Easy", "Foraging", "Alchemy units", "Rare herb")
+	var oc2: Dictionary = session.campaign.outcrops.back()
+	ok(await until(func(): return (cl.campaign_view.get("outcrops", []) as Array).any(func(x): return str(x.id) == str(oc2.id)), 10.0), "the player sees the GM's outcrop")
+	cl.camp_ui.craft_op(hkey, "gather_start", {"outcrop": str(oc2.id)})
+	ok(await until(func(): return not (session.campaign.gathers.get(hkey, {}) as Dictionary).is_empty(), 10.0), "the player's gathering starts in the GM's game")
 	cl._open_campaign_panel()
 	cl.camp_ui.tab = "Journal"
 	cl.camp_ui.refresh()

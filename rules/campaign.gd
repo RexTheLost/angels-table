@@ -22,7 +22,10 @@ var quests: Array = []           # [{"id", "title", "notes", "done", "at"}]
 var notes: Array = []            # GM only: [{"id", "at", "session", "text"}]
 var sessions: Array = []         # [{"n", "started", "ended", "summary"}]
 var session := 0                 # current session number (0 = none started)
-var interlude := {}              # {"active", "ip", "spent": {char key: [{"action", ...}]}, "requests": [...]}
+var interlude := {}              # rules/interlude.gd: {"active", "ip", "chars": {char key: {...}}, "requests": [...]}
+var crafts := {}                 # char key -> crafting session (rules/crafting.gd), or {"pending": true}
+var gathers := {}                # char key -> gathering session
+var outcrops: Array = []         # resource nodes the GM placed (rules/crafting.gd make_outcrop)
 var _next := 1
 
 
@@ -102,7 +105,7 @@ func to_dict() -> Dictionary:
 	return {"format": 1, "name": name, "created": created, "settings": settings, "party": party,
 		"scenes": scenes, "current_scene": current_scene, "log": log, "journal": journal,
 		"quests": quests, "notes": notes, "sessions": sessions, "session": session,
-		"interlude": interlude, "next": _next}
+		"interlude": interlude, "crafts": crafts, "gathers": gathers, "outcrops": outcrops, "next": _next}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -111,10 +114,10 @@ func from_dict(d: Dictionary) -> void:
 	var st = d.get("settings", {})
 	if typeof(st) == TYPE_DICTIONARY:
 		settings.merge(st, true)
-	for k in ["party", "interlude"]:
+	for k in ["party", "interlude", "crafts", "gathers"]:
 		var v = d.get(k, {})
 		set(k, v if typeof(v) == TYPE_DICTIONARY else {})
-	for k in ["scenes", "log", "journal", "quests", "notes", "sessions"]:
+	for k in ["scenes", "log", "journal", "quests", "notes", "sessions", "outcrops"]:
 		var v = d.get(k, [])
 		set(k, v if typeof(v) == TYPE_ARRAY else [])
 	current_scene = str(d.get("current_scene", ""))
@@ -327,4 +330,5 @@ func public_view() -> Dictionary:
 		"sessions": sessions.map(func(s): return {"n": s.n, "summary": s.summary}), "session": session,
 		"interlude": {"active": bool(interlude.get("active", false)), "ip": int(interlude.get("ip", 0)),
 			"chars": interlude.get("chars", {})},
-		"scenes": scenes, "current_scene": current_scene, "settings": settings}
+		"scenes": scenes, "current_scene": current_scene, "settings": settings,
+		"crafts": crafts, "gathers": gathers, "outcrops": outcrops}
