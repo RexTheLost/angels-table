@@ -870,3 +870,29 @@ func remote(peer: int, key: String, who: String, m: Dictionary) -> void:
 				tb.net.toast(peer, "You can only change your own journal entries.")
 			c.save()
 	refresh()
+
+
+# ================================================================ sheet clash (step 9 F)
+
+## A player joined with `brought`. If the campaign keeps a different copy of that character, the
+## GM sees what changed and picks which one to use. Returns the sheet to use.
+func pick_sheet(player: String, owner_key: String, brought: Dictionary) -> Dictionary:
+	var c := camp()
+	if c == null:
+		return brought
+	var key := Campaign.char_key(brought, owner_key)
+	var kept := c.sheet_of(key)
+	if kept.is_empty():
+		return brought
+	var diff := Campaign.sheet_diff(kept, brought)
+	if diff.is_empty():
+		return brought
+	var lines := ["[b]%s[/b] brought [b]%s[/b], and it differs from the campaign's copy:" % [player, str(brought.get("name", "?"))]]
+	for d in diff:
+		lines.append("  %s: campaign [b]%s[/b], theirs [b]%s[/b]" % [d.what, str(d.campaign) if str(d.campaign) != "" else "-", str(d.brought) if str(d.brought) != "" else "-"])
+	var pick: String = await tb._ask("Which sheet?", "\n".join(lines), [
+		{"id": "campaign", "label": "Use the campaign's copy (their file is updated to match)"},
+		{"id": "theirs", "label": "Use the sheet they brought"}])
+	c.add_log("sheet", "%s joined with %s; the GM used %s." % [player, str(brought.get("name", "?")),
+		"the campaign's copy" if pick == "campaign" else "the sheet they brought"])
+	return kept if pick == "campaign" else brought

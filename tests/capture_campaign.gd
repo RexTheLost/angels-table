@@ -179,11 +179,30 @@ func _run() -> void:
 	var player_file := ProjectSettings.globalize_path("res://saves/net-test-player.json")
 	DirAccess.copy_absolute(src_pc, player_file)
 	session.sheet_path = player_file
+	# the campaign keeps a newer copy of this character (more EXP): the GM will be asked
+	var brought = JSON.parse_string(FileAccess.get_file_as_string(player_file))
+	var kept: Dictionary = brought.duplicate(true)
+	kept.exp_unspent = int(kept.get("exp_unspent", 0)) + 500
+	var pkey := str(session.settings.player_key)
+	session.campaign.keep_sheet(Campaign.char_key(kept, pkey), kept, pkey)
 	var saved_campaign = session.campaign
 	session.campaign = null      # the player's device has no campaign of its own
 	var cl: Node3D = load("res://ui/table/table.tscn").instantiate()
 	root.add_child(cl)
 	session.campaign = saved_campaign
+	ok(await until(func(): return host.modal != null, 20.0), "the GM is asked which sheet to use")
+	host.visible = true
+	host.ui.visible = true
+	cl.visible = false
+	cl.ui.visible = false
+	await shot("9_sheet_clash")
+	host.choice_made.emit("campaign")
+	host.visible = false
+	host.ui.visible = false
+	cl.visible = true
+	cl.ui.visible = true
+	ok(await until(func(): return host.state.tokens.any(func(x): return x.get("kind", "") == "pc" and str(x.get("owner", "")) == pkey and int(x.sheet.get("exp_unspent", 0)) == int(kept.exp_unspent)), 10.0), "the campaign's copy is used at the table")
+	ok(await until(func(): return int(JSON.parse_string(FileAccess.get_file_as_string(player_file)).get("exp_unspent", 0)) == int(kept.exp_unspent), 10.0), "and the player's own file is updated to match")
 	ok(await until(func(): return not cl.campaign_view.is_empty(), 20.0), "the player gets the campaign view")
 	ok((cl.ui.get_child(0).find_child("CampaignButton", true, false) as Control).visible, "the player's Campaign button shows")
 	ok(cl.campaign_view.get("quests", []).size() == 2 and not cl.campaign_view.has("notes"), "player sees quests, not GM notes")

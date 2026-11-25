@@ -141,6 +141,7 @@ func _on_msg(from: int, m: Dictionary) -> void:
 			seat.tokens = (seat.get("tokens", []) as Array).filter(func(id): return not tb.state.token(int(id)).is_empty())
 			var sh = m.get("sheet", {})
 			if typeof(sh) == TYPE_DICTIONARY and not sh.is_empty() and seat.tokens.is_empty():
+				sh = await tb.camp_ui.pick_sheet(nm, key, sh)      # campaign: their sheet vs the kept copy
 				var t: Dictionary = tb.add_character_sheet(sh, key)
 				if not t.is_empty():
 					seat.tokens.append(int(t.id))
