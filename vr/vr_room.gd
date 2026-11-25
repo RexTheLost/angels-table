@@ -63,8 +63,9 @@ func _ready() -> void:
 	table = Node3D.new()
 	add_child(table)
 	var top_y := TABLE_TOP.y
-	_box(table, Vector3(TABLE_TOP.x, top_y - 0.025, TABLE_TOP.z), Vector3(TABLE_SIZE.x + 0.12, 0.05, TABLE_SIZE.y + 0.12), wood)
-	_box(table, Vector3(TABLE_TOP.x, top_y - 0.002, TABLE_TOP.z), Vector3(TABLE_SIZE.x, 0.004, TABLE_SIZE.y), _mat(Color("234a32"), 1.0))
+	# the wood top ends 6 mm under the felt's surface: two faces at the same height flicker (z-fighting)
+	_box(table, Vector3(TABLE_TOP.x, top_y - 0.031, TABLE_TOP.z), Vector3(TABLE_SIZE.x + 0.12, 0.05, TABLE_SIZE.y + 0.12), wood)
+	_box(table, Vector3(TABLE_TOP.x, top_y - 0.004, TABLE_TOP.z), Vector3(TABLE_SIZE.x, 0.008, TABLE_SIZE.y), _mat(Color("234a32"), 1.0))
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
 			_box(table, Vector3(TABLE_TOP.x + sx * (TABLE_SIZE.x * 0.5 - 0.02), (top_y - 0.05) * 0.5,

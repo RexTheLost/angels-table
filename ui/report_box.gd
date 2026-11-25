@@ -82,6 +82,17 @@ func _send() -> void:
 	msg.text = "Sending…"
 	var info := {"version": Updater.current_version(), "platform": OS.get_name(), "rules": _rules(), "screen": where,
 		"online": _session().mode, "window": str(DisplayServer.window_get_size())}
+	if OS.has_feature("quest"):
+		info.platform = "Quest"
+	# online: where the connection stands (so a report says whether it ever connected)
+	var n: Node = self
+	while n and not ("net" in n):
+		n = n.get_parent()
+	if n and n.net:
+		var net = n.net
+		info.net = "%s, room %s, %s, peer %d, %d players, tokens %d: %s" % [net.role, net.link.code,
+			"open" if net.link.open else "NOT open", int(net.link.my_id), net.peers.size(),
+			n.state.tokens.size(), str(net.status_text).left(160)]
 	var body := JSON.stringify({"kind": "suggestion" if kind.selected == 1 else "bug", "text": t, "info": info,
 		"test": OS.get_cmdline_user_args().has("--test-report")})
 	var http := HTTPRequest.new()

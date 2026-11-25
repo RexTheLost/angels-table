@@ -94,6 +94,7 @@ func _ready() -> void:
 		var c := Camera3D.new()
 		c.fov = 90
 		c.near = 0.02
+		c.far = 60.0
 		c.position = Vector3(0, 1.2, 0.05)
 		c.rotation.x = -0.35
 		head = c
@@ -102,6 +103,7 @@ func _ready() -> void:
 		origin = XROrigin3D.new()
 		head = XRCamera3D.new()
 		(head as XRCamera3D).near = 0.02
+		(head as XRCamera3D).far = 60.0     # a short range keeps depth precise (no flicker on the table)
 	add_child(origin)
 	origin.add_child(head)
 	(head as Camera3D).current = true
