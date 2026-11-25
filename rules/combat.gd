@@ -70,6 +70,8 @@ const CONDITIONS := {
 	"dirge": "Dirge of Despair (-1d4 to one roll)", "battle_cast": "Battle Cast (next spell safe)",
 	"disarmed": "Disarmed", "rage": "Rage (melee +2 AP; only opportunity / Rage reactions)",
 	"static": "Static", "haste": "Haste (+2 AP this turn)", "gloom": "Gloom (Dark II type)",
+	"silenced": "Silenced (no Spells)", "spirit_stigma": "Spirit Stigma", "thread_defiance": "Thread of Defiance (+2 saves)", "thread_deliverance": "Thread of Deliverance (+2 Dodge, +4 Block)", "thread_triumph": "Thread of Triumph (crit range +1)",
+	"fire_type": "Fire II type", "immovable": "Immovable",
 	"first_aid": "First Aid X", "play_dead": "Playing dead"}
 
 var state: TableState

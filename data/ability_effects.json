@@ -1856,5 +1856,561 @@
    "weapon": "none"
   },
   "note": "Damage of a mastered element; on damage the element's effect (Arcane -1 mana, Fire Burning Focus x3, Water Soaked, ...): apply it with the condition tool."
+ },
+ "elemental-burst": {
+  "note": "Reaction (1 RP) when your attack hits: the target takes 2d4 + Focus extra damage of that element (roll it)."
+ },
+ "secret-art--surge-of-elements": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "count": "7"
+  },
+  "note": "Arcane, Fire, Water, Frost, Wind, Lightning and Earth in turn. Overcharge 1 mana: two more (Holy and Dark)."
+ },
+ "intercede": {
+  "note": "Reaction (0 RP): the target of an attack within 30 ft gets damage reduction equal to your Toughness."
+ },
+ "shrug-it-off": {
+  "note": "Reaction (0 RP, 1 mana): you get damage reduction equal to your Toughness against this attack."
+ },
+ "crowd-control": {
+  "target": "multi",
+  "range": 30,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "mandate"
+   }
+  ],
+  "note": "Every enemy in a 60 degree cone."
+ },
+ "secret-art--martial-law": {
+  "target": "enemies_in_range",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "mandate"
+   }
+  ],
+  "note": "Until the start of your next turn their Mandate isn't removed when they attack."
+ },
+ "malevolent-phantasm": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Dark damage. Requires that you siphoned energy (an ally took damage) - see the text."
+ },
+ "energy-drain": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "dmg": "light"
+   }
+  ],
+  "self": [
+   {
+    "cond": "haste",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Full pierce Dark damage that ignores Dark resistance. You gain Haste: +2 AP this turn (add by hand)."
+ },
+ "schadenfreude": {
+  "note": "Reaction (1 RP): redirect an attack to another ally in its range. If they don't react, your next Malevolent Phantasm ignores its requirement and costs no mana."
+ },
+ "secret-art--spirit-stigma": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "spirit_stigma",
+    "until": "caster_start"
+   }
+  ],
+  "note": "It counts as a willing ally for your Eremancer abilities; damaging it fulfils Malevolent Phantasm."
+ },
+ "cursed-evil-eye": {
+  "target": "multi",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "dmg": "light"
+    }
+   ]
+  },
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "A 90 degree cone centred on your focus target. Dark (Curse) damage. Paying the upkeep repeats it."
+ },
+ "evil-eye-of-lethargy": {
+  "target": "multi",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "caster_start"
+   }
+  ],
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "A 90 degree cone; each may pay 1 RP to resist. Paying the upkeep repeats it."
+ },
+ "evil-eye-of-fear": {
+  "target": "multi",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "shaken",
+     "until": "caster_start"
+    }
+   ]
+  },
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "A 90 degree cone. Paying the upkeep repeats it."
+ },
+ "evil-eye-of-death": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "kill": true
+   }
+  ],
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 3
+   }
+  },
+  "note": "Paying the upkeep repeats it on a new target."
+ },
+ "focused-detonation": {
+  "gather": {
+   "dice": 1
+  },
+  "note": "If this would max out the points, you may stop 1 short and gain +1 Strike Die instead."
+ },
+ "mountain-slayer": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Shieldbreaker."
+ },
+ "cave-raider": {
+  "note": "Until the start of your next turn: climb at your speed; with rope, rappel down up to 50 ft for 5 ft of movement."
+ },
+ "take-it-easy": {
+  "note": "Gathering: no check; take 25% of the outcrop's base material as a bonus, no Node or Lucky progress."
+ },
+ "silentium": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "silenced"
+   }
+  ],
+  "note": "A light thrown weapon; Holy damage. On damage: concentration breaks and it can't use Spells until the weapon is pulled out (1 RP or 2 AP)."
+ },
+ "eagle-hunt": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": true
+  },
+  "note": "Leap up to 30 ft up, then up to twice your speed sideways without provoking. You may use Silentium during it with its Combo bonus."
+ },
+ "deus-vult": {
+  "note": "With an active Holy Order: your next basic attack or Ave Maria against it gains Lock On and Shieldbreaker. Before the attack."
+ },
+ "ave-mar-a": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "dmg": "light"
+   }
+  ],
+  "note": "Light damage plus Heavy Holy damage."
+ },
+ "fae-knight-style--oak-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Fluttering Blade weapons may move up to 20 ft as part of an attack and don't provoke."
+ },
+ "fae-knight-style--devouring-locust": {
+  "target": "multi",
+  "range": 120,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Every target in a straight line of up to 60 ft the Fluttering Blade passes through."
+ },
+ "fae-knight-style--second-plague": {
+  "target": "multi",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Every target the blade passes through on its way back to your hand; it deactivates Fluttering Blade. Combo after Devouring Locust: cheaper."
+ },
+ "fae-knight-style--petal-swirl-flash": {
+  "target": "enemy",
+  "range": 20,
+  "attack": {
+   "kind": "choose"
+  },
+  "note": "Teleport next to the enemy first (move your token). Afterwards you may use Faerie Flash again this encounter."
+ },
+ "faerie-light-eyes--hold-person": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "stun",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Its AP and RP drop to 0 and it can take no actions."
+ },
+ "faerie-light-eyes--time-dilation": {
+  "note": "Reaction: Dodge with a bonus of 2X (X = mana spent)."
+ },
+ "faerie-light-eyes---empty": {
+  "target": "enemy",
+  "range": 60,
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "Name an ability it used this encounter: it can't use it while this lasts (not Secret / Climax / Esoteric Arts)."
+ },
+ "faerie-light-eyes--golden-illusion": {
+  "note": "Copy the forgotten ability into your own until the encounter ends (one at a time; requirements still apply)."
+ },
+ "thread-of-defiance": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "thread_defiance",
+    "until": "caster_start"
+   }
+  ],
+  "note": "+2 to saves; if it fails one you may spend 1 mana to add your Focus."
+ },
+ "thread-of-deliverance": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "thread_deliverance",
+    "until": "caster_start"
+   }
+  ],
+  "note": "+2 Dodge and +4 Block; see the text for the mana follow-up."
+ },
+ "thread-of-triumph": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "thread_triumph",
+    "until": ""
+   }
+  ],
+  "note": "Crit range +1 until it scores a crit; then you may spend 1 RP to give it Haste."
+ },
+ "atropos---sever-the-thread": {
+  "note": "Reaction (1 RP, 2 mana): remove one of your threads from an ally for its effect (Reprieve: heal 6 + 2 x Focus; Defiance: +Focus to the next save; ...)."
+ },
+ "parry": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "focus"
+  },
+  "note": "Roll your weapon damage (Light vs a Light attack, otherwise Heavy) + Focus as your Block. If it blocks everything you regain 1 RP."
+ },
+ "lunge": {
+  "note": "Your next basic melee Light / Heavy / Precise attack has double range."
+ },
+ "riposte": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Counter (1 RP) against the target you just Parried."
+ },
+ "precise-thrust": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Full Pierce. Doesn't disable your dueling weapon ability."
+ },
+ "mantra--pure-intentions": {
+  "target": "ally",
+  "range": 15,
+  "effects": [
+   {
+    "heal": "3+focus"
+   }
+  ],
+  "note": "Per Harmony stack spent (up to 5, 1 mana each): the heal shown is one stack; multiply by hand."
+ },
+ "mudra--first-sensation": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "On hit +1 Harmony stack (plus the usual one on damage). Combo after Luminous Form Stance: 1 mana less."
+ },
+ "mantra--flowing-perception": {
+  "target": "enemy",
+  "range": 30,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "On damage you may pull yourself next to the target (sidestep). On an ally it always hits for no damage and still gives Harmony."
+ },
+ "dharani--blooming-conciousness": {
+  "target": "allies_in_range",
+  "range": 20,
+  "effects": [
+   {
+    "heal": "(6+focus)/2"
+   }
+  ],
+  "note": "Per Harmony stack consumed (1 mana each): the heal shown is one stack; multiply by hand."
+ },
+ "flame-infusion": {
+  "target": "ally_or_self",
+  "range": 30,
+  "effects": [
+   {
+    "cond": "fire_type",
+    "until": ""
+   }
+  ],
+  "note": "Fire II type: half damage from Fire and Frost (not true), +50% from Water. See the full text for the rest."
+ },
+ "flame-shield": {
+  "note": "Reaction (1 RP) when an ally within 30 ft is attacked: the attacker takes Light Fire damage at once (Sure Hit, Full Pierce)."
+ },
+ "flame-weapon": {
+  "note": "Touch a weapon: it deals Fire damage and has a +1 Power enchantment until the encounter ends."
+ },
+ "flame-wall": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "A straight 30 ft x 5 ft x 30 ft wall of fire within 60 ft for 10 minutes: Heavy Fire damage to anyone passing through or starting a turn in it. Mark it on the map."
+ },
+ "flash-star-style--photon-line": {
+  "target": "multi",
+  "move": {
+   "feet": "25",
+   "sidestep": true
+  },
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Sidestep exactly 25 ft in a straight line; Light attack on everyone in the path (Heavy if only one)."
+ },
+ "flash-star-style--thunderbolt-slash": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "3"
+  },
+  "note": "Combo right after Photon Line: 1 mana less."
+ },
+ "flash-star-style--starlight-crescent-reversal": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Counter (0 RP): you may still Dodge or Block the triggering attack."
+ },
+ "flash-star-style-secret-art--twin-nova-pursuit": {
+  "target": "enemy",
+  "range": 50,
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "push": 25
+   }
+  ],
+  "note": "Teleport to it, knock it 25 ft, teleport again and Heavy attack. If it responds with any RP action, repeat."
+ },
+ "plume-treading-art": {
+  "note": "Passive: each AP spent moving gives 1 Windflow (max 6); +5 speed per stack. Lost at encounter end or when you end a turn without moving."
+ },
+ "flowing-wind-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "move": {
+   "feet": "5",
+   "sidestep": true
+  },
+  "note": "+2 damage per Windflow stack, then lose all stacks (add by hand)."
+ },
+ "driftwind-evasion": {
+  "note": "Reaction (1 RP): Dodge with a bonus equal to your Windflow stacks, then lose all stacks."
+ },
+ "secret-art--vanishing-thousand-steps": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sidestep to a target in sight first; until the end of the turn you may sidestep to any visible enemy as part of a melee attack."
+ },
+ "inspired-finish": {
+  "craft": {
+   "dice": 1,
+   "die_expr": "3d10"
+  },
+  "note": "Crafting ends right after this check; no artisan bonuses, alloys and the like."
+ },
+ "forged-knowledge-ii": {
+  "note": "Reaction (0 RP, 2 mana) when rolling damage: maximise all weapon dice for that attack."
+ },
+ "expertise-study--blacksmithing-": {
+  "note": "Passive: 5 Expertise Points in 3 blacksmithing crafts, and proficiency with one smithing melee weapon."
+ },
+ "secret-art--shatter": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit, with a Blacksmith's Hammer. If it Blocks it gets 100 DR, but you destroy one of its held weapons (equal or fewer enhancements than your hammer)."
+ },
+ "burst-fire": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "3"
+  },
+  "note": "Salvo."
+ },
+ "fast-cartridge": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "2"
+  },
+  "note": "Salvo."
+ },
+ "maximum-firerate": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "8"
+  },
+  "note": "Salvo rolled in pairs; you may stop after each pair and regain 1 mana per pair not fired."
+ },
+ "suppressive-fire": {
+  "target": "multi",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "5 Light attacks split between enemies in a 25x25 ft area; those damaged are Blinded 2 for ranged attacks while inside it and you may shoot them when they do."
+ },
+ "mud-wall": {
+  "note": "A wall within 40 ft: 4 ft high, up to 20 ft long, low cover, difficult to cross, 60 HP per 5 ft. Mark it on the map."
+ },
+ "fissure": {
+  "note": "A 15 ft wide fissure up to 30 ft away on natural ground: everyone in it falls 20 ft (falling damage); those at the edge may pay 1 RP to sidestep out."
+ },
+ "seismic-shove": {
+  "target": "enemy",
+  "range": 80,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "push": 5
+   }
+  ],
+  "note": "Earth damage."
+ },
+ "secret-art--earthquake": {
+  "target": "enemies_in_range",
+  "range": 160,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Earth damage to enemies touching the ground. Magic walls and objects take 10x damage."
+ },
+ "move-piece": {
+  "note": "Move one of your puppet pieces as its chess type allows (a sidestep; Killing Blow). Move its token."
+ },
+ "castling": {
+  "note": "Reaction (0 RP): swap places with one of your Rook pieces within 40 ft."
+ },
+ "check": {
+  "note": "Move a piece so it threatens an enemy (no attack); next turn you may move it again for free."
+ },
+ "secret-art--checkmate": {
+  "note": "Move all your pieces as if with Move Piece."
+ },
+ "steady-ground": {
+  "target": "ally_or_self",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "immovable",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "1 RP (or 2 AP)."
+ },
+ "earth-armor": {
+  "note": "Touch an ally's armour: +1 Guard and +4 Block until the encounter ends (adjust the sheet)."
  }
 }
