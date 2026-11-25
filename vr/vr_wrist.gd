@@ -67,16 +67,21 @@ func _process(delta: float) -> void:
 	if t == null:
 		status.text = "Angel's Table"
 		return
+	var online := ""
+	if t.net:
+		online = ("Online: connected (room %s)
+" % t.net.link.code) if t.net.link.open else ("Online: NOT connected - %s
+" % str(t.net.status_text).left(60))
 	var id: int = t.selected
 	if t.is_client() and not t.my_tokens.is_empty() and not t.my_tokens.has(id):
 		id = int(t.my_tokens[0])
 	var tok: Dictionary = t.state.token(id) if id >= 0 else {}
 	if tok.is_empty():
-		status.text = "No token selected"
+		status.text = online + "No token selected"
 		return
 	var line := "%s   HP %d / %d" % [tok.get("name", "?"), int(tok.get("hp", 0)), int(tok.get("max_hp", tok.get("hp", 0)))]
 	if t.in_combat():
 		var cur := int(t.cmb().current_id())
 		line += "\n" + ("Your turn" if cur == id else "Waiting: %s" % t.state.token(cur).get("name", "?"))
 		line += "   AP %d   RP %d" % [int(tok.get("ap", 0)), int(tok.get("rp", 0))]
-	status.text = line
+	status.text = online + line
