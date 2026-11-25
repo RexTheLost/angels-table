@@ -437,7 +437,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 			var val := int(eval_expr(str(ef.get("value", "0")), user, vars).value)
 			lines.append_array(c.add_condition(target, str(ef.cond), val, _until(str(ef.get("until", "")), user, target), int(user.id)))
 		if ef.has("remove"):
-			for n in ef.remove:
+			for n in (ef.remove if ef.remove is Array else [ef.remove]):
 				if c.has_cond(target, str(n)):
 					c.remove_condition(target, str(n))
 					lines.append("   %s: %s removed." % [target.name, str(n).capitalize()])

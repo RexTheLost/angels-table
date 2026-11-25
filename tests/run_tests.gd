@@ -1038,6 +1038,22 @@ func test_ability_effects() -> void:
 	pc.mana = 0
 	a.apply_effects(pc, ac, [{"drain_mana": 1}])
 	check(int(ac.mana) == 1 and int(pc.mana) == 1, "Vampire Bite drains 1 mana")
+	pc.hp = 10
+	a.apply_effects(pc, ac, [{"heal_self": "5"}])
+	eq(int(pc.hp), 15, "heal_self heals the user (Blood Drain)")
+	var pc_hp := int(pc.hp)
+	a.apply_effects(ac, pc, [{"grunt_ko": true}])
+	check(int(pc.hp) == pc_hp and not pc.get("dead", false), "grunt_ko leaves heroes alone")
+	var gr := {"id": 999, "name": "Grunt", "hp": 12, "max_hp": 12}
+	gr.merge(ac)
+	gr.hp = 12
+	if c.profile(gr).rank == "grunt":
+		a.apply_effects(pc, gr, [{"grunt_ko": true}])
+		check(int(gr.hp) <= 0 and gr.get("dead", false), "Knockout Punch drops a grunt")
+	ac.temp_hp = 0
+	c.add_condition(ac, "regrowth", 5)
+	a.apply_effects(pc, ac, a.spec({"id": "full-bloom"}).effects)
+	check(not c.has_cond(ac, "regrowth"), "Full Bloom consumes Regrowth")
 	a.apply_effects(pc, pc, a.spec(card_of(a, pc, "steel-aura")).self)
 	eq(c.guard_of(pc), 8, "Steel Aura: Guard 5 + 3")
 	eq(c.reactions_for(pc)[1].ok, false, "Steel Aura: no Dodge")

@@ -3466,5 +3466,685 @@
  },
  "vanish": {
   "note": "Reaction (1 RP): become Hidden from anyone you have cover or concealment from. At night 1 mana less."
+ },
+ "shadow-cloak": {
+  "note": "+5 Stealth for 1 hour or the encounter, and you may hide without cover. At night 2 mana less."
+ },
+ "holy-shield": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "holy_shield",
+    "value": "2",
+    "until": ""
+   }
+  ],
+  "note": "Your next Block gets +2 Guard; at 0 damage gain 3 temporary HP. Overcharge up to 3 AP: +1 Guard and +3 temp HP each (raise the value)."
+ },
+ "aura-of-protection": {
+  "target": "self",
+  "aura": 30,
+  "note": "When an ally within 30 ft Blocks you may pay 1 mana to use your Block value. Aid abilities +20 ft range inside."
+ },
+ "divine-smite-ii": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Holy damage. On damage you or an ally within 30 ft gains 5 + Power temporary HP for the encounter."
+ },
+ "lay-on-hands": {
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "heal": "4+power"
+   }
+  ],
+  "note": "Overcharge 1 mana: also remove a negative effect (not injuries or mortal wounds)."
+ },
+ "power-word--shield": {
+  "target": "ally_or_self",
+  "range": 40,
+  "effects": [
+   {
+    "temp_hp": "11+2*power"
+   }
+  ]
+ },
+ "power-word--barrier": {
+  "target": "allies_in_range",
+  "range": 40,
+  "effects": [
+   {
+    "temp_hp": "10+power"
+   }
+  ],
+  "note": "Up to 5 allies including you. AP or RP."
+ },
+ "power-word--reinforce": {
+  "note": "Reaction (1 RP): an ally within 40 ft triples its temporary HP for this attack (gains 2x more); afterwards it goes back to what it was if still higher."
+ },
+ "secret-art--lifesaver": {
+  "note": "A target within 40 ft gains temporary HP equal to its missing HP for the encounter."
+ },
+ "true_death": {
+  "note": "Passive: your melee weapon damage also lowers the target's max HP by as much until the encounter ends."
+ },
+ "line-of-death": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Half Pierce. Overcharge 1 mana + 1 AP: another Light attack on it."
+ },
+ "point-of-death": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Full Pierce, maximum damage (set it by hand)."
+ },
+ "secret-art--seventeen-dissection": {
+  "target": "enemy",
+  "effects": [
+   {
+    "dmg": "17",
+    "true": true
+   },
+   {
+    "grunt_ko": true
+   }
+  ],
+  "note": "At 0 HP or lower it dies. Non-heroic units die outright."
+ },
+ "aerial-crashdown": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Move to it first; your mount makes the attack (use its stats if different)."
+ },
+ "aerial-loop": {
+  "note": "Reaction (1 RP): you and your mount Dodge with +5 evasion."
+ },
+ "flyby-attack": {
+  "target": "self",
+  "move": {
+   "feet": "speed",
+   "sidestep": true
+  },
+  "note": "During it: 1 AP for a Light or 2 AP for a Heavy weapon attack, then change direction."
+ },
+ "secret-art--mythical-awakening": {
+  "note": "Your mount's signature attack by type (Pegasus: sidestep 60 ft + Heavy with Lock On; Wyvern: Heavy on all enemies ...). See the full text."
+ },
+ "master-of-the-empty-sky": {
+  "note": "Passive: flying, +2 cover bonus to evasion and Dodge against ranged attacks."
+ },
+ "heavenfall-descent": {
+  "target": "enemies_in_range",
+  "range": 5,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Reaction: drop to the ground (no falling damage, up to 20 ft sideways), then hit everyone within 5 ft."
+ },
+ "swift-wind-palm": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "lock_on": true
+  },
+  "note": "On damage it's knocked down 30 ft (or to the floor: Prone + falling damage) and you may sidestep next to it."
+ },
+ "cloud-piercing-claw": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "On damage it's knocked 20 ft into the air until your turn ends (fall damage, not Prone); you may sidestep 25 ft up after."
+ },
+ "imbue_weapon": {
+  "note": "Your melee weapon deals a mastered element's damage (lost if you aren't holding it at your turn start)."
+ },
+ "elemental-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "On damage the element's effect (Arcane -1 mana, Fire Burning, Water Soaked ...): apply it with the condition tool."
+ },
+ "spellstrike": {
+  "note": "Deliver a Spell you know as a melee attack for its AP and mana; it isn't casting (works in Rage, doesn't provoke)."
+ },
+ "greater-imbue-weapon": {
+  "note": "Imbue Weapon plus a +1 Power bonus."
+ },
+ "starfall": {
+  "target": "multi",
+  "range": 360,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "A 25x25 ft area: at the start of your next turn 4 Arcane Light attacks split between the enemies there (resolve them then)."
+ },
+ "corona-burst": {
+  "target": "enemy",
+  "range": 240,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Fire damage, +1 per 20 ft of distance (max +12)."
+ },
+ "stardust-reverie": {
+  "target": "self",
+  "effect": {
+   "kind": "upkeep"
+  },
+  "note": "A celestial dome at a declared distance: until your next turn, a Light Arcane attack on each creature that willingly crosses it."
+ },
+ "starlance": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "precise",
+   "weapon": "none"
+  },
+  "note": "Arcane damage, Pinpoint."
+ },
+ "steadfast-earth-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "self": [
+   {
+    "cond": "steadfast",
+    "until": ""
+   }
+  ],
+  "note": "+2 Guard and +6 Block."
+ },
+ "hardening-fist": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "self": [
+   {
+    "cond": "hardening",
+    "until": "caster_start"
+   }
+  ],
+  "note": "+2 Guard, +8 Block, -4 evasion until your next turn. Combo after Steadfast Earth Stance: 1 mana less."
+ },
+ "earthen-guardian": {
+  "note": "Reaction (1 RP, 2 mana): jump next to an ally within 40 ft; the attack targets you and you Block it automatically."
+ },
+ "secret-art--jade-skin": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "0"
+  },
+  "note": "Block; at 0 damage the attacker is Disarmed until its next turn."
+ },
+ "channel-eidolon": {
+  "note": "Use your attuned Eidolon's ability (costs and effects from the attunement)."
+ },
+ "summon-lesser-eidolon": {
+  "note": "Summon your Eidolon's minions within 30 ft for up to 5 minutes (costs by attunement; pay the upkeep). The GM adds the tokens."
+ },
+ "unsummon": {
+  "note": "Unsummon your Eidolon or Lesser Eidolon and recover half its mana cost. Also as an Encounter Conclusion."
+ },
+ "secret-art--summon-eidolon": {
+  "note": "Summon your Eidolon's proxy within 30 ft for up to 5 minutes (costs by attunement; pay the upkeep). The GM adds the token."
+ },
+ "staggering-slice": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "stagger",
+    "value": "1",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Stagger 2 under Exposing Edge (raise it)."
+ },
+ "deckbreaker": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "offstep"
+   }
+  ],
+  "note": "1 mana less against a Staggered target; Lock On under Exposing Edge."
+ },
+ "dust-kick": {
+  "note": "Reaction (1 RP): the attacker within 5 ft is Blinded 3 (5 under Exposing Edge) for this attack; if it misses, push it 5 ft."
+ },
+ "exposing-edge": {
+  "target": "self",
+  "effect": {
+   "kind": "stance",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "self": [
+   {
+    "cond": "exposing_edge",
+    "until": ""
+   }
+  ],
+  "note": "Upkeep 1 AP or 1 mana. Strengthens your Swashbuckler debuffs."
+ },
+ "mark-of-justice": {
+  "target": "enemy",
+  "range": 120,
+  "effects": [
+   {
+    "cond": "mark_justice",
+    "until": ""
+   }
+  ],
+  "note": "Its speed is 20 ft and movement abilities move it at most 20 ft (not Secret / Esoteric Arts). One mark at a time."
+ },
+ "justice-blade": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  }
+ },
+ "paragon-of-virtue": {
+  "note": "Reaction (1 RP): remove one negative non-physical effect (fear, charm ...) from yourself (condition tool)."
+ },
+ "divine-smite": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage."
+ },
+ "tag_rotation": {
+  "note": "Two adjacent willing allies (or you and one) swap places without provoking. AP or RP."
+ },
+ "order--retreat": {
+  "note": "A willing ally within 60 ft moves up to its speed toward you without provoking."
+ },
+ "stratagem--lightning": {
+  "note": "Encounter Start: all allies in sight (you too) +1 initiative and may move up to their speed."
+ },
+ "attack-in-detail": {
+  "target": "enemy",
+  "range": 120,
+  "effects": [
+   {
+    "cond": "detail",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Allies get +1 damage against it and +5 speed moving toward it."
+ },
+ "bottle-smash": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "daze"
+   }
+  ],
+  "note": "Your improvised weapon breaks."
+ },
+ "improvised-defense": {
+  "note": "Reaction (1 RP): grab an item as light, heavy or full cover while you Dodge or Block."
+ },
+ "bottle-toss": {
+  "target": "enemy",
+  "range": 20,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "daze"
+   }
+  ],
+  "note": "Your improvised weapon breaks."
+ },
+ "tackle": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "No damage (undo it). On hit, unless it Blocked, you both fall Prone; if it Dodges, you fall Prone."
+ },
+ "fast-hands": {
+  "note": "Your next Interact with Object this turn costs 1 AP less."
+ },
+ "snatch": {
+  "note": "Reaction (0 RP): when a target within 5 ft interacts with a one-handed object, you steal it."
+ },
+ "quick-getaway": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2"
+  },
+  "note": "Combo after Feint or Disengage: 2 AP less."
+ },
+ "spellsteal": {
+  "note": "Steal an effect from a target within 5 ft for its remaining duration, paying its mana cost (not stances, transformations or permanent effects)."
+ },
+ "stable-foundation": {
+  "craft": {
+   "dice": 1
+  },
+  "note": "Afterwards your crafting dice this session can't roll below 3 (raise them by hand)."
+ },
+ "strengthening-the-bond": {
+  "note": "Swap places with a willing adjacent ally without provoking; a 5 ft step before or after. 0 AP or 1 RP."
+ },
+ "expertise-study--carpentry-": {
+  "note": "Passive: 5 Expertise Points in 3 carpentry crafts, and a carpentry weapon or chainsaw proficiency."
+ },
+ "secret-art--beaver-timber-fang": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "effects": [
+   {
+    "dmg": "light"
+   },
+   {
+    "prone": true
+   }
+  ],
+  "note": "Then a Sure Hit Light attack that knocks it Prone even at 0 damage."
+ },
+ "start-dash": {
+  "target": "self",
+  "move": {
+   "feet": "speed"
+  },
+  "note": "Quick, Opener."
+ },
+ "steal-time": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "time_stolen"
+   }
+  ],
+  "note": "Its initiative -1, yours +1 (stacks; adjust the order)."
+ },
+ "shatter-time": {
+  "note": "Encounter Start: ending a turn with AP left, you may act right after other creatures' turns with it (no new AP / RP)."
+ },
+ "secret-art--rewind": {
+  "note": "Reaction: rewind your last action; HP, mana, AP and RP go back and that ability is unused (restore by hand)."
+ },
+ "bear-trap": {
+  "note": "Place a trap in an empty square within 5 ft: an enemy entering it takes Light full pierce damage (Heavy vs beasts) and is Rooted until it spends 2 AP. Uses a Trap."
+ },
+ "place-trap": {
+  "note": "Spend 1 minute (Simple) or 1 hour (any) on an undetermined trap (max 2); when an enemy is within 20 ft, trigger it for 0 RP and pick its effect."
+ },
+ "ambush-trapper": {
+  "note": "Encounter Start: one Place Trap 0 RP trigger this encounter without setting it up (costs a Trap)."
+ },
+ "secret-art--guiding-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit; it may spend 1 RP to avoid: then sidestep it 20 ft your way and trigger a Place Trap effect."
+ },
+ "bloodbolt": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Overcharge: spend X HP (max Toughness) for +X damage."
+ },
+ "feeding-frenzy": {
+  "note": "Reaction (0 RP) after downing an enemy: Vampire Bite it for 0 RP."
+ },
+ "vampiric-domination": {
+  "note": "A target within 20 ft treats you as its master and obeys most commands (not suicidal or against its nature). The GM plays it."
+ },
+ "secret-art--bloody-ritual": {
+  "target": "enemies_in_range",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Tethers: at the start of your next turn each still in range takes Heavy damage (Sure Hit); see the text for the healing."
+ },
+ "poison-spray": {
+  "target": "multi",
+  "range": 30,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "toxic"
+   }
+  ],
+  "note": "A 60 ft wide, 30 ft cone. Toxic: 1d6 full pierce Poison at its turn start until it spends 2 AP."
+ },
+ "catalyze": {
+  "target": "enemy",
+  "range": 40,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "stagger",
+     "value": "2",
+     "until": "caster_start"
+    }
+   ]
+  },
+  "note": "Or Sunder II instead (swap the condition)."
+ },
+ "resistant-venom": {
+  "note": "Passive: your Poison effects gain Persist 1."
+ },
+ "crippling-poison": {
+  "note": "Reaction (0 RP, 1 mana): slow a target within 40 ft for its movement. Overcharge 1 mana: also halves fixed-distance moves."
+ },
+ "venom-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "toxic"
+   }
+  ],
+  "note": "Rapid. Toxic: 1d6 full pierce Poison at its turn start until it spends 2 AP."
+ },
+ "deadly-venom": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "On damage its Toxic gains a stack (max 3); with 2+ stacks it deals damage at its turn end."
+ },
+ "maximum-dose": {
+  "note": "Reaction (0 RP, 1 mana): maximise the damage of your Toxic on a target within 60 ft."
+ },
+ "outbreak": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "toxic"
+   }
+  ],
+  "note": "If it already has Toxic, trigger its damage now instead (roll 1d6 full pierce)."
+ },
+ "alarm-ward": {
+  "note": "Bounded Field on a room (40 ft radius, +40 per extra ward): you're alerted when someone else passes through."
+ },
+ "hidden-wards": {
+  "note": "Passive: hide your Bounded Fields with a Stealth check."
+ },
+ "explosive-ward": {
+  "note": "Bounded Field on a door or container: opening or attacking it deals Heavy Fire damage within 10 ft, loudly."
+ },
+ "sapping-ward": {
+  "note": "Bounded Field on a room (20 ft radius, +20 per extra ward): see the text for what it drains from intruders."
+ },
+ "two-point-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "wave_palm",
+    "value": "1"
+   }
+  ],
+  "note": "Wave Palm: its next mana action costs +stacks mana."
+ },
+ "mystic-eyes-of-life-perception": {
+  "note": "5 minutes: 360 degree vision, detect enemies within 30 ft (not behind 1 ft of full cover) and see their rough HP / mana."
+ },
+ "disrupt-ki": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "On damage its Concentration ability ends."
+ },
+ "four-point-strike": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "wave_palm",
+    "value": "2"
+   }
+  ],
+  "note": "Combo after Two Point Strike or on Wave Palm I: 2 mana and 1 AP less, and Wave Palm III."
+ },
+ "gale-wind-aura": {
+  "target": "self",
+  "aura": 60,
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Allies (not you) within 60 ft +20 ft speed."
+ },
+ "tailwind": {
+  "note": "Encounter Start: you and allies within 40 ft +1 initiative and double speed in round 1."
+ },
+ "headwind": {
+  "target": "self",
+  "aura": 30,
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Enemies starting a move within 30 ft are Slowed (condition tool)."
+ },
+ "fly": {
+  "target": "ally_or_self",
+  "range": 5,
+  "effect": {
+   "kind": "concentration"
+  },
+  "effects": [
+   {
+    "cond": "fly",
+    "until": ""
+   }
+  ],
+  "note": "Controlled flight, hover, double speed flying until the encounter ends; damage while flying drops 20 ft."
+ },
+ "wind-infusion": {
+  "target": "ally_or_self",
+  "range": 30,
+  "effects": [
+   {
+    "cond": "wind_type",
+    "until": ""
+   }
+  ],
+  "note": "Wind II type: half damage from Wind and Earth (not true), +50% from Frost."
+ },
+ "wind-wall": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "A straight 30 x 5 x 10 ft wall within 60 ft: ranged attacks through it have half range and lose Lock On, Sure Hit and Pierce keywords. Mark it on the map."
+ },
+ "wind-empowered-aim": {
+  "target": "self",
+  "aura": 20,
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "ap": 1
+   }
+  },
+  "note": "Heroic allies within 20 ft (you too) add 1d4 to ranged accuracy."
+ },
+ "wind-shield": {
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "0"
+  },
+  "note": "The ally gets 1 RP for a basic Dodge (+Focus) or Block; the attack loses Lock On and Sure Hit."
  }
 }

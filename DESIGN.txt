@@ -634,7 +634,10 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   Efficient Strike, Divining Petalfall, Verdant Instinct), Rider & Mount As One on the table,
   Reinforce Armor (+armor Guard), lasting effects tracked; story / downtime / terrain-shaping
   abilities are cards with a short how-to note (the star only marks ones the app resolves).
-  Next batches: tier 2 classes (452 abilities), then tier 3 (188).
+  Built: every tier 2 class (451 abilities) has an entry. Attacks, heals, temporary HP, conditions,
+  saves, pushes and direct damage run by themselves; summons, walls, traps and map tricks are
+  notes for the GM. New effects: heal_self (life drain), grunt_ko (a grunt drops to 0 HP).
+  Next batch: tier 3 (188).
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
