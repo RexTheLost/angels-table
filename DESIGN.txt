@@ -556,7 +556,7 @@ AI GM
   - Story: from the GM's outline (premise, quests, notes) when there is one, otherwise it invents
     (tone + region); the campaign log, session summaries and quests are its memory.
   - Model: chosen in the AI GM settings. Only the HOST's device talks to a model; players' devices
-    never do. Providers: Ollama (this PC at 127.0.0.1:11434, or a PC on the network by address -
+    never do. Each host brings THEIR OWN model (the user won't share theirs). Providers: Ollama (this PC at 127.0.0.1:11434, or the host's own PC on the network by address -
     how a phone or Quest host uses the PC's model), any OpenAI-compatible API (URL + API key +
     model: OpenRouter, Groq, LM Studio, OpenAI...), and the Anthropic API (key). The model list
     is fetched from the provider. API keys stay in the host's settings file and are never sent

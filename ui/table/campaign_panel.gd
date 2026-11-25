@@ -1582,7 +1582,7 @@ func _ai_tab() -> void:
 	var pr := _row()
 	var po := OptionButton.new()
 	var provs := ["ollama", "openai", "anthropic"]
-	for p in ["Ollama (this PC, or a PC on your network)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API"]:
+	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API"]:
 		po.add_item(p)
 	po.select(maxi(0, provs.find(str(cf.get("provider", "ollama")))))
 	po.item_selected.connect(func(i):
@@ -1637,7 +1637,7 @@ func _ai_tab() -> void:
 			models_box.add_child(tb._button(nm, func(): cf.model = nm; save.call(); refresh()))))
 	body.add_child(models_box)
 	if str(cf.get("provider", "ollama")) == "ollama":
-		body.add_child(_t(_dim("A phone or Quest host uses the PC's Ollama by its network address, e.g. http://192.168.1.20:11434 (Ollama on the PC must allow network connections: OLLAMA_HOST=0.0.0.0).")))
+		body.add_child(_t(_dim("Ollama runs on your own PC: on this PC use http://127.0.0.1:11434. Hosting from a phone or Quest? Use your own PC's address on your network, or an API with your own key.")))
 	body.add_child(tb._heading("Story outline (optional)"))
 	body.add_child(_t(_dim("A premise, places, villains, what the party is after. Leave it empty and the AI invents the adventure. Quests, notes and the session summaries are its memory too.")))
 	var ol := TextEdit.new()
