@@ -5,8 +5,8 @@ extends Node
 ## Journal (they write too), Quests and Interlude from the view the GM's game shares.
 ## The campaign itself (rules/campaign.gd) lives in Session.campaign on the GM's device only.
 
-const GM_TABS := ["Scenes", "Session", "Story", "AI GM", "Interlude", "Spend", "Craft", "Log", "Journal", "Quests", "Notes"]
-const PLAYER_TABS := ["Story", "Interlude", "Spend", "Craft", "Log", "Journal", "Quests"]
+const GM_TABS := ["Scenes", "Session", "Story", "AI GM", "Interlude", "Spend", "Craft", "Housing", "Log", "Journal", "Quests", "Notes"]
+const PLAYER_TABS := ["Story", "Interlude", "Spend", "Craft", "Housing", "Log", "Journal", "Quests"]
 const AUTOSAVE := 20.0
 
 var tb: Node3D
@@ -190,6 +190,8 @@ func refresh() -> void:
 			_craft_tab()
 		"Story":
 			_story_tab()
+		"Housing":
+			_housing_tab()
 		"AI GM":
 			_ai_tab()
 		"Log":
@@ -598,8 +600,15 @@ func _action_details(key: String, id: String) -> void:
 	v.add_child(_t(str(a.text)))
 	var detail := {}
 	match id:
-		"recover":
+		"recover", "infirmary":
 			_detail_opt(v, detail, "injury", "Injury ", sheet.get("injuries", []))
+		"hatch", "grow", "train_animal":
+			var stage: String = {"hatch": "egg", "grow": "young", "train_animal": "grown"}[id]
+			var ans: Array = (sheet.get("animals", []) as Array).filter(func(a): return str(a.stage) == stage)
+			var names: Array = ans.map(func(a): return "%s (%s)" % [a.name, a.species])
+			_detail_opt(v, detail, "animal_label", "Animal ", names)
+			detail.animal = str(ans[0].id) if not ans.is_empty() else ""
+			v.get_child(v.get_child_count() - 1).get_child(1).item_selected.connect(func(i): detail.animal = str(ans[i].id))
 		"heal":
 			var opts := []
 			for o in party_tokens():
@@ -895,6 +904,8 @@ func remote(peer: int, key: String, who: String, m: Dictionary) -> void:
 				tb.net.toast(peer, "That isn't your character.")
 			else:
 				craft_op(ck, str(m.get("op", "")), m.get("args", {}) if typeof(m.get("args")) == TYPE_DICTIONARY else {}, peer)
+		"camp_house":
+			house_op(str(m.get("op", "")), m.get("args", {}) if typeof(m.get("args")) == TYPE_DICTIONARY else {}, peer, key)
 		"camp_declare":
 			var dt: Dictionary = tb.state.token(int(m.get("token", -1)))
 			var own: Array = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
@@ -1194,12 +1205,31 @@ func _craft_pick_dialog(key: String) -> void:
 	bonus.max_value = 30
 	bonus.value_changed.connect(func(x): pick.bonus = int(x))
 	br.add_child(bonus)
+	# or building work on a house / facility (a house craft can't fail)
+	var projects := [["", "No: craft the item above"]]
+	for h in view().get("houses", []):
+		if not bool(h.finished):
+			projects.append([str(h.id), "Work on %s (house)" % h.name])
+		for f in h.get("facilities", []):
+			if bool(f.get("building", false)):
+				projects.append(["%s:%s" % [h.id, f.name], "Work on %s's %s" % [h.name, f.name]])
+	pick.project = ""
+	if projects.size() > 1:
+		var po := OptionButton.new()
+		for p in projects:
+			po.add_item(str(p[1]))
+		po.item_selected.connect(func(i): pick.project = str(projects[i][0]))
+		outer.add_child(po)
 	var msg := Label.new()
 	msg.add_theme_color_override("font_color", Color("ee7a6e"))
 	outer.add_child(msg)
 	var r := HBoxContainer.new()
 	outer.add_child(r)
 	r.add_child(tb._button("Start crafting", func():
+		if str(pick.project) != "":
+			tb._close_modal()
+			craft_op(key, "craft_start", {"project": str(pick.project), "bonus": int(pick.bonus)})
+			return
 		if int(pick.item) < 0:
 			msg.text = "Pick an item first."
 			return
@@ -1338,6 +1368,21 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 			for it in Crafting.craftable(tb.rd):
 				if str(it.itemId) == str(args.get("item", "")):
 					item = it
+			if str(args.get("project", "")) != "":
+				# building work: a house craft can't fail; its points go to the project at the end
+				var pid := str(args.project)
+				for h in c.houses:
+					if pid == str(h.id) or pid.begins_with(str(h.id) + ":"):
+						item = {"itemId": "", "name": ("%s: %s" % [h.name, pid.get_slice(":", 1)]) if ":" in pid else str(h.name), "type": "Carpentry", "hp": 0}
+				if item.is_empty():
+					return
+				var hs := Crafting.start_craft(item, sheet, clampi(int(args.get("bonus", 0)), -20, 30))
+				hs.project = pid
+				c.crafts[key] = hs
+				_say(t, "works on %s." % item.name)
+				c.save()
+				refresh()
+				return
 			if item.is_empty():
 				return
 			var paid := Crafting.pay_material(sheet, str(args.get("material", "")), int(args.get("units", 0)))
@@ -1347,7 +1392,12 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 				return
 			if int(args.get("units", 0)) > 0:
 				tb.store_sheet(t, paid)
-			c.crafts[key] = Crafting.start_craft(item, paid, clampi(int(args.get("bonus", 0)), -20, 30))
+			var fac := Housing.craft_bonus(c.houses, str(item.type))
+			if int(fac.bonus) > 0:
+				Housing.use_facility(fac.found)
+			c.crafts[key] = Crafting.start_craft(item, paid, clampi(int(args.get("bonus", 0)), -20, 30) + int(fac.bonus))
+			if int(fac.bonus) > 0:
+				_say(t, "uses the %s: +%d." % [fac.found.facility.name, int(fac.bonus)])
 			_say(t, "starts crafting %s (%d crafting HP)%s." % [item.name, int(item.hp),
 				(", paying %d %s" % [int(args.units), args.material]) if int(args.get("units", 0)) > 0 else ""])
 		"craft":
@@ -1419,6 +1469,17 @@ func _say(t: Dictionary, text: String) -> void:
 
 
 func _craft_done(t: Dictionary, s: Dictionary) -> void:
+	if str(s.get("project", "")) != "":
+		var pid := str(s.project)
+		for h in camp().houses:
+			if pid == str(h.id) or pid.begins_with(str(h.id) + ":"):
+				var proj: Dictionary = h if not ":" in pid else Housing.facility(h, pid.get_slice(":", 1))
+				var got := Housing.contribute(proj, "points", int(s.points))
+				s.log[-1] = "Building work: +%d crafting points on %s." % [got, s.name]
+				s.success = true
+		_say(t, str(s.log[-1]))
+		camp().add_log("housing", "%s: %s" % [t.name, s.log[-1]])
+		return
 	if bool(s.success):
 		tb.store_sheet(t, Crafting.craft_result(tb.rd, tb.sheet_of(t), s))
 	var line: String = s.log[-1]
@@ -1654,3 +1715,369 @@ func _ai_tab() -> void:
 		var r2: Dictionary = await tb.ai_gm.llm.chat([{"role": "user", "content": 'Reply with the JSON {"ok": true}'}], true, 30)
 		res.text = ("[color=#7fcf8a]It answers: %s[/color]" % str(r2.text).left(120)) if r2.ok else ("[color=#ee7a6e]%s[/color]" % str(r2.error))))
 	body.add_child(res)
+
+
+# ================================================================ housing + animals (step 12)
+
+func _housing_tab() -> void:
+	var v := view()
+	var houses: Array = v.get("houses", [])
+	body.add_child(_t(_dim("Buy a plot, then build: crafting points (the interlude's Crafting action, hired builders) plus lumber, metal and alchemy units. A house craft can't fail; progress is kept. Facilities give bonuses to interlude actions.")))
+	for t in _my_party():
+		body.add_child(tb._button("Buy a plot for %s..." % t.name, _plot_dialog.bind(int(t.id))))
+	for h in houses:
+		_house_ui(h)
+	# animals
+	body.add_child(tb._heading("Animals"))
+	if camp():
+		body.add_child(tb._button("Give an animal / egg...", _animal_dialog))
+	var any := false
+	for t in party_tokens():
+		var animals: Array = tb.sheet_of(t).get("animals", []) if typeof(tb.sheet_of(t).get("animals")) == TYPE_ARRAY else []
+		for a in animals:
+			any = true
+			body.add_child(_t("[b]%s[/b]'s %s (%s): %s%s" % [t.name, a.name, a.species, a.stage,
+				(" — next: %s (an interlude action)" % Housing.next_step(a)) if Housing.next_step(a) != "" else (" — rideable" if str(a.get("becomes", "")) != "" else "")]))
+	if not any:
+		body.add_child(_t(_dim("No animals yet. The GM gives eggs or young animals; hatch them in a Stable, raise them with Growth Potions and train them in interludes.")))
+
+
+func _house_ui(h: Dictionary) -> void:
+	var mine := is_gm() or _my_party().any(func(t): return key_of_token(t) == str(h.owner))
+	body.add_child(tb._heading("%s: %s house, %s (%s)" % [h.name, h.size, h.location, h.owner_name]))
+	if not bool(h.finished):
+		body.add_child(_t(_project_text(h)))
+		if mine:
+			var r := _row()
+			var hid := str(h.id)
+			r.add_child(tb._button("Add materials...", _materials_dialog.bind(hid, "")))
+			var labor := int(Housing.HOUSES[h.size][1])
+			r.add_child(tb._button("Hire builders (%d Clim)" % labor, func(): house_op("hire", {"house": hid})))
+			if camp():
+				r.add_child(tb._button("Add crafting points...", _points_dialog.bind(hid, "")))
+	else:
+		var u := Housing.upgrade_cost(h)
+		body.add_child(_t(_dim("Finished. Facility slots: %d / %d." % [(h.facilities as Array).size(), int(Housing.SLOTS[h.size])])))
+		for f in h.facilities:
+			var eff: Dictionary = Housing.EFFECTS.get(str(f.name), {})
+			var uses: Array = eff.get("uses", eff.get("slots", [0, 0, 0]))
+			var lvl := int(f.get("level", 0))
+			var line := "[b]%s[/b] level %d" % [f.name, lvl]
+			if lvl > 0:
+				line += " — %s; %d / %d %s used this interlude" % [str(eff.get("text", ("+%d %s" % [int(eff.bonus[lvl - 1]), eff.craft]) if eff.has("craft") else "")),
+					int((h.get("uses", {}) as Dictionary).get(str(f.name), 0)), int(uses[lvl - 1]), "slots" if eff.has("slots") else "uses"]
+			body.add_child(_t(line))
+			if bool(f.get("building", false)):
+				body.add_child(_t("  building level %d: %s" % [lvl + 1, _project_text(f)]))
+				if mine:
+					var r2 := _row()
+					var hid2 := str(h.id)
+					var fn := str(f.name)
+					r2.add_child(tb._button("Add materials...", _materials_dialog.bind(hid2, fn)))
+					if camp():
+						r2.add_child(tb._button("Add crafting points...", _points_dialog.bind(hid2, fn)))
+			elif mine and lvl < 3:
+				var hid3 := str(h.id)
+				var fn3 := str(f.name)
+				var chk := Housing.can_build_facility(tb.rd, h, fn3)
+				var b: Button = tb._button("Build level %d" % (lvl + 1), func(): house_op("facility", {"house": hid3, "name": fn3}))
+				b.disabled = not chk.ok
+				if not chk.ok:
+					b.tooltip_text = str(chk.why)
+				_row().add_child(b)
+		if mine:
+			var r3 := _row()
+			var hid4 := str(h.id)
+			r3.add_child(tb._button("Add a facility...", _facility_dialog.bind(hid4)))
+			if not u.is_empty():
+				r3.add_child(tb._button("Upgrade to %s (plot %d Clim)" % [u.size, int(u.plot)], func(): house_op("upgrade", {"house": hid4})))
+
+
+func _project_text(p: Dictionary) -> String:
+	var parts := []
+	for k in p.need:
+		var done := int(p.done.get(k, 0))
+		var need := int(p.need[k])
+		var col := "7fcf8a" if done >= need else "e6b450"
+		parts.append("[color=#%s]%s %d / %d[/color]" % [col, "crafting points" if k == "points" else k, done, need])
+	return ", ".join(parts)
+
+
+func _plot_dialog(token_id: int) -> void:
+	var t: Dictionary = tb.state.token(token_id)
+	var v: VBoxContainer = tb._open_modal("Buy a plot for %s" % t.name)
+	var form := {"location": Housing.LOCATIONS[0], "size": "Tiny", "name": "%s's house" % str(t.name).split(" ")[0]}
+	var e := LineEdit.new()
+	e.text = str(form.name)
+	e.text_changed.connect(func(x): form.name = x)
+	v.add_child(e)
+	var cost := _t("")
+	var upd := func() -> void:
+		var h: Array = Housing.HOUSES[form.size]
+		cost.text = "Plot: [b]%d Clim[/b] (you have %d). Then the house needs %d crafting points, %d lumber, %d metal, %d alchemy units (hired builders: about %d Clim, %d weeks)." % [
+			Housing.plot_cost(str(form.location), str(form.size)), int(tb.sheet_of(t).get("clim", 0)), int(h[0]), int(h[3]), int(h[4]), int(h[5]), int(h[1]), int(h[2])]
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	var lo := OptionButton.new()
+	for l in Housing.LOCATIONS:
+		lo.add_item(l)
+	lo.item_selected.connect(func(i): form.location = Housing.LOCATIONS[i]; upd.call())
+	r.add_child(lo)
+	var so := OptionButton.new()
+	for s in Housing.SIZES:
+		so.add_item(s)
+	so.item_selected.connect(func(i): form.size = Housing.SIZES[i]; upd.call())
+	r.add_child(so)
+	v.add_child(cost)
+	upd.call()
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(tb._button("Buy it", func():
+		tb._close_modal()
+		house_op("buy", {"token": token_id, "location": form.location, "size": form.size, "name": str(form.name).strip_edges()})))
+	r2.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _materials_dialog(house_id: String, facility_name: String) -> void:
+	var v: VBoxContainer = tb._open_modal("Add materials")
+	var mine := _my_party()
+	var form := {"token": int(mine[0].id) if not mine.is_empty() else -1, "material": "", "as": "Lumber", "units": 0}
+	var mats_of := func(tid: int) -> Dictionary:
+		var s: Dictionary = tb.sheet_of(tb.state.token(tid))
+		return s.get("materials", {}) if typeof(s.get("materials")) == TYPE_DICTIONARY else {}
+	var co := OptionButton.new()
+	for t in mine:
+		co.add_item(str(t.name))
+	v.add_child(co)
+	var mo := OptionButton.new()
+	v.add_child(mo)
+	var fill := func() -> void:
+		mo.clear()
+		var m: Dictionary = mats_of.call(int(form.token))
+		for k in m:
+			mo.add_item("%s (%d)" % [k, int(m[k])])
+		form.material = str(m.keys()[0]) if not m.is_empty() else ""
+	co.item_selected.connect(func(i): form.token = int(mine[i].id); fill.call())
+	mo.item_selected.connect(func(i): form.material = str((mats_of.call(int(form.token)) as Dictionary).keys()[i]))
+	fill.call()
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	var l := Label.new()
+	l.text = "counts as "
+	r.add_child(l)
+	var cats := ["Lumber", "Metal", "Alchemy", "Magical Fuel", "Calligraphy", "Food", "Medical", "Junk", "Artifice"]
+	var ao := OptionButton.new()
+	for cat in cats:
+		ao.add_item(cat)
+	ao.item_selected.connect(func(i): form["as"] = cats[i])
+	r.add_child(ao)
+	var un := SpinBox.new()
+	un.max_value = 1000
+	un.step = 10
+	un.suffix = "units"
+	un.value_changed.connect(func(x): form.units = int(x))
+	r.add_child(un)
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(tb._button("Add", func():
+		tb._close_modal()
+		house_op("materials", {"house": house_id, "facility": facility_name, "token": int(form.token), "material": form.material, "as": form["as"], "units": int(form.units)})))
+	r2.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _points_dialog(house_id: String, facility_name: String) -> void:
+	var v: VBoxContainer = tb._open_modal("Add crafting points")
+	v.add_child(_t(_dim("For work done off the table (or by NPCs).")))
+	var sp := SpinBox.new()
+	sp.max_value = 10000
+	sp.step = 10
+	v.add_child(sp)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(tb._button("Add", func():
+		tb._close_modal()
+		house_op("points", {"house": house_id, "facility": facility_name, "n": int(sp.value)})))
+	r.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _facility_dialog(house_id: String) -> void:
+	var c_houses: Array = view().get("houses", [])
+	var h := {}
+	for x in c_houses:
+		if str(x.id) == house_id:
+			h = x
+	var v: VBoxContainer = tb._open_modal("Add a facility")
+	for fname in Housing.EFFECTS:
+		if not Housing.facility(h, fname).is_empty():
+			continue
+		var chk := Housing.can_build_facility(tb.rd, h, fname)
+		var eff: Dictionary = Housing.EFFECTS[fname]
+		var desc := str(eff.get("text", ("+2 / +4 / +6 %s" % eff.craft) if eff.has("craft") else ""))
+		var need: Dictionary = chk.get("need", {})
+		var b: Button = tb._button("%s: %s%s" % [fname, desc, ("  (level 1: %s)" % ", ".join(need.keys().map(func(k): return "%d %s" % [int(need[k]), "points" if k == "points" else k]))) if not need.is_empty() else ""],
+			func(): tb._close_modal(); house_op("facility", {"house": house_id, "name": fname}))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.disabled = not chk.ok
+		if not chk.ok:
+			b.text += "  [%s]" % chk.why
+		v.add_child(b)
+	v.add_child(tb._button("Cancel", tb._close_modal))
+
+
+func _animal_dialog() -> void:
+	var v: VBoxContainer = tb._open_modal("Give an animal")
+	var party := party_tokens()
+	var form := {"token": int(party[0].id) if not party.is_empty() else -1, "name": "", "species": "", "becomes": "", "stage": "egg", "dc_hatch": 15, "dc_train": 15, "potions": 1}
+	var co := OptionButton.new()
+	for t in party:
+		co.add_item(str(t.name))
+	co.item_selected.connect(func(i): form.token = int(party[i].id))
+	v.add_child(co)
+	for f in [["name", "Name (e.g. Sky)"], ["species", "What it is (e.g. Pegasus foal, Wyvern egg)"]]:
+		var e := LineEdit.new()
+		e.placeholder_text = f[1]
+		var fk: String = f[0]
+		e.text_changed.connect(func(x): form[fk] = x)
+		v.add_child(e)
+	var mounts := Mounts.all(tb.rd).filter(func(m): return bool(m.can_fight))
+	var bo := OptionButton.new()
+	bo.add_item("Not a mount")
+	for m in mounts:
+		bo.add_item("Becomes a rideable %s" % m.name)
+	bo.item_selected.connect(func(i): form.becomes = "" if i == 0 else str(mounts[i - 1].item))
+	v.add_child(bo)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	var so := OptionButton.new()
+	for s in ["egg", "young", "grown"]:
+		so.add_item(s)
+	so.item_selected.connect(func(i): form.stage = ["egg", "young", "grown"][i])
+	r.add_child(so)
+	for f in [["dc_hatch", "hatch DC"], ["dc_train", "train DC"], ["potions", "Growth Potions"]]:
+		var sp := SpinBox.new()
+		sp.min_value = 1 if f[0] == "potions" else 5
+		sp.max_value = 10 if f[0] == "potions" else 40
+		sp.value = form[f[0]]
+		sp.prefix = f[1]
+		var fk2: String = f[0]
+		sp.value_changed.connect(func(x): form[fk2] = int(x))
+		r.add_child(sp)
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(tb._button("Give", func():
+		tb._close_modal()
+		house_op("give_animal", form)))
+	r2.add_child(tb._button("Cancel", tb._close_modal))
+
+
+## Every housing step runs in the GM's game (players' games ask it).
+func house_op(op: String, args: Dictionary, peer := 0, key := "") -> void:
+	var c := camp()
+	if c == null:
+		tb.net.intent({"what": "camp_house", "op": op, "args": args})
+		return
+	var own_tokens: Array = []
+	if peer > 0:
+		own_tokens = (tb.state.seats.get(key, {}).get("tokens", []) as Array).map(func(x): return int(x))
+	var allowed := func(t: Dictionary) -> bool:
+		return peer == 0 or (not t.is_empty() and own_tokens.has(int(t.id)))
+	var find_house := func(id: String) -> Dictionary:
+		for h in c.houses:
+			if str(h.id) == id:
+				return h
+		return {}
+	var owner_tok := func(h: Dictionary) -> Dictionary:
+		return token_of_key(str(h.get("owner", "")))
+	var say := func(text: String) -> void:
+		tb._log("[color=#e2b55a][Housing][/color] " + text)
+		c.add_log("housing", text)
+	match op:
+		"buy":
+			var t: Dictionary = tb.state.token(int(args.get("token", -1)))
+			if t.is_empty() or not allowed.call(t):
+				return
+			var cost := Housing.plot_cost(str(args.get("location", "")), str(args.get("size", "")))
+			var s: Dictionary = tb.sheet_of(t)
+			if cost <= 0 or int(s.get("clim", 0)) < cost:
+				if peer > 0:
+					tb.net.toast(peer, "Not enough Clim for that plot.")
+				else:
+					tb._log("[color=#ee7a6e]%s doesn't have %d Clim.[/color]" % [t.name, cost])
+				return
+			tb.adjust_character(t, 0, 0, -cost, {})
+			var h := Housing.new_house(c.new_id(), str(args.get("name", "House")).left(60), key_of_token(t), str(t.name), str(args.location), str(args.size))
+			c.houses.append(h)
+			say.call("%s buys a %s plot (%s) for %d Clim and starts building %s." % [t.name, args.size, args.location, cost, h.name])
+		"materials":
+			var h2: Dictionary = find_house.call(str(args.get("house", "")))
+			var t2: Dictionary = tb.state.token(int(args.get("token", -1)))
+			if h2.is_empty() or t2.is_empty() or not allowed.call(t2):
+				return
+			var proj: Dictionary = h2 if str(args.get("facility", "")) == "" else Housing.facility(h2, str(args.facility))
+			var cat := str(args.get("as", "Lumber"))
+			if proj.is_empty() or not (proj.need as Dictionary).has(cat):
+				tb._log("[color=#ee7a6e]That project doesn't need %s.[/color]" % cat)
+				return
+			var want := mini(int(args.get("units", 0)), int(proj.need[cat]) - int(proj.done.get(cat, 0)))
+			var paid := Crafting.pay_material(tb.sheet_of(t2), str(args.get("material", "")), want)
+			if paid.is_empty() or want <= 0:
+				return
+			tb.store_sheet(t2, paid)
+			Housing.contribute(proj, cat, want)
+			say.call("%s adds %d %s (as %s) to %s." % [t2.name, want, args.material, cat, h2.name if str(args.get("facility", "")) == "" else "the %s" % args.facility])
+		"hire":
+			var h3: Dictionary = find_house.call(str(args.get("house", "")))
+			var ot: Dictionary = owner_tok.call(h3)
+			if h3.is_empty() or ot.is_empty() or not allowed.call(ot) or bool(h3.finished):
+				return
+			var price := int(Housing.HOUSES[h3.size][1])
+			if int(tb.sheet_of(ot).get("clim", 0)) < price:
+				tb._log("[color=#ee7a6e]%s needs %d Clim to hire builders.[/color]" % [ot.name, price])
+				return
+			tb.adjust_character(ot, 0, 0, -price, {})
+			var got := Housing.contribute(h3, "points", int(h3.need.points))
+			say.call("%s hires builders for %d Clim: +%d crafting points on %s%s." % [ot.name, price, got, h3.name, " (the last points wait for the materials)" if not bool(h3.finished) else ""])
+		"points":
+			if peer > 0:
+				return      # the GM only
+			var h4: Dictionary = find_house.call(str(args.get("house", "")))
+			var proj4: Dictionary = h4 if str(args.get("facility", "")) == "" else Housing.facility(h4, str(args.facility))
+			if not proj4.is_empty():
+				var got4 := Housing.contribute(proj4, "points", int(args.get("n", 0)))
+				say.call("+%d crafting points on %s." % [got4, h4.name])
+		"upgrade":
+			var h5: Dictionary = find_house.call(str(args.get("house", "")))
+			var ot5: Dictionary = owner_tok.call(h5)
+			var u := Housing.upgrade_cost(h5)
+			if h5.is_empty() or ot5.is_empty() or not allowed.call(ot5) or u.is_empty():
+				return
+			if int(tb.sheet_of(ot5).get("clim", 0)) < int(u.plot):
+				tb._log("[color=#ee7a6e]%s needs %d Clim for the bigger plot.[/color]" % [ot5.name, int(u.plot)])
+				return
+			tb.adjust_character(ot5, 0, 0, -int(u.plot), {})
+			Housing.start_upgrade(h5)
+			say.call("%s buys more land (%d Clim) and starts upgrading %s to a %s house." % [ot5.name, int(u.plot), h5.name, h5.size])
+		"facility":
+			var h6: Dictionary = find_house.call(str(args.get("house", "")))
+			var ot6: Dictionary = owner_tok.call(h6)
+			if h6.is_empty() or (peer > 0 and not allowed.call(ot6)):
+				return
+			if Housing.start_facility(tb.rd, h6, str(args.get("name", ""))):
+				say.call("Building %s (level %d) at %s." % [args.name, int(Housing.facility(h6, str(args.name)).level) + 1, h6.name])
+		"give_animal":
+			if peer > 0:
+				return
+			var t7: Dictionary = tb.state.token(int(args.get("token", -1)))
+			if t7.is_empty():
+				return
+			var s7: Dictionary = tb.sheet_of(t7)
+			var animals: Array = s7.get("animals", []) if typeof(s7.get("animals")) == TYPE_ARRAY else []
+			var nm := str(args.get("name", "")).strip_edges()
+			animals.append(Housing.new_animal(c.new_id(), nm if nm != "" else "Little one", str(args.get("species", "animal")), str(args.get("becomes", "")),
+				str(args.get("stage", "egg")), int(args.get("dc_hatch", 15)), int(args.get("dc_train", 15)), int(args.get("potions", 1))))
+			s7.animals = animals
+			tb.store_sheet(t7, s7)
+			say.call("%s receives %s (%s, %s)." % [t7.name, animals.back().name, animals.back().species, animals.back().stage])
+	c.save()
+	refresh()

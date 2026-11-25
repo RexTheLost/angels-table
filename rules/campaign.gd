@@ -27,6 +27,7 @@ var crafts := {}                 # char key -> crafting session (rules/crafting.
 var gathers := {}                # char key -> gathering session
 var outcrops: Array = []         # resource nodes the GM placed (rules/crafting.gd make_outcrop)
 var ai := {}                     # AI GM (ui/table/ai_director.gd): declared, pending checks, history, proposals
+var houses: Array = []           # rules/housing.gd houses (with their facilities)
 var _next := 1
 
 
@@ -106,7 +107,7 @@ func to_dict() -> Dictionary:
 	return {"format": 1, "name": name, "created": created, "settings": settings, "party": party,
 		"scenes": scenes, "current_scene": current_scene, "log": log, "journal": journal,
 		"quests": quests, "notes": notes, "sessions": sessions, "session": session,
-		"interlude": interlude, "crafts": crafts, "gathers": gathers, "outcrops": outcrops, "ai": ai, "next": _next}
+		"interlude": interlude, "crafts": crafts, "gathers": gathers, "outcrops": outcrops, "ai": ai, "houses": houses, "next": _next}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -118,7 +119,7 @@ func from_dict(d: Dictionary) -> void:
 	for k in ["party", "interlude", "crafts", "gathers", "ai"]:
 		var v = d.get(k, {})
 		set(k, v if typeof(v) == TYPE_DICTIONARY else {})
-	for k in ["scenes", "log", "journal", "quests", "notes", "sessions", "outcrops"]:
+	for k in ["scenes", "log", "journal", "quests", "notes", "sessions", "outcrops", "houses"]:
 		var v = d.get(k, [])
 		set(k, v if typeof(v) == TYPE_ARRAY else [])
 	current_scene = str(d.get("current_scene", ""))
@@ -333,6 +334,6 @@ func public_view() -> Dictionary:
 			"chars": interlude.get("chars", {})},
 		"scenes": scenes, "current_scene": current_scene,
 		"settings": {"interlude_mode": settings.get("interlude_mode", "approve")},      # never the room key / AI settings
-		"crafts": crafts, "gathers": gathers, "outcrops": outcrops,
+		"crafts": crafts, "gathers": gathers, "outcrops": outcrops, "houses": houses,
 		"ai_on": bool((settings.get("ai", {}) as Dictionary).get("enabled", false)) if typeof(settings.get("ai")) == TYPE_DICTIONARY else false,
 		"ai_round": {"declared": ai.get("declared", {}), "pending": ai.get("pending", [])}}

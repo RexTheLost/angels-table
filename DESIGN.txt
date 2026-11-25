@@ -611,6 +611,17 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   official material - no presets, nothing made up.
 - Releases: bundle 2 or 3 pieces per push (push 1: mounts + housing; push 2: airships + the
   first ability batch; then ability batches).
+- Built 2026-11-25 (push 1): rules/mounts.gd (stats read from the Mount items; speed, Line
+  Movement, flying), TableState riding (rider stands on the mount's square, the pair don't block
+  each other, reach from the mount's footprint, straight lines via BattleMap.straight_lines),
+  Combat (mounts take no turns; a slain mount throws its rider prone), table mount tools (bring,
+  mount / dismount 1 AP or Riding DC 20, take off / land, the mount's attacks on the rider's AP,
+  attackers choose rider or mount). rules/housing.gd (plots, houses, upgrades, facility costs
+  parsed from the Facilities item, effects, uses per interlude, animals), Campaign Housing tab,
+  interlude actions Infirmary / Hatch / Grow / Train an animal, Rest doubled by Sauna / Shrine,
+  Shop without IP, workshop crafting bonuses, building work as a crafting session on a project.
+  Not yet: Dojo / Appraiser effects are shown but only partly applied (Appraiser bonus not added
+  to the roll yet), mounted ability edge cases are the GM's call.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------

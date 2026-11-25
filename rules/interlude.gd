@@ -36,11 +36,19 @@ const ACTIONS := {
 		"text": "Use a class ability that costs an interlude point."},
 	"mentor_errand": {"name": "Learn from a Mentor", "ip": 0, "judgment": false, "errand": true,
 		"text": "A mentor who mastered a class teaches you: learn it without IP (you still pay the EXP)."},
+	"infirmary": {"name": "Infirmary", "ip": 0, "judgment": false, "errand": true,
+		"text": "Treat one of your own injuries in an Infirmary (an errand; uses the facility)."},
+	"hatch": {"name": "Hatch an egg", "ip": 1, "judgment": false,
+		"text": "In a Stable: an Animal Husbandry check against the GM's DC hatches it."},
+	"grow": {"name": "Grow an animal", "ip": 1, "judgment": false,
+		"text": "Give a young animal a Growth Potion: it grows up."},
+	"train_animal": {"name": "Train an animal", "ip": 1, "judgment": false,
+		"text": "An Animal Husbandry check against the GM's DC: trained (a mount you can ride)."},
 }
 
 ## Order shown to players.
 const ORDER := ["job", "train", "rest", "recover", "heal", "learn", "gather", "craft", "investigate",
-	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand"]
+	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand", "infirmary", "hatch", "grow", "train_animal"]
 
 const GATHER_MATERIALS := ["Iron", "Pine", "Alchemy units", "Hunter (leather)", "Magical Fuel", "Food", "Junk"]
 
@@ -52,6 +60,7 @@ static func start(c: Campaign, ip: int, party: Array) -> void:
 	for p in party:
 		chars[str(p.key)] = {"name": str(p.name), "ip": ip, "ep": ip, "done": []}
 	c.interlude = {"active": true, "ip": ip, "arc": int(c.interlude.get("arc", 0)) + 1, "chars": chars, "requests": []}
+	Housing.reset_uses(c.houses)      # facilities' uses come back every interlude
 	c.add_log("interlude", "Interlude: %d IP each (%s)." % [ip, ["no break", "days", "weeks", "months"][clampi(ip, 0, 3)]])
 
 
@@ -91,13 +100,30 @@ static func can(c: Campaign, key: String, action: String, sheet: Dictionary, rd:
 	if bool(a.get("errand", false)):
 		if int(me.ep) <= 0 and int(me.ip) <= 0:
 			return {"ok": false, "why": "no errand or interlude points left"}
-	elif int(me.ip) < int(a.ip):
+	elif int(me.ip) < int(a.ip) and not (action == "shop" and not Housing.find_facility(c.houses, "Shop").is_empty()):
 		return {"ok": false, "why": "no IP left"}
 	var inj: Array = sheet.get("injuries", []) if typeof(sheet.get("injuries")) == TYPE_ARRAY else []
+	var animals: Array = sheet.get("animals", []) if typeof(sheet.get("animals")) == TYPE_ARRAY else []
 	match action:
 		"recover":
 			if inj.is_empty():
 				return {"ok": false, "why": "no injuries"}
+		"infirmary":
+			if inj.is_empty():
+				return {"ok": false, "why": "no injuries"}
+			if Housing.find_facility(c.houses, "Infirmary").is_empty():
+				return {"ok": false, "why": "needs an Infirmary with a use left"}
+		"hatch", "grow", "train_animal":
+			var stage: String = {"hatch": "egg", "grow": "young", "train_animal": "grown"}[action]
+			if not animals.any(func(a): return str(a.stage) == stage):
+				return {"ok": false, "why": "no animal at that stage"}
+			if action == "hatch" and Housing.find_facility(c.houses, "Stable").is_empty():
+				return {"ok": false, "why": "needs a Stable"}
+			if action == "grow" and int((sheet.get("items", {}) as Dictionary).get("growth-potion", 0)) < 1:
+				return {"ok": false, "why": "needs a Growth Potion"}
+		"shop":
+			if int(me.ip) < 1 and Housing.find_facility(c.houses, "Shop").is_empty():
+				return {"ok": false, "why": "no IP left"}
 		"mentor":
 			if not has_mastery(sheet):
 				return {"ok": false, "why": "needs a mastered class"}
@@ -114,6 +140,11 @@ static func can(c: Campaign, key: String, action: String, sheet: Dictionary, rd:
 static func spend(c: Campaign, key: String, action: String) -> void:
 	var me: Dictionary = c.interlude.chars[key]
 	var a: Dictionary = ACTIONS[action]
+	if action == "shop":
+		var shop := Housing.find_facility(c.houses, "Shop")
+		if not shop.is_empty():
+			Housing.use_facility(shop)      # your own shop: no IP
+			return
 	if bool(a.get("errand", false)):
 		if int(me.ep) > 0:
 			me.ep = int(me.ep) - 1
@@ -155,7 +186,65 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 				var ch := Character.from_dict(s)
 				s.temp_hp = ceili(ch.max_hp() * 0.2)
 				s.temp_mana = ceili(ch.max_mana() * 0.2)
-				out.text = "%s rests: +%d temporary HP and +%d temporary Mana at the next adventure." % [who, int(s.temp_hp), int(s.temp_mana)]
+				var extra := ""
+				var sauna := Housing.find_facility(c.houses, "Sauna")
+				var shrine := Housing.find_facility(c.houses, "Shrine")
+				if not sauna.is_empty():
+					s.temp_hp = int(s.temp_hp) * 2
+					Housing.use_facility(sauna)
+					extra += " (the sauna doubles the HP)"
+				elif not shrine.is_empty():
+					s.temp_mana = int(s.temp_mana) * 2
+					Housing.use_facility(shrine)
+					extra += " (the shrine doubles the Mana)"
+				out.text = "%s rests: +%d temporary HP and +%d temporary Mana at the next adventure%s." % [who, int(s.temp_hp), int(s.temp_mana), extra]
+			"infirmary":
+				var inj3: Array = s.get("injuries", [])
+				var which3 := str(detail.get("injury", inj3[0] if not inj3.is_empty() else ""))
+				inj3.erase(which3)
+				s.injuries = inj3
+				Housing.use_facility(Housing.find_facility(c.houses, "Infirmary"))
+				out.text = "%s treats the %s in the infirmary." % [who, which3]
+			"hatch", "grow", "train_animal":
+				var stage: String = {"hatch": "egg", "grow": "young", "train_animal": "grown"}[action]
+				var animals: Array = s.get("animals", [])
+				var an := {}
+				for x in animals:
+					if str(x.stage) == stage and (str(detail.get("animal", "")) == "" or str(x.id) == str(detail.get("animal", ""))):
+						an = x
+						break
+				if action == "grow":
+					var its: Dictionary = s.get("items", {})
+					s = Encounter.adjust_sheet(rd, s, 0, 0, 0, {"growth-potion": -1})
+					animals = s.get("animals", [])
+					for x in animals:
+						if str(x.id) == str(an.id):
+							an = x
+					an.potions = int(an.get("potions", 1)) - 1
+					if int(an.potions) <= 0:
+						an.stage = "grown"
+						out.text = "%s gives %s a Growth Potion: it's grown." % [who, an.name]
+					else:
+						out.text = "%s gives %s a Growth Potion (%d more to go)." % [who, an.name, int(an.potions)]
+				else:
+					var ch2 := Character.from_dict(s)
+					var dc := int(an.get("dc_hatch" if action == "hatch" else "dc_train", 15))
+					var roll := dice.d20()
+					var total := roll + ch2.skill_total("Animal Husbandry")
+					var ok := total >= dc
+					var what := "hatch %s" % an.name if action == "hatch" else "train %s" % an.name
+					if ok:
+						an.stage = "young" if action == "hatch" else "trained"
+						if action == "hatch":
+							Housing.use_facility(Housing.find_facility(c.houses, "Stable"))
+						elif str(an.get("becomes", "")) != "":
+							s = Encounter.adjust_sheet(rd, s, 0, 0, 0, {str(an.becomes): 1})
+							for x in s.get("animals", []):
+								if str(x.id) == str(an.id):
+									x.stage = "trained"
+					out.text = "%s tries to %s: Animal Husbandry d20 %d + %d = %d vs DC %d, %s." % [who, what, roll, total - roll, total, dc, "success" if ok else "not yet"]
+				if not s.has("animals"):
+					s.animals = animals
 			"recover":
 				var inj: Array = s.get("injuries", [])
 				var which := str(detail.get("injury", inj[0] if not inj.is_empty() else ""))

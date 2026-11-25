@@ -46,7 +46,8 @@ var materials := {}           # material name -> units (max 1000 of the same mat
 var temp_hp := 0              # Rest interlude action: +20% at the next adventure
 var temp_mana := 0
 var class_credits := 0        # Learn Class / mentor errands taken: new classes you may buy in Spend
-const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits"]
+var animals: Array = []       # raised animals (rules/housing.gd new_animal): egg -> young -> grown -> trained
+const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals"]
 
 
 func stat(n: String) -> int:
@@ -163,7 +164,7 @@ func to_dict() -> Dictionary:
 		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
 		"size": size, "burden_limit": burden_limit, "extra": extra,
-		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits}
+		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals}
 
 
 static func from_dict(d: Dictionary) -> Character:
