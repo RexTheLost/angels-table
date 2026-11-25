@@ -1076,6 +1076,8 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		remove_condition(att, "no_power")
 	if mods.has("expr"):
 		expr = str(mods.expr)
+	if mods.get("max_dmg", false):
+		expr = str(Dice.max_expr(expr))   # "the dice are maximised instead of rolling"
 	if not is_opportunity(kind) and not mods.get("free", false):
 		remove_condition(att, "unbalanced")
 	var d20 := dice.d20()

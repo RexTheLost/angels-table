@@ -34,6 +34,10 @@ static func stats(item: Dictionary) -> Dictionary:
 	out.size = mz.get_string(1) if mz else "Large"
 	var low := txt.to_lower()
 	out.flying = "flying mount" in low or "can fly" in low
+	# a flying mount on the ground: "your speed is reduced to 20ft" (the Giant Dragonfly: 5ft)
+	var gs := RegEx.create_from_string(r"reduced to\s*(\d+)\s*ft")
+	var mg := gs.search(low)
+	out.ground_speed = int(mg.get_string(1)) if mg else FLY_GROUND_SPEED
 	out.line = "straight line" in low
 	out.can_fight = not ("can't be used as mount in combat" in low)
 	return out
@@ -59,7 +63,7 @@ static func custom_block(s: Dictionary) -> Dictionary:
 static func speed_of(mount: Dictionary) -> int:
 	var s: Dictionary = mount.get("custom", {}).get("mount", {})
 	if bool(s.get("flying", false)) and not bool(mount.get("flying", false)):
-		return FLY_GROUND_SPEED
+		return int(s.get("ground_speed", FLY_GROUND_SPEED))
 	return int(s.get("speed", 30))
 
 
@@ -67,5 +71,6 @@ static func speed_of(mount: Dictionary) -> int:
 static func line_only(mount: Dictionary) -> bool:
 	var s: Dictionary = mount.get("custom", {}).get("mount", {})
 	if bool(s.get("flying", false)):
-		return bool(mount.get("flying", false))
+		# Pegasus / Wyvern: straight lines while flying; the Giant Dragonfly has no such rule
+		return bool(mount.get("flying", false)) and bool(s.get("line", false))
 	return bool(s.get("line", false))

@@ -118,7 +118,8 @@ func spec(ab: Dictionary) -> Dictionary:
 func automated(ab: Dictionary) -> bool:
 	var sp := spec(ab)
 	for k in sp:
-		if k != "note":
+		# a target / range / plain aura radius alone doesn't do anything by itself
+		if not (k in ["note", "target", "range", "aura"]):
 			return true
 	return false
 
@@ -364,6 +365,10 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		return {"ok": false, "why": "only works on grunts"}
 	if req.has("cond") and not c.has_cond(target, str(req.cond)):
 		return {"ok": false, "why": "target needs %s" % str(req.cond).capitalize()}
+	if req.get("half_hp", false) and int(target.get("hp", 0)) * 2 >= int(target.get("max_hp", 0)):
+		return {"ok": false, "why": "target must be below half HP"}
+	if req.has("hp_below") and int(target.get("hp", 0)) >= int(eval_expr(str(req.hp_below), t).value):
+		return {"ok": false, "why": "target needs less than %d HP" % int(eval_expr(str(req.hp_below), t).value)}
 	if req.get("grunt_or_slower", false) and c.profile(target).rank != "grunt" \
 			and int(c.profile(target).agility) >= int(c.profile(t).agility):
 		return {"ok": false, "why": "only on a grunt or someone with lower Agility"}
@@ -389,6 +394,12 @@ func area_targets(t: Dictionary, ab: Dictionary, w: Dictionary) -> Array:
 func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 	var p := c.profile(user)
 	var s := expr.to_lower().replace(" ", "")
+	# "light" / "heavy" = the user's basic Light / Heavy damage roll
+	for kind in ["light", "heavy"]:
+		var kre := RegEx.create_from_string("\\b%s\\b" % kind)
+		if kre.search(s):
+			var de := str(p.get(kind, {}).get("dmg", "0")).to_lower().replace(" ", "")
+			s = kre.sub(s, "(%s)" % (de if de != "" else "0"), true)
 	var rolls := []
 	var dre := RegEx.create_from_string("(\\d+)d(\\d+)")
 	var m := dre.search(s)
@@ -416,6 +427,12 @@ func _until(code: String, user: Dictionary, target: Dictionary) -> Dictionary:
 			return c.until_start_of(int(user.id))
 		"target_end_next":
 			return c.until_end_of_next(int(target.id))
+		"caster_end_next":   # "until the end of your next turn"
+			return c.until_end_of_next(int(user.id))
+		"target_start":      # "until the start of their next turn"
+			return c.until_start_of(int(target.id))
+		"target_end_this":   # "until the end of their turn" (reactions during their turn)
+			return c.until_end_of_this(int(target.id))
 		"this_turn":
 			return c.until_end_of_this(int(user.id))
 	return {}
@@ -618,7 +635,16 @@ func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 	if atk.get("lock_on", false):
 		m.lock_on = true
 	if atk.has("expr"):
-		m.expr = str(atk.expr)
+		# "heavy" / "light" stand for the user's basic damage ("heavy+heavy" = double Heavy damage)
+		var ex := str(atk.expr)
+		var pr := c.profile(user)
+		for kind in ["heavy", "light"]:
+			ex = ex.replace(kind, str(pr.get(kind, {}).get("dmg", "0")))
+		for stat in ["focus", "power"]:
+			ex = ex.replace(stat, str(int(pr.get(stat, 0))))
+		m.expr = ex
+	if atk.get("max", false):
+		m.max_dmg = true
 	var rng := range_for(user, ab, w)
 	if rng > 0:
 		m.range_ft = rng

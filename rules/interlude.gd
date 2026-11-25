@@ -235,9 +235,8 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 					var what := "hatch %s" % an.name if action == "hatch" else "train %s" % an.name
 					if ok:
 						an.stage = "young" if action == "hatch" else "trained"
-						if action == "hatch":
-							Housing.use_facility(Housing.find_facility(c.houses, "Stable"))
-						elif str(an.get("becomes", "")) != "":
+						# (a Stable has slots for keeping animals, not uses per interlude: hatching doesn't use it up)
+						if action != "hatch" and str(an.get("becomes", "")) != "":
 							s = Encounter.adjust_sheet(rd, s, 0, 0, 0, {str(an.becomes): 1})
 							for x in s.get("animals", []):
 								if str(x.id) == str(an.id):

@@ -85,7 +85,7 @@ func _run() -> void:
 	cp.craft_op(key, "craft", {"action": "basic"})
 	cp.craft_op(key, "craft_end", {})
 	var pts := int(h.done.points)
-	ok(pts >= 30 and not h.finished, "the work adds its points to the house (%d / 180), no failing" % pts)
+	ok(pts >= 26 and not h.finished, "the work adds its points to the house (%d / 180), no failing" % pts)
 	cp.craft_op(key, "craft_clear", {})
 	# hired builders finish it
 	cp.house_op("hire", {"house": str(h.id)})

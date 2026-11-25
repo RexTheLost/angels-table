@@ -1171,6 +1171,35 @@ func test_encounter_start_phase() -> void:
 	check(c.phase() == "turns" and c.current_id() >= 0, "round 1 begins")
 
 
+func test_ability_audit_fixes() -> void:
+	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var w := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	check(int(a.eval_expr("light", pc).value) > 0 and int(a.eval_expr("heavy", pc).value) > 0, "light / heavy in formulas roll the basic damage")
+	var ph: Dictionary = c.profile(pc)
+	var m := a.attack_mods(pc, card_of(a, pc, "full-power-swing"), w)
+	eq(str(m.get("expr", "")), "%s+%s" % [ph.heavy.dmg, ph.heavy.dmg], "Full Power Swing rolls double Heavy damage")
+	m = a.attack_mods(pc, card_of(a, pc, "consistent-shot"), w)
+	eq(str(m.get("expr", "")), str(ph.heavy.dmg), "Consistent Shot: Precise accuracy, Heavy damage")
+	m = a.attack_mods(pc, card_of(a, pc, "point-of-death"), w)
+	check(m.get("max_dmg", false), "Point of Death maximises its damage")
+	ac.hp = int(ac.max_hp)
+	eq(a.valid_target(pc, ac, card_of(a, pc, "point-of-death"), w).ok, false, "Point of Death needs the target below half HP")
+	ac.hp = int(ac.max_hp) / 2 - 1
+	check(a.valid_target(pc, ac, card_of(a, pc, "point-of-death"), w).ok, "...and works below half")
+	ac.hp = 999
+	eq(a.valid_target(pc, ac, card_of(a, pc, "petrify"), w).ok, false, "Petrify needs HP below Focus x 2")
+	ac.hp = 1
+	check(a.valid_target(pc, ac, card_of(a, pc, "petrify"), w).ok, "...and works on a nearly dead target")
+	var u: Dictionary = a._until("caster_end_next", pc, ac)
+	check(str(u.get("when", "")) == "end" and int(u.get("who", -1)) == int(pc.id), "until the end of your next turn")
+	u = a._until("target_start", pc, ac)
+	check(str(u.get("when", "")) == "start" and int(u.get("who", -1)) == int(ac.id), "until the start of their next turn")
+
+
 func test_ability_targets_and_reactions() -> void:
 	var a := ability_setup(["magic-missile", "cure-touch", "arcane-barrier", "devastating-strike"])
 	var c := a.c
@@ -1600,6 +1629,11 @@ func test_mounts() -> void:
 	mt.flying = true
 	eq(Mounts.speed_of(mt), 60, "flying: 60 ft")
 	check(Mounts.line_only(mt), "flying: straight lines")
+	var fly: Dictionary = all.filter(func(m): return m.name == "Giant Dragonfly")[0]
+	var df := {"custom": Mounts.custom_block(fly)}
+	eq(Mounts.speed_of(df), 5, "the Giant Dragonfly walks at 5 ft on the ground (its item text)")
+	df.flying = true
+	check(not Mounts.line_only(df), "and flies without the straight-line rule")
 	var mule: Array = all.filter(func(m): return m.name == "Mule")
 	check(not mule.is_empty() and not mule[0].can_fight, "a mule can't be ridden in combat")
 	# straight lines on an empty map

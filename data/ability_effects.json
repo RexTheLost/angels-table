@@ -1177,7 +1177,7 @@
   "on_hit": [
    {
     "cond": "slow",
-    "until": "caster_start"
+    "until": "caster_end_next"
    }
   ],
   "note": "Frost damage; Slowed until the end of your next turn."
@@ -1192,7 +1192,7 @@
   "on_hit": [
    {
     "cond": "slow",
-    "until": "caster_start"
+    "until": "caster_end_next"
    }
   ],
   "note": "The first target in an 80 ft line. Frost damage. The slash leaves a 300 ft high wall of light that blocks vision (mark it)."
@@ -1213,7 +1213,7 @@
   "on_damage": [
    {
     "cond": "root",
-    "until": "caster_start"
+    "until": "caster_end_next"
    }
   ],
   "note": "Frost damage; Rooted until the end of your next turn. Enter the stance: you may use it again while in it."
@@ -1714,9 +1714,13 @@
  "devastating-strike-ii": {
   "target": "enemy",
   "attack": {
-   "kind": "light"
+   "kind": "light",
+   "max": true
   },
-  "note": "Sure Hit, Full Pierce, and the damage dice are maximised (set the damage by hand)."
+  "note": "Sure Hit, Full Pierce, the dice are maximised.",
+  "requires": {
+   "rp0": true
+  }
  },
  "artery-cut": {
   "note": "Reaction (1 RP): turn your hit into a critical hit."
@@ -1740,11 +1744,15 @@
     "heal": "light"
    }
   ],
-  "note": "You take Light damage (1 AP) or Heavy (2 AP) first, then heal the target that much. Apply your own damage by hand; for Heavy, heal by hand."
+  "note": "You take Light damage (1 AP) and heal the target that much (both rolled from the same Light damage formula, separately). For Heavy (2 AP) do it by hand.",
+  "self": [
+   {
+    "dmg": "light",
+    "true": true
+   }
+  ]
  },
  "dark-barrier": {
-  "target": "allies_in_range",
-  "range": 40,
   "note": "You and up to 4 willing allies take Light Dark damage, then gain double that as temporary HP until the encounter ends."
  },
  "stygian-screen": {
@@ -2006,7 +2014,10 @@
     "ap": 3
    }
   },
-  "note": "Paying the upkeep repeats it on a new target."
+  "note": "Paying the upkeep repeats it on a new target.",
+  "requires": {
+   "grunt": true
+  }
  },
  "focused-detonation": {
   "gather": {
@@ -2101,7 +2112,10 @@
     "until": "target_end_next"
    }
   ],
-  "note": "Its AP and RP drop to 0 and it can take no actions."
+  "note": "Its AP and RP drop to 0 and it can take no actions.",
+  "requires": {
+   "grunt": true
+  }
  },
  "faerie-light-eyes--time-dilation": {
   "note": "Reaction: Dodge with a bonus of 2X (X = mana spent)."
@@ -2157,9 +2171,9 @@
   "reaction": {
    "for": "self",
    "trigger": "attacked",
-   "shield": "focus"
+   "shield": "light-power+focus"
   },
-  "note": "Roll your weapon damage (Light vs a Light attack, otherwise Heavy) + Focus as your Block. If it blocks everything you regain 1 RP."
+  "note": "Your Light weapon damage with Focus instead of Power, as a block (vs a Heavy / Precise attack roll your Heavy damage instead - Overcharge 1 mana for Heavy vs Light too). At 0 damage you regain 1 RP; the attack can't crit you."
  },
  "lunge": {
   "note": "Your next basic melee Light / Heavy / Precise attack has double range."
@@ -2405,7 +2419,7 @@
   "effects": [
    {
     "cond": "immovable",
-    "until": "target_end_next"
+    "until": "target_start"
    }
   ],
   "note": "1 RP (or 2 AP)."
@@ -2680,9 +2694,9 @@
   "reaction": {
    "for": "self",
    "trigger": "attacked",
-   "shield": "0"
+   "shield": "heavy"
   },
-  "note": "Counter (1 RP): roll Heavy damage as your Block. At 0 damage the attacker is Unbalanced (no on-hit effects); then Iai Strike it for 0 RP."
+  "note": "Counter (1 RP): your Heavy damage roll blocks. At 0 damage the attacker is Unbalanced (no on-hit effects); then Iai Strike it for 0 RP (Sure Hit vs Unbalanced)."
  },
  "never-miss-the-beat": {
   "target": "self",
@@ -2808,21 +2822,18 @@
  "consistent-shot": {
   "target": "enemy",
   "attack": {
-   "kind": "precise"
+   "kind": "precise",
+   "expr": "heavy",
+   "no_pinpoint": true
   },
-  "note": "Deals Heavy damage instead and doesn't gain Pinpoint (adjust the damage)."
+  "note": "Precise accuracy, Heavy damage, no Pinpoint."
  },
  "perfect-shot": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "expr": "heavy+heavy"
   },
-  "on_damage": [
-   {
-    "dmg": "heavy",
-    "true": true
-   }
-  ],
   "note": "Setup, Sure Hit, Full Pierce: double Heavy damage. Fails if the target has cover when it finishes."
  },
  "grindstone-echo": {
@@ -2977,7 +2988,10 @@
     "heal": "(3+focus)*2"
    }
   ],
-  "note": "Consume Regrowth: heal twice its regular value now."
+  "note": "Consume Regrowth: heal twice its regular value now.",
+  "requires": {
+   "cond": "regrowth"
+  }
  },
  "wild-bloom": {
   "target": "allies_in_range",
@@ -3086,7 +3100,10 @@
     "until": ""
    }
   ],
-  "note": "Heroic targets may spend 2 AP to remove it before the end of their turn (then remove the Stun)."
+  "note": "Heroic targets may spend 2 AP to remove it before the end of their turn (then remove the Stun).",
+  "requires": {
+   "rp0": true
+  }
  },
  "secret-talisman": {
   "note": "Use a talisman holding a Secret Art (once per encounter; not your Secret Art use)."
@@ -3149,7 +3166,7 @@
    {
     "cond": "illumination",
     "value": "focus/2",
-    "until": "target_end_next"
+    "until": "caster_end_next"
    }
   ],
   "note": "Holy (Light) damage."
@@ -3165,7 +3182,7 @@
    {
     "cond": "illumination",
     "value": "focus/2",
-    "until": "target_end_next"
+    "until": "caster_end_next"
    }
   ],
   "note": "Holy (Light) damage, Rapid."
@@ -3178,7 +3195,7 @@
     {
      "cond": "illumination",
      "value": "focus/2",
-     "until": "target_end_next"
+     "until": "caster_end_next"
     },
     {
      "cond": "blinded",
@@ -3199,7 +3216,7 @@
    {
     "cond": "illumination",
     "value": "focus/2",
-    "until": "target_end_next"
+    "until": "caster_end_next"
    }
   ],
   "note": "Holy (Light). A 5 ft line plus a 55 ft perpendicular line; Illumination is for the second line only (remove it from the first)."
@@ -3269,13 +3286,9 @@
   "range": 60,
   "attack": {
    "kind": "heavy",
-   "weapon": "none"
+   "weapon": "none",
+   "expr": "heavy+heavy"
   },
-  "on_damage": [
-   {
-    "dmg": "heavy"
-   }
-  ],
   "note": "Double Heavy Fire damage. Lock On against a target Burning from you."
  },
  "flash-bomb": {
@@ -3387,9 +3400,10 @@
  "secret-art--ambush-shot": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "max": true
   },
-  "note": "Sure Hit, Full Pierce, maximum damage (set it by hand); doesn't break stealth."
+  "note": "Sure Hit, Full Pierce, maximum damage; doesn't break stealth."
  },
  "trial-by-fire": {
   "target": "enemy",
@@ -3541,9 +3555,13 @@
  "point-of-death": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "max": true
   },
-  "note": "Full Pierce, maximum damage (set it by hand)."
+  "note": "Full Pierce, maximum damage.",
+  "requires": {
+   "half_hp": true
+  }
  },
  "secret-art--seventeen-dissection": {
   "target": "enemy",
@@ -3723,7 +3741,7 @@
    {
     "cond": "stagger",
     "value": "1",
-    "until": "target_end_next"
+    "until": "caster_end_next"
    }
   ],
   "note": "Stagger 2 under Exposing Edge (raise it)."
@@ -3839,9 +3857,15 @@
   "target": "enemy",
   "range": 5,
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "expr": "0"
   },
-  "note": "No damage (undo it). On hit, unless it Blocked, you both fall Prone; if it Dodges, you fall Prone."
+  "note": "Deals no damage. On hit you and the target fall Prone - unless it Blocked (then stand it back up); if it Dodges, only you fall Prone. Set your own Prone with the condition tool.",
+  "on_hit": [
+   {
+    "prone": true
+   }
+  ]
  },
  "fast-hands": {
   "note": "Your next Interact with Object this turn costs 1 AP less."
@@ -3974,11 +3998,14 @@
     {
      "cond": "stagger",
      "value": "2",
-     "until": "caster_start"
+     "until": "caster_end_next"
     }
    ]
   },
-  "note": "Or Sunder II instead (swap the condition)."
+  "note": "Or Sunder II instead (swap the condition).",
+  "requires": {
+   "cond": "toxic"
+  }
  },
  "resistant-venom": {
   "note": "Passive: your Poison effects gain Persist 1."
@@ -4191,7 +4218,8 @@
   },
   "effects": [
    {
-    "dmg": "light"
+    "dmg": "light",
+    "true": true
    }
   ],
   "note": "A 15x15 ft, 50 ft tall hurricane: everyone inside takes Light Wind damage (Full Pierce) and is pushed out. Entering it: Light damage and a save (see the text). Mark it on the map."
@@ -4295,14 +4323,21 @@
   "attack": {
    "kind": "choose"
   },
-  "note": "Full Pierce, Sure Hit. Light 1 AP or Heavy 2 AP."
+  "note": "Full Pierce, Sure Hit. Light 1 AP or Heavy 2 AP.",
+  "requires": {
+   "rp0": true,
+   "cond": "death_mark"
+  }
  },
  "secret-art--assassinate": {
   "target": "enemy",
   "attack": {
    "kind": "heavy"
   },
-  "note": "Full Pierce, Sure Hit. Double Heavy damage if you surprised it while stealthed and unspotted all encounter."
+  "note": "Full Pierce, Sure Hit. Double Heavy damage if you surprised it while stealthed and unspotted all encounter.",
+  "requires": {
+   "cond": "death_mark"
+  }
  },
  "mighty-leap": {
   "target": "enemy",
@@ -4315,15 +4350,14 @@
  "double-slam": {
   "target": "enemy",
   "attack": {
-   "kind": "light",
-   "count": "2"
+   "kind": "light"
   },
   "on_damage": [
    {
     "cond": "unbalanced"
    }
   ],
-  "note": "1 AP + 1 mana each (one attack with a single two-hander). Already Unbalanced: Prone instead."
+  "note": "Up to 2 Light attacks at 1 AP + 1 mana each: use it again for the second (only 1 with a single two-handed weapon). Already Unbalanced: Prone instead."
  },
  "two-sword-crush": {
   "note": "Reaction (1 RP): add your Light damage to the attack."
@@ -4491,7 +4525,10 @@
     }
    ]
   },
-  "note": "On a fail it also takes Lightning damage equal to its Static (apply by hand)."
+  "note": "On a fail it also takes Lightning damage equal to its Static (apply by hand).",
+  "requires": {
+   "cond": "static"
+  }
  },
  "static-discharge": {
   "target": "enemy",
@@ -4501,7 +4538,10 @@
     "remove": "static"
    }
   ],
-  "note": "On a failed save its Static discharges first as at its turn end (apply by hand); it loses all Static either way."
+  "note": "On a failed save its Static discharges first as at its turn end (apply by hand); it loses all Static either way.",
+  "requires": {
+   "cond": "static"
+  }
  },
  "secret-art--lightning-field": {
   "target": "enemies_in_range",
@@ -4525,7 +4565,10 @@
   "attack": {
    "kind": "heavy"
   },
-  "note": "Against your Mark of Justice target; then a Light attack (your god's damage type) on every other enemy within 5 ft, pushing them 10 ft hit or miss."
+  "note": "Against your Mark of Justice target; then a Light attack (your god's damage type) on every other enemy within 5 ft, pushing them 10 ft hit or miss.",
+  "requires": {
+   "cond": "mark_justice"
+  }
  },
  "crusader-s-advance": {
   "note": "Teleport next to the enemy under your Mark of Justice (within 60 ft; move your token)."
@@ -4535,7 +4578,10 @@
   "attack": {
    "kind": "heavy"
   },
-  "note": "Sure Hit, Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage."
+  "note": "Sure Hit, Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage.",
+  "requires": {
+   "cond": "mark_justice"
+  }
  },
  "aura-of-resistance": {
   "target": "self",
@@ -4670,14 +4716,9 @@
   "range": 120,
   "attack": {
    "kind": "heavy",
-   "weapon": "none"
+   "weapon": "none",
+   "expr": "heavy+heavy"
   },
-  "on_damage": [
-   {
-    "dmg": "heavy",
-    "true": true
-   }
-  ],
   "note": "Double Heavy Physical (Crushing), Full Pierce, Trick Attack."
  },
  "unrelenting-assault": {
@@ -4770,7 +4811,7 @@
   "effects": [
    {
     "cond": "walking_church",
-    "until": "caster_start"
+    "until": "caster_end_next"
    }
   ],
   "note": "Reaction: DR 1000 against everything until the end of your next turn."
@@ -4810,7 +4851,10 @@
  "secret-art--whiteout": {
   "target": "self",
   "effect": {
-   "kind": "concentration"
+   "kind": "concentration",
+   "upkeep": {
+    "mana": 2
+   }
   },
   "note": "Encounter Start: a 2500 ft snowstorm: everyone else -Focus accuracy, sight 60 ft (not Frost-immune)."
  },
@@ -4819,7 +4863,10 @@
   "attack": {
    "kind": "light"
   },
-  "note": "Sure Hit, Full Pierce."
+  "note": "Sure Hit, Full Pierce.",
+  "requires": {
+   "rp0": true
+  }
  },
  "en-dama": {
   "note": "Smoke in a 15x15 ft area within 5 ft blocks sight; inside you may Hide at once."
@@ -4954,7 +5001,10 @@
     "kill": true
    }
   ],
-  "note": "Permanently petrified (out of the fight)."
+  "note": "Permanently petrified (out of the fight).",
+  "requires": {
+   "grunt": true
+  }
  },
  "medusa-s-glance": {
   "note": "Reaction (1 RP): the attacker is Blinded 5 for this attack, or loses 1 RP and gains 1 Calcification."
@@ -4984,7 +5034,10 @@
     "kill": true
    }
   ],
-  "note": "Permanently petrified (check the requirement, usually Calcification stacks, in the text)."
+  "note": "Permanently petrified. Only when the target has less HP than your Focus x 2.",
+  "requires": {
+   "hp_below": "focus*2"
+  }
  },
  "raise-undead-ii": {
   "note": "Raise a corpse within 60 ft as a zombie group token (up to Necromancer level + 1). The GM adds / updates the token."
@@ -5043,7 +5096,7 @@
   "on_damage": [
    {
     "cond": "slow",
-    "until": "this_turn"
+    "until": "target_end_this"
    }
   ],
   "note": "Opportunity attack, Sure Hit: Light 0 RP or Heavy 1 RP. Already Slowed: Rooted instead."
@@ -5123,13 +5176,9 @@
  "full-power-swing": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "expr": "heavy+heavy"
   },
-  "on_damage": [
-   {
-    "dmg": "heavy"
-   }
-  ],
   "note": "Double Heavy damage."
  },
  "shieldcrusher": {
@@ -5146,7 +5195,10 @@
   },
   "effect": {
    "kind": "stance",
-   "upkeep": {}
+   "upkeep": {
+    "ap": 1,
+    "mana": 2
+   }
   },
   "note": "Every enemy in reach now and at the start of each of your turns while the stance lasts."
  },
@@ -5203,13 +5255,9 @@
  "killshot": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "expr": "heavy+heavy"
   },
-  "on_damage": [
-   {
-    "dmg": "heavy"
-   }
-  ],
   "note": "Double Heavy damage, Trick Attack. Round 1 unseen: it pays 1 more RP to react."
  },
  "draw-in": {
@@ -5259,7 +5307,8 @@
     "prone": true
    }
   ],
-  "note": "Reaction (0 RP, 2 mana): pull it next to you and slam it Prone (no more than 1 size larger). Also after it defies your Mandate within 10 ft."
+  "note": "Reaction (0 RP, 2 mana): pull it next to you and slam it Prone (no more than 1 size larger). Also after it defies your Mandate within 10 ft.",
+  "range": 10
  },
  "mountain-s-verdict": {
   "target": "enemy",
@@ -5415,9 +5464,13 @@
  "point-of-death-ii": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "max": true
   },
-  "note": "Full Pierce, maximum damage. Killing Blow: refund the AP and mana."
+  "note": "Full Pierce, maximum damage. Killing Blow: refund the AP and mana.",
+  "requires": {
+   "half_hp": true
+  }
  },
  "cut-magic": {
   "note": "A Heavy attack on a temporary magic effect: at or above its Potency it's removed. Overcharge 1 AP: Precise."
@@ -5425,9 +5478,13 @@
  "secret-art--7-points-of-death": {
   "target": "enemy",
   "attack": {
-   "kind": "precise"
+   "kind": "precise",
+   "expr": "focus+power"
   },
-  "note": "One Precise attack per Mark of Death on it, each Focus + Power damage, Full Pierce."
+  "note": "Full Pierce. One Precise attack per Mark of Death on the target (use it again for each), each dealing Focus + Power.",
+  "requires": {
+   "half_hp": true
+  }
  },
  "shield-burst": {
   "note": "Reaction (1 RP or 1 AP): a target within 40 ft heals half its temporary HP and loses it all; enemies within 5 ft save or are pushed 10 ft."
