@@ -455,6 +455,9 @@ func _update_token_label(t: Dictionary) -> void:
 
 
 func _token_pos(t: Dictionary) -> Vector3:
+	var m := state.mount_of(t)
+	if not m.is_empty():
+		return _token_pos(m) + Vector3(0, 0.55, 0)      # a rider sits on top of the mount
 	var n := BattleMap.size_cells(t.size)
 	var c := TableState.cell_of(t)
 	return Vector3(c.x + n * 0.5, 0, c.y + n * 0.5)
@@ -462,6 +465,7 @@ func _token_pos(t: Dictionary) -> Vector3:
 
 func _process(_delta: float) -> void:
 	_pad_axes(_delta)
+	_sync_mounts()
 	var cp := (face_cam if face_cam else cam).global_position
 	for id in token_nodes:
 		var node: Node3D = token_nodes[id]
@@ -825,6 +829,9 @@ func _select(id: int) -> void:
 
 
 func _token_speed(t: Dictionary) -> int:
+	var m := state.mount_of(t)
+	if not m.is_empty():
+		return Mounts.speed_of(m)      # riding: the mount's speed (your AP)
 	return int(t.get("speed", 20))
 
 
@@ -1263,6 +1270,7 @@ func _show_info() -> void:
 		hrow.add_child(ml)
 	info_box.add_child(_rich(_stat_text(t)))
 	_combat_tools(t)
+	_mount_tools(t)
 	_trade_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
@@ -2115,6 +2123,13 @@ func _target_click(c: Vector2i) -> void:
 			return
 		await _push_flow(att, t)
 		return
+	var mt := state.mount_of(t)
+	if not mt.is_empty() and int(mt.id) != int(att.id):
+		# a mounted target: the rider or the mount (rulebook: both are valid targets)
+		var pick: String = await _ask("Attack whom?", "%s is riding %s." % [t.name, mt.name],
+			[{"id": "rider", "label": "%s (the rider)" % t.name}, {"id": "mount", "label": "%s (the mount)" % mt.name}])
+		if pick == "mount":
+			t = mt
 	var chk := cmb().attack_check(att, t, kind, _weapon_of(att))
 	if not chk.ok:
 		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), chk.why])
@@ -2961,6 +2976,18 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 		"end_turn":
 			if cmb().current_id() == int(t.id):
 				_end_turn()
+		"mount_bring":
+			bring_mount(t, str(m.get("item", "")))
+		"mount":
+			mount_up(t, state.token(int(m.get("mount", -1))), bool(m.get("fast", false)))
+		"dismount":
+			dismount(t, bool(m.get("fast", false)))
+		"fly":
+			set_flying(t, bool(m.get("on", true)))
+		"mount_attack":
+			var md := state.token(int(m.get("target", -1)))
+			if not md.is_empty():
+				await mount_attack(t, md, str(m.get("kind", "light")))
 		"check":
 			do_check(t, str(m.get("check", "")), str(m.get("skill", "")), int(m.get("dc", 15)))
 		"skill_event":
@@ -3383,3 +3410,232 @@ func _toggle_panels() -> void:
 			p.visible = not panels_hidden
 	if pad_hint:
 		(pad_hint.get_meta("panel") as Control).visible = pad_active and not panels_hidden
+
+
+# ================================================================ mounts (step 12)
+
+## Keeps each ridden mount under its rider (the rider is the one who moves).
+func _sync_mounts() -> void:
+	for t in state.tokens:
+		if not t.has("mount"):
+			continue
+		var m := state.mount_of(t)
+		if m.is_empty() or bool(m.get("dead", false)):
+			t.erase("mount")
+			continue
+		if TableState.cell_of(m) != TableState.cell_of(t) and not moving:
+			m.cell = t.cell.duplicate()
+		var mn: Node3D = token_nodes.get(int(m.id))
+		if mn and not moving:
+			mn.position = _token_pos(m)
+		var rn: Node3D = token_nodes.get(int(t.id))
+		if rn and not moving:
+			rn.position = _token_pos(t)
+
+
+## The Mount items on a character's sheet that aren't on the table yet.
+func mounts_to_bring(t: Dictionary) -> Array:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return []
+	var out: Array = []
+	for id in ch.items:
+		var s := Mounts.stats(rd.find("items", "itemId", str(id)))
+		if s.is_empty() or not bool(s.can_fight):
+			continue
+		var have := state.tokens.filter(func(x): return str(x.get("kind", "")) == "mount" and int(x.get("owner_token", -1)) == int(t.id) and str(x.custom.mount.item) == str(id)).size()
+		if have < int(ch.items[id]):
+			out.append(s)
+	return out
+
+
+## Puts a character's mount on the table next to them.
+func bring_mount(t: Dictionary, item_id: String) -> Dictionary:
+	if is_client():
+		net.intent({"what": "mount_bring", "id": int(t.id), "item": item_id})
+		return {}
+	var s := {}
+	for x in mounts_to_bring(t):
+		if str(x.item) == item_id:
+			s = x
+	if s.is_empty():
+		return {}
+	var n := BattleMap.size_cells(str(s.size))
+	var cell := state.free_cell_near(TableState.cell_of(t) + Vector2i(1, 0), n)
+	var m := state.add_token({"name": "%s's %s" % [str(t.name).split(" ")[0], s.name], "kind": "mount", "side": t.side,
+		"cell": [cell.x, cell.y], "size": str(s.size), "hp": int(s.hp), "max_hp": int(s.hp), "speed": int(s.speed),
+		"custom": Mounts.custom_block(s), "owner_token": int(t.id)})
+	_make_token(m)
+	_refresh_token_list()
+	_log("[b]%s[/b] brings %s." % [t.name, m.name])
+	return m
+
+
+func _adjacent_mounts(t: Dictionary) -> Array:
+	return state.tokens.filter(func(m): return str(m.get("kind", "")) == "mount" and not m.has("rider") and not bool(m.get("dead", false)) \
+		and str(m.side) == str(t.side) and cmb().distance_ft(t, m) <= 5)
+
+
+## Mount up: 1 AP in a fight, or a Riding check DC 20 for 0 AP (a failure still costs the 1 AP).
+func mount_up(t: Dictionary, m: Dictionary, fast := false) -> void:
+	if is_client():
+		net.intent({"what": "mount", "id": int(t.id), "mount": int(m.get("id", -1)), "fast": fast})
+		return
+	if m.is_empty() or m.has("rider") or t.has("mount") or not _adjacent_mounts(t).has(m):
+		return
+	if in_combat() and not _pay_mount_ap(t, fast, "mounts"):
+		return
+	t.mount = int(m.id)
+	m.rider = int(t.id)
+	t.cell = m.cell.duplicate()
+	_log("[b]%s[/b] mounts %s." % [t.name, m.name])
+	_after_mount_change()
+
+
+## Dismount onto a free square next to the mount (same costs as mounting).
+func dismount(t: Dictionary, fast := false) -> void:
+	if is_client():
+		net.intent({"what": "dismount", "id": int(t.id), "fast": fast})
+		return
+	var m := state.mount_of(t)
+	if m.is_empty():
+		return
+	if in_combat() and not _pay_mount_ap(t, fast, "dismounts"):
+		return
+	var n := BattleMap.size_cells(str(m.size))
+	var mc := TableState.cell_of(m)
+	var spot := Vector2i(-1, -1)
+	for y in range(mc.y - 1, mc.y + n + 1):
+		for x in range(mc.x - 1, mc.x + n + 1):
+			var c := Vector2i(x, y)
+			if state.map.fits(c, 1) and state.token_at(c).is_empty() and spot == Vector2i(-1, -1):
+				spot = c
+	t.erase("mount")
+	m.erase("rider")
+	m.erase("flying")
+	if spot != Vector2i(-1, -1):
+		t.cell = [spot.x, spot.y]
+	_log("[b]%s[/b] dismounts." % t.name)
+	_after_mount_change()
+
+
+func _pay_mount_ap(t: Dictionary, fast: bool, verb: String) -> bool:
+	if fast:
+		var ch: Character = characters.get(int(t.id))
+		if ch:
+			var r := Checks.skill_check(dice, ch, "Riding", Mounts.MOUNT_DC)
+			_log("[b]%s[/b] Riding check to %s quickly: d20 [%d] %+d = [b]%d[/b] %s" % [t.name, verb.trim_suffix("s"), r.d20, r.bonus, r.total, _mark(r.success)])
+			if r.success:
+				return true
+	if int(t.get("ap", 0)) < 1:
+		_log("[color=#%s]%s needs 1 AP.[/color]" % [C_BAD.to_html(false), t.name])
+		return false
+	cmb().spend_ap(t, 1)
+	return true
+
+
+## A flying mount takes off (straight-line flight) or lands (walks at 20 ft, any direction).
+func set_flying(t: Dictionary, on: bool) -> void:
+	if is_client():
+		net.intent({"what": "fly", "id": int(t.id), "on": on})
+		return
+	var m := state.mount_of(t)
+	if m.is_empty() or not bool(m.custom.mount.get("flying", false)):
+		return
+	if on:
+		m.flying = true
+	else:
+		m.erase("flying")
+	_log("[b]%s[/b] %s on %s." % [t.name, "takes to the air" if on else "lands", m.name])
+	_after_mount_change()
+
+
+## The rider commands the mount's basic attack, paying with the rider's own AP.
+func mount_attack(t: Dictionary, def: Dictionary, kind: String) -> void:
+	if is_client():
+		net.intent({"what": "mount_attack", "id": int(t.id), "target": int(def.id), "kind": kind})
+		return
+	var m := state.mount_of(t)
+	if m.is_empty() or def.is_empty():
+		return
+	m.ap = int(t.get("ap", 0))      # the mount acts on the rider's AP
+	m.rp = int(t.get("rp", 0))
+	var chk := cmb().attack_check(m, def, kind, _weapon_of(m))
+	if not chk.ok:
+		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), chk.why])
+		return
+	await attack(m, def, kind)
+	t.ap = int(m.get("ap", 0))
+	m.erase("ap")
+	m.erase("rp")
+	_after_mount_change()
+
+
+func _after_mount_change() -> void:
+	_sync_mounts()
+	_recompute_reach()
+	_show_info()
+	_refresh_combat_panel()
+
+
+func _mount_tools(t: Dictionary) -> void:
+	if t.kind == "mount":
+		var s: Dictionary = t.custom.mount
+		info_box.add_child(_rich("[color=#%s]Mount: %s ft, %s%s. %s[/color]" % [C_DIM.to_html(false), int(s.speed), str(s.size),
+			", flies" if bool(s.flying) else "", " Ridden by %s." % state.rider_of(t).get("name", "?") if t.has("rider") else "Nobody riding it.",
+			"Only moves when its rider moves."]))
+		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short_text(str(s.text), 600)]))
+		return
+	if t.kind != "pc" or not can_control(t):
+		return
+	var m := state.mount_of(t)
+	if m.is_empty():
+		var bring := mounts_to_bring(t)
+		var near := _adjacent_mounts(t)
+		if bring.is_empty() and near.is_empty():
+			return
+		info_box.add_child(_heading("Mount"))
+		for s in bring:
+			var iid := str(s.item)
+			info_box.add_child(_button("Bring your %s" % s.name, func(): bring_mount(t, iid)))
+		for mm in near:
+			var row := HBoxContainer.new()
+			info_box.add_child(row)
+			row.add_child(_fit(_button("Mount %s%s" % [mm.name, " (1 AP)" if in_combat() else ""], func(): mount_up(t, mm, false))))
+			if in_combat():
+				row.add_child(_fit(_button("Quickly (Riding DC 20)", func(): mount_up(t, mm, true))))
+		return
+	info_box.add_child(_heading("Riding %s" % m.name))
+	var line := Mounts.line_only(m)
+	info_box.add_child(_rich("[color=#%s]Moves at %d ft with your AP%s. Attacks can target you or the mount.[/color]" % [C_DIM.to_html(false), Mounts.speed_of(m), ", straight lines only" if line else ""]))
+	var r1 := HBoxContainer.new()
+	info_box.add_child(r1)
+	r1.add_child(_fit(_button("Dismount%s" % (" (1 AP)" if in_combat() else ""), func(): dismount(t, false))))
+	if in_combat():
+		r1.add_child(_fit(_button("Quickly (Riding DC 20)", func(): dismount(t, true))))
+	if bool(m.custom.mount.get("flying", false)):
+		var fly := bool(m.get("flying", false))
+		r1.add_child(_fit(_button("Land" if fly else "Take off", func(): set_flying(t, not fly))))
+	if in_combat():
+		var r2 := HBoxContainer.new()
+		info_box.add_child(r2)
+		for kind in ["light", "heavy"]:
+			var k: String = kind
+			r2.add_child(_fit(_button("%s: %s attack (your AP)" % [m.name.split("'s ")[-1], kind.capitalize()], func(): _begin_mount_target(t, k))))
+
+
+var _mount_rider := -1
+
+
+## Pick the target for the mount's attack.
+func _begin_mount_target(t: Dictionary, kind: String) -> void:
+	_mount_rider = int(t.id)
+	var foes := state.tokens.filter(func(x): return str(x.get("side", "")) != str(t.side) and cmb().alive(x))
+	var opts := []
+	for f in foes:
+		opts.append({"id": str(f.id), "label": "%s (HP %d/%d)" % [f.name, int(f.hp), int(f.max_hp)],
+			"ok": bool(cmb().attack_check(state.mount_of(t), f, kind, _weapon_of(state.mount_of(t))).ok)})
+	opts.append({"id": "none", "label": "Cancel"})
+	var pick: String = await _ask("%s attack: target?" % kind.capitalize(), "Your mount attacks with your AP.", opts)
+	if pick != "none":
+		await mount_attack(t, state.token(int(pick)), kind)

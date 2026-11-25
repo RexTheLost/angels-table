@@ -1547,3 +1547,27 @@ func test_campaign_view_has_no_secrets() -> void:
 	c.settings.ai = {"provider": "openai", "model": "x"}
 	var v := JSON.stringify(c.public_view())
 	check(not "secret-host-key" in v and not "openai" in v, "players never get the room key or AI settings")
+
+
+func test_mounts() -> void:
+	var rd := RulesData.open()
+	var all := Mounts.all(rd)
+	eq(all.size(), 7, "7 mounts with combat stats (the cart has none)")
+	var horse: Dictionary = all.filter(func(m): return m.name == "Horse")[0]
+	eq([horse.hp, horse.speed, horse.size, horse.line, horse.flying], [30, 50, "Large", true, false], "Horse: 30 HP, 50 ft, Large, straight lines")
+	var peg: Dictionary = all.filter(func(m): return m.name == "Pegasus")[0]
+	check(peg.flying, "Pegasus flies")
+	var mt := {"custom": Mounts.custom_block(peg)}
+	eq(Mounts.speed_of(mt), 20, "a flying mount on the ground walks at 20 ft")
+	check(not Mounts.line_only(mt), "and may turn on the ground")
+	mt.flying = true
+	eq(Mounts.speed_of(mt), 60, "flying: 60 ft")
+	check(Mounts.line_only(mt), "flying: straight lines")
+	var mule: Array = all.filter(func(m): return m.name == "Mule")
+	check(not mule.is_empty() and not mule[0].can_fight, "a mule can't be ridden in combat")
+	# straight lines on an empty map
+	var map := BattleMap.new(12, 12)
+	var r := map.reachable(Vector2i(5, 5), 50, 1)
+	var sl := map.straight_lines(Vector2i(5, 5), r, 1, 50)
+	check(sl.has(Vector2i(9, 5)) and sl.has(Vector2i(8, 8)) and not sl.has(Vector2i(7, 6)), "line movement: straight and diagonal lines only")
+	eq(BattleMap.path_to(sl, Vector2i(9, 5)), [Vector2i(5, 5), Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5), Vector2i(9, 5)] as Array[Vector2i], "the path is the straight line")

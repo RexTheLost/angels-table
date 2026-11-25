@@ -460,8 +460,8 @@ func start(surprised: Array = [], first_shot := -1, start_phase := false, mode :
 	var any_surprised := not surprised.is_empty()
 	var entries := []
 	for t in state.tokens:
-		if not alive(t):
-			continue
+		if not alive(t) or str(t.get("kind", "")) == "mount":
+			continue      # mounts never take turns: their rider moves and commands them
 		var p := profile(t)
 		for k in RUNTIME_KEYS:
 			if k != "prone" and k != "conditions":
@@ -1232,6 +1232,14 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.dead = true
 		t.prone = true
 		lines.append("   [color=#ee7a6e][b]%s dies.[/b][/color]" % t.name)
+		if str(t.get("kind", "")) == "mount" and t.has("rider"):
+			# a slain mount throws its rider: dismounted and prone on their square
+			var rider := state.token(int(t.rider))
+			t.erase("rider")
+			if not rider.is_empty():
+				rider.erase("mount")
+				rider.prone = true
+				lines.append("   %s is thrown from the saddle and falls prone." % rider.name)
 		return lines
 	if not was_downed:
 		t.downed = true

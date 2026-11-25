@@ -119,6 +119,28 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 
 
 ## The path start -> goal from a reachable() result, or [] if goal isn't a valid stop.
+## Line Movement: only the squares straight out from `start` (8 directions), each reached along
+## its own line within `budget_ft` (so its path is the straight line). `reach` is the normal
+## reachable() result (it says which squares can be entered and which are pass-only).
+func straight_lines(start: Vector2i, reach: Dictionary, n := 1, budget_ft := 9999) -> Dictionary:
+	var out := {start: {"cost": 0, "from": start}}
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var prev: Vector2i = start
+		var c: Vector2i = start + d
+		var cost := 0
+		while reach.has(c):
+			cost += enter_cost(c, n)
+			if cost > budget_ft:
+				break
+			out[c] = {"cost": cost, "from": prev}
+			if reach[c].get("pass_only", false):
+				out[c]["pass_only"] = true
+			prev = c
+			c += d
+	return out
+
+
 static func path_to(reach: Dictionary, goal: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if not reach.has(goal) or reach[goal].get("pass_only", false):

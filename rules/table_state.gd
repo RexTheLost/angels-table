@@ -53,12 +53,30 @@ func cells_of(t: Dictionary) -> Array[Vector2i]:
 	return map.footprint(cell_of(t), BattleMap.size_cells(t.size))
 
 
-## The token standing on `c`, or {}.
+## The token standing on `c`, or {} (a rider before the mount under them).
 func token_at(c: Vector2i) -> Dictionary:
+	var under := {}
 	for t in tokens:
 		if cells_of(t).has(c):
+			if str(t.get("kind", "")) == "mount" and t.has("rider"):
+				under = t
+				continue
 			return t
-	return {}
+	return under
+
+
+## The mount a rider sits on / the rider on a mount ({} if none).
+func mount_of(t: Dictionary) -> Dictionary:
+	return token(int(t.get("mount", -1))) if t.has("mount") else {}
+
+
+func rider_of(m: Dictionary) -> Dictionary:
+	return token(int(m.get("rider", -1))) if m.has("rider") else {}
+
+
+## A rider and their mount are one when moving: they don't block each other.
+static func paired(a: Dictionary, b: Dictionary) -> bool:
+	return int(a.get("mount", -2)) == int(b.id) or int(b.get("mount", -2)) == int(a.id)
 
 
 ## Cells for BattleMap.reachable(): hostile tokens block, everyone else can be passed.
@@ -66,8 +84,8 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 	var enemies := {}
 	var others := {}
 	for t in tokens:
-		if int(t.id) == int(mover.id) or bool(t.get("dead", false)):
-			continue   # the dead don't block
+		if int(t.id) == int(mover.id) or bool(t.get("dead", false)) or paired(mover, t):
+			continue   # the dead (and your own mount / rider) don't block
 		var hostile: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		for c in cells_of(t):
 			if hostile:
@@ -79,6 +97,15 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 
 func reach_for(t: Dictionary, feet: int) -> Dictionary:
 	var bl := blockers_for(t)
+	var mount := mount_of(t)
+	if not mount.is_empty():
+		# riding: the mount's size moves, from the mount's square; some mounts only go straight
+		var n := BattleMap.size_cells(mount.size)
+		var mb := blockers_for(mount)
+		for k in mb.enemies:
+			bl.enemies[k] = true
+		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others)
+		return map.straight_lines(cell_of(mount), r, n, feet) if Mounts.line_only(mount) else r
 	return map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others)
 
 
@@ -87,8 +114,9 @@ func can_place(id: int, c: Vector2i, n := 1) -> bool:
 	if not map.fits(c, n):
 		return false
 	var want := map.footprint(c, n)
+	var me := token(id)
 	for t in tokens:
-		if int(t.id) == id or bool(t.get("dead", false)):
+		if int(t.id) == id or bool(t.get("dead", false)) or (not me.is_empty() and paired(me, t)):
 			continue
 		for f in cells_of(t):
 			if want.has(f):
