@@ -40,6 +40,12 @@ var ip := 0
 var creation := {}            # CharacterBuilder.to_dict(), so the wizard can reopen it
 ## Flat extras from breakthroughs etc.: {"mana": n, "initiative": n, "speed": n}
 var extra := {}
+# campaign state (step 9): kept on the sheet across rebuilds (CAMPAIGN_KEYS)
+var injuries: Array = []      # [{"roll": 1-10, "name", "text"}] until Recover / Heal Injury
+var materials := {}           # material name -> units (max 1000 of the same material)
+var temp_hp := 0              # Rest interlude action: +20% at the next adventure
+var temp_mana := 0
+const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana"]
 
 
 func stat(n: String) -> int:
@@ -155,7 +161,8 @@ func to_dict() -> Dictionary:
 		"subrace_name": subrace_name, "clan_name": clan_name, "class_steps": class_steps,
 		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
-		"size": size, "burden_limit": burden_limit, "extra": extra}
+		"size": size, "burden_limit": burden_limit, "extra": extra,
+		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana}
 
 
 static func from_dict(d: Dictionary) -> Character:
@@ -165,13 +172,13 @@ static func from_dict(d: Dictionary) -> Character:
 			c.set(k, d[k])
 	# JSON numbers come back as floats
 	for dict_name in ["main", "sub", "stat_bonus", "skills", "skill_bonus", "armor_penalty", "extra",
-			"class_steps", "items"]:
+			"class_steps", "items", "materials"]:
 		var dd: Dictionary = c.get(dict_name)
 		for k in dd:
 			dd[k] = int(dd[k])
 	for k in c.expertises:
 		c.expertises[k].points = int(c.expertises[k].points)
 	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip",
-			"shield_block", "burden_limit"]:
+			"shield_block", "burden_limit", "temp_hp", "temp_mana"]:
 		c.set(f, int(c.get(f)))
 	return c

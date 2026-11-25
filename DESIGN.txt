@@ -464,6 +464,62 @@ MULTIPLAYER
   It stores nothing. Campaign saves live on the host's PC.
 - Rejoin after a drop: the host resends the full state snapshot.
 
+CAMPAIGN LAYER (step 9; user's answers 2026-11-25)
+-------------------------------------------------
+- A campaign is a folder on the GM's device (campaigns/<name>/): campaign.json (name, settings,
+  party, scenes list, world log, quests, journal, GM notes, session summaries, interlude state)
+  plus one file per scene (a saved table). Works offline (everyone at one PC / Quest) and online
+  (players join the GM's room). The AI GM (step 11) will read the session summaries, quests and
+  world log as its memory of the story, so they are stored as plain structured text.
+- Characters: players bring their own sheet; the campaign keeps a copy of each. When a player
+  joins with a sheet that differs from the campaign's copy, the GM sees a short "what changed"
+  list (EXP, IP, Clim, items, classes, injuries...) and picks which one to use. After awards,
+  injuries, interludes and spending, the new sheet goes to the campaign copy AND back to the
+  player's own file (their device).
+- Scenes: the campaign holds all its maps (tokens, terrain, fog). The GM switches scene and every
+  player follows. Party tokens carry over between scenes.
+- World log: automatic events (sessions, fights, who was downed, injuries, awards, loot, deaths,
+  classes learned, interlude actions, crafts) + GM notes (private) + a shared journal (anyone
+  writes, everyone reads; authors edit their own, the GM edits all) + quests / threads (the GM
+  adds, updates and ticks them off).
+- End-session wizard (GM): EXP / IP / Clim / loot awards, injuries carried over (rolled at the
+  fight's end, kept on the sheet until Recover / Heal Injury), a session summary for the log,
+  then the interlude starts.
+- Interlude: the GM gives 0-3 IP (rulebook guide: 1 = days, 2 = weeks, 3 = months) and every
+  character also gets that many Errand Points; unspent IP is lost at the next arc. The GM picks
+  per campaign how actions resolve:
+    Auto      - the app resolves every action (rolling where needed),
+    Approve   - clear-cut ones apply themselves (Job, Train, Recover, Heal Injury, Learn Class,
+                Rest, Mentor), judgment ones (Investigate, Research, Appraise, Open Shop) go to the
+                GM as requests to answer,
+    Tracking  - players pick actions and spend IP; the GM applies the effects by hand.
+  Actions (rulebook 0.13.3): Appraise (1 IP), Class action, Crafting (1 IP), Gather (600 units,
+  x2 with the tier 1 gathering class mastered), Heal Injury (1 IP, needs a healing ability or
+  +5 Medical and a kit), Investigate, Job (300 Clim, +300 with a crafting class mastered), Learn
+  Class (1 IP + 100 EXP x tier), Mentor Class (1 IP, mastery), Open Shop, Recover (1 IP, one
+  injury), Research (treat the roll as a 20), Rest (+20% HP and Mana as temporary at the next
+  adventure), Train (+25 EXP). Errands: the first is free, more cost 1 IP; Learning from a Mentor.
+- Spending EXP / IP: both a quick Spend panel at the table (next class step or a breakthrough,
+  at any rest) and the creator in level-up mode (only the spending steps; new classes only during
+  an interlude, per the rules).
+- Crafting (built now, not deferred): materials on the sheet (named, units, max 1000 of the same
+  material). A crafting session: pick a craftable item (items with crafting points), pay its
+  material, get 5 crafting dice; check = d10 + the artisan skill (+ expertise) + modifiers;
+  actions Basic Craft (Rapid), Beginner's Luck, Standard Finish (x2 points and end; not on a
+  modified item), Steady Craft (die = 5); class crafting abilities appear as cards (once per craft
+  unless Rapid). Reach the item's crafting HP to finish; ending short loses the materials.
+- Gathering: the GM places an outcrop (tier 1 / 2 difficulty presets: Safe, Easy, Standard,
+  Tough, Greedy; HP 2-4; a d20 variation roll: Explosive, Hazard, Barren, Obscured, Muddy,
+  Volatile, Normal, Deep, Alloy, Hardened, Exposed, Rich, Exposed Rich). A gathering session:
+  5 strike dice, check = d10 + gathering skill + modifiers vs Node Points (NP) / Lucky Points
+  (LP); actions Basic Strike (Rapid), Lucky Strike (Rapid, 10 NP, +10, into LP), Novice's
+  Perseverance (2d10 keep high, no skill), Back To Basics (2 dice, LP -> NP up to 60), Iron Focus
+  (5 LP, +5 to later checks). Clear NP for the yield, NP + LP for the lucky yield; one attempt per
+  outcrop per day; each attempt takes 1 HP.
+- Build order inside step 9: A campaign files + menu + scenes; B world log / journal / quests /
+  notes; C end-session wizard + interludes + injuries on the sheet; D spending (panel + creator
+  level-up); E materials + crafting + gathering; F online: sheet sync both ways + clash picker.
+
 AI GM
 -----
 - Runs on the host PC through the local Ollama install (D:, RX 580 Vulkan). Quest players never

@@ -1291,3 +1291,70 @@ func test_update_versions() -> void:
 	check(Updater.newer("1.0", "0.9.5"), "1.0 > 0.9.5")
 	check(not Updater.newer("0.9", "0.9.1"), "0.9 < 0.9.1")
 	check(NetLink.is_code("k7m2qx") and not NetLink.is_code("K7M2Q0"), "room codes")
+
+
+# ---------------------------------------------------------------- campaign (step 9)
+
+func test_campaign_files() -> void:
+	var root := ProjectSettings.globalize_path("res://saves/test-campaigns")
+	DirAccess.make_dir_recursive_absolute(root)
+	var c := Campaign.create("The Mirane Road", root)
+	eq(c.id, "the-mirane-road", "campaign folder name from its title")
+	eq(c.scenes.size(), 1, "a new campaign has one scene")
+	check(FileAccess.file_exists(c.scene_path(c.current_scene)), "the first scene file is written")
+	var c2 := Campaign.create("The Mirane Road", root)
+	eq(c2.id, "the-mirane-road-2", "a second campaign with the same name gets its own folder")
+	var sid := c.add_scene("Road ambush")
+	c.rename_scene(sid, "Ambush at the ford")
+	c.start_session()
+	c.add_quest("Find the missing caravan")
+	var q: Dictionary = c.quests[0]
+	c.set_quest_done(str(q.id), true)
+	var e := c.add_journal("Rhea", "k1", "We camped by the river.")
+	check(not c.edit_journal(str(e.id), "hacked", "k2", false), "a player can't edit someone else's journal entry")
+	check(c.edit_journal(str(e.id), "We camped by the ford.", "k1", false), "authors edit their own entry")
+	c.add_note("The caravan master is lying.")
+	c.end_session("The party reached the ford.")
+	c.save()
+	var o := Campaign.open(c.dir)
+	eq(o.name, "The Mirane Road", "campaign reopens")
+	eq(o.scenes.size(), 2, "scenes survive a reload")
+	eq(str(o.scene(sid).name), "Ambush at the ford", "renamed scene")
+	eq(o.session, 1, "session number survives")
+	check(bool(o.quests[0].done), "quest done survives")
+	eq(str(o.journal[0].text), "We camped by the ford.", "journal survives")
+	eq(o.notes.size(), 1, "GM notes survive")
+	check(not o.public_view().has("notes"), "players' view leaves out the GM notes")
+	check(o.log.any(func(l): return "Quest done" in str(l.text)), "the log records the quest")
+	check(o.remove_scene(sid) and o.scenes.size() == 1, "a scene can be removed")
+	check(not o.remove_scene(str(o.scenes[0].id)), "the last scene can't be removed")
+	for d in [c.dir, c2.dir]:
+		for f in DirAccess.get_files_at(d.path_join("scenes")):
+			DirAccess.remove_absolute(d.path_join("scenes").path_join(f))
+		DirAccess.remove_absolute(d.path_join("scenes"))
+		DirAccess.remove_absolute(d.path_join("campaign.json"))
+		DirAccess.remove_absolute(d)
+
+
+func test_campaign_sheet_diff() -> void:
+	var a := {"name": "Rhea", "exp_unspent": 100, "ip": 1, "clim": 500, "items": {"healing-potion": 2}, "injuries": []}
+	var b := a.duplicate(true)
+	eq(Campaign.sheet_diff(a, b).size(), 0, "same sheet: no differences")
+	b.exp_unspent = 400
+	b.items = {"healing-potion": 3}
+	var d := Campaign.sheet_diff(a, b)
+	eq(d.map(func(x): return x.what), ["EXP unspent", "Items"], "differences list what changed")
+
+
+func test_campaign_keys_survive_awards() -> void:
+	var rd := RulesData.open()
+	var b := CharacterBuilder.new(rd)
+	var sheet := b.build().to_dict()
+	sheet.creation = b.to_dict()
+	sheet.injuries = [{"roll": 3, "name": "Broken Hand"}]
+	sheet.materials = {"Iron": 300}
+	var out := Encounter.adjust_sheet(rd, sheet, 100, 1, 50)
+	eq(out.get("injuries", []).size(), 1, "injuries survive an award rebuild")
+	eq(int(out.get("materials", {}).get("Iron", 0)), 300, "materials survive an award rebuild")
+	var ch := Character.from_dict(out)
+	eq(int(ch.materials.Iron), 300, "Character reads materials")

@@ -139,6 +139,9 @@ static func adjust_sheet(data: RulesData, d: Dictionary, exp: int, ip: int, clim
 		for k in items:
 			b.awards.items[k] = int(b.awards.items.get(k, 0)) + int(items[k])
 		out = b.build().to_dict()
+		for k in Character.CAMPAIGN_KEYS:      # the rebuild doesn't know the campaign state: keep it
+			if d.has(k):
+				out[k] = d[k]
 	else:
 		out = d
 		out.exp_unspent = int(d.get("exp_unspent", 0)) + exp
