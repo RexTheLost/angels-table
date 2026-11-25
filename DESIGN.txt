@@ -661,10 +661,10 @@ BUILD ORDER (each step playable before the next)
  6. Abilities and keywords from the data, starting with tier 1 classes.          [x]
  7. Human GM tools: monsters, encounters, skill-encounter events.                [x]
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [x]
- 9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [x] (not yet released)
+ 9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [x] (0.11)
 10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [~] built, not tried on a headset
-11. AI GM via Ollama with constrained output.                                    [x] (not yet released)
-12. Remaining content: tier 2/3 classes, mounts, airships, crafting, housing.    [ ]
+11. AI GM via Ollama with constrained output.                                    [x] (0.12)
+12. Remaining content: tier 2/3 classes, mounts, airships, crafting, housing.    [x] (0.13-0.15)
 
 DESIGN TODO
 -----------

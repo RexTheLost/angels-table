@@ -1,0 +1,149 @@
+ANGEL'S TABLE - FEATURES AND STATE OF DEVELOPMENT
+=================================================
+As of 2026-11-25, version 0.15.0 (early test version)
+Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
+Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
+Download page: https://rexthelost.github.io/angels-table-builds/
+Design details: DESIGN.txt (the source of truth). This file is the short overview.
+
+
+1. FEATURES (WHAT WORKS TODAY)
+------------------------------
+
+Rules data
+- All rules come from the official site, imported by a tool on the PC into versioned game data
+  (973 abilities, 188 classes, 208 items, 84 monsters, 44 ancestries, keywords, rulebook).
+- A diff report lists what changed between rules versions, so updates can be checked.
+
+Character creator
+- Race and sub-race, stats, breakthroughs, classes, proficiencies, skills and starting equipment.
+- Every step is checked against the rules; gear you're proficient with is listed first; anything
+  you can't afford is dimmed.
+- Level-up mode for spending EXP and IP later in a campaign.
+
+3D table
+- Grid maps you paint yourself: walls, cover, difficult terrain, fog of war.
+- Tokens for characters, monsters and mounts; 3D dice that land on the result the rules rolled.
+- Dice roller with skill checks and saves; a roll log.
+
+Combat with the rules handled
+- Initiative, AP and RP, Light / Heavy / Precise / thrown attacks.
+- Dodge and Block with a preview of the result, cover, opportunity attacks, crits.
+- Conditions with exact durations, pushes, being downed and dying.
+
+Abilities
+- Every class ability from tier 1 to tier 3 (749 abilities) has an entry.
+- Costs, timing, requirements and once-per-turn limits are checked for every one.
+- About 470 resolve by themselves: attacks (including double and maximised damage), healing,
+  temporary HP, conditions, saves, knockback, songs, stances, upkeep and reaction abilities
+  (shields, barriers, auto-miss).
+- The rest (summons, walls, traps, story and downtime abilities) show a short note telling the GM
+  what to do.
+- Checked side by side against the official text on 2026-11-25 and corrected.
+
+GM tools
+- Encounter builder over the bestiary with a difficulty rating, a "make an enemy" generator.
+- Skill-encounter events, group checks, a player-view fog check.
+- Awards (EXP, IP, Clim and items) written straight into the character sheets.
+
+Campaigns
+- Scenes the party travels between, campaign log, shared journal, quests, private GM notes.
+- End-of-session wizard; interludes with every rulebook action (Job, Train, Rest, Recover,
+  Learn Class, Research and more), run automatically, approved by the GM, or just tracked.
+- Injuries that last until healed; spending EXP and IP (quick panel or the creator).
+- Players bring their own sheet; the campaign keeps a copy and the GM picks when they differ.
+- Crafting and gathering with crafting dice, strike dice and outcrops; crafting and gathering
+  abilities work inside those sessions.
+
+Mounts
+- Horse, wolf, boar, pegasus, wyvern and giant dragonfly, with stats read from the official items.
+- Ride on the table: the mount's speed with your AP, straight-line movement where the item says
+  so, flying, the mount's attacks on your command, attackers choosing rider or mount.
+- Raise animals: hatch eggs in a Stable, grow them with Growth Potions, train them into mounts.
+
+Airships
+- Aerial Staff: the official models and parts (weapons, shields, engines), strafing runs,
+  fixed / gimballed / turret weapons with ammo, Aerial and Hover Mode.
+- Big airships: shields take damage before HP; at 0 HP they crash. The GM enters their numbers
+  from official material (the rulebook gives no ship stats).
+
+Housing
+- Buy a plot, build a house with crafting points and materials (or hire builders), upgrade it.
+- Facilities (workshops, sauna, shrine, infirmary, shop, stable, dojo, appraiser) with uses per
+  interlude; workshop bonuses, Sauna / Shrine rest, Infirmary and Shop work in interludes.
+
+AI GM
+- Runs the whole game, or helps as a co-GM (you approve each move: Do it / Change / Skip).
+- Narrates, voices NPCs, asks for checks, brings in monsters, plays the enemies' turns, keeps the
+  quests and story log. The rules engine checks everything it does.
+- Story from the GM's outline or invented; tone set per campaign.
+- Whoever hosts brings their own model: Ollama on their own PC, or any OpenAI-compatible or
+  Anthropic API with their own key. Nobody connects to anyone else's AI.
+
+Online play
+- The GM hosts, players join with a 6-letter room code and bring their character.
+- Hidden tokens and fogged areas stay hidden from players.
+- If a player drops they rejoin as the same character; if the GM drops the room can be reopened.
+- Chat, private whispers (not even the GM can read them) and trades both sides must accept.
+
+Meta Quest VR
+- The map as miniatures on a real-size table in a tavern room, or your room with passthrough.
+- Grab the map with both hands to zoom and turn it; walk with the left stick, snap or smooth turn
+  (speed slider) with the right stick.
+- Pick up tokens and place them; grab dice one at a time into a handful and throw them.
+- The same panels as on PC float around you; a wrist menu has HP, AP and End turn.
+
+Everywhere
+- Controller support on every screen, touch controls on phones, Quest controllers in VR.
+- In-app updater (Windows, Android and Quest) and bug reports / suggestions from the app.
+
+
+2. STATE OF DEVELOPMENT
+-----------------------
+
+Build plan (from DESIGN.txt)
+ 1. Rules importer and diff report ................................ done
+ 2. Rules core: stats, dice, checks, saves ......................... done
+ 3. Character creator .............................................. done
+ 4. Table scene ..................................................... done
+ 5. Combat engine ................................................... done
+ 6. Abilities and keywords .......................................... done
+ 7. Human GM tools .................................................. done
+ 8. Online multiplayer (Cloudflare relay) ........................... done
+ 9. Campaign layer .................................................. done (released in 0.11)
+10. Quest VR ........................................................ built, tested only in the
+                                                                     simulator so far
+11. AI GM ........................................................... done (released in 0.12)
+12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
+
+Testing
+- 1823 automatic rule checks, all passing.
+- 19 scripted play-throughs on the real game screens (creator, table, combat, abilities, GM
+  tools, campaign, housing, mounts, airships, dice, online, phone, controller, VR, AI GM), all
+  passing.
+- One real AI GM round was played with a local model (gemma4:e2b, about 55 seconds cold).
+
+Not tested yet
+- Nothing has been tried on a real Quest headset yet (VR runs in a simulator in the tests).
+- A PC GM with a Quest player couldn't see each other's tokens or chat in an earlier report;
+  it works in the simulator, and the app now writes extra details into reports to find it.
+- No full session with 4+ real players yet.
+
+Known gaps
+- An online player's thrown 3D die shows blank faces (the result is correct in the log), and
+  other players don't see your dice.
+- Enemies don't use reaction abilities on their own, and the AI GM's enemies only use basic
+  attacks and moves (no enemy abilities yet).
+- Area shapes (lines, cones, cubes) are not drawn on the map: you pick the targets by hand.
+- Damage types and resistances are not calculated (elemental types like Fire II are shown as
+  conditions).
+- Summons, clones and walls from abilities are not created as tokens automatically.
+- About 280 abilities are GM notes rather than automatic (summons, walls, traps, story effects).
+- Housing: Dojo and Appraiser bonuses are shown but only partly applied.
+- Not built: map image backgrounds, Grapple / Overwatch / Delay actions, falling damage,
+  languages learned in interludes, weapon attachments, voice chat (use Discord), spectators.
+
+Before a public release
+- Licence: find a written Open Game Licence notice or ask Angel's Sword Studios, and keep
+  Product Identity (names, lore, logos) out of a public build if needed.
+- Decide token art and the maximum players per session (plan: 1 GM + up to 6 players).
