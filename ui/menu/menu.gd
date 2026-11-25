@@ -15,6 +15,8 @@ func _ready() -> void:
 			Session.go.call_deferred("res://ui/table/table.tscn")
 		elif a == "--open=creator":
 			Session.go.call_deferred("res://ui/creator/creator.tscn")
+		elif a == "--open=campaigns":
+			Session.go.call_deferred("res://ui/campaign/campaign_menu.tscn")
 		elif a == "--open=lobby":
 			Session.go.call_deferred("res://ui/lobby/lobby.tscn")
 	var bg := ColorRect.new()
@@ -40,7 +42,9 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	Session.mode = ""   # the menu's table is offline; "Play online" sets this
+	Session.campaign = null
 	var items := [["Create or edit a character", "res://ui/creator/creator.tscn"],
+			["Campaigns", "res://ui/campaign/campaign_menu.tscn"],
 			["Open the table", "res://ui/table/table.tscn"], ["Play online", "res://ui/lobby/lobby.tscn"]]
 	for item in items:
 		var b := Button.new()

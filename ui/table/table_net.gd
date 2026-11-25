@@ -70,6 +70,9 @@ func _on_welcome(id: int) -> void:
 	if role == "host":
 		Session.settings.last_host = {"code": link.code, "key": link.key}
 		Session.save_settings()
+		if Session.campaign:      # a campaign keeps its room code from session to session
+			Session.campaign.settings.room = {"code": link.code, "key": link.key}
+			Session.campaign.save()
 		_status("Table open. Room code [b]%s[/b] — give it to your players." % link.code)
 		_last_hash = 0
 	else:
@@ -80,6 +83,12 @@ func _on_welcome(id: int) -> void:
 
 
 func _on_ended(reason: String) -> void:
+	if role == "host" and Session.campaign and not link.open and "another GM" in reason:
+		# the campaign's old code was taken while it was closed: open a fresh room instead
+		_status("The campaign's old room code is taken now — opening a new room…")
+		Session.campaign.settings.erase("room")
+		start_host()
+		return
 	_status("Disconnected: %s" % reason)
 	for pid in _waiting.keys():
 		answered.emit(pid, str(_waiting[pid].default))
@@ -144,6 +153,7 @@ func _on_msg(from: int, m: Dictionary) -> void:
 			tb._log("[b]%s[/b] joins the table%s." % [nm, (" with " + ", ".join(seat.tokens.map(func(id): return str(tb.state.token(int(id)).name)))) if not seat.tokens.is_empty() else ""])
 			_last_hash = 0
 			tb._update_net_label()
+			tb.camp_ui.send_to(from)
 		"answer":
 			answered.emit(int(m.get("pid", 0)), str(m.get("id", "")))
 		"intent":
@@ -238,6 +248,9 @@ func _client_msg(m: Dictionary) -> void:
 			link.send(1, {"k": "answer", "pid": int(m.get("pid", 0)), "id": r})
 		"toast":
 			tb._log("[color=#ee7a6e]%s[/color]" % str(m.get("text", "")))
+		"camp":
+			if typeof(m.get("view")) == TYPE_DICTIONARY:
+				tb.camp_ui.got_view(m.view)
 
 
 func intent(m: Dictionary) -> void:

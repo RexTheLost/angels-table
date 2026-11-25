@@ -8,6 +8,7 @@ var resume_key := ""      # host key when resuming a room
 var sheet_path := ""      # the character a player brings
 var settings := {}
 var relay_override := ""  # tests / --relay=: a different relay for this run only (not saved)
+var campaign: Campaign = null   # the open campaign (step 9), or null for a one-off table
 
 
 var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or --vrsim

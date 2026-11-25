@@ -67,6 +67,8 @@ var monster_search := ""
 
 
 var gm: GmTools
+var camp_ui: CampaignPanel       # step 9: scenes, sessions, interludes, log, journal, quests, notes
+var campaign_view := {}          # online player: the campaign as the GM's game shares it
 var net: TableNet                # online play (step 8); null when playing offline
 var my_tokens: Array = []        # player: the token ids that are yours
 var net_label: Label
@@ -83,11 +85,18 @@ func _ready() -> void:
 	dice = Dice.new()
 	gm = GmTools.new(self)
 	add_child(gm)
+	camp_ui = CampaignPanel.new(self)
+	add_child(camp_ui)
 	_build_world()
 	_build_ui()
 	_rebuild_map()
 	_rebuild_tokens()
 	_update_camera()
+	if Session.campaign and Session.mode != "join":
+		var sd: Dictionary = Session.campaign.load_scene(Session.campaign.current_scene)
+		if not sd.is_empty():
+			apply_state_dict(sd)
+		camp_ui.after_open()
 	if Session.mode != "":
 		net = TableNet.new(self)
 		add_child(net)
@@ -989,13 +998,19 @@ func _build_ui() -> void:
 		if net:
 			net.link.close()
 		Session.mode = ""
+		camp_ui.save_now()
+		Session.campaign = null
 		Session.go("res://ui/menu/menu.tscn"))
 	bar_button.call("Save table", _save_table)
 	bar_button.call("Load table", _load_table_dialog)
 	bar_button.call("New map", _new_map_dialog)
-	var gmb := _button("GM tools", func(): gm.toggle())
+	var gmb := _button("GM tools", func(): camp_ui.close(); gm.toggle())
 	gmb.name = "GmButton"
 	bar.add_child(gmb)
+	var cpb := _button("Campaign", _open_campaign_panel)
+	cpb.name = "CampaignButton"
+	cpb.visible = Session.campaign != null
+	bar.add_child(cpb)
 	bar_button.call("Report", func(): ReportBox.open(ui.get_child(0), "table"))
 	if touch_ui():
 		bar.add_child(_button("Panels", _toggle_panels))
@@ -1126,6 +1141,12 @@ func _build_ui() -> void:
 	rr.add_child(roll_input)
 	for d in [4, 6, 8, 10, 12, 20]:
 		rr.add_child(_button("d%d" % d, _roll_expr.bind("1d%d" % d)))
+
+
+func _open_campaign_panel() -> void:
+	if gm.is_open():
+		gm.toggle()
+	camp_ui.toggle()
 
 
 func _panel(parent: Control) -> PanelContainer:
@@ -1488,6 +1509,12 @@ func load_table(path: String) -> void:
 	if typeof(d) != TYPE_DICTIONARY or not d.has("map"):
 		_log("[color=#%s]Not a table file.[/color]" % C_BAD.to_html(false))
 		return
+	apply_state_dict(d)
+	_log("[color=#%s]Loaded %s.[/color]" % [C_OK.to_html(false), path.get_file()])
+
+
+## Replace the whole table with a saved one (a table file or a campaign scene).
+func apply_state_dict(d: Dictionary) -> void:
 	state = TableState.from_dict(d)
 	characters.clear()
 	for t in state.tokens:
@@ -1502,7 +1529,8 @@ func load_table(path: String) -> void:
 	_rebuild_map()
 	_rebuild_tokens()
 	_recompute_reach()
-	_log("[color=#%s]Loaded %s.[/color]" % [C_OK.to_html(false), path.get_file()])
+	_refresh_token_list()
+	_show_info()
 
 
 func _load_table_dialog() -> void:
@@ -2844,6 +2872,9 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 	var seat: Dictionary = state.seats.get(key, {})
 	var mine: Array = (seat.get("tokens", []) as Array).map(func(x): return int(x))
 	var who := str(seat.get("name", "A player"))
+	if what.begins_with("camp_"):
+		camp_ui.remote(peer, key, who, m)
+		return
 	if what == "roll":
 		var t0 := state.token(int(m.get("id", -1)))
 		_roll_as(str(t0.name) if not t0.is_empty() and mine.has(int(t0.id)) else who, str(m.get("expr", "")))
