@@ -829,9 +829,8 @@ func _select(id: int) -> void:
 
 
 func _token_speed(t: Dictionary) -> int:
-	var m := state.mount_of(t)
-	if not m.is_empty():
-		return Mounts.speed_of(m)      # riding: the mount's speed (your AP)
+	if not state.mount_of(t).is_empty() or t.has("staff"):
+		return cmb().speed_of(t)      # riding a mount / flying a staff
 	return int(t.get("speed", 20))
 
 
@@ -948,7 +947,9 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		mode = "gm"
 	var sidestep := gm or (mode == "free" and bool(t.get("free_move", {}).get("sidestep", false)))
 	var cost := 0 if gm else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
+	var from_cell := TableState.cell_of(t)
 	var end := await _walk_path(t, path, sidestep)
+	_staff_moved(t, from_cell, end)
 	moving = false
 	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
@@ -1108,6 +1109,9 @@ func _build_ui() -> void:
 	rv.add_child(addrow)
 	addrow.add_child(_button("Add character…", _add_character_dialog))
 	addrow.add_child(_button("Add monster…", _add_monster_dialog))
+	var air_btn := _button("Airship…", _airship_dialog)
+	air_btn.tooltip_text = "Add a big airship (numbers from official material)"
+	addrow.add_child(air_btn)
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1271,6 +1275,7 @@ func _show_info() -> void:
 	info_box.add_child(_rich(_stat_text(t)))
 	_combat_tools(t)
 	_mount_tools(t)
+	_staff_tools(t)
 	_trade_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
@@ -2010,6 +2015,8 @@ func _basic_action_for(t: Dictionary, id: String) -> void:
 # ---------------------------------------------------------------- targeting
 
 func _weapon_of(t: Dictionary) -> Dictionary:
+	if weapon_override.has(int(t.get("id", -1))):
+		return weapon_override[int(t.id)]      # an airship weapon firing
 	var ws: Array = cmb().profile(t).weapons
 	return ws[clampi(int(weapon_choice.get(int(t.id), 0)), 0, ws.size() - 1)]
 
@@ -2976,6 +2983,23 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 		"end_turn":
 			if cmb().current_id() == int(t.id):
 				_end_turn()
+		"staff_fly":
+			staff_fly(t, str(m.get("item", "")))
+		"staff_land":
+			staff_land(t)
+		"staff_mode":
+			staff_mode(t)
+		"staff_target":
+			staff_target(t, int(m.get("target", -1)))
+		"staff_reload":
+			staff_reload(t)
+		"staff_config":
+			if typeof(m.get("config")) == TYPE_DICTIONARY:
+				staff_config(t, str(m.get("item", "")), m.config)
+		"staff_fire":
+			var sft := state.token(int(m.get("target", -1)))
+			if not sft.is_empty():
+				await staff_fire(t, str(m.get("weapon", "")), sft, str(m.get("kind", "")))
 		"mount_bring":
 			bring_mount(t, str(m.get("item", "")))
 		"mount":
@@ -3639,3 +3663,390 @@ func _begin_mount_target(t: Dictionary, kind: String) -> void:
 	var pick: String = await _ask("%s attack: target?" % kind.capitalize(), "Your mount attacks with your AP.", opts)
 	if pick != "none":
 		await mount_attack(t, state.token(int(pick)), kind)
+
+
+# ================================================================ airships (step 12)
+
+var weapon_override := {}        # token id -> weapon dict while it fires an airship weapon
+var _air_cat := {}
+
+
+func air_catalogue() -> Dictionary:
+	if _air_cat.is_empty():
+		_air_cat = Airships.catalogue(rd)
+	return _air_cat
+
+
+## The Aerial Staffs on a character's sheet: [{item, name, config}] (config = sheet.staffs[item]).
+func owned_staffs(t: Dictionary) -> Array:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return []
+	var sheet := sheet_of(t)
+	var cfgs: Dictionary = sheet.get("staffs", {}) if typeof(sheet.get("staffs")) == TYPE_DICTIONARY else {}
+	var out: Array = []
+	for id in ch.items:
+		if str(id).begins_with("aerial-staff"):
+			var it := rd.find("items", "itemId", str(id))
+			var sparrow := "sparrow" in str(id)
+			var cfg: Dictionary = cfgs.get(str(id), {"model": "Sparrow Model" if sparrow else "", "parts": [], "mods": []})
+			out.append({"item": str(id), "name": str(it.get("name", id)), "config": cfg, "sparrow": sparrow})
+	return out
+
+
+## Take off on a staff: you fly it (Aerial Mode, its engine's speed, its shield).
+func staff_fly(t: Dictionary, item_id: String) -> void:
+	if is_client():
+		net.intent({"what": "staff_fly", "id": int(t.id), "item": item_id})
+		return
+	if t.has("staff") or t.has("mount"):
+		return
+	var st := {}
+	for s in owned_staffs(t):
+		if str(s.item) == item_id:
+			st = s
+	if st.is_empty() or str(st.config.get("model", "")) == "":
+		_log("[color=#%s]Set up the staff first (model and parts).[/color]" % C_BAD.to_html(false))
+		return
+	if in_combat():
+		if int(t.get("ap", 0)) < 1:
+			return
+		cmb().spend_ap(t, 1)
+	var s := Airships.staff(air_catalogue(), str(st.config.model), st.config.get("parts", []), st.config.get("mods", []))
+	s.item = item_id
+	s.mode = "aerial"
+	s.strafe = 0
+	s.strafe_target = -1
+	s.last_dir = [0, 0]
+	s.shield_left = int(s.shield)
+	var ammo := {}
+	for w in s.weapons:
+		if w.has("ammo"):
+			ammo[str(w.name)] = int(w.ammo)
+	s.ammo = ammo
+	t.staff = s
+	_log("[b]%s[/b] takes off on the %s (%d ft%s%s, shield %d)." % [t.name, st.name, int(s.speed), ", line movement" if bool(s.line) else "",
+		(", turn %d ft" % int(s.turn)) if int(s.turn) > 0 else "", int(s.shield)])
+	_after_mount_change()
+
+
+func staff_land(t: Dictionary) -> void:
+	if is_client():
+		net.intent({"what": "staff_land", "id": int(t.id)})
+		return
+	if not t.has("staff"):
+		return
+	if in_combat():
+		if int(t.get("ap", 0)) < 1:
+			return
+		cmb().spend_ap(t, 1)
+	t.erase("staff")
+	_log("[b]%s[/b] lands and stows the staff." % t.name)
+	_after_mount_change()
+
+
+## Aerial Mode <-> Hover Mode (the Aerial Mode Switch ability).
+func staff_mode(t: Dictionary) -> void:
+	if is_client():
+		net.intent({"what": "staff_mode", "id": int(t.id)})
+		return
+	if not t.has("staff"):
+		return
+	t.staff.mode = "hover" if str(t.staff.mode) == "aerial" else "aerial"
+	_log("[b]%s[/b] switches to %s Mode." % [t.name, str(t.staff.mode).capitalize()])
+	_after_mount_change()
+
+
+func staff_target(t: Dictionary, target_id: int) -> void:
+	if is_client():
+		net.intent({"what": "staff_target", "id": int(t.id), "target": target_id})
+		return
+	if not t.has("staff"):
+		return
+	t.staff.strafe_target = target_id
+	t.staff.strafe = 0
+	_log("[b]%s[/b] lines up on %s (Strafe target)." % [t.name, state.token(target_id).get("name", "?")])
+	_after_mount_change()
+
+
+## After a move on a staff: changing direction resets Strafe; moving toward the target builds it.
+func _staff_moved(t: Dictionary, from: Vector2i, to: Vector2i) -> void:
+	if not t.has("staff") or from == to:
+		return
+	var st: Dictionary = t.staff
+	var d := Vector2(to - from)
+	var ld: Array = st.get("last_dir", [0, 0])
+	var last := Vector2(float(ld[0]), float(ld[1]))
+	if last != Vector2.ZERO and (absf(last.normalized().dot(d.normalized())) < 0.99 or last.dot(d) < 0.0):
+		st.strafe = 0
+	var tg := state.token(int(st.get("strafe_target", -1)))
+	if not tg.is_empty():
+		st.strafe = int(st.strafe) + Airships.strafe_gain(Vector2(from), Vector2(to), Vector2(TableState.cell_of(tg)))
+	st.last_dir = [d.x, d.y]
+
+
+func staff_fire(t: Dictionary, weapon_name: String, target: Dictionary, kind := "") -> void:
+	if is_client():
+		net.intent({"what": "staff_fire", "id": int(t.id), "weapon": weapon_name, "target": int(target.get("id", -1)), "kind": kind})
+		return
+	if not t.has("staff") or target.is_empty():
+		return
+	var st: Dictionary = t.staff
+	var w := {}
+	for x in st.weapons:
+		if str(x.name) == weapon_name:
+			w = x
+	if w.is_empty():
+		return
+	var ld: Array = st.get("last_dir", [0, 0])
+	var chk := Airships.can_fire(w, Vector2(TableState.cell_of(t)), Vector2(float(ld[0]), float(ld[1])), Vector2(TableState.cell_of(target)),
+		int(st.strafe), int(st.get("strafe_target", -1)) == int(target.id), int(st.ammo.get(str(w.name), 1)))
+	if not chk.ok:
+		_log("[color=#%s]%s: %s[/color]" % [C_BAD.to_html(false), w.name, chk.why])
+		return
+	var k := kind if kind != "" else str(w.get("attack", "light"))
+	weapon_override[int(t.id)] = {"name": str(w.name), "ranged": true, "range": int(w.get("range", 60)), "reach": 5, "reach_min": 5, "two_handed": false}
+	t.airship_fire = true
+	_log("[b]%s[/b] fires the %s. [color=#%s]%s[/color]" % [t.name, w.name, C_DIM.to_html(false), _short_text(str(w.get("text", "")), 220)])
+	await attack(t, target, k)
+	t.erase("airship_fire")
+	weapon_override.erase(int(t.id))
+	if st.ammo.has(str(w.name)):
+		st.ammo[str(w.name)] = int(st.ammo[str(w.name)]) - 1
+	st.strafe = 0
+	_after_mount_change()
+
+
+func staff_reload(t: Dictionary) -> void:
+	if is_client():
+		net.intent({"what": "staff_reload", "id": int(t.id)})
+		return
+	if not t.has("staff") or in_combat():
+		return
+	for w in t.staff.weapons:
+		if w.has("ammo"):
+			t.staff.ammo[str(w.name)] = int(w.ammo)
+	_log("[b]%s[/b] reloads the staff's weapons (1 minute)." % t.name)
+	_after_mount_change()
+
+
+## Model and parts (Custom Model) or mods (Sparrow); kept on the sheet.
+func staff_config(t: Dictionary, item_id: String, cfg: Dictionary) -> void:
+	if is_client():
+		net.intent({"what": "staff_config", "id": int(t.id), "item": item_id, "config": cfg})
+		return
+	var cat := air_catalogue()
+	if not "sparrow" in item_id:
+		var why := Airships.fits(cat, str(cfg.get("model", "")), cfg.get("parts", []))
+		if why != "":
+			_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), why])
+			return
+	var sheet := sheet_of(t)
+	var cfgs: Dictionary = sheet.get("staffs", {}) if typeof(sheet.get("staffs")) == TYPE_DICTIONARY else {}
+	cfgs[item_id] = {"model": str(cfg.get("model", "Sparrow Model")), "parts": cfg.get("parts", []), "mods": cfg.get("mods", [])}
+	sheet.staffs = cfgs
+	store_sheet(t, sheet)
+	_log("[b]%s[/b] sets up the staff: %s." % [t.name, ", ".join([str(cfg.get("model", ""))] + Array(cfg.get("parts", [])) + Array(cfg.get("mods", [])))])
+	_show_info()
+
+
+func _staff_tools(t: Dictionary) -> void:
+	if t.kind != "pc" or not can_control(t):
+		return
+	if not t.has("staff"):
+		var staffs := owned_staffs(t)
+		if staffs.is_empty() or t.has("mount"):
+			return
+		info_box.add_child(_heading("Aerial Staff"))
+		for s in staffs:
+			var row := HBoxContainer.new()
+			info_box.add_child(row)
+			var iid := str(s.item)
+			var ready_ := str(s.config.get("model", "")) != ""
+			var fly := _fit(_button("Fly the %s%s" % [s.name.trim_prefix("Aerial Staff "), " (1 AP)" if in_combat() else ""], func(): staff_fly(t, iid)))
+			fly.disabled = not ready_
+			row.add_child(fly)
+			if not in_combat():
+				row.add_child(_fit(_button("Set up...", func(): _staff_config_dialog(t, iid))))
+		return
+	var st: Dictionary = t.staff
+	info_box.add_child(_heading("Flying: %s" % st.model))
+	var tg := state.token(int(st.get("strafe_target", -1)))
+	info_box.add_child(_rich("[color=#%s]%s Mode, %d ft%s%s. Shield %d / %d. Strafe %d%s.[/color]" % [C_DIM.to_html(false), str(st.mode).capitalize(),
+		cmb().speed_of(t), ", line movement" if bool(st.line) and str(st.mode) == "aerial" else "", (", turn %d ft" % int(st.turn)) if int(st.turn) > 0 else "",
+		int(st.shield_left), int(st.shield), int(st.strafe), (" toward %s" % tg.name) if not tg.is_empty() else " (no target)"]))
+	var r1 := HBoxContainer.new()
+	info_box.add_child(r1)
+	r1.add_child(_fit(_button("Land%s" % (" (1 AP)" if in_combat() else ""), func(): staff_land(t))))
+	if characters.has(int(t.id)) and (characters[int(t.id)] as Character).abilities.any(func(id): return str(rd.find("abilities", "indexId", str(id)).get("name", "")) == "Aerial Mode Switch"):
+		r1.add_child(_fit(_button("Hover Mode" if str(st.mode) == "aerial" else "Aerial Mode", func(): staff_mode(t))))
+	r1.add_child(_fit(_button("Strafe target...", func(): _strafe_target_dialog(t))))
+	if not in_combat():
+		r1.add_child(_fit(_button("Reload", func(): staff_reload(t))))
+	for w in st.weapons:
+		var wn := str(w.name)
+		var ammo := ("  ammo %d/%d" % [int(st.ammo.get(wn, 0)), int(w.ammo)]) if w.has("ammo") else ""
+		var b := _button("%s (%s%s%s)%s" % [wn, str(w.get("kind", "turret")), (", %d ft" % int(w.range)) if w.has("range") else "", (", Strafe %d" % int(w.strafe)) if w.has("strafe") else "", ammo],
+			func(): _staff_fire_dialog(t, wn))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text = str(w.get("text", ""))
+		info_box.add_child(b)
+
+
+func _strafe_target_dialog(t: Dictionary) -> void:
+	var opts := []
+	for x in state.tokens:
+		if int(x.id) != int(t.id) and cmb().alive(x):
+			opts.append({"id": str(x.id), "label": str(x.name)})
+	opts.append({"id": "none", "label": "Cancel"})
+	var pick: String = await _ask("Strafe target", "Moving toward it builds Strafe; fixed weapons fire only at it.", opts)
+	if pick != "none":
+		staff_target(t, int(pick))
+
+
+func _staff_fire_dialog(t: Dictionary, wn: String) -> void:
+	var st: Dictionary = t.staff
+	var w := {}
+	for x in st.weapons:
+		if str(x.name) == wn:
+			w = x
+	var ld: Array = st.get("last_dir", [0, 0])
+	var opts := []
+	for x in state.tokens:
+		if str(x.get("side", "")) == str(t.side) or not cmb().alive(x) or int(x.id) == int(t.id):
+			continue
+		var chk := Airships.can_fire(w, Vector2(TableState.cell_of(t)), Vector2(float(ld[0]), float(ld[1])), Vector2(TableState.cell_of(x)),
+			int(st.strafe), int(st.get("strafe_target", -1)) == int(x.id), int(st.ammo.get(wn, 1)))
+		opts.append({"id": str(x.id), "label": "%s (HP %d/%d)" % [x.name, int(x.hp), int(x.max_hp)], "ok": bool(chk.ok), "why": str(chk.why)})
+	opts.append({"id": "none", "label": "Cancel"})
+	var pick: String = await _ask("Fire the %s at?" % wn, _short_text(str(w.get("text", "")), 300), opts)
+	if pick == "none":
+		return
+	var kind := ""
+	if "Light (1 AP), Heavy (2 AP) or Precise" in str(w.get("text", "")):
+		kind = await _ask("Which attack?", "", [{"id": "light", "label": "Light (1 AP)"}, {"id": "heavy", "label": "Heavy (2 AP)"}, {"id": "precise", "label": "Precise (2 AP)"}])
+	await staff_fire(t, wn, state.token(int(pick)), kind)
+
+
+func _staff_config_dialog(t: Dictionary, item_id: String) -> void:
+	var cat := air_catalogue()
+	var sparrow := "sparrow" in item_id
+	var cur := {}
+	for s in owned_staffs(t):
+		if str(s.item) == item_id:
+			cur = s.config
+	var v := _open_modal("Set up the %s" % ("Sparrow Model" if sparrow else "custom staff"))
+	var cfg := {"model": str(cur.get("model", "Sparrow Model" if sparrow else "Falcon Model")), "parts": (cur.get("parts", []) as Array).duplicate(), "mods": (cur.get("mods", []) as Array).duplicate()}
+	if sparrow:
+		v.add_child(_rich("Sparrow mods (crafted with an artificer's points):"))
+		for mod in ["Jury-Rigged Cannon", "Medivac Rig", "Jury Rigged Shield", "Sorthen Shield Generator", "Upgraded Airship Engine"]:
+			var cb := CheckBox.new()
+			cb.text = mod
+			cb.button_pressed = (cfg.mods as Array).has(mod)
+			var m: String = mod
+			cb.toggled.connect(func(on): _toggle_in(cfg.mods, m, on))
+			v.add_child(cb)
+	else:
+		v.add_child(_rich("Changing parts needs a level 8 artificer and an errand in town (rulebook). Model:"))
+		var models: Array = cat.models.keys().filter(func(k): return not cat.models[k].get("sparrow", false))
+		var mo := OptionButton.new()
+		for m in models:
+			mo.add_item("%s (%d Clim)" % [m, int(cat.models[m].cost)])
+		mo.select(maxi(0, models.find(cfg.model)))
+		v.add_child(mo)
+		var slots_box := VBoxContainer.new()
+		v.add_child(slots_box)
+		var fill := func() -> void:
+			for c in slots_box.get_children():
+				c.queue_free()
+			var slots: Array = cat.models[cfg.model].slots
+			var old: Array = (cfg.parts as Array).duplicate()
+			cfg.parts = []
+			for i in slots.size():
+				var slot: String = slots[i]
+				var choices: Array = cat.parts.keys().filter(func(k): return str(cat.parts[k].slot) == slot)
+				var row := HBoxContainer.new()
+				slots_box.add_child(row)
+				var l := Label.new()
+				l.text = slot + " "
+				row.add_child(l)
+				var o := OptionButton.new()
+				o.add_item("(empty)")
+				for ch in choices:
+					o.add_item("%s (%d Clim)" % [ch, int(cat.parts[ch].cost)])
+				var pre := -1
+				for j in choices.size():
+					if old.has(choices[j]) and pre < 0:
+						pre = j
+						old.erase(choices[j])
+				o.select(pre + 1)
+				(cfg.parts as Array).append(choices[pre] if pre >= 0 else "")
+				var idx := i
+				o.item_selected.connect(func(k): cfg.parts[idx] = "" if k == 0 else choices[k - 1])
+				row.add_child(o)
+		mo.item_selected.connect(func(i): cfg.model = models[i]; fill.call())
+		fill.call()
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(_button("Save", func():
+		cfg.parts = (cfg.parts as Array).filter(func(p): return str(p) != "")
+		_close_modal()
+		staff_config(t, item_id, cfg)))
+	r.add_child(_button("Cancel", _close_modal))
+
+
+## GM: a big airship from official material (the rulebook has no stats: the GM enters them).
+func add_airship(title: String, side: String, hp: int, shield: int, size: String) -> Dictionary:
+	var cell := state.free_cell_near(Vector2i(state.map.width / 2, 2), BattleMap.size_cells(size))
+	var t := state.add_token({"name": title, "kind": "airship", "side": side, "cell": [cell.x, cell.y], "size": size,
+		"hp": hp, "max_hp": hp, "shield": shield, "max_shield": shield, "speed": 0,
+		"custom": {"name": title, "type": "Airship", "hp": str(hp), "ap": "0", "toughness": "0"}})
+	_make_token(t)
+	_refresh_token_list()
+	_log("[b]%s[/b] (airship: %d HP, shield %d) placed." % [title, hp, shield])
+	return t
+
+
+func _airship_dialog() -> void:
+	var v := _open_modal("Add an airship")
+	v.add_child(_rich("[color=#%s]Use the numbers from official material: the rulebook gives the rules (shields take damage before HP; at 0 HP it crashes), not ship stats.[/color]" % C_DIM.to_html(false)))
+	var form := {"name": "Airship", "side": "enemy", "hp": 100, "shield": 0, "size": "Gargantuan"}
+	var e := LineEdit.new()
+	e.text = "Airship"
+	e.text_changed.connect(func(x): form.name = x)
+	v.add_child(e)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	for f in [["hp", "HP"], ["shield", "Shield"]]:
+		var sp := SpinBox.new()
+		sp.max_value = 100000
+		sp.value = form[f[0]]
+		sp.prefix = f[1]
+		var fk: String = f[0]
+		sp.value_changed.connect(func(x): form[fk] = int(x))
+		r.add_child(sp)
+	var so := OptionButton.new()
+	for s in ["enemy", "party", "neutral"]:
+		so.add_item(s)
+	so.item_selected.connect(func(i): form.side = ["enemy", "party", "neutral"][i])
+	r.add_child(so)
+	var zo := OptionButton.new()
+	var sizes := ["Large", "Huge", "Gargantuan"]
+	for s in sizes:
+		zo.add_item(s)
+	zo.select(2)
+	zo.item_selected.connect(func(i): form.size = sizes[i])
+	r.add_child(zo)
+	var r2 := HBoxContainer.new()
+	v.add_child(r2)
+	r2.add_child(_button("Add", func():
+		_close_modal()
+		add_airship(str(form.name), str(form.side), int(form.hp), int(form.shield), str(form.size))))
+	r2.add_child(_button("Cancel", _close_modal))
+
+
+func _toggle_in(arr: Array, v, on: bool) -> void:
+	if on and not arr.has(v):
+		arr.append(v)
+	elif not on:
+		arr.erase(v)

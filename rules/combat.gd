@@ -279,6 +279,11 @@ static func hostile(a: Dictionary, b: Dictionary) -> bool:
 
 func speed_of(t: Dictionary) -> int:
 	var s := int(t.get("speed", profile(t).get("speed", 20)))
+	var m := state.mount_of(t)
+	if not m.is_empty():
+		s = Mounts.speed_of(m)      # riding: the mount's speed, with your AP
+	elif t.has("staff"):
+		s = Airships.HOVER_SPEED if str(t.staff.get("mode", "aerial")) == "hover" else int(t.staff.get("speed", 20))
 	return s / 2 if has_cond(t, "slow") else s
 
 
@@ -947,6 +952,10 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 			r.cost_ap += 1
 	if has_cond(att, "unbalanced") and not is_opportunity(kind) and not mods.get("free", false):
 		r.cost_ap += 1
+	if att.has("staff") and str(att.staff.get("mode", "aerial")) == "aerial" and not flag(att, "airship_fire") \
+			and kind in ["light", "heavy", "precise", "thrown_light", "thrown_heavy"]:
+		r.why = "in Aerial Mode only airship weapons (switch to Hover Mode for normal attacks)"
+		return r
 	if int(att.id) == int(def.id):
 		r.why = "can't attack itself"
 		return r
@@ -1215,6 +1224,23 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 	var lines: Array[String] = []
 	if dmg <= 0 or not t.has("hp"):
 		return lines
+	# airships (and a rider on an Aerial Staff): the shield takes the damage first
+	if str(t.get("kind", "")) == "airship":
+		var a := Airships.damage(int(t.get("shield", 0)), int(t.hp), dmg)
+		t.shield = int(a.shield)
+		t.hp = int(a.hp)
+		lines.append("   %s: shield %d, %d / %d HP." % [t.name, int(t.shield), int(t.hp), int(t.get("max_hp", t.hp))])
+		if bool(a.crashed):
+			t.dead = true
+			lines.append("   [color=#ee7a6e][b]%s can't fly any more and crashes![/b][/color]" % t.name)
+		return lines
+	if t.has("staff") and int(t.staff.get("shield_left", 0)) > 0:
+		var soak := mini(int(t.staff.shield_left), dmg)
+		t.staff.shield_left = int(t.staff.shield_left) - soak
+		dmg -= soak
+		lines.append("   %s's staff shield takes %d (%d left)." % [t.name, soak, int(t.staff.shield_left)])
+		if dmg <= 0:
+			return lines
 	var r := Checks.take_damage(int(t.hp), int(t.get("temp_hp", 0)), dmg, true_damage)
 	var was_downed := flag(t, "downed")
 	t.hp = int(r.hp)

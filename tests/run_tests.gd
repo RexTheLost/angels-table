@@ -1605,3 +1605,30 @@ func test_housing() -> void:
 	eq(int(found.get("left", 0)), 2, "a level 1 stable has 2 slots")
 	var a := Housing.new_animal("a1", "Sky", "Pegasus foal", "pegasus")
 	eq(Housing.next_step(a), "hatch", "an egg hatches first")
+
+
+func test_airships() -> void:
+	var rd := RulesData.open()
+	var cat := Airships.catalogue(rd)
+	eq(cat.models.keys().size(), 4, "4 Aerial Staff models (Falcon, Egret, Kestrel, Sparrow)")
+	eq(cat.parts.size(), 14, "14 parts from the official item text")
+	var parts := ["Sorthern Arc Buster Cannon", "Blaze Rifle", "Magic Rocket Pods", "Sorthen Shield Projector", "Afterburner", "Stock Model Engine"]
+	eq(Airships.fits(cat, "Falcon Model", parts), "", "a Falcon takes 1 main, 2 sub, 2 utility, 1 engine")
+	check(Airships.fits(cat, "Kestrel Model", parts) != "", "a Kestrel doesn't (no utility slots)")
+	var s := Airships.staff(cat, "Falcon Model", parts)
+	eq([s.speed, s.turn, s.line, s.shield, s.weapons.size()], [65, 10, true, 25, 3], "Stock engine 65 ft / turn 10 / line, shield projector 25, 3 weapons")
+	var sp := Airships.staff(cat, "Sparrow Model", [], ["Jury Rigged Shield", "Sorthen Shield Generator", "Upgraded Airship Engine"])
+	eq([sp.speed, sp.line, sp.shield], [50, true, 30], "Sparrow with mods: 50 ft line, 15 + 15 shield")
+	var buster: Dictionary = s.weapons.filter(func(w): return w.name == "Sorthern Arc Buster Cannon")[0]
+	eq(str(buster.attack), "heavy", "the Buster Cannon makes a heavy attack")
+	check(not Airships.can_fire(buster, Vector2(0, 0), Vector2(1, 0), Vector2(8, 0), 30, true, 2).ok, "fixed + Strafe 50: not with 30 Strafe")
+	check(not Airships.can_fire(buster, Vector2(0, 0), Vector2(1, 0), Vector2(8, 0), 50, false, 2).ok, "fixed: only at the Strafe target")
+	check(Airships.can_fire(buster, Vector2(0, 0), Vector2(1, 0), Vector2(8, 0), 50, true, 2).ok, "fixed: Strafe 50 at the target in range")
+	check(not Airships.can_fire(buster, Vector2(0, 0), Vector2(1, 0), Vector2(20, 0), 50, true, 2).ok, "60 ft range")
+	var rifle: Dictionary = s.weapons.filter(func(w): return w.name == "Blaze Rifle")[0]
+	check(not Airships.can_fire(rifle, Vector2(5, 5), Vector2(1, 0), Vector2(1, 5), 10, false, 1).ok, "gimballed: not behind the last move")
+	eq(Airships.turn_speed(Vector2(1, 0), Vector2(-1, 0), 65, 10), 10, "turning back: the turn rating")
+	eq(Airships.strafe_gain(Vector2(0, 0), Vector2(4, 0), Vector2(10, 0)), 20, "4 squares toward the target: Strafe 20")
+	var d := Airships.damage(20, 50, 30)
+	eq([d.shield, d.hp, d.crashed], [0, 40, false], "an airship's shield takes damage first")
+	check(Airships.damage(0, 10, 15).crashed, "at 0 HP it crashes")

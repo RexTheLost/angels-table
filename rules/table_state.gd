@@ -106,7 +106,21 @@ func reach_for(t: Dictionary, feet: int) -> Dictionary:
 			bl.enemies[k] = true
 		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others)
 		return map.straight_lines(cell_of(mount), r, n, feet) if Mounts.line_only(mount) else r
-	return map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others)
+	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others)
+	if t.has("staff") and str(t.staff.get("mode", "aerial")) == "aerial":
+		# an Aerial Staff: straight lines with a line engine; turning back limits the move to its turn rating
+		var st: Dictionary = t.staff
+		if bool(st.get("line", false)):
+			base = map.straight_lines(cell_of(t), base, 1, feet)
+		var ld: Array = st.get("last_dir", [0, 0])
+		var last := Vector2(float(ld[0]), float(ld[1]))
+		if int(st.get("turn", 0)) > 0 and last != Vector2.ZERO:
+			var start := cell_of(t)
+			for c in base.keys():
+				var d := Vector2(c - start)
+				if d != Vector2.ZERO and last.dot(d) < 0.0 and int(base[c].cost) > int(st.turn):
+					base.erase(c)
+	return base
 
 
 ## Can token `id` stand with its top-left on `c` at size `n` (terrain and other tokens)?
