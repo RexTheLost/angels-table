@@ -2920,5 +2920,551 @@
    "kind": "stance"
   },
   "note": "+3 evasion; move 5 ft each time an attack misses you (no opportunity attacks). Ends if you Block or move."
+ },
+ "strike-of-still-water": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Full Pierce, Sure Hit."
+ },
+ "saprophytic-bolt": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Earth damage. On damage your Spore Symbiote host heals Power + 3 (heal it)."
+ },
+ "poison-spore": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "2 AP or 1 RP: a 5 ft spore area around you or your host; units ending a turn in it take Power + 2 full pierce Poison damage (you and the host are immune)."
+ },
+ "amoxicillin": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "Up to 10 willing units within 30 ft: after 1 minute, cure a disease you can identify."
+ },
+ "destroying-angel": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "precise",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "grunt_ko": true
+   }
+  ],
+  "note": "Poison damage; a grunt dies outright. On a Killing Blow your host heals 5 + Power x 2."
+ },
+ "full-bloom": {
+  "target": "ally_or_self",
+  "range": 60,
+  "effects": [
+   {
+    "remove": "regrowth"
+   },
+   {
+    "heal": "(3+focus)*2"
+   }
+  ],
+  "note": "Consume Regrowth: heal twice its regular value now."
+ },
+ "wild-bloom": {
+  "target": "allies_in_range",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "regrowth",
+    "value": "3+focus",
+    "until": ""
+   }
+  ],
+  "note": "Up to 5 allies including you."
+ },
+ "healing-seed": {
+  "note": "The next time Regrowth heals that ally it also removes all stacks of one debuff (Persist: pay its mana then)."
+ },
+ "sudden-growth": {
+  "note": "Reaction (1 RP): trigger your Regrowth's healing now."
+ },
+ "soulreap": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "On a Killing Blow it dies outright and you cast Raise Undead on it for 0 AP."
+ },
+ "speak_with_dead": {
+  "note": "An hour-long ritual by the corpse (known identity, a tool like an ouija board): talk with a recently dead soul. The GM plays it."
+ },
+ "corpse-explosion": {
+  "target": "multi",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Detonate one of your zombies: Dark damage to everyone in 15x15 ft around it (the zombie dies). +2 damage per extra zombie detonated."
+ },
+ "bring-out-your-dead": {
+  "note": "Encounter Start: summon 3 zombies within 10 ft (as Raise Undead x3, no corpses needed; limits apply)."
+ },
+ "kibaku-fuda-shuriken": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Hit or miss, the target and everyone within 5 ft save or take Light Fire damage (use a save ability or roll by hand)."
+ },
+ "kawarimi-no-jutsu": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "auto_miss": true
+  },
+  "note": "Then move up to your speed without provoking and become Hidden from anyone you have cover / concealment from."
+ },
+ "bunshin-tai-no-jutsu": {
+  "note": "Create a body double within 5 ft sharing your HP, mana, AP and RP (the GM adds a token)."
+ },
+ "kage-shuriken-no-jutsu": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "count": "2"
+  },
+  "note": "Thrown. If the first misses, the second has Sure Hit."
+ },
+ "hit---run": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "move": {
+   "feet": "speed"
+  }
+ },
+ "running-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Reaction (1 RP)."
+ },
+ "trailblazer": {
+  "target": "self",
+  "move": {
+   "feet": "speed"
+  },
+  "note": "Allies within 30 ft of your start may pay 1 RP to move up to twice their speed toward you, ignoring natural difficult terrain."
+ },
+ "secret-art--chase-the-horizon": {
+  "note": "Keep your distance from one enemy: whenever it moves you may move as far away for 0 RP (no opportunity attack from it). See the full text."
+ },
+ "create-talisman": {
+  "note": "Interlude (1 IP): inscribe a Spell you know (or a special talisman) on paper to use later; it's consumed."
+ },
+ "preparedness": {
+  "note": "Passive: up to 3 talismans or scrolls don't count toward your burden."
+ },
+ "sealing-talisman": {
+  "target": "enemy",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "stun",
+    "until": ""
+   }
+  ],
+  "note": "Heroic targets may spend 2 AP to remove it before the end of their turn (then remove the Stun)."
+ },
+ "secret-talisman": {
+  "note": "Use a talisman holding a Secret Art (once per encounter; not your Secret Art use)."
+ },
+ "scry": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "A ward at a point you see within 5000 ft: focus to see and hear within 30 ft of it. One at a time."
+ },
+ "foretell": {
+  "note": "Roll a d20 and store it: you or an ally may use it in place of a d20 roll later (one at a time)."
+ },
+ "prediction": {
+  "note": "Reaction (1 RP): remove Sure Hit and Lock On from an attack on an ally within 60 ft; it gets +2 to its next Dodge."
+ },
+ "secret-art--gate-of-fate": {
+  "note": "Reaction (0 RP, 1 mana): an ally within 120 ft rolls a 1: make it a 20."
+ },
+ "long-toss": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Triple range."
+ },
+ "fan-of-knives": {
+  "target": "enemies_in_range",
+  "range": 20,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "A ranged weapon attack that doesn't provoke."
+ },
+ "rappelling-dagger": {
+  "target": "enemy",
+  "range": 30,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "On damage you may move next to the target without provoking (move your token). Works on objects too."
+ },
+ "stab---throw": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "count": "1"
+  },
+  "note": "Then Heavy attack a different target in thrown range with the same weapon (doesn't provoke from the first)."
+ },
+ "brilliance": {
+  "target": "enemy",
+  "range": 80,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "illumination",
+    "value": "focus/2",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Holy (Light) damage."
+ },
+ "gleaming-cut": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "illumination",
+    "value": "focus/2",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Holy (Light) damage, Rapid."
+ },
+ "illuminating-flash": {
+  "target": "multi",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "illumination",
+     "value": "focus/2",
+     "until": "target_end_next"
+    },
+    {
+     "cond": "blinded",
+     "value": "5"
+    }
+   ]
+  },
+  "note": "Everyone in a 15x15 ft area; Blinded 5 for their next attack."
+ },
+ "crucified-by-radiance": {
+  "target": "multi",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "illumination",
+    "value": "focus/2",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Holy (Light). A 5 ft line plus a 55 ft perpendicular line; Illumination is for the second line only (remove it from the first)."
+ },
+ "sacrament": {
+  "note": "Touch a weapon: it deals Holy damage and has a +1 Power enchantment until the encounter ends."
+ },
+ "purify": {
+  "note": "Remove all stacks of one negative effect you can identify from a target within 40 ft (condition tool)."
+ },
+ "holy-light": {
+  "target": "ally_or_self",
+  "range": 60,
+  "effects": [
+   {
+    "heal": "8+power"
+   }
+  ]
+ },
+ "secret-art---revitalize": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "heal": "power*3"
+   }
+  ],
+  "note": "A Downed ally: set its HP to 0 first, then heal; it may stand up. Overcharge X mana: +7 HP each. Not on the Mortally Wounded."
+ },
+ "fireball": {
+  "target": "multi",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Fire damage to everyone in a 15x15 ft area."
+ },
+ "incendiary-ray": {
+  "target": "multi",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "burning",
+    "value": "power*3"
+   }
+  ],
+  "note": "Everyone in a 10 ft wide line. Fire damage."
+ },
+ "ignite": {
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "burning",
+    "value": "power*3"
+   }
+  ],
+  "note": "Reaction (1 RP) after you deal Fire damage. Overcharge: 1 mana per extra target hit by the same attack."
+ },
+ "secret-art--pyroblast": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "dmg": "heavy"
+   }
+  ],
+  "note": "Double Heavy Fire damage. Lock On against a target Burning from you."
+ },
+ "flash-bomb": {
+  "target": "multi",
+  "range": 20,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "daze"
+    }
+   ]
+  },
+  "note": "Everyone in a 25x25 ft area."
+ },
+ "scouting-ahead": {
+  "note": "Stealthy travel: scout ahead; you take the party's lowest roll."
+ },
+ "wire-sweep": {
+  "target": "enemy",
+  "range": 20,
+  "save": {
+   "on_fail": [
+    {
+     "prone": true
+    },
+    {
+     "dmg": "light"
+    }
+   ]
+  },
+  "note": "Against your Potency + 2 (add 2 to the DC by hand)."
+ },
+ "chemical-explosive": {
+  "note": "Plant a package that blows after a minute: 15 ft radius, double Heavy damage, Sure Hit, 5x against objects. It makes an obvious noise."
+ },
+ "lengthened-incantation": {
+  "note": "Your next Spell costs 2 AP more and deals extra Light damage (Setup if you can't pay it this turn)."
+ },
+ "selective-casting": {
+  "note": "Reaction (0 RP, 1 mana): your next instant Spell skips up to Focus targets you see."
+ },
+ "dualcast": {
+  "note": "Repeat your last ability on the same target, paying its costs (use it again)."
+ },
+ "secret_art:_overcharge": {
+  "note": "Your next Spell this turn costs 3 mana less."
+ },
+ "consecrating-bolt": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "sanctify",
+    "value": "1"
+   }
+  ],
+  "note": "Holy damage."
+ },
+ "radiant-verdict": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "on_hit": [
+   {
+    "cond": "sanctify",
+    "value": "1"
+   }
+  ],
+  "note": "Holy damage, Artillery."
+ },
+ "call-to-grace": {
+  "note": "Reaction (0 RP): trigger Sanctify: heal the attack's target by the Sanctify amount (and lower the stacks)."
+ },
+ "benediction": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "precise",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "sanctify",
+    "value": "3"
+   }
+  ],
+  "note": "Holy damage; no Pinpoint."
+ },
+ "squadsight": {
+  "note": "Reaction (0 RP, 1 mana): an ally within 300 ft uses your Perception and may see and measure ranged range from you until your next turn (max twice its range)."
+ },
+ "pathfinder": {
+  "target": "self",
+  "move": {
+   "feet": "speed"
+  },
+  "note": "Ignore difficult terrain; until your next turn terrain within 20 ft of you isn't difficult for allies."
+ },
+ "hide-in-bush": {
+  "note": "Hide, counting as in cover for staying stealthed, until you act or speak."
+ },
+ "secret-art--ambush-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit, Full Pierce, maximum damage (set it by hand); doesn't break stealth."
+ },
+ "trial-by-fire": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "challenge",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Without damage you can't challenge it until your next turn."
+ },
+ "scorching-reprisal": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Opportunity attack (1 RP). Your next basic opportunity attack on it before your next turn costs 0 RP."
+ },
+ "molten-domain": {
+  "note": "Until your next turn: enemies leaving or moving through the 5 ft around you become Burning Focus x 3 (condition tool)."
+ },
+ "infernal-bastion": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "0"
+  },
+  "note": "Block; if it reduces the damage to 0 the attacker becomes Burning Focus x 3."
+ },
+ "lone-wolf-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Encounter Start: until the end or you're Downed, allies' abilities and auras can't target you (except AoE that also hits enemies). See the text for the benefits."
+ },
+ "1st-sorrow--distance-dies-first": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Teleport behind it first (Trick Attack). 120 ft if you'd be Isolated after."
+ },
+ "2nd-sorrow--one-against-the-world": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Every enemy in your reach. Opener, Isolated."
+ },
+ "3rd-sorrow--blade-without-witness": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "1 mana less if you're Isolated."
+ },
+ "shadow-step": {
+  "note": "Teleport up to twice your speed (move your token). At night 2 mana less."
+ },
+ "shade-form": {
+  "target": "self",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "mana": 2
+   }
+  },
+  "note": "Near weightless: pass through creatures and 1 inch cracks."
+ },
+ "vanish": {
+  "note": "Reaction (1 RP): become Hidden from anyone you have cover or concealment from. At night 1 mana less."
  }
 }
