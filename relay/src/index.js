@@ -26,7 +26,7 @@
 //   (tools/fetch_reports.py files them as issues in the private GitHub repo.)
 //
 // Updates (builds live in KV "BUILDS", split into parts; only the newest per platform is kept):
-//   GET  /latest?platform=windows|android      -> {"version", "notes", "size", "file"} or {}
+//   GET  /latest?platform=windows|android|quest      -> {"version", "notes", "size", "file"} or {}
 //   GET  /download?platform=...                -> the build file
 //   PUT  /upload?key=&platform=&part=N          (body: the part's bytes)
 //   POST /publish?key=&platform=  {"version", "notes", "parts", "size", "file"}
@@ -39,7 +39,7 @@ const CODE_LENGTH = 6;
 const MAX_PEOPLE = 8;              // the GM + 7 players
 const MAX_MESSAGE = 2 << 20;       // 2 MiB: a table snapshot is far smaller
 const HOST_GRACE_MS = 5 * 60 * 1000;
-const PLATFORMS = ["windows", "android"];
+const PLATFORMS = ["windows", "android", "quest"];
 const MAX_REPORT = 4000;          // characters of the player's own words
 const PER_SENDER_HOUR = 6;        // reports one address may send in an hour
 const ALL_HOUR = 120;             // reports the inbox takes in an hour, from everyone

@@ -3,6 +3,7 @@ extends Node
 ## Update checker (relay /latest and /download, published by tools/publish.py).
 ## Windows: downloads the zip next to the exe, swaps the exe (a running exe can be renamed on
 ## Windows) and restarts. Android: opens the download in the browser (Android installs it).
+## Quest: says where to get the APK (it has to be sideloaded from a PC).
 
 signal progress(text: String)
 
@@ -11,6 +12,8 @@ static func current_version() -> String:
 
 
 static func platform() -> String:
+	if OS.has_feature("quest"):
+		return "quest"
 	return "android" if OS.get_name() == "Android" else "windows"
 
 
@@ -60,6 +63,9 @@ func install(info: Dictionary) -> String:
 	if platform() == "android":
 		OS.shell_open(url)
 		return ""
+	if platform() == "quest":
+		# the headset can't install an APK by itself: it's sideloaded from a PC or phone
+		return "Get AngelsTable-quest.apk from rexthelost.github.io/angels-table-builds and install it with Meta Quest Developer Hub or SideQuest."
 	if not OS.has_feature("template"):
 		return "Updates install only in the exported app."
 	var dir := OS.get_executable_path().get_base_dir()

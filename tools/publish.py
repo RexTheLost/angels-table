@@ -1,7 +1,7 @@
 """Ship a new version of Angel's Table.
 
-  python tools/publish.py "short notes for the update"          (Windows + Android)
-  python tools/publish.py "notes" --only windows                 (or android)
+  python tools/publish.py "short notes for the update"          (Windows + Android + Quest)
+  python tools/publish.py "notes" --only windows                 (or android, quest)
   python tools/publish.py "notes" --no-build                     (reuse build/ files)
 
 Steps: reads the version from project.godot (bump it first: application/config/version, and
@@ -55,6 +55,30 @@ def build_android() -> Path:
     return out
 
 
+def build_quest() -> Path:
+    # Gradle build (android/ holds the build template; ~10 min the first time). The Godot process
+    # can hang on the Gradle daemon after the APK is written, so wait for the file instead.
+    import time
+    apk = ROOT / "build" / "AngelsTable-quest.apk"
+    if apk.exists():
+        apk.unlink()
+    p = subprocess.Popen([GODOT, "--headless", "--path", str(ROOT), "--export-debug", "Quest", str(apk)])
+    t0 = time.time()
+    while p.poll() is None:
+        time.sleep(5)
+        if apk.exists() and time.time() - apk.stat().st_mtime > 20:
+            p.kill()
+            break
+        if time.time() - t0 > 1800:
+            p.kill()
+            sys.exit("Quest export timed out")
+    if not apk.exists():
+        sys.exit("Quest export failed")
+    out = ROOT / "build" / f"AngelsTable-{version()}-quest.apk"
+    out.write_bytes(apk.read_bytes())
+    return out
+
+
 def call(method: str, path: str, data: bytes = b"", ctype="application/octet-stream") -> dict:
     req = urllib.request.Request(RELAY + path, data=data if method != "GET" else None, method=method,
                                  headers={**UA, "Content-Type": ctype})
@@ -81,7 +105,8 @@ def main() -> None:
     notes = args[0]
     only = args[args.index("--only") + 1] if "--only" in args else ""
     files = []
-    for platform, builder, pattern in [("windows", build_windows, "AngelsTable-{}-windows.zip"), ("android", build_android, "AngelsTable-{}.apk")]:
+    for platform, builder, pattern in [("windows", build_windows, "AngelsTable-{}-windows.zip"), ("android", build_android, "AngelsTable-{}.apk"),
+                                       ("quest", build_quest, "AngelsTable-{}-quest.apk")]:
         if only and only != platform:
             continue
         f = ROOT / "build" / pattern.format(version()) if "--no-build" in args else builder()
@@ -98,7 +123,8 @@ def main() -> None:
     # public builds repo: fixed names, newest marked latest
     pub = []
     for f in files:
-        fixed = ROOT / "build" / ("AngelsTable-windows.zip" if f.endswith(".zip") else "AngelsTable-android.apk")
+        fixed = ROOT / "build" / ("AngelsTable-windows.zip" if f.endswith(".zip") else
+                                  "AngelsTable-quest.apk" if f.endswith("-quest.apk") else "AngelsTable-android.apk")
         shutil.copyfile(f, fixed)
         pub.append(str(fixed))
     if subprocess.run(["gh", "release", "view", tag, "--repo", PUBLIC], capture_output=True).returncode == 0:

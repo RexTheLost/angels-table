@@ -442,6 +442,19 @@ QUEST VR (step 10; user's answers 2026-11-25)
   always comes from the seeded rules RNG: the die is rolled on release and lands showing it.
 - Testing without a headset: `--vrsim` runs the VR rig on the PC with a plain camera for the
   head and scripted controllers (tests/capture_vr.gd drives and screenshots it).
+- Built 2026-11-25 (untested on a real headset): vr/vr_rig.gd (rig, ui_vp, panels, lasers,
+  grabbing, dice tray, passthrough), vr/vr_panel.gd (a crop of a SubViewport on a quad + laser
+  hit test), vr/vr_room.gd, vr/vr_wrist.gd, vr/vr_keyboard.gd. Screens open through Session.go()
+  (the rig loads them into ui_vp). Floating layout = the PC screen wrapped around you (left half
+  to your left from -75 deg, right half to your right, a gap under the top bar), so panels keep
+  the PC layout and never overlap; Table screens = the same layout on a curved wall 1.45 m away.
+  The table's own WorldEnvironment and sun are removed in VR (the room lights the map).
+  Export: preset "Quest" (gradle build, android/ build template, not in git), [xr] settings in
+  project.godot (OpenXR only for the "quest" feature), addons/quest_manifest adds the passthrough
+  feature + supported devices to the manifest. Updater platform "quest" (relay accepts it); the
+  headset can't install an APK itself, so the update notice says to sideload it.
+  Known gaps: an online player's thrown die shows blank faces (the host rolls; the log has it);
+  other players don't see your dice; no hand tracking (by choice).
 
 MULTIPLAYER
 -----------
@@ -473,7 +486,7 @@ BUILD ORDER (each step playable before the next)
  7. Human GM tools: monsters, encounters, skill-encounter events.                [x]
  8. Multiplayer: host + Cloudflare relay, join codes, rejoin.                    [x]
  9. Campaign layer: saves, interludes, EXP/IP spending, injuries, world log.     [ ]
-10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [ ]
+10. Quest VR: OpenXR seated table, hand-held tokens and dice, wrist panels.      [~] built, not tried on a headset
 11. AI GM via Ollama with constrained output.                                    [ ]
 12. Remaining content: tier 2/3 classes, mounts, airships, crafting, housing.    [ ]
 

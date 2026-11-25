@@ -37,3 +37,15 @@ file_logging/enable_file_logging.pc=false
 Session="*res://ui/session.gd"
 
 PadSetup="*res://ui/pad_setup.gd"
+
+[xr]
+
+openxr/enabled.quest=true
+openxr/reference_space=2
+openxr/foveation_level.quest=3
+openxr/foveation_dynamic.quest=true
+shaders/enabled=true
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/quest_manifest/plugin.cfg")

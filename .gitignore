@@ -7,3 +7,4 @@ build/
 relay/node_modules/
 relay/.wrangler/
 reports/
+android/
