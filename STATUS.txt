@@ -1,6 +1,6 @@
 ANGEL'S TABLE - FEATURES AND STATE OF DEVELOPMENT
 =================================================
-As of 2026-11-25, version 0.15.0 released; the gap fixes below are built but not released yet
+As of 2026-11-26, version 0.16.0 released (more automated abilities built since, not released yet)
 Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
 Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
 Download page: https://rexthelost.github.io/angels-table-builds/
@@ -44,7 +44,7 @@ Abilities
 - Every official ability has an entry: all 973 (class tiers 1-3, race and key abilities, crafting
   cores) plus all 163 monster actions.
 - Costs, timing, requirements and once-per-turn limits are checked for every one.
-- About 650 resolve by themselves: attacks (including double and maximised damage), healing,
+- About 700 resolve by themselves: attacks (including double and maximised damage), healing,
   temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
   (shields, barriers, auto-miss), summons (real tokens) and walls / nets / ice (painted on the map).
 - Area abilities show their template (15x15 square, cone, line, radius) on the map; a click picks
@@ -132,7 +132,7 @@ Build plan (from DESIGN.txt)
 12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
 
 Testing
-- 1880 automatic rule checks, all passing.
+- 1896 automatic rule checks, all passing.
 - 21 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
   templates / walls / summons, GM tools, campaign, housing, mounts, airships, dice, online, phone,
   controller, VR, AI GM), all passing.
@@ -145,7 +145,7 @@ Not tested yet
 - No full session with 4+ real players yet.
 
 Known gaps
-- About 470 abilities are GM notes rather than automatic (story, downtime, very situational).
+- About 415 abilities are GM notes rather than automatic (story, downtime, very situational).
 - A summon's or clone's own special rules (shared HP, acting only on your AP) are the GM's call.
 - Ability terrain is cleared by the GM when the effect ends (it's listed on the token panel).
 - Not built: voice chat (by choice: use Discord) and a spectator mode.
