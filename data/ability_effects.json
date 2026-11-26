@@ -6784,5 +6784,1118 @@
  },
  "zero-impact-generator--left-arm-": {
   "note": "Reaction (0 RP): a 35 HP shield that protects the other body parts (not the left arm)."
+ },
+ "absorb-ice": {
+  "note": "Reaction (1 RP): DR 100 against this Frost damage; if it came from an enemy, gain that much temporary HP for the encounter (see the text)."
+ },
+ "adaptive-defense": {
+  "note": "Reaction (1 RP, 2 mana): Block, then DR 4 against that damage type until the end of your next turn."
+ },
+ "advanced-artificing": {
+  "note": "Crafting: add a B-type modification to an artifice (cost per the mods page)."
+ },
+ "aerial-mode-switch": {
+  "note": "Switch the staff between Hover Mode (normal one-handed attacks, 10 ft) and Aerial Mode (staff tools on the table)."
+ },
+ "aftershock": {
+  "note": "Reaction (0 RP, 1 mana) when your attack misses: Half Pierce Physical damage equal to your Power to the target and every enemy within 5 ft (half if it Dodged)."
+ },
+ "alchemeister-core-crafting": {
+  "note": "Crafting options: Masterful Dilution (40 points: +1 product), Distillation (see the text)."
+ },
+ "alchemist-core-crafting": {
+  "note": "Crafting options: Efficient Dilution (10 points: +1 product), Stone Grinding (see the text)."
+ },
+ "amphibious": {
+  "note": "Passive: swim at your speed and hold your breath for up to an hour."
+ },
+ "anathema": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "anathema",
+     "until": ""
+    }
+   ]
+  },
+  "note": "The next damage it takes is increased by your Heavy attack damage (add it then)."
+ },
+ "antennae": {
+  "note": "Passive: +10 Perception (Vibration Sense) out to 40 ft, creatures only."
+ },
+ "aquatic-fae": {
+  "note": "Passive: 30 ft swim speed; Aqua Drill costs 0 mana as an RP ability in natural water."
+ },
+ "armorsmith-basics": {
+  "note": "Crafting: armour A-type and Frame modifications (cost per the mods pages)."
+ },
+ "armorsmithing-expert": {
+  "note": "Crafting: armour B-type modifications."
+ },
+ "artificer-basics": {
+  "note": "Crafting: artifice and weapon A-type modifications."
+ },
+ "astral-projection": {
+  "note": "After a 10 minute channel, meet the Eidolons that wish to meet you (story)."
+ },
+ "attune-eidolon": {
+  "note": "Encounter Start: attune to an Eidolon (pay its cost), activate its passive and gain its Channel / Summon abilities."
+ },
+ "bear-maul": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none",
+   "max": true
+  },
+  "note": "Maximum damage; misses automatically if the target Dodges."
+ },
+ "bear-shock": {
+  "note": "Passive: +20 Deception when disguised as something other than a bearfolk."
+ },
+ "begin-the-final-calculation": {
+  "note": "Start the Final Theorem: you can't hide, and your first Thaumaturge spell each turn raises a Theorem level."
+ },
+ "biohacking": {
+  "note": "Start of an arc: add a Chimera gene from a blood sample to your gene inventory (more for IP)."
+ },
+ "blacksmith-core-crafting": {
+  "note": "Crafting: weapon / tool A-type modifications and alloys."
+ },
+ "blinding-dust": {
+  "note": "Reaction (1 RP, 2 mana): the attacker is Blinded 6 for this attack; if it misses, sidestep 5 ft."
+ },
+ "blue-soul": {
+  "note": "Passive: you start with the Hydromancer class unlocked at level 2."
+ },
+ "blue-tide": {
+  "terrain": {
+   "kind": "difficult",
+   "area": "30x30"
+  },
+  "target": "self",
+  "note": "A 15 ft radius of shallow water around you for the encounter (a Hydromancer's water source; it refills when Aqua Drill is used in it)."
+ },
+ "bone-armor": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "guard_up",
+    "value": "2",
+    "until": ""
+   }
+  ],
+  "note": "Destroy a corpse within 30 ft: +2 Guard until the encounter ends or you take 2+ damage from an attack (remove it then)."
+ },
+ "boundless-wind-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Hover and fly at your speed (+10 ft if you already fly)."
+ },
+ "break-piggy-bank": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "haste",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Haste: +2 AP this turn (add by hand)."
+ },
+ "carpenter-basics": {
+  "note": "Crafting: wood weapon / tool A-type modifications, joining and assembling."
+ },
+ "cat-form": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "note": "Reaction (1 RP): Guard 0, +3 Evasion, +6 Dodge, Tiny (share a square with an ally); only Light melee attacks. See the text for taking damage."
+ },
+ "chair_grab": {
+  "note": "Grab a nearby unattended object as an improvised weapon."
+ },
+ "channel-eidolon--distracting-swarm": {
+  "target": "enemy",
+  "range": 60,
+  "note": "It loses Concentration and has -5 Perception unless it pays 1 RP to sidestep out; staying, it can't use Concentration abilities (see the text)."
+ },
+ "channel-eidolon--draw-luck": {
+  "note": "Reaction (0 RP): an attack on you becomes a 1, or your roll becomes a 20."
+ },
+ "channel-eidolon--vine-wall-cover": {
+  "target": "self",
+  "terrain": {
+   "kind": "wall",
+   "cells": "1"
+  },
+  "note": "A 5x5 ft, 10 ft vine wall (full cover; HP Toughness x 6; you can stand on it) for up to 5 minutes."
+ },
+ "chilling-cold": {
+  "note": "Passive: a cooling wind within 30 ft against hot weather; Elemental Mastery: Frost."
+ },
+ "cloudstep": {
+  "target": "self",
+  "move": {
+   "feet": "speed/2",
+   "sidestep": true
+  },
+  "note": "Ignores difficult terrain."
+ },
+ "comet": {
+  "target": "enemy",
+  "range": 240,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none",
+   "type": "arcane"
+  },
+  "note": "Light 1 AP or Heavy 2 AP."
+ },
+ "consume-enemy": {
+  "target": "self",
+  "effects": [
+   {
+    "heal": "toughness*2"
+   },
+   {
+    "mana": "1"
+   }
+  ],
+  "note": "Encounter Conclusion: eat a dead enemy; also prevents one injury."
+ },
+ "consume-fire": {
+  "note": "Reaction (1 RP): DR 100 against this Fire damage; from an enemy, 2 mana heals you that much (up to 100)."
+ },
+ "consume-lightning": {
+  "note": "Reaction (1 RP): DR 100 against this Lightning damage; from an enemy, gain Lightning Boost (see the text)."
+ },
+ "consume-wind": {
+  "note": "Reaction (1 RP): DR 100 against this Wind damage; from an enemy, gain Wind Boost (more speed; see the text)."
+ },
+ "corpse-domination": {
+  "note": "Raise a corpse within 30 ft under your command as a non-heroic unit with its stats from life (the GM adds the token)."
+ },
+ "corpse-puppetry": {
+  "note": "Control a corpse under a week old within 30 ft for simple actions (no combat)."
+ },
+ "culinary-basics": {
+  "note": "Crafting: stocks (Mushroom, Meaty ...) that add food bonuses to cooked meals."
+ },
+ "dark-bolt": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "dark"
+  },
+  "note": "Half Pierce. You may take Power + 3 true damage to give it Full Pierce."
+ },
+ "darkvision": {
+  "note": "Touch an ally: they share your 60 ft darkvision until the encounter ends."
+ },
+ "darkvision--passive-": {
+  "note": "Passive: 60 ft darkvision."
+ },
+ "death-perception": {
+  "note": "See the rough HP of every living unit in sight until combat ends (ask the GM)."
+ },
+ "demonblood-regeneration": {
+  "note": "Passive: Grit heals 6 instead of 4, Second Wind heals 3 more."
+ },
+ "dense-frame": {
+  "note": "Passive: pushes move you 5 ft less."
+ },
+ "dense-mana": {
+  "note": "Reaction (0 RP, 1 mana): your next ability gets +2 Potency."
+ },
+ "destroy-ground": {
+  "note": "A 10x10x10 ft hole in natural earth within 5 ft: those in it may pay 1 RP to sidestep out, else fall 10 ft (falling damage)."
+ },
+ "discern-immunities": {
+  "note": "Learn one target's resistances for the encounter (ask the GM)."
+ },
+ "discipline": {
+  "note": "Take 10 instead of rolling a skill check."
+ },
+ "divine-providence": {
+  "note": "Reaction (0 RP): Divine Protection (DR 100 against the next damage) or Fortune (see the text)."
+ },
+ "divine-release": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   }
+  ],
+  "note": "Upkeep 11 HP. Your divine form (see the text for its powers)."
+ },
+ "dog-form": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "note": "Reaction (1 RP): a Medium dog: -2 Guard, -4 Block, +1 Evasion and Dodge; only melee unarmed attacks (proficient). See the text for taking damage."
+ },
+ "draconic-presence": {
+  "note": "Passive: +10 Negotiation and Intimidation against grunts and heroics with a lower Spirit Core."
+ },
+ "dragon-s-breath": {
+  "target": "multi",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "A 30 ft, 60 degree cone; your Ryujin's Mastery element (use it as the damage type)."
+ },
+ "draw_elements": {
+  "note": "Until the start of your next turn you've mastered an element of your choice."
+ },
+ "draw-elements-ii": {
+  "note": "Until the start of your next turn you've mastered an element of your choice."
+ },
+ "drink_to_battle": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "tipsy",
+    "value": "1",
+    "until": ""
+   }
+  ],
+  "note": "Encounter Start: 1 stack of Tipsy."
+ },
+ "dullahan-s-mount": {
+  "note": "Conjure a black horse and ride it: +30 ft speed, Large, straight-line moves; it vanishes when you dismount (adjust the speed / size)."
+ },
+ "eat-anything": {
+  "note": "Passive: Junk units count as food (mana as usual, no stocks)."
+ },
+ "elemental-convergence": {
+  "note": "Encounter Start: master one element until the encounter ends (swap once per turn for 1 mana)."
+ },
+ "elemental-mastery--dark": {
+  "note": "Passive: Elemental Mastery: Dark."
+ },
+ "elemental-mastery--fire": {
+  "note": "Passive: Elemental Mastery: Fire."
+ },
+ "elemental-mastery--frost": {
+  "note": "Passive: Elemental Mastery: Frost."
+ },
+ "elemental-mastery--holy": {
+  "note": "Passive: Elemental Mastery: Holy."
+ },
+ "elemental-mastery--lightning": {
+  "note": "Passive: Elemental Mastery: Lightning."
+ },
+ "elemental-mastery--wind": {
+  "note": "Passive: Elemental Mastery: Wind."
+ },
+ "emergency-maneuvers": {
+  "note": "Reaction (0 RP, 1 mana): reroll a failed airship check; keep the new result."
+ },
+ "emergency-shield": {
+  "target": "ally_or_self",
+  "range": 40,
+  "effects": [
+   {
+    "temp_hp": "7+power"
+   }
+  ],
+  "note": "Reaction (1 RP)."
+ },
+ "empower-mana-shield": {
+  "note": "Spend X mana: +8X to your Mana Shield until the start of your next turn (raise the temporary HP)."
+ },
+ "empty-body": {
+  "note": "Reaction (0 RP, 2 mana): reroll a failed save; keep the new result."
+ },
+ "enduring-warmth": {
+  "note": "Passive: comforting heat within 30 ft against cold weather."
+ },
+ "envenom-weapon": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "envenomed",
+    "until": ""
+   }
+  ],
+  "note": "Your hits deal +1 full pierce Poison damage until the encounter ends (add it)."
+ },
+ "escape_artist": {
+  "note": "Escape a grapple at once (1 AP or 1 RP): use Let go on the grappler, or the GM ends it."
+ },
+ "eternal-mirane-cage": {
+  "note": "Instead of killing the target, encase it in ice for 10 years at negative max HP + 1 (story)."
+ },
+ "eternal-vigil": {
+  "note": "Passive: in statue mode asleep you still make Perception checks."
+ },
+ "execute-heretic": {
+  "target": "enemy",
+  "effects": [
+   {
+    "dmg": "9999",
+    "true": true
+   }
+  ],
+  "note": "Damage equal to its max HP (Sure Hit, Full Pierce). Check the requirement first."
+ },
+ "expert-farmer": {
+  "note": "Farming: Greater Infuse Qi, Bountiful Harvest II (see the text)."
+ },
+ "explosive-advance": {
+  "note": "Encounter Start: Horse Step Acceleration for the whole first round and up to 1 AP of movement now."
+ },
+ "extra-arms": {
+  "note": "Your next Interact with Object costs 1 AP less."
+ },
+ "fading-counter": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "auto_miss": true
+  },
+  "note": "Counter (2 RP) vs a melee attack: it hits an illusion; then a basic Light melee attack on the attacker and move 5 ft without provoking."
+ },
+ "fae-knight-style--willow-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Fluttering Blade limit 2; shields can be Fluttering Blades; 2 mana: Heavy Spin this turn."
+ },
+ "faerie-eyes--calling": {
+  "target": "enemy",
+  "range": 30,
+  "note": "Charm: if your Focus beats its, it moves up to its speed toward you (stops before damage). See the text vs grunts."
+ },
+ "faerie-flash": {
+  "note": "Teleport up to twice your speed to a free square you see (once per encounter; move your token)."
+ },
+ "faerie-flash-ii": {
+  "note": "Teleport up to twice your speed to a free square you see (move your token)."
+ },
+ "farming-basics": {
+  "note": "Farming: Spiritual Ground (1 IP: 10 plots) and more (see the text)."
+ },
+ "fast_runner": {
+  "note": "Passive: base speed 25 ft."
+ },
+ "feign-death": {
+  "note": "Passive: the first time you're downed each encounter, Play Dead for 0 RP; +10 to playing dead."
+ },
+ "fiery-rebirth": {
+  "target": "self",
+  "note": "Downed (0 RP, 5 mana): back to 1 HP, stand, Light full pierce Fire damage to enemies within 5 ft, all effects removed, no mortal wound. Once."
+ },
+ "fight-or-flight": {
+  "note": "Reaction (0 RP): Fight (+2 AP for basic abilities, -1 RP) or Flight (+1 RP, 2 less AP next turn). Once per encounter."
+ },
+ "final-warning": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "challenge",
+    "until": ""
+   }
+  ],
+  "note": "Or Mandate instead of Challenge (swap it)."
+ },
+ "first-response": {
+  "note": "With a Medical Kit: your Encounter Conclusion gives someone Second Wind +1d6."
+ },
+ "flight": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "fly",
+    "until": ""
+   }
+  ],
+  "note": "Reaction (0 RP): controlled flight at your speed; damage while flying drops you 20 ft."
+ },
+ "fluttering-blade": {
+  "note": "Make a familiar melee weapon within 120 ft float and fight for you (see the text)."
+ },
+ "forest-walker": {
+  "note": "Passive: ignore natural difficult terrain (vines, foliage)."
+ },
+ "forgemaster-core-crafting": {
+  "note": "Crafting: weapon / tool B-type modifications."
+ },
+ "freerunner": {
+  "note": "Passive: no difficult terrain penalty in forests, cities or ruins."
+ },
+ "genjutsu-kai": {
+  "note": "Dispel illusions on you or an ally within 5 ft."
+ },
+ "glide": {
+  "note": "Reaction (1 RP): fall 15 ft per round and move sideways; no falling damage on landing."
+ },
+ "gnome-claws": {
+  "note": "Burrow through natural earth at your speed: +10 / +20 Dodge while not attacking (ends on other actions)."
+ },
+ "good-fortune": {
+  "note": "Passive: 500 Clim per IP spent at the end of each interlude."
+ },
+ "graceful-landing": {
+  "note": "Reaction (0 RP): until your next turn, falls count as 50 ft lower (use the jumped option or subtract by hand)."
+ },
+ "graceful-service": {
+  "note": "Give someone an extra Encounter Conclusion action (uses yours)."
+ },
+ "gravitational_ki": {
+  "target": "any",
+  "range": 10,
+  "effects": [
+   {
+    "push": 5
+   }
+  ],
+  "note": "Reaction (1 RP): push 5 ft (or pull it by hand); not Large+ creatures or enemy heroics."
+ },
+ "gravity-crush": {
+  "target": "enemy",
+  "range": 30,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none",
+   "type": "physical"
+  },
+  "note": "Physical (Crushing). Light 1 AP, Heavy / Precise 2 AP."
+ },
+ "grudge": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "dark"
+  },
+  "note": "Reaction (0 RP, 1 mana) on the attacker: Dark (Curse)."
+ },
+ "guard-dog": {
+  "note": "Reaction (1 RP, 1 mana): an attack on an adjacent ally targets you instead and you Block it for 0 RP."
+ },
+ "haunting-bark": {
+  "target": "enemy",
+  "range": 60,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "shaken",
+     "until": "target_end_next"
+    }
+   ]
+  },
+  "note": "The third time on the same target in a fight, a fail also deals Light full pierce Lightning damage."
+ },
+ "headless": {
+  "note": "Passive: crits against you don't gain Half Pierce or maximum damage."
+ },
+ "hearthlight": {
+  "note": "Passive: glow (30 ft light) on and off at will."
+ },
+ "hibernate": {
+  "note": "Passive: the Rest action's temporary HP is doubled; resting at night heals Toughness more."
+ },
+ "highly-sensitive-to-magic": {
+  "note": "Passive: enter the Aetherie class without its requirements, 100 EXP cheaper."
+ },
+ "holy-orders": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "holy_order",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Only your Holy Order can be the target of your offensive abilities (or must be included). See the text."
+ },
+ "hopping_zombie": {
+  "note": "Passive: +20 to jumping checks."
+ },
+ "horse-body": {
+  "note": "Passive: carry an ally without slowing, +2 burden, Large (5 ft spaces are difficult terrain)."
+ },
+ "horse-step-acceleration": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "horse_step",
+    "until": "caster_start"
+   }
+  ],
+  "note": "+30 ft speed until your next turn, straight-line moves only (adjust the speed)."
+ },
+ "hover": {
+  "note": "Passive: hover 5 ft above the ground (not a flying target)."
+ },
+ "hug-tight": {
+  "target": "enemy",
+  "range": 10,
+  "effects": [
+   {
+    "dmg": "light",
+    "true": true
+   }
+  ],
+  "note": "Sure Hit, Full Pierce, Rapid."
+ },
+ "human-adaptability": {
+  "note": "Errand: swap one learned ability for another of the same EXP cost (pay the difference for a pricier one)."
+ },
+ "hunting-wolf": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2*x"
+  },
+  "note": "Move toward the target as if you spent X AP, at double speed."
+ },
+ "hydromancer": {
+  "note": "Passive: you start with the Hydromancer class unlocked at level 2."
+ },
+ "increased-reach": {
+  "note": "Reaction (0 RP, 1 mana): your next Spell's range (in ft) is doubled."
+ },
+ "instinct": {
+  "note": "Passive: the first stealth attack on you each encounter gets no Trick Attack; you may react while surprised."
+ },
+ "jump": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": true
+  },
+  "note": "Leap 30 ft up, then sidestep; Skydive any time during it."
+ },
+ "just-a-hug": {
+  "note": "Grapple a non-heroic enemy (or willing ally) no larger than you: both rooted, it can't attack, you Block attacks on it. Use Grapple on the table."
+ },
+ "ki-blast-ii": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none",
+   "type": "arcane"
+  },
+  "note": "Light 1 AP, Precise / Heavy 2 AP."
+ },
+ "last-rites": {
+  "note": "Passive: +1 damage against undead (+2 on Heavy attacks)."
+ },
+ "lightning-rod": {
+  "note": "Reaction (1 RP): DR 100 against this Lightning attack; from an enemy, your next Lightning attack gets its Power as a bonus."
+ },
+ "lightning-weapon-expert": {
+  "note": "Passive: you start with Flash Star Blade Style unlocked at level 1."
+ },
+ "loyalty": {
+  "note": "Passive: within 5 ft of a heroic ally, +1 Guard and +2 Block."
+ },
+ "lucid_sleep": {
+  "note": "Passive: aware while asleep; never Surprised from sleeping."
+ },
+ "luminous-form-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "+10 ft unarmed range, threatened range 5-15 ft (see the text)."
+ },
+ "mage-armor": {
+  "note": "Encounter Start: magical Light, Medium or Heavy armour until the encounter ends (no stacking)."
+ },
+ "mana-burst": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "aim",
+    "value": "3",
+    "until": ""
+   }
+  ],
+  "note": "Reaction (1 RP, 1 mana): your next attack gets +3 accuracy and +3 damage (add the damage)."
+ },
+ "mana_eater": {
+  "note": "Passive: eat Magical Fuel instead of food; no need to breathe."
+ },
+ "mana-sight": {
+  "note": "See a unit's rough mana until combat ends (ask the GM)."
+ },
+ "mercantile": {
+  "note": "Passive: you start with the Merchant class unlocked at level 1."
+ },
+ "mind-connection": {
+  "note": "Touch up to five willing people: a telepathic link (unlimited; lowers your max mana)."
+ },
+ "mind-s-eye": {
+  "note": "Ask the GM for the rough best course of action right now."
+ },
+ "mining-expertise": {
+  "note": "Passive: you start with the Miner class unlocked at level 1."
+ },
+ "nature-s-grasp": {
+  "target": "enemy",
+  "range": 30,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "expr": "1",
+   "type": "earth"
+  },
+  "on_damage": [
+   {
+    "cond": "root",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Rooted until your next turn or until it spends 2 AP with a slashing / fire attack."
+ },
+ "nightvision": {
+  "note": "Passive: no darkness penalties within 120 ft with any weak light."
+ },
+ "ninja-run": {
+  "note": "Your next move may go over water or up walls."
+ },
+ "own-mount": {
+  "note": "Passive: you count as mounted for abilities that need it."
+ },
+ "pack-tactics": {
+  "note": "Pick a target: until your turn ends, +2 melee accuracy against it while an ally is next to it."
+ },
+ "panda-roll": {
+  "note": "Your next Dodge before your next turn costs 0 RP; avoiding the attack lets you sidestep 5 ft."
+ },
+ "panda-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "End it to negate being knocked back or prone. AP or RP."
+ },
+ "past-self": {
+  "note": "Place a past-self token where you stand (until the encounter ends); weapon attacks may come from it."
+ },
+ "perish": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none",
+   "type": "dark"
+  },
+  "note": "Dark (Curse). Light 1 AP, Heavy / Precise 2 AP."
+ },
+ "persistent-spell": {
+  "note": "Your next Spell's buff or debuff lasts 1 turn longer (a save may resist the extension)."
+ },
+ "phoenix-tears": {
+  "target": "ally",
+  "range": 5,
+  "effects": [
+   {
+    "heal": "power"
+   }
+  ],
+  "note": "Encounter Conclusion: also prevents one injury on them."
+ },
+ "pixie_flight": {
+  "target": "self",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "mana": 3
+   }
+  },
+  "self": [
+   {
+    "cond": "fly",
+    "until": ""
+   }
+  ],
+  "note": "Controlled flight and hover at your speed."
+ },
+ "plaguebringer": {
+  "note": "Passive: diseased or poisoned, your melee damage passes it on (they save as normal)."
+ },
+ "predict": {
+  "note": "Reaction (1 RP, 1 mana): Dodge and remove Lock On from the attack."
+ },
+ "prehensile-tail": {
+  "note": "Passive: carry and use objects with your tail (no weapons, nothing heavy)."
+ },
+ "provide-milk": {
+  "note": "Errand (1 EP): 400 units of milk."
+ },
+ "raise-undead": {
+  "target": "self",
+  "summon": {
+   "monster": "zombies"
+  },
+  "note": "A corpse within 30 ft rises; zombies act as one group token (up to Necromancer level + 1)."
+ },
+ "receive-oracle": {
+  "note": "Ask up to three yes / no questions; the GM gives a vision. Again after a rest."
+ },
+ "regrowing-limbs": {
+  "note": "Passive: regrow a lost limb."
+ },
+ "regrowth": {
+  "target": "ally_or_self",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "regrowth",
+    "value": "3+focus",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "resheathe": {
+  "note": "Regain the Iai state; your next Iai Strike this encounter gains Full Pierce."
+ },
+ "resist-poison": {
+  "note": "Reaction (1 RP): DR 100 against this damage and the poison doesn't take hold."
+ },
+ "revealing-light": {
+  "note": "A 40 ft pulse: everyone in range is revealed (remove Hiding) and glows until your next turn (see the text)."
+ },
+ "rocket-jump": {
+  "target": "self",
+  "move": {
+   "feet": "10",
+   "sidestep": true
+  },
+  "note": "Fire your cannon behind you; its range isn't reduced."
+ },
+ "ruminant-metabolism": {
+  "note": "Passive: a day without food before starvation."
+ },
+ "ryujin-s-mastery": {
+  "note": "Passive: one Elemental Mastery of your choice (Fire, Water, Ice, Wind, Lightning or Earth)."
+ },
+ "scent": {
+  "note": "Passive: +5 Perception (Smell)."
+ },
+ "scent-of-blood": {
+  "note": "Sense everyone within 120 ft below half HP (ask the GM)."
+ },
+ "scout-s-retreat": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2"
+  },
+  "self": [
+   {
+    "cond": "disengaged",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Disengage and move up to twice your speed toward the nearest escape."
+ },
+ "scurry-away": {
+  "note": "Passive: after Disengage or Feint, +10 ft speed this turn."
+ },
+ "seal-cloak": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "note": "Seal Form: swim 80 ft; only basic actions; proficient unarmed (see the text)."
+ },
+ "secret-art--manifest": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "note": "Encounter Start: your Manifestation (uses your stats) - move it and command its attacks (see the text)."
+ },
+ "sense_magic": {
+  "note": "Detect unhidden magical effects within 60 ft (ask the GM)."
+ },
+ "shield-the-fallen": {
+  "note": "Reaction (0 RP): an ally within 30 ft gains temporary HP equal to the attack's damage."
+ },
+ "slime-body": {
+  "note": "Reaction (1 RP): DR 100 against physical damage from the next attack."
+ },
+ "solar-radiance": {
+  "note": "Passive: sunlight in a 60 ft radius (or 5 ft)."
+ },
+ "soul-absorption": {
+  "target": "ally",
+  "range": 20,
+  "effects": [
+   {
+    "dmg": "light",
+    "type": "dark"
+   }
+  ],
+  "note": "A willing target. Your next Dark spell or attack deals that much extra (add it)."
+ },
+ "soul-strike": {
+  "note": "After a Killing Blow: if it's still at 0 HP or less it dies, and its soul orb makes a Light Dark attack on a second target (see the text)."
+ },
+ "sound-the-retreat": {
+  "target": "self",
+  "move": {
+   "feet": "speed*4",
+   "sidestep": true
+  },
+  "note": "As far from visible enemies as possible; then allies may sidestep up to twice their speed toward you."
+ },
+ "spider-climb": {
+  "note": "Passive: no penalties from webs; climb walls at half speed without checks."
+ },
+ "spirit-jump": {
+  "note": "You and your mount jump 60 ft up and 5 ft sideways; you land at your turn's end (no fall damage)."
+ },
+ "spirited-bravado": {
+  "note": "Passive: while Tipsy, +1 Power."
+ },
+ "spiritual-sync": {
+  "target": "self",
+  "effects": [
+   {
+    "temp_hp": "8*x"
+   }
+  ],
+  "note": "Pay X mana for 8X temporary HP (or pay HP instead; see the text). Leftover returns as mana after the encounter."
+ },
+ "spore_symbiote": {
+  "target": "ally_or_self",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "spore_symbiote",
+    "until": ""
+   }
+  ],
+  "note": "One host at a time; it leaves the host beyond 240 ft."
+ },
+ "statue-form": {
+  "target": "self",
+  "effect": {
+   "kind": "transformation"
+  },
+  "self": [
+   {
+    "cond": "guard_up",
+    "value": "5",
+    "until": ""
+   }
+  ],
+  "note": "+5 Guard, only Block; leave for 0 AP."
+ },
+ "status-assessment": {
+  "note": "See a unit's rough HP and breakable parts until combat ends (ask the GM)."
+ },
+ "status-assessment-ii": {
+  "note": "As Status Assessment, plus its current damage-type weaknesses and strengths."
+ },
+ "status-assessment-iii": {
+  "note": "As Status Assessment II, plus its rough RP."
+ },
+ "stolen-skill": {
+  "target": "enemy",
+  "range": 40,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "skill_stolen",
+     "until": ""
+    }
+   ]
+  },
+  "note": "Name a skill: on a fail you take its skill points in it for the encounter or a minute."
+ },
+ "stoneskin": {
+  "note": "Passive: +1 Guard, +4 Block, -2 Evasion and Dodge; immune to Petrification."
+ },
+ "store-time": {
+  "note": "+1 AP at the start of your next turn (add it then)."
+ },
+ "store/consume_item": {
+  "note": "Store a consumable inside you (still counts for burden); consume it without equipping."
+ },
+ "summon-animal": {
+  "target": "self",
+  "summon": {
+   "monster": [
+    "wolf",
+    "boar",
+    "giant-spider",
+    "cheetah"
+   ]
+  },
+  "note": "A random animal within 40 ft; it acts only when you spend your AP on its basic actions."
+ },
+ "summon-piece": {
+  "target": "self",
+  "summon": {
+   "custom": {
+    "name": "Pawn puppet",
+    "type": "Puppet (structure)",
+    "hp": "20",
+    "evasion": "0 / 0",
+    "guard": "0 / 0",
+    "ap": "0",
+    "rp": "0",
+    "focus": "0",
+    "power": "0",
+    "agility": "0",
+    "toughness": "0",
+    "movementSpeed": "0ft",
+    "lightAttack": "+0 Accuracy, 2d4",
+    "heavyAttack": "-",
+    "initiative": "+0"
+   }
+  },
+  "note": "A Pawn puppet (HP 20 + Focus, no evasion or guard; a structure) until the encounter ends; raise its HP by your Focus."
+ },
+ "swallow-acrobatics": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "disengaged",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Your next move this turn doesn't provoke."
+ },
+ "sweet-dreams": {
+  "note": "Rest action: an ally heals 5 + Toughness after their rest (not with a Medical Kit)."
+ },
+ "take-cover-": {
+  "note": "Low cover in a 20x20 ft area becomes high cover for your side until your next turn (Hunker-style; the GM may repaint)."
+ },
+ "tempestuous-fire-stance": {
+  "target": "self",
+  "effect": {
+   "kind": "stance"
+  },
+  "note": "Before an Unarmed Strike attack, move 5 ft per AP spent without provoking."
+ },
+ "tengu-aura-weapon": {
+  "note": "Passive: your weapons count as silver against fiends (stops their regeneration)."
+ },
+ "tengu-mask": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "presence_concealment",
+    "until": ""
+   }
+  ],
+  "note": "No mana or Aura abilities while concealed; end it for 1 AP or 1 RP."
+ },
+ "thermal-vision": {
+  "note": "Passive: see heat sources within 120 ft, even stealthed (not magic)."
+ },
+ "thick-skull": {
+  "note": "Passive: a save against Daze even when none is allowed."
+ },
+ "thread-of-reprieve": {
+  "target": "ally",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "thread_reprieve",
+    "until": "caster_start"
+   }
+  ],
+  "note": "When it takes damage you may pay 1 mana to heal it 3 + Focus (up to the damage)."
+ },
+ "timberwright-s-core-crafting": {
+  "note": "Crafting: wood weapon / tool B-type modifications."
+ },
+ "tiny-pixie": {
+  "note": "Passive: Tiny (share squares), -2 Toughness, +2 Agility; 5 ft walking speed."
+ },
+ "tireless_undead": {
+  "note": "Passive: always rested, no sleep needed."
+ },
+ "torture-techniques": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "target_end_next"
+   }
+  ],
+  "note": "Reaction (0 RP): Slowed, Unbalanced or Bleeding until the end of its next turn (swap the condition)."
+ },
+ "toxic-blast": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "expr": "0"
+  },
+  "on_hit": [
+   {
+    "cond": "toxic"
+   }
+  ],
+  "note": "No damage; Toxic: 1d6 full pierce Poison at its turn start until it spends 2 AP."
+ },
+ "transfusion": {
+  "note": "Lose up to Toughness x 2 HP (can't be reduced); an ally within 40 ft heals that much (set both by hand)."
+ },
+ "transmutation-basics": {
+  "note": "Crafting co-craft options: Alchemic Catch (reroll a crafting die), Temperature Shock (see the text)."
+ },
+ "transmuter-tricks": {
+  "note": "Crafting co-craft options: Stabilize Matter (next d10 at least 6), A Small Bit of Creation (see the text)."
+ },
+ "tremorsense": {
+  "note": "Know the exact location of everything touching the ground within 40 ft until your turn ends (+40 ft per extra mana)."
+ },
+ "unpetrify": {
+  "target": "any",
+  "range": 60,
+  "effects": [
+   {
+    "remove": "petrified"
+   }
+  ],
+  "note": "Usable on yourself even while petrified."
+ },
+ "vip-protection": {
+  "note": "Reaction (0 RP): the attack on your VIP targets you instead and auto-hits (no Dodge or Block)."
+ },
+ "vital-drive-ii": {
+  "target": "self",
+  "self": [
+   {
+    "heal": "5*x"
+   }
+  ],
+  "note": "Reaction (0 RP, X mana): no more than the damage of the triggering attack."
+ },
+ "warm_together": {
+  "note": "Passive: with Just A Hug active, you and the target resist environmental cold."
+ },
+ "weighing-the-heart": {
+  "note": "Passive: +5 Insight to tell if someone lies to you."
  }
 }

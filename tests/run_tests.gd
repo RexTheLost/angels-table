@@ -1071,7 +1071,7 @@ func test_ability_effects() -> void:
 			a.apply_effects(pc.duplicate(true), ac.duplicate(true), sp.save.on_fail, {"x": 1, "damage": 6})
 			ran += 1
 		if sp.has("move") and not str(sp.move.get("feet", "0")).is_valid_int():
-			var mv := a.eval_expr(str(sp.move.feet), pc)
+			var mv := a.eval_expr(str(sp.move.feet), pc, {"x": 1})
 			if int(mv.value) <= 0:
 				bad.append(str(id))
 	check(ran > 150 and bad.is_empty(), "every effect list runs (%d), move expressions valid %s" % [ran, str(bad)])

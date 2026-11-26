@@ -74,7 +74,10 @@ const CONDITIONS := {
 	"disarmed": "Disarmed", "rage": "Rage (melee +2 AP; only opportunity / Rage reactions)",
 	"static": "Static", "haste": "Haste (+2 AP this turn)", "gloom": "Gloom (Dark II type)",
 	"silenced": "Silenced (no Spells)", "spirit_stigma": "Spirit Stigma", "thread_defiance": "Thread of Defiance (+2 saves)", "thread_deliverance": "Thread of Deliverance (+2 Dodge, +4 Block)", "thread_triumph": "Thread of Triumph (crit range +1)",
-	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
+	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
+	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -876,7 +879,7 @@ func move_cost_ap(t: Dictionary, feet: int, mode := "move") -> int:
 ## Disengage and the grunt Retreat action stop these; downed / dead / mortal enemies can't attack.
 func opportunity_attackers(mover: Dictionary, from: Vector2i, to: Vector2i) -> Array:
 	var out := []
-	if not active() or flag(mover, "disengage") or flag(mover, "retreat"):
+	if not active() or flag(mover, "disengage") or flag(mover, "retreat") or has_cond(mover, "disengaged"):
 		return out
 	for e in state.tokens:
 		if int(e.id) == int(mover.id) or not hostile(e, mover) or not can_act(e) or flag(e, "downed"):
