@@ -5662,7 +5662,19 @@
   "note": "Three 15x15 ft areas; each unit once. Fire."
  },
  "secret-art--meteor": {
-  "note": "Mark a 30x30 ft area within 120 ft: at the start of your next turn everyone there takes Heavy Fire damage (Sure Hit). Overcharge: bigger and harder."
+  "note": "Mark a 30x30 ft area within 120 ft: at the start of your next turn everyone there takes Heavy Fire damage (Sure Hit). Overcharge: +5 ft size and more damage per 2 extra AP (adjust by hand).",
+  "target": "self",
+  "zone": {
+   "area": "30x30",
+   "trigger": "owner_next",
+   "who": "all",
+   "effects": [
+    {
+     "dmg": "heavy",
+     "type": "fire"
+    }
+   ]
+  }
  },
  "sweeping-stance": {
   "target": "self",

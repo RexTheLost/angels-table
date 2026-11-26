@@ -1600,6 +1600,19 @@ func test_zones() -> void:
 	check(TableState.from_dict(JSON.parse_string(JSON.stringify(c.state.to_dict()))).zones.size() == c.state.zones.size(), "zones are saved with the table")
 
 
+func test_delayed_zone() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	c.add_zone({"name": "Meteor", "owner": int(pc.id), "cells": [[3, 2]], "trigger": "owner_next", "who": "all", "effects": [{"dmg": "9", "true": true}]})
+	var hp0 := int(ac.hp)
+	c._end_of_turn(ac)
+	eq(int(ac.hp), hp0, "the meteor hasn't landed yet")
+	c._begin_turn(pc)
+	check(int(ac.hp) == hp0 - 9 and c.state.zones.is_empty(), "it lands at the start of the caster's next turn, then it's gone")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

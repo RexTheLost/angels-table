@@ -2165,6 +2165,14 @@ func add_zone(z: Dictionary) -> Array[String]:
 
 func expire_zones(owner_id: int) -> Array[String]:
 	var lines: Array[String] = []
+	# delayed blasts (Meteor): everyone inside is hit at the start of the owner's next turn, then it's gone
+	for z in state.zones.duplicate():
+		if int(z.owner) == owner_id and str(z.get("trigger", "")) == "owner_next":
+			lines.append("   %s lands!" % z.name)
+			for t in state.tokens.duplicate():
+				if alive(t) and in_zone(z, t):
+					lines.append_array(_zone_apply(z, t))
+			state.zones.erase(z)
 	for z in state.zones.duplicate():
 		if int(z.owner) == owner_id and str(z.get("expire", "")) == "owner_start":
 			state.zones.erase(z)
