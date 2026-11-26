@@ -1310,9 +1310,25 @@
  },
  "bestial-command": {
   "target": "ally",
+  "requires": {
+   "summon_of_user": true
+  },
   "effects": [
    {
-    "act_now": "max"
+    "act_now": "2"
+   },
+   {
+    "if_cond": "independent",
+    "cond": "empowered",
+    "value": "2",
+    "until": ""
+   },
+   {
+    "if_cond": "independent",
+    "on_user": true,
+    "cond": "empowered",
+    "value": "-2",
+    "until": ""
    }
   ]
  },
@@ -3779,7 +3795,9 @@
   }
  },
  "secret-talisman": {
-  "note": "Use a talisman holding a Secret Art (once per encounter; not your Secret Art use)."
+  "flags": [
+   "secret_talisman"
+  ]
  },
  "scry": {
   "target": "self",
@@ -5386,7 +5404,9 @@
   ]
  },
  "talisman-recursion": {
-  "note": "Reaction (0 RP, 1 mana): after a talisman, pay its cost again to repeat it on the same target (not Secret Talismans)."
+  "flags": [
+   "talisman_recursion"
+  ]
  },
  "secret-art--within-this-ink--the-perfect-answer": {
   "note": "Flashback: draw and use a talisman of any base-game spell (not Secret / Esoteric), paying its costs and calligraphy units."
@@ -5747,14 +5767,11 @@
   }
  },
  "weight-of-the-world": {
-  "target": "enemies_in_range",
-  "range": 1000,
+  "target": "enemy",
+  "range": 40,
   "effects": [
    {
-    "kill_if": "grunt_or_summon"
-   },
-   {
-    "cond_stack": "burdened"
+    "elev_drop": 40
    }
   ]
  },
@@ -8511,7 +8528,16 @@
  "channel-eidolon--distracting-swarm": {
   "target": "enemy",
   "range": 60,
-  "note": "It loses Concentration and has -5 Perception unless it pays 1 RP to sidestep out; staying, it can't use Concentration abilities (see the text)."
+  "note": "Unless it spends 1 RP to sidestep out, it can't use Concentration abilities until it moves; -5 Perception.",
+  "effects": [
+   {
+    "end_concentration": true
+   },
+   {
+    "cond": "distracted",
+    "until": ""
+   }
+  ]
  },
  "channel-eidolon--draw-luck": {
   "target": "self",
@@ -9591,7 +9617,10 @@
   "note": "As far from visible enemies as possible; then allies may sidestep up to twice their speed toward you."
  },
  "spider-climb": {
-  "note": "Passive: no penalties from webs; climb walls at half speed without checks."
+  "note": "Webs don't hinder you (GM).",
+  "flags": [
+   "climber"
+  ]
  },
  "spirit-jump": {
   "target": "self",
@@ -9902,5 +9931,25 @@
    "value": 5,
    "label": "Weighing the Heart (spotting lies)"
   }
+ },
+ "m:weight-of-the-world": {
+  "target": "enemies_in_range",
+  "range": 1000,
+  "effects": [
+   {
+    "kill_if": "grunt_or_summon"
+   },
+   {
+    "cond_stack": "burdened"
+   }
+  ]
+ },
+ "m:bestial-command": {
+  "target": "ally",
+  "effects": [
+   {
+    "act_now": "max"
+   }
+  ]
  }
 }

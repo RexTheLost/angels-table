@@ -1002,7 +1002,7 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		_log("[color=#%s]%s is in the air: no movement until landing (end of turn).[/color]" % [C_BAD.to_html(false), t.name])
 		moving = false
 		return
-	if not gm and not cmb().has_cond(t, "climbing") and not t.has("staff") and not bool(t.get("flying", false)) and str(fm.get("piece", "")) == "":
+	if not gm and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not bool(t.get("flying", false)) and str(fm.get("piece", "")) == "":
 		# raised ground: a 10 ft rise needs climbing (Cave Raider, Ninja Run)
 		var hprev := state.height_at(TableState.cell_of(t))
 		for pc_ in path:

@@ -967,7 +967,8 @@ func test_ability_cards() -> void:
 	# every hand-written effect points at a real ability
 	var missing := []
 	for k in Abilities.effects_table():
-		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", k).is_empty() and rd.find("monster_actions", "monsterActiveActionsId", k).is_empty():
+		var kk := str(k).trim_prefix("m:")
+		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", kk).is_empty() and rd.find("monster_actions", "monsterActiveActionsId", kk).is_empty():
 			missing.append(k)
 	eq(missing, [], "ability_effects.json ids all exist in the rules (class abilities and monster actions)")
 	# monsters get their actions as cards
@@ -1769,6 +1770,15 @@ func test_interlude_abilities() -> void:
 	var s := {"kind": "craft", "dice": 5, "points": 3, "hp": 50, "bonus": 0, "used": [], "log": [], "rolls": [3]}
 	Crafting.class_craft(s, "Reverse Polarity", {"dice": 0, "invert_last": true}, Dice.new())
 	eq([int(s.points), int(s.rolls[-1])], [8, 8], "Reverse Polarity: a 3 becomes an 8")
+
+
+func test_monster_override_spec() -> void:
+	var rd := RulesData.open()
+	var a := ability_setup([])
+	var pc_card := Abilities.card(rd.find("abilities", "trueAbilityId", "weight-of-the-world"))
+	var m_card := Abilities.card(rd.find("monster_actions", "monsterActiveActionsId", "weight-of-the-world"))
+	check(a.spec(pc_card).get("effects", [{}])[0].has("elev_drop"), "Weight of the World (class): the 40 ft gravity slam")
+	check(a.spec(m_card).get("effects", [{}])[0].has("kill_if"), "Weight of the World (monster): kills grunts and summons")
 
 
 func test_ability_audit_fixes() -> void:

@@ -75,7 +75,7 @@ const CONDITIONS := {
 	"spell_true": "Ultimate Spell (next Spell under 5 AP: true damage)", "spell_reach2": "Increased Reach (next Spell range x2)",
 	"selective": "Selective Casting (next Spell skips allies)", "persistent": "Persistent Spell (next Spell's effect +1 turn)",
 	"potency_plus": "Dense Mana (next ability +X Potency)", "spell_free_ap2": "Mounted Casting (next Spell of 2 AP or less: no AP)",
-	"no_artifice": "Entropic Pulse (no artifices)",
+	"no_artifice": "Entropic Pulse (no artifices)", "distracted": "Distracting Swarm (-5 Perception, no Concentration)",
 	"stagger": "Stagger X (Evasion -X)", "sunder": "Sunder X (Guard -X)",
 	"blinded": "Blinded X (accuracy -X)", "slow": "Slow (speed halved)",
 	"root": "Root (can't move; Dodge = 13 + Agility)",

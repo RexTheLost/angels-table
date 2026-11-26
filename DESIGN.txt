@@ -651,7 +651,7 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   and has no straight-line rule (its item text). Housing: the Stable has slots, hatching doesn't use
   it up. Abilities with only a target / range are no longer marked automated.
 
-GAP FILL (2026-11-25, after 0.15.0; not released yet)
+GAP FILL (2026-11-25, released in 0.16)
 -----------------------------------------------------
 - Falling damage (Combat.fall_damage; knockbacks into walls; GM Fall button).
 - Basic actions: Hide / Sneak (move mode) / Search / Overwatch (90 ft cone) / Prepare (acts out of
@@ -672,6 +672,42 @@ GAP FILL (2026-11-25, after 0.15.0; not released yet)
 - Map image: state.bg (base64 JPEG, sent to players apart from snapshots); grid.gdshader bg_tex.
 - Weapon attachments: Character.attachments; Combat._apply_attachments / attachment_actions.
 - Languages after creation: the Language Training breakthrough in level-up mode (tested).
+
+MECHANICS MODELED (2026-11-26, 0.16 - 0.18): 971 of 1116 abilities automated
+-------------------------------------------------------------------------------
+Spec keys added to data/ability_effects.json (see the code comment next to each):
+- Elements: spec "element" {from mastered / mastered_or_arcane / any / ryujin / [list], effects
+  bolt / strike / sweep, imbue, grant, dr}. Combat.masteries / ryujin_options; Abilities.element_effects.
+- Dice tricks: spec "trick" {on attack / save / check / hit / miss, side roller / target, who self /
+  ally / any, range, do reroll / reroll_fail / nat1_to_20 / to20 / to1 / crit / take10 /
+  precise_vs_potency / countershot / counter / curse / redirect_ally / precise / offbeat, light_only,
+  skills, min_points, in_effect}. table._attack_tricks / _crit_tricks / _fix_miss / _miss_tricks /
+  _save_with_tricks / _check_tricks; Foretell dice (token.foretell, foretell_turns).
+- Next-Spell conditions (spell_ap_minus, spell_lengthen, spell_true, spell_reach2, selective,
+  persistent, potency_plus, spell_free_ap2, mashup, ninjutsu_ap_minus); counter_spell,
+  duplicate_spell, dualcast, spellstrike (as_action), cut_magic. Conditions, effects and zones keep
+  the keywords of what made them ("kw"): Combat.magic_effects / dispel / dispel_zones_at.
+- Acting out of turn: Combat.queue_act(t, ap, move, why) with state.combat.act_queue; effects
+  act_now and grant_move {feet, sidestep, toward, then anvil / feigned}; end_interrupt hands back.
+- Items: data/item_effects.json (52 alchemy items, same vocabulary + weapon_poison); Abilities.item_card;
+  table._item_cards / _item_list / _use_item_ability (spec use_item {kinds, on, catalog, max_cost,
+  max_cost_per_x, target_pays_mana, free, ap_as_rp}); _poison_hit. Extra weapons on the token
+  (extra_weapons: improvised, proficient, wand_form). Talismans: Character.talismans.
+- Ground: state.heights ("x,y" -> ft), token elev; terrain {height, overcharge}; climbing / climber;
+  falls when stepping down 10+ ft; Bow high ground. Trample (blockers_for lets the mount through
+  smaller enemies; table._trample_path), cavalry, heavy_trample, rescue, shared_defense, own_mount.
+- Chess puppets: TableState.piece_reach; table._move_piece_to (attack, promotion, Killing Blow).
+  Eidolons: table.EIDOLONS + _eidolon (attune / channel / lesser / eidolon / unsummon).
+- Generic: choose [{label, effects, need_cond, to}], cond_add, cond_stack, kill_if, mark_self,
+  if_cond / on_user per effect, assess, weak_info, save_bonus_next, situational skill bonuses,
+  flags (plume, voice_breaks, crimson, thick_skull, hibernate, good_fortune, overtime...).
+- Interlude ability actions (Interlude.ACTIONS "needs"): repair, pemmican, milk, deconstruct,
+  siphon, procure, talisman; crafting spec keys invert_last, reroll_last, min_next; gathering
+  take_easy, grove.
+- A monster action sharing its id with a class ability gets its own entry as "m:<id>"
+  (Weight of the World, Bestial Command).
+Still GM notes (145): no rules text on the site (21), creation / crafting catalogues (~25),
+senses / exploration / story (~45), one-off combat rules (~55). STATUS.txt lists examples.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------

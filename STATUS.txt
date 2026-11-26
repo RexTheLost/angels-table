@@ -1,6 +1,6 @@
 ANGEL'S TABLE - FEATURES AND STATE OF DEVELOPMENT
 =================================================
-As of 2026-11-26, version 0.17.0 released (more automated abilities built since, not released yet)
+As of 2026-11-26, version 0.18.0 released
 Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
 Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
 Download page: https://rexthelost.github.io/angels-table-builds/
@@ -45,14 +45,32 @@ Abilities
 - Every official ability has an entry: all 973 (class tiers 1-3, race and key abilities, crafting
   cores) plus all 163 monster actions.
 - Costs, timing, requirements and once-per-turn limits are checked for every one.
-- About 760 resolve by themselves: attacks (including double and maximised damage), healing,
-  temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
-  (shields, barriers, auto-miss), summons (real tokens), walls / nets / ice (painted on the map) and lasting zones (Flame Wall,
-  swarms, spike fields, static fields, blizzards) that trigger on whoever is inside.
+- 971 of the 1116 resolve by themselves: attacks (including double and maximised damage),
+  healing, temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
+  (shields, barriers, auto-miss), summons (real tokens), walls / nets / ice (painted on the map)
+  and lasting zones (Flame Wall, swarms, spike fields, static fields, blizzards) that trigger on
+  whoever is inside.
+- Elements and masteries: Elemental Bolt / Strike / Sweep and the rest use the elements you've
+  mastered, with each element's own effect.
+- Dice tricks are offered when they apply: rerolls (Luck Surge, Empty Body), a 1 made a 20 (Gate
+  of Fate), Draw Luck, Foretell, Artery Cut (a hit made a critical), Cut Away, Countershot,
+  Redirected Force, Devil's Curse, Rapid Correction, Discipline (take 10).
+- Spells against spells: next-Spell boosts (Presence of Mind, Increased Reach, Lengthened
+  Incantation, Persistent Spell, Dense Mana, Selective Casting...), Counterspell, Duplicate,
+  Dualcast, Spellstrike, Dispel Magic, Cut Magic and Genjutsu Kai (effects remember what made them).
+- Allies acting out of turn: Bestial Command, Shock & Awe, Order: Retreat, Reposition, Anvil
+  Tactics, Feigned Retreat, Grand Theater, Shatter Time; summon control (X-Attack, Bestial Wrath,
+  Quick Revive, Empower Beast).
+- Raised and sunken ground (Terracing, Fissure, Destroy Ground): climbing, falls, Bow high ground;
+  Spirit Jump, Glide, Graceful Landing, Gnome Claws, Black Hole, Weight of the World.
+- Trample, Cavalry Charge, Rescue, Shared Defense, Dullahan's Mount, Mythical Awakening.
+- Chess puppets move like chess pieces, attack what they run into and get promoted; Eidolons
+  are attuned, channelled, summoned and unsummoned.
+- Choices (Fight or Flight, Atropos' threads), Share Armor, Spellsteal, assessments (HP, RP,
+  mana, damage types) and situational skill bonuses asked for on the check.
 - Area abilities show their template (15x15 square, cone, line, radius) on the map; a click picks
   everyone inside.
-- The rest (story, downtime and very situational abilities) show a short note telling the GM
-  what to do.
+- The other 145 show a short note telling the GM what to do (see Known gaps).
 - Checked side by side against the official text on 2026-11-25 and corrected.
 
 GM tools
@@ -68,7 +86,19 @@ Campaigns
 - Players bring their own sheet; the campaign keeps a copy and the GM picks when they differ.
 - New languages later through the Language Training breakthrough (level-up mode).
 - Crafting and gathering with crafting dice, strike dice and outcrops; crafting and gathering
-  abilities work inside those sessions.
+  abilities work inside those sessions (also Reverse Polarity, Alchemic Catch, Stabilize Matter,
+  Take It Easy, Memory of the Grove).
+- Ability interlude actions: Repair, Craft Pemmican, Provide Milk, Deconstruction, Procurement,
+  Siphon Material, Create Talismans; Good Fortune, Hibernate and Overtime (Again!) apply by
+  themselves.
+
+Items
+- 52 potions, elixirs, flasks and poisons from the official items work on the table: drink or
+  throw them (heal, temporary HP, buffs, areas, zones, walls), poisons go on the weapon and act on
+  the next hits. The item is taken off the sheet when used.
+- Item abilities: Throw Potion, Doctor Jekyll, Counter-Potion, Quickdraw Alchemy, Combat Chemistry,
+  Imaginary Consumables, Store / Consume Item; improvised and imaginary weapons, Shooting Form,
+  weapon swaps; talismans (inscribe a Spell, use it later, Talisman Recursion, Secret Talisman).
 
 Mounts
 - Horse, wolf, boar, pegasus, wyvern and giant dragonfly, with stats read from the official items.
@@ -134,10 +164,11 @@ Build plan (from DESIGN.txt)
 12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
 
 Testing
-- 1922 automatic rule checks, all passing.
-- 21 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
-  templates / walls / summons, GM tools, campaign, housing, mounts, airships, dice, online, phone,
-  controller, VR, AI GM), all passing.
+- 1960 automatic rule checks, all passing.
+- 27 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
+  templates / walls / summons, dice tricks, spells, allies, items, ground and mounts, GM tools,
+  campaign, housing, mounts, airships, dice, online, phone, controller, VR, AI GM), all passing.
+- Every automated ability is used once on the real table (a smoke test): no errors.
 - One real AI GM round was played with a local model (gemma4:e2b, about 55 seconds cold).
 
 Not tested yet
@@ -147,7 +178,14 @@ Not tested yet
 - No full session with 4+ real players yet.
 
 Known gaps
-- About 350 abilities are GM notes rather than automatic (story, downtime, very situational).
+- 145 abilities are still GM notes:
+  - 21 have no rules text on the official site yet (God's Blessing, Unerring Aim, Track, Snatch...).
+  - About 25 belong to character creation or crafting catalogues (class unlocks like Blue Soul,
+    Expertise Studies, the crafting cores' modification lists, farming).
+  - About 45 are senses, exploration and story (Darkvision, Psychometry, Blackbird, wards,
+    Receive Oracle, Lord of Mercenary, shop discounts) that the GM narrates.
+  - About 55 are combat abilities with one-off rules (Bunshin clones, past-self tokens, chimera
+    genes, Proto Armatae, Golden Illusion, traps, Hide in Shadows, Blocking Move...).
 - A summon's or clone's own special rules (shared HP, acting only on your AP) are the GM's call.
 - Ability terrain is cleared by the GM when the effect ends (it's listed on the token panel).
 - Not built: voice chat (by choice: use Discord) and a spectator mode.

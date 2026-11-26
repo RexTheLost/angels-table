@@ -52,7 +52,7 @@ static func card(e: Dictionary) -> Dictionary:
 	var req := str(e.get("requirement_text", e.get("requirements_text", e.get("requirements", "")))).strip_edges()
 	var cd := {"id": id, "index": str(e.get("indexId", "")), "name": str(e.get("name", id)),
 		"keywords": kws, "range_text": str(e.get("range", "")).strip_edges(), "requirement": req, "text": text,
-		"monster_passive": e.has("monsterAbilityId")}
+		"monster_passive": e.has("monsterAbilityId"), "from_monster": e.has("monsterActiveActionsId")}
 	for k in ["mana", "ap", "rp"]:
 		var raw := str(e.get(k + "Cost", "")).strip_edges()
 		cd["has_" + k] = raw != ""
@@ -116,6 +116,8 @@ func has_kw(ab: Dictionary, k: String) -> bool:
 func spec(ab: Dictionary) -> Dictionary:
 	if ab.has("item_spec"):
 		return ab.item_spec
+	if ab.get("from_monster", false) and effects_table().has("m:" + str(ab.id)):
+		return effects_table()["m:" + str(ab.id)]      # a monster action that shares its id with a class ability
 	return effects_table().get(str(ab.id), {})
 
 
@@ -770,6 +772,28 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 	for cn in c.conds(target):        # c_sanctify, c_burning ...: a condition's value on the target
 		vars["c_" + str(cn)] = c.cond_value(target, str(cn))
 	for ef in effects:
+		if ef.has("if_cond") and not c.has_cond(target, str(ef.if_cond)):
+			continue      # only if the target has this condition (Bestial Command + Independent Action)
+		if ef.get("on_user", false) and int(target.id) != int(user.id):
+			var e1: Dictionary = ef.duplicate()
+			e1.erase("on_user")
+			e1.erase("if_cond")
+			lines.append_array(apply_effects(user, user, [e1], vars))
+			continue
+		if ef.has("elev_drop"):
+			# Weight of the World (gravity): 40 ft lower; reaching the ground slams it down (fall damage, prone)
+			var el := int(target.get("elev", 0))
+			if el > 0:
+				var drop := mini(el, int(ef.elev_drop))
+				target.elev = el - drop
+				lines.append("   %s is dragged down %d ft." % [target.name, drop])
+				if int(target.elev) <= 0:
+					target.erase("elev")
+					target.erase("flying")
+					lines.append_array(c.fall_damage(target, int(ef.elev_drop)))
+					lines.append_array(c.add_condition(target, "prone"))
+			else:
+				lines.append("   %s is already on the ground." % target.name)
 		if ef.has("act_now") and c.active():
 			# the target acts now, out of turn, with these AP (Bestial Command, Shock & Awe...)
 			var apn := int(c.max_ap_now(target)) if str(ef.act_now) == "max" else int(eval_expr(str(ef.act_now), user, vars).value)
@@ -848,6 +872,12 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				user.rescuing = int(target.id)
 				lines.append_array(c.add_condition(target, "rescued", 0, {}, int(user.id)))
 				lines.append("   %s pulls %s up onto the mount." % [user.name, target.name])
+		if ef.get("end_concentration", false):
+			# Distracting Swarm: its Concentration effects end
+			for e2 in (target.get("effects", []) as Array).duplicate():
+				if str(e2.get("kind", "")) == "concentration":
+					(target.effects as Array).erase(e2)
+					lines.append("   %s loses %s." % [target.name, e2.get("name", "concentration")])
 		if ef.has("mark_self"):
 			# Vital Flurry: the user remembers this target
 			lines.append_array(c.add_condition(user, str(ef.mark_self), int(target.id), {}, int(user.id)))
