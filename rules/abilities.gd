@@ -676,6 +676,16 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			var nc := c.state.free_cell_near(TableState.cell_of(user), BattleMap.size_cells(target.size))
 			target.cell = [nc.x, nc.y]
 			lines.append("   %s appears next to %s." % [target.name, user.name])
+		if ef.has("reveal"):
+			# Ki Sense / Revealing Light / Tremorsense: hidden enemies within range are found
+			var rr := int(eval_expr(str(ef.reveal), user, vars).value)
+			var found := 0
+			for o in c.state.tokens:
+				if c.is_hidden_from(o, user) and c.distance_ft(user, o) <= rr and not c.has_cond(o, "presence_concealment"):
+					lines.append_array(c.reveal(o, "found by %s" % user.name))
+					found += 1
+			if found == 0:
+				lines.append("   No hidden enemies within %d ft." % rr)
 		if ef.get("defend", false):
 			target.defend = true
 			lines.append("   %s's next Dodge or Block costs 0 RP." % target.name)
@@ -933,7 +943,7 @@ func reaction_options(def: Dictionary, ranged: bool) -> Array:
 				continue     # guards step in for someone else
 			var kind := ""
 			var val := ""
-			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus", "redirect"]:
+			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus", "redirect", "acc_penalty", "survive"]:
 				if rs.has(k):
 					kind = k
 					val = str(rs[k])

@@ -1636,6 +1636,34 @@ func test_more_automation_5() -> void:
 	check(bool(c.roll_attack(pc, "light", w).lock_on) and not bool(c.roll_attack(pc, "light", w).lock_on), "Study Target: Lock On on the next attack only")
 
 
+func test_more_automation_6() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var a := Abilities.new(c)
+	c.add_condition(ac, "hiding")
+	a.apply_effects(pc, pc, [{"reveal": "40"}])
+	check(not c.has_cond(ac, "hiding"), "Ki Sense / Revealing Light: hidden enemies in range are found")
+	var r := roll_of("light", 10, 5, "8", 8)
+	var acc0 := int(c.preview(ac, pc, r, "none", "none").accuracy)
+	eq(int(c.preview(ac, pc, r, "none", "none", {"acc_penalty": 3}).accuracy), acc0 - 3, "Dust Kick: -3 accuracy for the attack")
+	pc.hp = 5
+	pc.temp_hp = 0
+	var big := roll_of("light", 15, 5, "50", 50)
+	eq(int(c.preview(ac, pc, big, "none", "none", {"survive": true}).damage), 4, "Undying Justice: left at 1 HP")
+	c.add_zone({"name": "Bear Trap", "owner": int(pc.id), "cells": [[6, 2]], "trigger": "enter", "who": "enemies", "once": true, "effects": [{"cond": "root", "until": ""}]})
+	ac.cell = [6, 2]
+	c.zone_enter(ac, Vector2i(7, 2))
+	check(c.has_cond(ac, "root") and c.state.zones.is_empty(), "a bear trap springs once and is gone")
+	c.add_zone({"name": "Charge", "owner": int(pc.id), "cells": [[6, 2]], "trigger": "owner_next", "wait": 1, "who": "all", "effects": [{"dmg": "3", "true": true}]})
+	var hp0 := int(ac.hp)
+	c._begin_turn(pc)
+	eq(int(ac.hp), hp0, "a delayed charge waits")
+	c._begin_turn(pc)
+	eq(int(ac.hp), hp0 - 3, "then goes off")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

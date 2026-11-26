@@ -2886,7 +2886,7 @@ func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) 
 	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "follow": bool(zs.get("follow", false)),
 		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
 		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
-		"expire": str(zs.get("expire", ""))}
+		"expire": str(zs.get("expire", "")), "once": bool(zs.get("once", false)), "wait": int(zs.get("wait", 0))}
 
 
 ## Summon (spec "summon": {monster: id or [ids] (random pick), count, custom: {name, hp, guard...}}):
@@ -2923,7 +2923,7 @@ var pending_terrain := {}
 
 
 func _begin_terrain(user: Dictionary, ab: Dictionary, tr: Dictionary, vars: Dictionary) -> void:
-	var kinds := {"wall": BattleMap.T.WALL, "low_cover": BattleMap.T.LOW_COVER, "high_cover": BattleMap.T.HIGH_COVER, "difficult": BattleMap.T.DIFFICULT}
+	var kinds := {"wall": BattleMap.T.WALL, "low_cover": BattleMap.T.LOW_COVER, "high_cover": BattleMap.T.HIGH_COVER, "difficult": BattleMap.T.DIFFICULT, "floor": BattleMap.T.FLOOR}
 	var cells := int(abl().eval_expr(str(tr.get("cells", "0")), user, vars).value)
 	var area := 0
 	if tr.has("area"):
@@ -3083,6 +3083,12 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 			if o.rs.get("free", true):
 				extra.free_reaction = "dodge"
 			_log("   %s Dodges with +%d%s." % [def.name, val, " (Lock On removed)" if o.rs.get("no_lock_on", false) else ""])
+		"acc_penalty":
+			extra.acc_penalty = int(extra.get("acc_penalty", 0)) + val
+			_log("   %s: the attacker gets -%d accuracy." % [o.ab.name, val])
+		"survive":
+			extra.survive = true
+			_log("   %s: %s won't drop below 1 HP from this." % [o.ab.name, def.name])
 		"redirect":
 			extra.redirect_to = int(o.user.id)
 			if str(o.rs.get("then", "")) == "block":

@@ -96,8 +96,14 @@
   }
  },
  "horse-whistle": {
-  "target": "self",
-  "note": "Your mount sidesteps up to its speed towards you; if it reaches you, mount for 0 RP (and stop being prone)."
+  "target": "any",
+  "note": "Your mount (pick it) comes to you; mount it for 0 RP (and stop being prone).",
+  "range": 999,
+  "effects": [
+   {
+    "bring": true
+   }
+  ]
  },
  "ki-circulation": {
   "target": "self",
@@ -122,7 +128,12 @@
  },
  "ki-sense": {
   "target": "self",
-  "note": "You know roughly where every creature without Presence Concealment within 40 ft is; their attacks on you get no Trick Attack or stealth bonus until the start of your next turn."
+  "note": "You sense every creature within 40 ft without Presence Concealment; their attacks on you get no Trick Attack until your next turn.",
+  "self": [
+   {
+    "reveal": "40"
+   }
+  ]
  },
  "plow-the-fields": {
   "target": "multi",
@@ -838,7 +849,12 @@
   "note": "Transmute a basic weapon or shield into your or an ally's hand (lasts the encounter). The GM decides if materials are there."
  },
  "transmute-terrain": {
-  "note": "Per mana: 4 connected squares of solid or difficult terrain (paint them). Can push creatures; segments have HP (GM)."
+  "note": "Per mana: 4 connected squares of solid terrain (or difficult: repaint); can push creatures; segments have HP (GM).",
+  "target": "self",
+  "terrain": {
+   "kind": "wall",
+   "cells": "4*x"
+  }
  },
  "imaginary-weapon": {
   "note": "Draw an imaginary weapon or shield you're proficient with; it works as a real one, only you can use it."
@@ -856,7 +872,14 @@
   "note": "A walnut-sized scouting drone (3000 ft range, grainy image). The GM describes what it sees."
  },
  "sword-riding-art": {
-  "note": "Ride your weapon: Flight for up to 5 minutes; damage above 5 ft drops you 20 ft."
+  "note": "Ride your weapon: Flight for up to 5 minutes; damage above 5 ft drops you 20 ft.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "fly",
+    "until": ""
+   }
+  ]
  },
  "always-prepared": {
   "note": "Flashback, once per arc: buy a base item worth up to 1000 Clim and draw it (add it with GM tools, Awards)."
@@ -932,7 +955,13 @@
   "note": "Drop 25 ft of altitude to change direction mid-move; the rest of the move carries on (the turn rating doesn't apply)."
  },
  "barrel-roll": {
-  "note": "A Dodge that removes Lock On; spend 1 more RP and the attack misses outright, even with Sure Hit."
+  "note": "A Dodge that removes Lock On; spend 1 more RP and the attack misses outright, even with Sure Hit.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0",
+   "no_lock_on": true
+  }
  },
  "secret-art--arlan-heaven-s-fall-dive": {
   "note": "Your next airship shot has Sure Hit and Full Pierce."
@@ -1068,7 +1097,12 @@
   "note": "Make a tool from the surroundings: +5 to one skill check (explain how it helps; the GM decides)."
  },
  "alchemical-detonation": {
-  "note": "Destroy a 5x5 ft segment of wall, a door or a container of common materials (and any wall made by an ability)."
+  "note": "Destroy a 5x5 ft wall segment, door or container of common materials within 5 ft (click it).",
+  "target": "self",
+  "terrain": {
+   "kind": "floor",
+   "cells": "1"
+  }
  },
  "siphon-material": {
   "note": "Errand: take the special material out of an item, losing that item's material effect."
@@ -1104,7 +1138,12 @@
   "note": "Passive: True Divine Release costs 4 AP less and has no upkeep."
  },
  "emergency-recall": {
-  "note": "Your summon takes 100 less damage from the attack, then it's unsummoned if still alive."
+  "note": "Your summon takes 100 less damage from the attack, then it's unsummoned if still alive.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "100"
+  }
  },
  "half-restore": {
   "target": "ally",
@@ -2329,7 +2368,14 @@
   "note": "Your Light weapon damage with Focus instead of Power, as a block (vs a Heavy / Precise attack roll your Heavy damage instead - Overcharge 1 mana for Heavy vs Light too). At 0 damage you regain 1 RP; the attack can't crit you."
  },
  "lunge": {
-  "note": "Your next basic melee Light / Heavy / Precise attack has double range."
+  "note": "Your next basic melee Light / Heavy / Precise attack this turn has double range.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "lunge",
+    "until": "this_turn"
+   }
+  ]
  },
  "riposte": {
   "target": "enemy",
@@ -2880,7 +2926,14 @@
   "note": "Water damage; AP or RP. The water spills within 5 ft of the target."
  },
  "crashing-foam-wave": {
-  "note": "From water within 30 ft: shove an adjacent Large or smaller target 10 ft away from it (any direction if it's on the water). AP or RP."
+  "note": "From water within 30 ft: an adjacent Large or smaller target is shoved 10 ft away. AP or RP.",
+  "target": "any",
+  "range": 30,
+  "effects": [
+   {
+    "push": 10
+   }
+  ]
  },
  "cure-water": {
   "target": "ally_or_self",
@@ -2918,7 +2971,14 @@
   "note": "On a Killing Blow you regain the Iai state."
  },
  "chiburi-noto": {
-  "note": "Encounter Conclusion: sheath your katana; if your next Iai Strike with it this arc hits, its damage is maximised."
+  "note": "Encounter Conclusion: if your next Iai Strike with this katana this arc hits, its damage is maximised.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "next_max",
+    "until": ""
+   }
+  ]
  },
  "uke-nagashi": {
   "reaction": {
@@ -3617,7 +3677,19 @@
   "note": "Against your Potency + 2 (add 2 to the DC by hand)."
  },
  "chemical-explosive": {
-  "note": "Plant a package that blows after a minute: 15 ft radius, double Heavy damage, Sure Hit, 5x against objects. It makes an obvious noise."
+  "note": "Plant it within 5 ft (place the 15 ft radius area): it goes off after a minute (6 of your turns): double Heavy damage, Sure Hit, 5x against objects. It makes an obvious noise.",
+  "target": "self",
+  "zone": {
+   "area": "30x30",
+   "trigger": "owner_next",
+   "wait": 5,
+   "who": "all",
+   "effects": [
+    {
+     "dmg": "heavy+heavy"
+    }
+   ]
+  }
  },
  "lengthened-incantation": {
   "note": "Your next Spell costs 2 AP more and deals extra Light damage (Setup if you can't pay it this turn)."
@@ -3829,7 +3901,14 @@
   ]
  },
  "shadow-cloak": {
-  "note": "+5 Stealth for 1 hour or the encounter, and you may hide without cover. At night 2 mana less."
+  "note": "+5 Stealth for 1 hour or the encounter, and you may Hide without cover. At night 2 mana less.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "shadow_cloak",
+    "until": ""
+   }
+  ]
  },
  "holy-shield": {
   "target": "self",
@@ -3884,7 +3963,14 @@
   "note": "Up to 5 allies including you. AP or RP."
  },
  "power-word--reinforce": {
-  "note": "Reaction (1 RP): an ally within 40 ft triples its temporary HP for this attack (gains 2x more); afterwards it goes back to what it was if still higher."
+  "note": "Reaction (1 RP): triple its temporary HP for this attack; afterwards it goes back to what it was if still higher (lower it by hand).",
+  "target": "ally_or_self",
+  "range": 40,
+  "effects": [
+   {
+    "temp_hp_add": "t_temp*2"
+   }
+  ]
  },
  "secret-art--lifesaver": {
   "note": "Temporary HP equal to its missing HP, for the encounter.",
@@ -3963,7 +4049,10 @@
   "note": "Your mount's signature attack by type (Pegasus: sidestep 60 ft + Heavy with Lock On; Wyvern: Heavy on all enemies ...). See the full text."
  },
  "master-of-the-empty-sky": {
-  "note": "Passive: flying, +2 cover bonus to evasion and Dodge against ranged attacks."
+  "note": "Passive: flying, +2 cover bonus to evasion and Dodge against ranged attacks.",
+  "flags": [
+   "empty_sky"
+  ]
  },
  "heavenfall-descent": {
   "target": "enemies_in_range",
@@ -4124,7 +4213,12 @@
   "note": "1 mana less against a Staggered target; Lock On under Exposing Edge."
  },
  "dust-kick": {
-  "note": "Reaction (1 RP): the attacker within 5 ft is Blinded 3 (5 under Exposing Edge) for this attack; if it misses, push it 5 ft."
+  "note": "Reaction (1 RP): the attacker within 5 ft is Blinded 3 (5 under Exposing Edge) for this attack; if it misses, push it 5 ft.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "acc_penalty": "3"
+  }
  },
  "exposing-edge": {
   "target": "self",
@@ -4327,7 +4421,24 @@
   "note": "Reaction: rewind your last action; HP, mana, AP and RP go back and that ability is unused (restore by hand)."
  },
  "bear-trap": {
-  "note": "Place a trap in an empty square within 5 ft: an enemy entering it takes Light full pierce damage (Heavy vs beasts) and is Rooted until it spends 2 AP. Uses a Trap."
+  "note": "A trap in an empty square within 5 ft: the first enemy to enter takes Light full pierce damage (Heavy vs beasts) and is Rooted until it spends 2 AP. Uses a Trap.",
+  "target": "self",
+  "zone": {
+   "cells": "1",
+   "trigger": "enter",
+   "who": "enemies",
+   "once": true,
+   "effects": [
+    {
+     "dmg": "light",
+     "true": true
+    },
+    {
+     "cond": "root",
+     "until": ""
+    }
+   ]
+  }
  },
  "place-trap": {
   "note": "Spend 1 minute (Simple) or 1 hour (any) on an undetermined trap (max 2); when an enemy is within 20 ft, trigger it for 0 RP and pick its effect."
@@ -4473,7 +4584,13 @@
   "note": "Wave Palm: its next mana action costs +stacks mana."
  },
  "mystic-eyes-of-life-perception": {
-  "note": "5 minutes: 360 degree vision, detect enemies within 30 ft (not behind 1 ft of full cover) and see their rough HP / mana."
+  "note": "5 minutes: 360 degree vision, detect enemies within 30 ft (not behind full cover) and see their rough HP / mana.",
+  "target": "self",
+  "self": [
+   {
+    "reveal": "30"
+   }
+  ]
  },
  "disrupt-ki": {
   "target": "enemy",
@@ -4702,7 +4819,14 @@
   "note": "Earth damage equal to its Toughness, Full Pierce (set the damage); your Spore host heals that much. May cast from the host."
  },
  "hyphal-force": {
-  "note": "Reaction (1 RP): your Spore host's melee attack deals your Light damage extra as Earth damage."
+  "note": "Reaction (1 RP): your Spore host's melee attack deals your Light damage extra as Earth damage.",
+  "target": "ally_or_self",
+  "range": 999,
+  "effects": [
+   {
+    "next_damage": "light"
+   }
+  ]
  },
  "spore-burst": {
   "target": "enemy",
@@ -5019,7 +5143,12 @@
   "note": "Those already Static take 3 + half the value first. Static isn't removed at turn end in the field."
  },
  "undying-justice": {
-  "note": "Reaction (0 RP, 2 mana): damage that would drop you to 0 or lower leaves you at 1 HP instead (set it by hand)."
+  "note": "Reaction (0 RP, 2 mana): damage that would drop you to 0 or lower leaves you at 1 HP instead (set it by hand).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "survive": "1"
+  }
  },
  "divine-storm": {
   "target": "enemy",
@@ -5467,7 +5596,12 @@
   "note": "Dark (Curse) damage."
  },
  "unmake": {
-  "note": "Destroy a 5x5 ft piece of a magic wall, or an unattended object, within 120 ft."
+  "note": "Destroy a 5x5 ft piece of a magic wall (click it), or an unattended object, within 120 ft.",
+  "target": "self",
+  "terrain": {
+   "kind": "floor",
+   "cells": "1"
+  }
  },
  "doom": {
   "target": "enemy",
@@ -5551,7 +5685,12 @@
   }
  },
  "medusa-s-glance": {
-  "note": "Reaction (1 RP): the attacker is Blinded 5 for this attack, or loses 1 RP and gains 1 Calcification."
+  "note": "Reaction (1 RP): the attacker is Blinded 5 for this attack, or loses 1 RP and gains 1 Calcification.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "acc_penalty": "5"
+  }
  },
  "partial-petrification": {
   "target": "enemy",
@@ -5960,7 +6099,14 @@
   "note": "Iaijutsu, Sure Hit; doesn't break the Iai state."
  },
  "chiburi-noto-ii": {
-  "note": "Encounter Conclusion: your next Iai Strike hit this arc has maximised damage and Full Pierce."
+  "note": "Encounter Conclusion: your next Iai Strike hit this arc has maximised damage and Full Pierce.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "next_max",
+    "until": ""
+   }
+  ]
  },
  "secret-art--tsubame-gaeshi": {
   "target": "enemy",
@@ -7506,7 +7652,12 @@
   "target": "self"
  },
  "zero-impact-generator--left-arm-": {
-  "note": "Reaction (0 RP): a 35 HP shield that protects the other body parts (not the left arm)."
+  "note": "Reaction (0 RP): a 35 HP shield that protects the other body parts (not the left arm).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "barrier": "35"
+  }
  },
  "absorb-ice": {
   "note": "Reaction (1 RP): DR 100 against this Frost damage; if it came from an enemy, gain that much temporary HP for the encounter (see the text).",
@@ -7606,7 +7757,12 @@
   "note": "Crafting: weapon / tool A-type modifications and alloys."
  },
  "blinding-dust": {
-  "note": "Reaction (1 RP, 2 mana): the attacker is Blinded 6 for this attack; if it misses, sidestep 5 ft."
+  "note": "Reaction (1 RP, 2 mana): the attacker is Blinded 6 for this attack; if it misses, sidestep 5 ft.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "acc_penalty": "6"
+  }
  },
  "blue-soul": {
   "note": "Passive: you start with the Hydromancer class unlocked at level 2."
@@ -7937,7 +8093,14 @@
   "note": "Farming: Greater Infuse Qi, Bountiful Harvest II (see the text)."
  },
  "explosive-advance": {
-  "note": "Encounter Start: Horse Step Acceleration for the whole first round and up to 1 AP of movement now."
+  "note": "Encounter Start: Horse Step Acceleration for the whole first round (+30 ft, straight lines) and up to 1 AP of movement now.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "horse_step",
+    "until": ""
+   }
+  ]
  },
  "extra-arms": {
   "note": "Your next Interact with Object costs 1 AP less."
@@ -8182,7 +8345,10 @@
   "note": "Reaction (0 RP, 1 mana): your next Spell's range (in ft) is doubled."
  },
  "instinct": {
-  "note": "Passive: the first stealth attack on you each encounter gets no Trick Attack; you may react while surprised."
+  "note": "Passive: the first stealth attack on you each encounter gets no Trick Attack; you may react while surprised.",
+  "flags": [
+   "instinct"
+  ]
  },
  "jump": {
   "target": "self",
@@ -8417,7 +8583,13 @@
   }
  },
  "revealing-light": {
-  "note": "A 40 ft pulse: everyone in range is revealed (remove Hiding) and glows until your next turn (see the text)."
+  "note": "Everyone within 40 ft is revealed and glows until your next turn (they can't hide).",
+  "target": "self",
+  "self": [
+   {
+    "reveal": "40"
+   }
+  ]
  },
  "rocket-jump": {
   "target": "self",
@@ -8742,7 +8914,13 @@
   "note": "Crafting co-craft options: Stabilize Matter (next d10 at least 6), A Small Bit of Creation (see the text)."
  },
  "tremorsense": {
-  "note": "Know the exact location of everything touching the ground within 40 ft until your turn ends (+40 ft per extra mana)."
+  "note": "You know where everything touching the ground within range is until your turn ends (+40 ft per extra mana).",
+  "target": "self",
+  "self": [
+   {
+    "reveal": "40+40*x"
+   }
+  ]
  },
  "unpetrify": {
   "target": "any",

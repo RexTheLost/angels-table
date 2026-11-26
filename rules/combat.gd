@@ -43,7 +43,7 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
-	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped"]
+	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used"]
 
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "next_lock_on": "Next attack has Lock On", "next_trick": "Next attack is a Trick Attack", "ap_next": "+X AP next turn", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "next_lock_on": "Next attack has Lock On", "next_trick": "Next attack is a Trick Attack", "ap_next": "+X AP next turn", "shadow_cloak": "Shadow Cloak (hide without cover)", "lunge": "Lunge (next melee attack double reach)", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -1116,6 +1116,8 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 		min_range = 0
 	else:
 		min_range = 0
+		if has_cond(att, "lunge") and kind in ["light", "heavy", "precise"]:
+			max_range *= 2
 		if has_cond(att, "mana_razor") and kind in ["light", "heavy", "precise"]:
 			max_range += cond_value(att, "mana_razor")
 			r.ranged = d > int(w.get("reach", 5))
@@ -1216,7 +1218,7 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 ## Downed defenders can't react (sure hit, full pierce). Defend makes the next one cost 0 RP.
 func reactions_for(def: Dictionary, roll := {}) -> Array:
 	var cost := 0 if flag(def, "defend") else 1
-	if roll.get("trick", false):
+	if roll.get("trick", false) and not (has_flag(def, "instinct") and not flag(def, "instinct_used")):
 		cost *= 2   # Trick Attack: double RP to react
 	var out := [{"id": "none", "rp": 0, "ok": true, "why": ""}]
 	var can := alive(def) and not flag(def, "downed") and not flag(def, "mortal")
@@ -1245,7 +1247,9 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 		evasion = dodge_of(def) + int(cv.evasion) + int(extra.get("dodge_bonus", 0))   # Lock On ignores the Dodge bonus
 	elif reaction == "block" and not roll.get("block_crush", false):
 		guard = block_of(def) + int(cv.guard) + int(extra.get("guard_bonus", 0))       # Block Crush ignores Block's extra Guard
-	var accuracy := int(roll.accuracy) + cond_value(def, "illumination")
+	var accuracy := int(roll.accuracy) + cond_value(def, "illumination") - int(extra.get("acc_penalty", 0))
+	if has_flag(def, "empty_sky") and bool(def.get("flying", false)) and bool(roll.get("ranged", false)):
+		evasion += 2     # Master of the Empty Sky: +2 cover bonus against ranged attacks while flying
 	if has_cond(att, "anti_air") and bool(roll.get("ranged", false)) and bool(def.get("flying", false)):
 		accuracy += cond_value(att, "anti_air")    # Anti-Air Weapon Sight
 	var blocked := reaction == "block"
@@ -1292,6 +1296,8 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 		dmg = maxi(0, dmg - tdr)
 	if hit and dmg > 0 and wound:
 		dmg += 1
+	if extra.get("survive", false) and dmg >= int(def.get("hp", 0)) + int(def.get("temp_hp", 0)):
+		dmg = maxi(0, int(def.get("hp", 0)) + int(def.get("temp_hp", 0)) - 1)   # Undying Justice: left at 1 HP
 	return {"hit": hit, "crit": crit, "nat20": int(roll.d20) == 20, "evasion": evasion,
 		"guard": guard, "raw": raw, "damage": dmg, "reaction": reaction, "cover": cover,
 		"sure_hit": sure, "downed_target": downed, "absorbed": absorbed, "shield": shield,
@@ -1316,6 +1322,10 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 			guard_in = def_in
 			def = g
 	def.attacked_recently = true     # no Hide until the end of its next turn
+	if roll.get("trick", false) and has_flag(def, "instinct"):
+		def.instinct_used = true     # Instinct: only the first stealth attack each encounter loses its Trick Attack
+	if not is_opportunity(kind):
+		remove_condition(att, "lunge")
 	att.erase("stealth_attack")
 	if has_cond(att, "hiding"):
 		remove_condition(att, "hiding")  # attacking ends Hiding (the attack itself was from stealth)
@@ -1822,7 +1832,7 @@ func can_hide(t: Dictionary) -> Dictionary:
 	for e in state.tokens:
 		if hostile(e, t) and alive(e) and not flag(e, "downed"):
 			foes += 1
-			if cover_between(e, t) == "none":
+			if cover_between(e, t) == "none" and not has_cond(t, "shadow_cloak"):
 				return {"ok": false, "why": "no cover from %s" % e.name}
 	return {"ok": true, "why": ""}
 
@@ -2155,6 +2165,8 @@ func zone_enter(t: Dictionary, from_cell: Vector2i) -> Array[String]:
 
 
 func _zone_apply(z: Dictionary, t: Dictionary) -> Array[String]:
+	if bool(z.get("once", false)):
+		state.zones.erase(z)          # a trap: springs once
 	var owner := state.token(int(z.owner))
 	var src := owner if not owner.is_empty() else t
 	var lines: Array[String] = ["   %s is in %s:" % [t.name, z.name]] as Array[String]
@@ -2180,7 +2192,10 @@ func expire_zones(owner_id: int) -> Array[String]:
 	# delayed blasts (Meteor): everyone inside is hit at the start of the owner's next turn, then it's gone
 	for z in state.zones.duplicate():
 		if int(z.owner) == owner_id and str(z.get("trigger", "")) == "owner_next":
-			lines.append("   %s lands!" % z.name)
+			if int(z.get("wait", 0)) > 0:
+				z.wait = int(z.wait) - 1      # Chemical Explosive: goes off after a minute
+				continue
+			lines.append("   %s goes off!" % z.name)
 			for t in state.tokens.duplicate():
 				if alive(t) and in_zone(z, t):
 					lines.append_array(_zone_apply(z, t))
