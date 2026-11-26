@@ -2770,6 +2770,37 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	var w := _weapon_of(user)
 	var vars := {"x": x, "dtype": a.damage_type(ab), "hp0": int(user.get("hp", 0))}
 	busy = true
+	if sp.has("element"):
+		# an element you've mastered (rulebook masteries): pick it; it sets the damage type and the effect
+		sp = sp.duplicate(true)
+		var el := await _choose_element(user, sp.element, str(ab.name))
+		if el != "":
+			vars.dtype = el
+			if str(sp.element.get("from", "")) == "ryujin" and characters.has(int(user.id)) and str(characters[int(user.id)].ryujin) == "":
+				var rs_ := sheet_of(user).duplicate(true)
+				rs_.ryujin = el      # Ryujin's Mastery: the element is chosen once
+				store_sheet(user, rs_)
+			var fxset := str(sp.element.get("effects", ""))
+			var fx: Array = Abilities.element_effects(fxset, el, user)
+			if fxset in ["strike", "sweep"] and c.has_cond(user, "double_element"):
+				c.remove_condition(user, "double_element")
+				var el2 := await _choose_element(user, {"from": "mastered", "exclude": el}, "Double Elements: second element")
+				if el2 != "":
+					fx.append_array(Abilities.element_effects(fxset, el2, user))
+			var to_self: Array = fx.filter(func(e): return e.get("to_self", false))
+			var to_tgt: Array = fx.filter(func(e): return not e.get("to_self", false))
+			if not to_tgt.is_empty():
+				sp.on_damage = (sp.get("on_damage", []) as Array) + to_tgt
+			if not to_self.is_empty():
+				sp.on_damage_self = to_self
+			if sp.element.has("imbue"):
+				for l in c.add_condition(user, "imbue_" + el, 0, {} if str(sp.element.imbue) == "" else c.until_end_of_this(int(user.id)), int(user.id)):
+					_log(l)
+			if sp.element.has("grant"):
+				var gu := str(sp.element.grant)
+				for l in c.add_condition(user, "mastery_" + el, 0, c.until_start_of(int(user.id)) if gu == "caster_start" else {}, int(user.id)):
+					_log(l)
+			_log("   %s: %s." % [ab.name, el.capitalize()])
 	var names := targets.filter(func(o): return int(o.id) != int(user.id)).map(func(o): return str(o.name))
 	for l in a.pay(user, ab, {"x": x}):
 		_log(l + ((" → " + ", ".join(names)) if not names.is_empty() else ""))
@@ -2804,6 +2835,8 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		var count := x if str(atk.get("count", "1")) == "x" else int(atk.get("count", "1"))
 		var wpn := a.weapon_for(user, ab, w)
 		var mods := a.attack_mods(user, ab, w)
+		if str(vars.get("dtype", "")) != "":
+			mods.dtype = str(vars.dtype)      # e.g. the element picked for Elemental Bolt
 		var shared := {}
 		for tgt in targets:
 			if atk.has("sunder_first"):
@@ -2830,6 +2863,9 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 					var v2 := vars.duplicate()
 					v2.damage = int(res.damage)
 					for l in a.apply_effects(user, tgt, sp.on_damage, v2):
+						_log(l)
+				if res.hit and int(res.damage) > 0 and sp.has("on_damage_self"):
+					for l in a.apply_effects(user, user, sp.on_damage_self, vars):
 						_log(l)
 			var uo: Dictionary = user.get("used_on", {})
 			uo["%s:%d" % [ab.id, int(tgt.id)]] = int(state.combat.get("round", 0))
@@ -2888,6 +2924,30 @@ func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) 
 		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
 		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
 		"expire": str(zs.get("expire", "")), "once": bool(zs.get("once", false)), "wait": int(zs.get("wait", 0))}
+
+
+## Pick an element. from: "mastered" (yours), "mastered_or_arcane", "any", or a list; exclude one.
+func _choose_element(user: Dictionary, es: Dictionary, title: String) -> String:
+	var c := cmb()
+	var fr = es.get("from", "mastered")
+	var opts: Array = []
+	if fr is Array:
+		opts = (fr as Array).duplicate()
+	elif str(fr) == "any":
+		opts = ["arcane", "fire", "water", "earth", "wind", "lightning", "frost", "holy", "dark"]
+	else:
+		opts = c.masteries(user)
+		if str(fr) == "mastered_or_arcane" and not opts.has("arcane"):
+			opts.push_front("arcane")
+		if str(fr) == "ryujin":
+			opts = c.ryujin_options(user)
+	opts.erase(str(es.get("exclude", "")))
+	if opts.is_empty():
+		_log("   [color=#%s]%s: no mastered element to use.[/color]" % [C_BAD.to_html(false), title])
+		return ""
+	if opts.size() == 1 or _auto_for(user):
+		return str(opts[0])
+	return await _ask_for(user, title, "Which element?", opts.map(func(o): return {"id": str(o), "label": str(o).capitalize()}))
 
 
 ## Summon (spec "summon": {monster: id or [ids] (random pick), count, custom: {name, hp, guard...}}):

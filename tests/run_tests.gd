@@ -1664,6 +1664,23 @@ func test_more_automation_6() -> void:
 	eq(int(ac.hp), hp0 - 3, "then goes off")
 
 
+func test_elements() -> void:
+	var a := ability_setup(["elemental-mastery--fire", "elemental-bolt"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	eq(c.masteries(pc), ["fire"], "Elemental Mastery: Fire")
+	c.add_condition(pc, "mastery_frost")
+	check(c.masteries(pc).has("frost"), "Draw Elements: a temporary mastery")
+	var fx := Abilities.element_effects("bolt", "fire", pc)
+	eq(str(fx[0].cond), "burning", "Elemental Bolt / Fire: Burning")
+	eq(Abilities.element_effects("strike", "holy", pc)[0].get("to_self", false), true, "Elemental Strike / Holy: temporary HP for you")
+	var rd := RulesData.open()
+	var ka := rd.find("key_abilities", "name", "Controlled Blaze")
+	if not ka.is_empty():
+		c.characters[int(pc.id)].abilities.append(str(ka.indexId))
+		check(c.masteries(pc).has("fire"), "a key ability's 'You gain Fire Mastery'")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

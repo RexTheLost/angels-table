@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "next_lock_on": "Next attack has Lock On", "next_trick": "Next attack is a Trick Attack", "ap_next": "+X AP next turn", "shadow_cloak": "Shadow Cloak (hide without cover)", "lunge": "Lunge (next melee attack double reach)", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "next_lock_on": "Next attack has Lock On", "next_trick": "Next attack is a Trick Attack", "ap_next": "+X AP next turn", "shadow_cloak": "Shadow Cloak (hide without cover)", "lunge": "Lunge (next melee attack double reach)", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "imbue_arcane": "Arcane weapon", "mastery_arcane": "Mastered: Arcane", "imbue_water": "Water weapon", "mastery_water": "Mastered: Water", "imbue_earth": "Earth weapon", "mastery_earth": "Mastered: Earth", "imbue_wind": "Wind weapon", "mastery_wind": "Mastered: Wind", "imbue_lightning": "Lightning weapon", "mastery_lightning": "Mastered: Lightning", "imbue_frost": "Frost weapon", "mastery_frost": "Mastered: Frost", "imbue_dark": "Dark weapon", "mastery_dark": "Mastered: Dark", "mastery_fire": "Mastered: Fire", "mastery_holy": "Mastered: Holy", "mastery_all": "Every element mastered", "double_element": "Double Elements (next Strike / Sweep)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -1658,6 +1658,53 @@ func push(att: Dictionary, def: Dictionary, resist: bool) -> Dictionary:
 		lines.append("[b]%s[/b] pushes [b]%s[/b] (2 AP), but there's no room behind them." % [att.name, def.name])
 	out.lines = lines
 	return out
+
+
+# ================================================================ elemental masteries
+## A character's mastered elements: passives with spec "mastery" (Elemental Mastery: X, Chilling
+## Cold), Ryujin's Mastery (one chosen, kept on the sheet), and temporary ones (mastery_<el>
+## conditions from Draw Elements / Elemental Convergence, mastery_all from Spectrum Blade).
+
+const ELEMENTS := ["arcane", "fire", "water", "earth", "wind", "lightning", "frost", "holy", "dark"]
+
+
+func masteries(t: Dictionary) -> Array:
+	var out: Array = []
+	var ch: Character = characters.get(int(t.id))
+	if ch != null and rd != null:
+		var table := Abilities.effects_table()
+		for idx in ch.abilities:
+			var e := rd.by_index(str(idx))
+			# key abilities: "You gain Fire Mastery" / "Elemental Mastery: Holy" in their benefits
+			for i in range(1, 5):
+				var bt := str(e.get("benefit%d" % i, ""))
+				for mm in RegEx.create_from_string("(?i)(?:elemental mastery:\\s*([a-z]+)|([a-z]+) (?:elemental )?mastery)").search_all(bt):
+					var el := (mm.get_string(1) + mm.get_string(2)).to_lower()
+					if el == "ice":
+						el = "frost"
+					if ELEMENTS.has(el) and not out.has(el):
+						out.append(el)
+			if e.has("associatedAbility"):
+				e = rd.by_index(str(e.associatedAbility))
+			var sp: Dictionary = table.get(str(e.get("trueAbilityId", "")), {})
+			for m in sp.get("mastery", []):
+				if not out.has(m):
+					out.append(m)
+		if str(ch.ryujin) != "" and not out.has(ch.ryujin):
+			out.append(ch.ryujin)
+	if has_cond(t, "mastery_all"):
+		return ELEMENTS.duplicate()
+	for el in ELEMENTS:
+		if has_cond(t, "mastery_" + el) and not out.has(el):
+			out.append(el)
+	return out
+
+
+func ryujin_options(t: Dictionary) -> Array:
+	var ch: Character = characters.get(int(t.id))
+	if ch != null and str(ch.ryujin) != "":
+		return [ch.ryujin]
+	return ["fire", "water", "frost", "wind", "lightning", "earth"]
 
 
 # ================================================================ weapon attachments

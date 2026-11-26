@@ -115,6 +115,31 @@ func spec(ab: Dictionary) -> Dictionary:
 	return effects_table().get(str(ab.id), {})
 
 
+## The element's on-damage effect for Elemental Bolt (Focus-based), Strike / Sweep (Power-based),
+## from their official text. Entries with to_self apply to the user (Holy: temporary HP).
+static func element_effects(kind: String, el: String, _user := {}) -> Array:
+	match kind:
+		"bolt":
+			return {"arcane": [{"mana": "-1"}], "fire": [{"cond": "burning", "value": "focus*3"}],
+				"water": [{"cond": "soaked", "value": "focus", "until": ""}], "lightning": [{"cond": "static", "value": "focus*3"}],
+				"frost": [{"cond": "slow", "until": "caster_start"}], "earth": [{"cond": "sunder", "value": "focus", "until": ""}],
+				"wind": [{"push": 10}], "holy": [{"cond": "illumination", "value": "focus/2", "until": "target_end_next"}],
+				"dark": [{"cond": "blinded", "value": "focus", "until": "target_end_next"}]}.get(el, [])
+		"strike":
+			return {"arcane": [{"mana": "-1"}], "fire": [{"cond": "burning", "value": "power*3"}],
+				"water": [{"cond": "soaked", "value": "power/2", "until": ""}], "lightning": [{"cond": "static", "value": "power*3"}],
+				"frost": [{"cond": "slow", "until": "caster_start"}], "earth": [{"cond": "sunder", "value": "power", "until": ""}],
+				"wind": [{"push": 10}], "holy": [{"temp_hp": "power+3", "to_self": true}],
+				"dark": [{"cond": "blinded", "value": "5", "until": "target_end_next"}]}.get(el, [])
+		"sweep":
+			return {"arcane": [{"mana": "-1"}], "fire": [{"cond": "burning", "value": "power*3"}],
+				"water": [{"cond": "soaked", "value": "power/2", "until": ""}], "lightning": [{"cond": "static", "value": "power*3"}],
+				"frost": [{"cond": "slow", "until": "caster_start"}], "earth": [{"cond": "slow", "until": "caster_start"}],
+				"wind": [{"push": 10}], "holy": [{"temp_hp": "power+5", "to_self": true}],
+				"dark": [{"cond": "blinded", "value": "5", "until": "target_end_next"}]}.get(el, [])
+	return []
+
+
 ## The ability's damage type: the spec's attack.type, else the first type its official text names
 ## ("deals Fire Damage", "Holy(Light) damage"), else an element keyword; "" = the weapon's type.
 func damage_type(ab: Dictionary) -> String:
@@ -625,7 +650,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 		if ef.has("mana"):
 			var mx := int(c.profile(target).max_mana)
 			var v := int(eval_expr(str(ef.mana), user, vars).value)
-			target.mana = mini(mx, int(target.get("mana", mx)) + v)
+			target.mana = clampi(int(target.get("mana", mx)) + v, 0, maxi(0, mx))
 			lines.append("   %s regains %d mana (%d / %d)." % [target.name, v, int(target.mana), mx])
 		if ef.get("prone", false):
 			lines.append_array(c.add_condition(target, "prone"))

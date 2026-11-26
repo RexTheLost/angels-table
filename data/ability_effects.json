@@ -540,7 +540,11 @@
   "attack": {
    "kind": "choose",
    "weapon": "none"
-  }
+  },
+  "element": {
+   "from": "mastered_or_arcane"
+  },
+  "note": "Arcane damage, or an element you've mastered. Light 1 AP, Heavy / Precise 2 AP."
  },
  "arcane-rapidfire": {
   "target": "enemy",
@@ -1091,7 +1095,12 @@
   "note": "Crafting: a check rolling 2d8 instead of the d10."
  },
  "secret-art--all-of-creation": {
-  "note": "Change an attack's damage type to anything but True."
+  "note": "Change an attack's damage type to anything but True (your melee attacks this turn).",
+  "target": "self",
+  "element": {
+   "from": "any",
+   "imbue": "this_turn"
+  }
  },
  "transmute-effective-implement": {
   "note": "Make a tool from the surroundings: +5 to one skill check (explain how it helps; the GM decides)."
@@ -2014,7 +2023,10 @@
    "kind": "choose",
    "weapon": "none"
   },
-  "note": "Arcane damage (or a mastered element). Light 1 AP, Heavy / Precise 2 AP."
+  "note": "Arcane damage (or a mastered element). Light 1 AP, Heavy / Precise 2 AP.",
+  "element": {
+   "from": "mastered_or_arcane"
+  }
  },
  "elemental-bolt": {
   "target": "enemy",
@@ -2023,7 +2035,11 @@
    "kind": "light",
    "weapon": "none"
   },
-  "note": "Damage of a mastered element; on damage the element's effect (Arcane -1 mana, Fire Burning Focus x3, Water Soaked, ...): apply it with the condition tool."
+  "note": "The damage is an element you've mastered; on damage its effect (Arcane -1 mana, Fire Burning Focus x3, Water Soaked Focus, Lightning Static Focus x3, Frost Slowed, Earth Sunder Focus, Wind push 10 ft, Holy Illumination Focus/2, Dark Blinded Focus).",
+  "element": {
+   "from": "mastered",
+   "effects": "bolt"
+  }
  },
  "elemental-burst": {
   "note": "Reaction (1 RP) when your attack hits: extra damage of that element.",
@@ -4084,20 +4100,34 @@
   "note": "On damage it's knocked 20 ft into the air until your turn ends (fall damage, not Prone); you may sidestep 25 ft up after."
  },
  "imbue_weapon": {
-  "note": "Your melee weapon deals a mastered element's damage (lost if you aren't holding it at your turn start)."
+  "note": "Your melee weapon deals the chosen mastered element (lost if you aren't holding it at your turn start).",
+  "target": "self",
+  "element": {
+   "from": "mastered",
+   "imbue": ""
+  }
  },
  "elemental-strike": {
   "target": "enemy",
   "attack": {
    "kind": "light"
   },
-  "note": "On damage the element's effect (Arcane -1 mana, Fire Burning, Water Soaked ...): apply it with the condition tool."
+  "note": "A mastered element's damage; on damage its effect (Power-based; Holy gives you Power + 3 temporary HP).",
+  "element": {
+   "from": "mastered",
+   "effects": "strike"
+  }
  },
  "spellstrike": {
   "note": "Deliver a Spell you know as a melee attack for its AP and mana; it isn't casting (works in Rage, doesn't provoke)."
  },
  "greater-imbue-weapon": {
-  "note": "Imbue Weapon plus a +1 Power bonus."
+  "note": "As Imbue Weapon, plus a +1 Power bonus (add it).",
+  "target": "self",
+  "element": {
+   "from": "mastered",
+   "imbue": ""
+  }
  },
  "starfall": {
   "target": "multi",
@@ -6013,20 +6043,43 @@
   "note": "Sure Hit; unless you roll a 1 it counts as a 20 and a critical hit (unless it Blocks)."
  },
  "spellblade-s-preparation": {
-  "note": "Encounter Start: draw a melee weapon with a mastered element's damage and +1 Power until the encounter ends."
+  "note": "Encounter Start: draw a melee weapon with a mastered element's damage and +1 Power until the encounter ends (add the +1).",
+  "target": "self",
+  "element": {
+   "from": "mastered",
+   "imbue": ""
+  }
  },
  "elemental-sweep": {
   "target": "enemies_in_range",
   "attack": {
    "kind": "light"
   },
-  "note": "Every enemy in reach; on damage the element's effect (condition tool)."
+  "note": "Every enemy in reach; on damage the element's effect (Power-based; Earth / Frost Slow; Holy gives you Power + 5 temporary HP).",
+  "element": {
+   "from": "mastered",
+   "effects": "sweep"
+  }
  },
  "double-elements": {
-  "note": "Your next Elemental Strike / Sweep this turn adds a second mastered element's effect."
+  "note": "Your next Elemental Strike or Sweep this turn adds a second mastered element's effect.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "double_element",
+    "until": "this_turn"
+   }
+  ]
  },
  "secret-art--spectrum-blade": {
-  "note": "Until the encounter ends: every element on your weapon; pick any effect for Elemental Strike / Sweep and the best damage type."
+  "note": "Until the encounter ends: every element on your weapon; pick any effect for Elemental Strike / Sweep; +1 Power (or +2: add it).",
+  "target": "self",
+  "self": [
+   {
+    "cond": "mastery_all",
+    "until": ""
+   }
+  ]
  },
  "seismic-reversal": {
   "target": "enemy",
@@ -7835,7 +7888,10 @@
   "note": "A 5x5 ft, 10 ft vine wall (full cover; HP Toughness x 6; you can stand on it) for up to 5 minutes."
  },
  "chilling-cold": {
-  "note": "Passive: a cooling wind within 30 ft against hot weather; Elemental Mastery: Frost."
+  "note": "Passive: a cooling wind within 30 ft against hot weather; Elemental Mastery: Frost.",
+  "mastery": [
+   "frost"
+  ]
  },
  "cloudstep": {
   "target": "self",
@@ -7983,13 +8039,26 @@
    "kind": "light",
    "weapon": "none"
   },
-  "note": "A 30 ft, 60 degree cone; your Ryujin's Mastery element (use it as the damage type)."
+  "note": "A 30 ft, 60 degree cone; your Ryujin's Mastery element (use it as the damage type).",
+  "element": {
+   "from": "ryujin"
+  }
  },
  "draw_elements": {
-  "note": "Until the start of your next turn you've mastered an element of your choice."
+  "note": "Until the start of your next turn you've mastered the chosen element.",
+  "target": "self",
+  "element": {
+   "from": "any",
+   "grant": "caster_start"
+  }
  },
  "draw-elements-ii": {
-  "note": "Until the start of your next turn you've mastered an element of your choice."
+  "note": "Until the start of your next turn you've mastered the chosen element.",
+  "target": "self",
+  "element": {
+   "from": "any",
+   "grant": "caster_start"
+  }
  },
  "drink_to_battle": {
   "target": "self",
@@ -8009,25 +8078,56 @@
   "note": "Passive: Junk units count as food (mana as usual, no stocks)."
  },
  "elemental-convergence": {
-  "note": "Encounter Start: master one element until the encounter ends (swap once per turn for 1 mana)."
+  "note": "Encounter Start: master the chosen element until the encounter ends (swap once per turn for 1 mana: use it again).",
+  "target": "self",
+  "element": {
+   "from": [
+    "arcane",
+    "fire",
+    "water",
+    "frost",
+    "wind",
+    "lightning",
+    "earth"
+   ],
+   "grant": ""
+  }
  },
  "elemental-mastery--dark": {
-  "note": "Passive: Elemental Mastery: Dark."
+  "note": "Passive: Elemental Mastery: Dark.",
+  "mastery": [
+   "dark"
+  ]
  },
  "elemental-mastery--fire": {
-  "note": "Passive: Elemental Mastery: Fire."
+  "note": "Passive: Elemental Mastery: Fire.",
+  "mastery": [
+   "fire"
+  ]
  },
  "elemental-mastery--frost": {
-  "note": "Passive: Elemental Mastery: Frost."
+  "note": "Passive: Elemental Mastery: Frost.",
+  "mastery": [
+   "frost"
+  ]
  },
  "elemental-mastery--holy": {
-  "note": "Passive: Elemental Mastery: Holy."
+  "note": "Passive: Elemental Mastery: Holy.",
+  "mastery": [
+   "holy"
+  ]
  },
  "elemental-mastery--lightning": {
-  "note": "Passive: Elemental Mastery: Lightning."
+  "note": "Passive: Elemental Mastery: Lightning.",
+  "mastery": [
+   "lightning"
+  ]
  },
  "elemental-mastery--wind": {
-  "note": "Passive: Elemental Mastery: Wind."
+  "note": "Passive: Elemental Mastery: Wind.",
+  "mastery": [
+   "wind"
+  ]
  },
  "emergency-maneuvers": {
   "note": "Reaction (0 RP, 1 mana): reroll a failed airship check; keep the new result."
@@ -8606,7 +8706,8 @@
   "note": "Passive: a day without food before starvation."
  },
  "ryujin-s-mastery": {
-  "note": "Passive: one Elemental Mastery of your choice (Fire, Water, Ice, Wind, Lightning or Earth)."
+  "note": "Passive: one Elemental Mastery of your choice (Fire, Water, Ice, Wind, Lightning or Earth).",
+  "mastery": []
  },
  "scent": {
   "note": "Passive: +5 Perception (Smell)."
