@@ -74,7 +74,7 @@ const CONDITIONS := {
 	"disarmed": "Disarmed", "rage": "Rage (melee +2 AP; only opportunity / Rage reactions)",
 	"static": "Static", "haste": "Haste (+2 AP this turn)", "gloom": "Gloom (Dark II type)",
 	"silenced": "Silenced (no Spells)", "spirit_stigma": "Spirit Stigma", "thread_defiance": "Thread of Defiance (+2 saves)", "thread_deliverance": "Thread of Deliverance (+2 Dodge, +4 Block)", "thread_triumph": "Thread of Triumph (crit range +1)",
-	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",

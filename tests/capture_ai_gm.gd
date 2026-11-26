@@ -111,6 +111,12 @@ func _run() -> void:
 			t._end_turn()
 			await frames(3)
 		else:
+			if enemy_turns == 0:
+				cur.hp = int(cur.max_hp) - 12     # hurt: its Cure Touch becomes an option
+				cur.ap = 2
+				var eo: Array = ai.enemy_options(cur)
+				print("   enemy options: ", eo.map(func(o): return str(o.label)))
+				ok(eo.any(func(o): return o.has("ability")), "the enemy's options include its own abilities (Cure Touch when hurt)")
 			ai.llm.scripted.append('{"option": 1, "narration": "The acolyte chants and strikes."}')
 			var r0 := int(t.state.combat.get("round", 0))
 			var id0 := int(cur.id)

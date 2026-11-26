@@ -316,11 +316,60 @@ func enemy_options(t: Dictionary) -> Array:
 		for kind in ["light", "heavy"]:
 			if bool(c.attack_check(t, f, kind, tb._weapon_of(t)).ok):
 				opts.append({"label": "%s attack on %s (HP %d/%d)" % [kind.capitalize(), f.name, int(f.hp), int(f.max_hp)], "kind": kind, "target": int(f.id), "move": false})
+	opts.append_array(_ability_options(t, foes))
 	if opts.is_empty():
 		for f in foes:
 			opts.append({"label": "Move toward %s and attack if it reaches" % f.name, "kind": "light", "target": int(f.id), "move": true})
 	opts.append({"label": "Hold back (end its turn)", "kind": "", "target": -1, "move": false})
 	return opts
+
+
+## Its own abilities the rules allow right now (only ones the app resolves), as options.
+func _ability_options(t: Dictionary, foes: Array) -> Array:
+	var out: Array = []
+	var a: Abilities = tb.abl()
+	var c: Combat = tb.cmb()
+	var w: Dictionary = tb._weapon_of(t)
+	for cd in a.list_for(t):
+		if not a.automated(cd) or str(cd.kind) in ["passive", "interlude", "reaction"]:
+			continue
+		var x := 1 if (cd.x_ap or cd.x_mana or cd.x_rp) else 0
+		if not a.check(t, cd, {"x": x}).ok:
+			continue
+		var sp := a.spec(cd)
+		if sp.has("reaction"):
+			continue
+		match a.target_kind(cd):
+			"enemy", "any":
+				for f in foes:
+					if a.valid_target(t, f, cd, w).ok:
+						out.append({"label": "%s on %s (HP %d/%d)" % [cd.name, f.name, int(f.hp), int(f.max_hp)], "ability": str(cd.id), "targets": [int(f.id)], "x": x})
+			"enemies_in_range":
+				var hit: Array = a.area_targets(t, cd, w).filter(func(o): return Combat.hostile(t, o))
+				if not hit.is_empty():
+					out.append({"label": "%s (hits %d enemies around it)" % [cd.name, hit.size()], "ability": str(cd.id), "targets": hit.map(func(o): return int(o.id)), "x": x})
+			"multi":
+				var area := a.area_of(cd)
+				if area.is_empty():
+					continue
+				var best: Array = []
+				for f in foes:
+					var hs: Array = a.area_hits(t, cd, area, TableState.cell_of(f))
+					var foes_hit := hs.filter(func(o): return Combat.hostile(t, o)).size()
+					var allies_hit := hs.size() - foes_hit
+					if foes_hit > 0 and allies_hit == 0 and hs.size() > best.size():
+						best = hs
+				if not best.is_empty():
+					out.append({"label": "%s (an area hitting %s)" % [cd.name, ", ".join(best.map(func(o): return str(o.name)))], "ability": str(cd.id), "targets": best.map(func(o): return int(o.id)), "x": x})
+			"self":
+				var heals := (sp.get("effects", []) as Array).any(func(e): return e.has("heal")) or (sp.get("self", []) as Array).any(func(e): return e.has("heal"))
+				if (heals and int(t.hp) < int(t.max_hp)) or (not heals and (sp.has("effect") or sp.has("self"))):
+					out.append({"label": "%s (on itself)" % cd.name, "ability": str(cd.id), "targets": [int(t.id)], "x": x})
+			"ally", "ally_or_self", "allies_in_range":
+				for o in tb.state.tokens:
+					if str(o.get("side", "")) == str(t.side) and c.alive(o) and int(o.hp) < int(o.max_hp) and a.valid_target(t, o, cd, w).ok:
+						out.append({"label": "%s on %s (HP %d/%d)" % [cd.name, o.name, int(o.hp), int(o.max_hp)], "ability": str(cd.id), "targets": [int(o.id)], "x": x})
+	return out
 
 
 func enemy_turn(t: Dictionary) -> void:
@@ -348,6 +397,17 @@ func enemy_turn(t: Dictionary) -> void:
 
 func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 	if not tb.in_combat() or int(tb.cmb().current_id()) != int(t.id):
+		return
+	if opt.has("ability"):
+		var cd := {}
+		for x in tb.abl().list_for(t):
+			if str(x.id) == str(opt.ability):
+				cd = x
+		var targets: Array = (opt.get("targets", []) as Array).map(func(i): return tb.state.token(int(i))).filter(func(o): return not o.is_empty())
+		if not cd.is_empty() and tb.abl().check(t, cd, {"x": int(opt.get("x", 0))}).ok:
+			await tb._execute_ability(t, cd, targets, int(opt.get("x", 0)))
+		if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
+			tb._end_turn()
 		return
 	var target: Dictionary = tb.state.token(int(opt.get("target", -1)))
 	if bool(opt.get("move", false)) and not target.is_empty():

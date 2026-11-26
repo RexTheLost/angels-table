@@ -5538,5 +5538,1116 @@
    "kind": "stance"
   },
   "note": "Reaction: enter Serene Water Stance with +17 more evasion until your next turn."
+ },
+ "adapt": {
+  "note": "Shift up to 2 stat points (not Toughness); each stat stays 3-9."
+ },
+ "alchemic-barrage--backpack-": {
+  "target": "multi",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "lock_on": true,
+   "type": "arcane"
+  },
+  "note": "Everyone in line of sight; +10 accuracy (add it)."
+ },
+ "alchemic-barrage-ii--backpack-": {
+  "note": "Setup: mark a target at the end of its turn; at its next turn start, Light attacks (Arcane, +10 accuracy) on the mark, one per party member; then mark another."
+ },
+ "alchemic-flare--body-": {
+  "note": "Fill the Transmute Low Wall area with gas; next turn ignite it: Heavy Fire damage to everyone in it (Sure Hit)."
+ },
+ "ancestor's-blessing": {
+  "note": "Reaction at 25% HP or less: heal half its missing HP and gain 2 AP on its next turn."
+ },
+ "arcane-fang": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "arcane"
+  },
+  "on_damage": [
+   {
+    "cond": "daze"
+   }
+  ],
+  "note": "Already Dazed: +8 full pierce Arcane damage instead of the Daze."
+ },
+ "arcane-net": {
+  "note": "A 20x20 ft net within 60 ft: difficult terrain for enemies; 0 RP: cancel it to root everyone in it until its next turn."
+ },
+ "astra-beams": {
+  "target": "enemy",
+  "range": 720,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "count": "x",
+   "type": "astra"
+  }
+ },
+ "backstab": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit, Full Pierce. Only on a target unaware of it."
+ },
+ "bandersnatch-swipe": {
+  "target": "enemy",
+  "range": 5,
+  "effects": [
+   {
+    "push": 30
+   }
+  ],
+  "note": "At 25% HP or lower. Hitting a wall: 1d4 true damage and Dazed (the push deals fall damage for the distance it couldn't move; adjust)."
+ },
+ "black-knight-s-charge": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2"
+  },
+  "note": "Mounted: a straight line toward a target over 20 ft away; Trample after 20 ft (no opportunity attacks; move into smaller enemies)."
+ },
+ "blink": {
+  "note": "Teleport within 40 ft; its next basic Heavy attack costs 0 AP."
+ },
+ "blizzard": {
+  "note": "Encounter Start: a 160 ft blizzard around it: everyone not immune to Frost is Slowed and sees 15 ft (a heat source removes the Slow)."
+ },
+ "blizzard-walker": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": true
+  },
+  "note": "In a blizzard; then it may hide for 0 AP."
+ },
+ "boar-charge": {
+  "target": "enemy",
+  "range": 100,
+  "move": {
+   "feet": "speed*4"
+  },
+  "attack": {
+   "kind": "heavy",
+   "max": true
+  },
+  "note": "A straight line; maximum Heavy damage on a hit; on a miss it keeps charging."
+ },
+ "boar-trample": {
+  "target": "self",
+  "move": {
+   "feet": "speed*3"
+  },
+  "note": "Mounted: a straight line with Trample."
+ },
+ "bone-spike-shot": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "precise",
+   "weapon": "none",
+   "lock_on": true
+  },
+  "note": "On damage the target is pulled next to it (move the token)."
+ },
+ "bowling-roller": {
+  "target": "enemy",
+  "range": 100,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit. Rolls in a straight line and stops at the first target or large object, attacking it."
+ },
+ "burrow": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Sure Hit, Full Pierce. On damage it burrows into the target and moves with it."
+ },
+ "claw-drill": {
+  "note": "After Vital Flurry: mark an enemy; at its next turn start sidestep to it and make 2 Light attacks."
+ },
+ "cleaving-strike": {
+  "target": "multi",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Two different targets in reach."
+ },
+ "combine": {
+  "note": "Combine with an adjacent slime that also has Combine: add HP and mana (max not exceeded; at max HP +1 RP)."
+ },
+ "consume": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_hit": [
+   {
+    "cond": "root"
+   }
+  ],
+  "note": "Rooted until it spends 1 AP (2 AP if it took damage)."
+ },
+ "crab-flexibility": {
+  "note": "Reaction (0 RP, 1 mana): Block or Dodge, then automatically the other against the next attack."
+ },
+ "crab-grab": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "root"
+   }
+  ],
+  "note": "Rooted until it takes 10+ damage in one attack; Medium and smaller move with the crab."
+ },
+ "crushing-presence": {
+  "target": "enemies_in_range",
+  "range": 40,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Sure Hit; Full Pierce against an overburdened enemy."
+ },
+ "crystal-barrier": {
+  "note": "Reaction (0 RP): 5 less damage from attacks until its next turn."
+ },
+ "crystal-burst": {
+  "target": "enemies_in_range",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "astra"
+  },
+  "note": "Sure Hit. It takes that much true damage and loses that much max HP; at 0 mana it explodes (see the text)."
+ },
+ "crystal-stomp": {
+  "target": "enemies_in_range",
+  "range": 120,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Only after its Absorb Magic triggered."
+ },
+ "cure-body": {
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "heal": "9+power*3"
+   }
+  ],
+  "note": "AP or RP."
+ },
+ "darkness-shade": {
+  "note": "In a dark area: hide for 0 AP and stay hidden even in line of sight; light reveals it."
+ },
+ "death-s-follower": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Instead of an opportunity attack (1 RP); then sidestep up to twice its speed toward the target."
+ },
+ "defensive-curl": {
+  "note": "Reaction (1 RP): a stance until the end of the current turn: Block for 0 RP, no reaction attacks."
+ },
+ "desync": {
+  "note": "Reaction (0 RP) after a successful Dodge: teleport up to 20 ft."
+ },
+ "detonate-self": {
+  "target": "enemies_in_range",
+  "range": 20,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "At 0 HP: it explodes at the start of the turn of whoever triggered it: a Heavy attack on everyone within 20 ft (Sure Hit, Full Pierce)."
+ },
+ "devour-corpse": {
+  "note": "Eat an adjacent corpse (remove it): +2 AP now and +2 max AP until the encounter ends."
+ },
+ "dig-deeper": {
+  "target": "enemy",
+  "effects": [
+   {
+    "dmg": "light"
+   }
+  ],
+  "note": "Buried inside a creature: maximum Light damage, Full Pierce (set it by hand); double last turn's damage if used last turn."
+ },
+ "digestion": {
+  "note": "Everyone affected by Gluttony takes 20 damage (Sure Hit, Full Pierce)."
+ },
+ "dire-claw": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy",
+   "expr": "heavy+heavy"
+  },
+  "note": "Double Heavy damage, but only 1 if the target Blocks; Sure Hit if it doesn't react."
+ },
+ "disengaging-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "ranged"
+  },
+  "move": {
+   "feet": "speed",
+   "sidestep": true
+  },
+  "note": "Doesn't provoke opportunity attacks."
+ },
+ "dive-attack": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Flying: move up to 40 ft to it first. On damage: no opportunity attacks this turn and a free move at the end of its turn."
+ },
+ "divine-shield": {
+  "note": "It automatically Blocks the next attack on it."
+ },
+ "draining-touch": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Full Pierce. On damage: +target's Power on its next attack this turn; the target's Power is 0 until after its next attack."
+ },
+ "dream-ender": {
+  "note": "Kill a target trapped by Nightmare Cage and regain all its HP."
+ },
+ "dream-shift": {
+  "target": "enemies_in_range",
+  "save": {
+   "on_fail": [
+    {
+     "cond": "shaken"
+    }
+   ]
+  },
+  "note": "Encounter Start: everyone in sight."
+ },
+ "drop-in-pot": {
+  "note": "First action: drop a creature rooted by Vine Grab into the pitcher: Stunned, Heavy full pierce damage at the start of each of its turns until the plant dies."
+ },
+ "empower-beast": {
+  "note": "A summoned animal within 40 ft: +2 max AP and AP recovery until the encounter ends."
+ },
+ "esoteric-art--all-out": {
+  "note": "Its mount is dead: Guard and Block become 0, +2 AP per turn."
+ },
+ "evasive-maneuver-ii": {
+  "target": "self",
+  "move": {
+   "feet": "5",
+   "sidestep": true
+  },
+  "note": "Reaction (0 RP, 1 mana)."
+ },
+ "exousiai-s-presence": {
+  "note": "Encounter Start: the astra level within 3000 ft rises by 1 (Astra Poisoning worsens). See the rulebook's Astra rules."
+ },
+ "explode-self": {
+  "target": "enemies_in_range",
+  "range": 5,
+  "attack": {
+   "kind": "precise",
+   "expr": "heavy",
+   "type": "fire"
+  },
+  "note": "At 0 HP: a Precise attack with Heavy damage, Fire, on everyone within 5 ft."
+ },
+ "faewolf-flash": {
+  "note": "Teleport within 40 ft; its next Heavy attack this turn costs 0 AP."
+ },
+ "feast": {
+  "target": "enemy",
+  "requires": {
+   "cond": "root"
+  },
+  "attack": {
+   "kind": "heavy",
+   "max": true
+  },
+  "note": "Setup, Sure Hit, Full Pierce. On damage it eats the target: Stunned inside, Heavy full pierce damage each of its turns until the eater dies."
+ },
+ "firebolt": {
+  "target": "enemy",
+  "range": 80,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none",
+   "type": "fire"
+  },
+  "on_damage": [
+   {
+    "cond": "burning",
+    "value": "power*3"
+   }
+  ],
+  "note": "Light 1 AP or Heavy 2 AP."
+ },
+ "flame-breath": {
+  "target": "multi",
+  "range": 30,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "fire"
+  },
+  "on_damage": [
+   {
+    "cond": "burning",
+    "value": "power*3"
+   }
+  ],
+  "note": "Everyone in a 30 ft cone."
+ },
+ "focus-fire": {
+  "target": "enemy",
+  "range": 60,
+  "effects": [
+   {
+    "cond": "focus_fire",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Its grunts must attack this target if they can without moving, +1 Power against it."
+ },
+ "focused-gaze": {
+  "note": "A target slowed by Petrifying Gaze: -1 Agility (stacks)."
+ },
+ "frost-creation--tower": {
+  "note": "Summon a 10 ft frost tower within 40 ft: 45 HP, Guard 4, no reactions, always hit; at initiative 0 it makes a Light attack (Frost, Half Pierce) on every enemy within 20 ft. The GM adds the token."
+ },
+ "frosty-start": {
+  "note": "Encounter Start: +5 initiative and one Frost Creation: Tower within 40 ft."
+ },
+ "full-petrify": {
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "petrified",
+    "until": ""
+   }
+  ],
+  "note": "Target at 0 or lower Agility: petrified for the encounter (0 AP / RP, +10 Guard); permanent if the basilisk survives."
+ },
+ "ghoul-bite": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "heal_self": "damage"
+   }
+  ],
+  "note": "It heals the damage dealt."
+ },
+ "gluttony": {
+  "target": "enemy",
+  "range": 10,
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_hit": [
+   {
+    "cond": "weakened"
+   },
+   {
+    "cond": "gluttony"
+   }
+  ],
+  "note": "Engulfed: Weakened; an ally may pull it free with a DC 20 Power check."
+ },
+ "go-for-the-throat": {
+  "target": "enemy",
+  "requires": {
+   "prone": true
+  },
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Full Pierce."
+ },
+ "gobbo-regeneration": {
+  "target": "self",
+  "effects": [
+   {
+    "heal": "15+toughness"
+   }
+  ]
+ },
+ "gobbo-throw-rock": {
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "dmg": "2",
+    "true": true
+   }
+  ]
+ },
+ "goring-charge": {
+  "note": "Charge (2+ AP), destroying non-metal / stone objects in the way; creatures behind them are knocked Prone and take Light damage. See the text for the attack."
+ },
+ "grab": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "root"
+   }
+  ],
+  "note": "Both are Rooted (root the grabber too); the target spends 1 AP to break free from all grabs."
+ },
+ "gravity-crash": {
+  "target": "enemies_in_range",
+  "range": 1000,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Sure Hit, Full Pierce. Only when an enemy in range is overburdened."
+ },
+ "gravity-pull": {
+  "note": "Pull every enemy within 1000 ft up to 40 ft toward it (move the tokens)."
+ },
+ "hallowed-ground": {
+  "note": "A blessed 10 ft radius around where it stands: allies there heal their Toughness when they spend an RP."
+ },
+ "headbutt": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "unbalanced"
+   }
+  ],
+  "note": "Combo after dealing damage with a normal melee Light or Heavy attack."
+ },
+ "heat-wave": {
+  "target": "enemies_in_range",
+  "range": 40,
+  "save": {
+   "on_fail": [
+    {
+     "dmg": "light",
+     "type": "fire"
+    }
+   ]
+  },
+  "note": "All creatures within range (allies too)."
+ },
+ "homing-shot": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "ranged",
+   "lock_on": true
+  }
+ },
+ "hydra-breath": {
+  "target": "multi",
+  "range": 30,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "A 30 ft cone; damage type and effect by head (Earth: Daze; Frost: Slow; Lightning: see text)."
+ },
+ "hydra-constrict": {
+  "target": "enemy",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "root"
+   }
+  ],
+  "note": "Both rooted (root the hydra too); 2 AP breaks free."
+ },
+ "impale": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "cond": "root",
+    "until": "caster_start"
+   }
+  ],
+  "note": "Combo after Black Knight's Charge: 1 AP and Full Pierce."
+ },
+ "improved-feint": {
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "feinted",
+    "until": "caster_start"
+   }
+  ],
+  "note": "It doesn't provoke opportunity attacks from the target."
+ },
+ "ink-attack": {
+  "target": "enemy",
+  "attack": {
+   "kind": "choose"
+  },
+  "note": "Both on Ink; Trick Attack. Light 1 AP or Heavy 2 AP."
+ },
+ "inky-dodge": {
+  "note": "Reaction (1 RP): Dodge, then teleport up to 40 ft."
+ },
+ "insect-assault": {
+  "target": "enemy",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "physical"
+  },
+  "note": "Physical (Piercing), Rapid."
+ },
+ "ixilune-s-command": {
+  "note": "Move one of its Swarms up to 20 ft, or sidestep an ally up to 20 ft (1 AP or 1 RP)."
+ },
+ "ixith-swarm": {
+  "note": "A 15x15 ft insect swarm within 40 ft: anyone else ending a turn inside takes full pierce Light damage. Up to two. Mark it on the map."
+ },
+ "jumping-bite": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  }
+ },
+ "leading-bite": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Then every allied Wolf may move up to its speed toward the target."
+ },
+ "leaping-strike": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Jump next to the target first (move the token)."
+ },
+ "lightning-charge": {
+  "target": "multi",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "lightning"
+  },
+  "note": "Sidestep in a straight line through units; a Light attack on each one passed."
+ },
+ "lion-s-roar": {
+  "target": "enemies_in_range",
+  "range": 160,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "unbalanced"
+    }
+   ]
+  },
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "caster_end_next"
+   }
+  ],
+  "note": "Slowed either way until the end of its next turn."
+ },
+ "luck-surge": {
+  "note": "Reaction (0 RP, 1 mana): a target within 40 ft rerolls a roll (not one already rerolled)."
+ },
+ "lucky-dodge": {
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "auto_miss": true
+  },
+  "note": "Sidestep 5 ft; roll a d20: 11+ regains 2 RP."
+ },
+ "lucky-hit": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "If it hits it's a critical hit (maximum damage)."
+ },
+ "lucky-lass": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "expr": "2d10",
+   "type": "astra"
+  },
+  "note": "2d10 Astra damage, no Power."
+ },
+ "luring-pollen": {
+  "target": "enemies_in_range",
+  "range": 120,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "charm",
+     "until": "target_end_next"
+    }
+   ]
+  },
+  "note": "Creatures over 10 ft away: on a fail they must move as close as they can next turn (ends within 5 ft)."
+ },
+ "mana-razor-alpha": {
+  "target": "self",
+  "self": [
+   {
+    "cond": "mana_razor",
+    "value": "60",
+    "until": "this_turn"
+   }
+  ],
+  "note": "Reaction (0 RP, 1 mana): +60 ft melee range; still melee, doesn't provoke."
+ },
+ "maul": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "max": true
+  },
+  "note": "Maximum Heavy damage; misses automatically if the target Dodges."
+ },
+ "missile-barrage": {
+  "target": "enemies_in_range",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "arcane"
+  }
+ },
+ "mounted-charge": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2"
+  },
+  "note": "Mounted: a straight line toward a target over 20 ft away; Trample after 20 ft."
+ },
+ "nightmare-cage": {
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "stun",
+    "until": ""
+   }
+  ],
+  "note": "Teleport it next to the caster in a cage (55 HP, Guard 0, always hit); the stun ends when the cage or the caster drops to 0."
+ },
+ "nothing": {
+  "note": "(A placeholder on the official site; does nothing.)"
+ },
+ "oppressing-glare": {
+  "target": "enemies_in_range",
+  "save": {
+   "on_fail": [
+    {
+     "cond": "fear",
+     "until": ""
+    }
+   ]
+  },
+  "note": "The turn after The Blur first breaks: feared enemies pay +1 AP to attack it and it gets +4 to hit them, until they hit it or it defends."
+ },
+ "perfect-shell": {
+  "note": "Reaction (0 RP): Block a ranged attack whose accuracy is below its Dodge."
+ },
+ "poison-bite": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "type": "poison"
+  },
+  "on_damage": [
+   {
+    "cond": "daze"
+   }
+  ],
+  "note": "Full Pierce. Already Dazed: 8 full pierce Poison damage instead."
+ },
+ "poisonous-bite": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "choose",
+   "type": "poison"
+  },
+  "note": "Light 1 AP or Heavy 2 AP. On damage a save or Weakened until the end of its next turn; already Weakened: +5 / +10 full pierce Poison instead."
+ },
+ "poltergeist": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "choose",
+   "weapon": "none"
+  },
+  "note": "Throw an unattended object within range: Light 1 AP or Heavy 2 AP."
+ },
+ "pounce": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2"
+  },
+  "note": "Toward an enemy, then 2 AP of attacks on it."
+ },
+ "queen-s-domain": {
+  "target": "self",
+  "effect": {
+   "kind": "concentration"
+  },
+  "note": "20 ft around it becomes hive: tremorsense and more (see the text)."
+ },
+ "raise-shield": {
+  "note": "Its next Block against an enemy it Challenged costs 0 RP."
+ },
+ "reposition": {
+  "note": "A willing grunt ally within 60 ft may sidestep up to twice its speed."
+ },
+ "resync-bite": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light",
+   "lock_on": true
+  },
+  "note": "Reaction (0 RP) after teleporting with Desync. Half Pierce."
+ },
+ "reverberant-frost": {
+  "note": "Every frost tower within 40 ft makes its attack now."
+ },
+ "rock-crunching-bite": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "heavy",
+   "no_focus": true
+  },
+  "note": "Full Pierce."
+ },
+ "self-icicle-nail": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Sidestep next to it first (move the token)."
+ },
+ "shards-of-ice": {
+  "target": "enemies_in_range",
+  "range": 60,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "frost"
+  },
+  "note": "Full Pierce against Slowed enemies."
+ },
+ "skeletal-arm-sweep": {
+  "target": "multi",
+  "range": 10,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 20
+   }
+  ],
+  "note": "The target and enemies next to it. With 3+ arms alive, repeat on another target."
+ },
+ "skeletal-armblade-barrage": {
+  "target": "enemy",
+  "range": 10,
+  "attack": {
+   "kind": "light",
+   "count": "x"
+  },
+  "note": "X = arms still alive (max 4), each a separate damage roll."
+ },
+ "skullsplitter": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Block Crush."
+ },
+ "slice---dice": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light",
+   "count": "2"
+  },
+  "note": "Only after dealing damage to the target this turn."
+ },
+ "slime-body-ii": {
+  "note": "Reaction (1 RP): DR 100 against the physical damage of this attack."
+ },
+ "sludge-blast": {
+  "target": "enemy",
+  "range": 120,
+  "attack": {
+   "kind": "light",
+   "weapon": "none",
+   "type": "astra"
+  },
+  "note": "2 AP: Heavy or Precise instead."
+ },
+ "smash-you": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Guard Crush. If the target's Toughness is below the Ogre's Power it's Dazed (condition tool)."
+ },
+ "smash-you-more": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Combo (0 RP) after SMASH YOU dazed it; an unguarded hit knocks it Prone."
+ },
+ "snow-assassin": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": true
+  },
+  "note": "Then a Heavy attack; if hidden from the target before moving, it can't react."
+ },
+ "spectral-touch": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "weapon": "none"
+  },
+  "note": "Full Pierce, Rapid."
+ },
+ "spore-launch": {
+  "target": "multi",
+  "range": 40,
+  "save": {
+   "on_fail": [
+    {
+     "dmg": "power",
+     "true": true
+    },
+    {
+     "cond": "toxic"
+    }
+   ]
+  },
+  "note": "Everyone in a 15x15 ft area: Power full pierce Poison damage and poisoned (Sickened)."
+ },
+ "squeeze": {
+  "target": "enemy",
+  "range": 5,
+  "save": {
+   "on_fail": [
+    {
+     "dmg": "heavy"
+    }
+   ]
+  },
+  "note": "A target it grabbed. Block Crush."
+ },
+ "static-field": {
+  "note": "Encounter Start: anyone ending a turn within 5 ft (10 ft in a storm) gains Static Power x 2."
+ },
+ "stone-form": {
+  "note": "Reaction (1 RP): +10 Guard but no actions; attacks auto-hit but can't crit; ends at its turn start if it likes."
+ },
+ "summon-beast": {
+  "note": "Summon a Wolf, Boar, Giant Spider or Cheetah (random) next to it; acts at initiative 0. The GM adds the token from the bestiary."
+ },
+ "sweep": {
+  "target": "enemies_in_range",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 10
+   }
+  ],
+  "note": "Every enemy in its reach."
+ },
+ "sweeping-opportunity": {
+  "target": "enemy",
+  "range": 10,
+  "effects": [
+   {
+    "prone": true
+   }
+  ],
+  "note": "Reaction (0 RP) after an opportunity attack hits."
+ },
+ "swooping-strike": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": true
+  },
+  "note": "A Light attack at any point during the move."
+ },
+ "swooping-strike-ii": {
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "sidestep": true
+  },
+  "note": "A Heavy attack at any point during the move."
+ },
+ "tail-spikes": {
+  "target": "multi",
+  "range": 40,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "cond": "daze"
+   }
+  ],
+  "note": "Every enemy in a 15x15 ft area. Already Dazed: 5 Poison damage instead."
+ },
+ "tail-swipe": {
+  "target": "enemies_in_range",
+  "range": 10,
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 15
+   }
+  ],
+  "note": "Every creature within 10 ft (allies too)."
+ },
+ "terrifying-roar": {
+  "target": "enemies_in_range",
+  "range": 300,
+  "save": {
+   "on_fail": [
+    {
+     "cond": "shaken",
+     "until": ""
+    }
+   ]
+  },
+  "note": "Encounter Start. Until combat ends or it spends 3 AP to shake it off."
+ },
+ "three-headed-assault": {
+  "target": "enemy",
+  "range": 5,
+  "attack": {
+   "kind": "light"
+  },
+  "note": "Every other head also makes a Light attack (they regain 1 less AP)."
+ },
+ "topple-prey": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "prone": true
+   }
+  ]
+ },
+ "transmutation-cannon--right-arm-": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "note": "Hit or miss, a DC 15 save or knocked back 30 ft; hitting a wall or creature: both take Heavy damage."
+ },
+ "transmute-low-wall--body-": {
+  "note": "A 3 ft wall up to 120 ft long within 60 ft: difficult terrain for 10 minutes. Mark it on the map."
+ },
+ "ultimate-lifeform": {
+  "note": "Reaction (0 RP, 2 mana): remove all stacks of one status effect from itself."
+ },
+ "vine-grab": {
+  "target": "enemy",
+  "range": 10,
+  "effects": [
+   {
+    "cond": "root",
+    "until": ""
+   }
+  ],
+  "note": "Reaction (0 RP) after melee damage. The vine has 14 HP, double damage from Fire and Slashing, Guard 0."
+ },
+ "vital-flurry": {
+  "note": "Once, at low HP: mark an enemy; each time anyone attacks it, a Light attack on the mark (heals 4 on damage). Lasts until it loses The Blur."
+ },
+ "web-spray": {
+  "target": "enemy",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "expr": "0"
+  },
+  "on_hit": [
+   {
+    "cond": "root",
+    "until": ""
+   }
+  ],
+  "note": "No damage. Rooted until it or an ally spends 4 AP, or it takes Fire damage."
+ },
+ "webbing": {
+  "note": "Cover a 30x30 ft area within 60 ft in webs: everyone in it is Slowed; fire destroys it (Burning 10 to those touching it)."
+ },
+ "zero-impact-generator--left-arm-": {
+  "note": "Reaction (0 RP): a 35 HP shield that protects the other body parts (not the left arm)."
  }
 }

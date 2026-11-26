@@ -967,9 +967,9 @@ func test_ability_cards() -> void:
 	# every hand-written effect points at a real ability
 	var missing := []
 	for k in Abilities.effects_table():
-		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", k).is_empty():
+		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", k).is_empty() and rd.find("monster_actions", "monsterActiveActionsId", k).is_empty():
 			missing.append(k)
-	eq(missing, [], "ability_effects.json ids all exist in the rules")
+	eq(missing, [], "ability_effects.json ids all exist in the rules (class abilities and monster actions)")
 	# monsters get their actions as cards
 	var c := combat_setup()
 	var a := Abilities.new(c)

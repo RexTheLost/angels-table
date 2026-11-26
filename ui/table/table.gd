@@ -2761,9 +2761,30 @@ func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
 	var ropts := abl().reaction_options(def, ranged).filter(func(o): return o.ok)
 	if ropts.is_empty():
 		return extra
-	var party := not _auto_for(def)
-	if not party:
-		return extra   # enemies don't use reaction abilities on their own (yet)
+	var pick := -1
+	if _auto_for(def) and str(def.get("side", "")) == "party":
+		return extra   # an automatic party member keeps its mana (the player chooses these)
+	if _auto_for(def):
+		# automatic enemies: the best one it can pay for (the attack misses > a barrier > a shield),
+		# only when the attack could actually hurt (it isn't already sure to miss)
+		var rank := {"auto_miss": 3, "barrier": 2, "shield": 1, "per_x": 0}
+		var best := -1
+		for i in ropts.size():
+			if ropts[i].ab.x_mana or (ropts[i].kind == "shield" and int(abl().eval_expr(str(ropts[i].value), ropts[i].user).value) <= 0):
+				continue
+			if best < 0 or int(rank.get(ropts[i].kind, 0)) > int(rank.get(ropts[best].kind, 0)):
+				best = i
+		if best < 0:
+			return extra
+		pick = best
+	else:
+		pick = await _ask_reaction_ability(def, ropts)
+	if pick < 0:
+		return extra
+	return await _apply_reaction_ability(def, ropts[pick], extra)
+
+
+func _ask_reaction_ability(def: Dictionary, ropts: Array) -> int:
 	var buttons := [{"id": "-1", "label": "No reaction ability"}]
 	for i in ropts.size():
 		var o: Dictionary = ropts[i]
@@ -2772,10 +2793,11 @@ func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
 		if "%s" in what:
 			what = what % str(abl().eval_expr(str(o.value), o.user).value)
 		buttons.append({"id": str(i), "label": "%s: %s (%s) — %s" % [o.user.name, o.ab.name, _cost_text(o.ab), what]})
-	var pick := int(await _ask_for(def, "%s is attacked" % def.name, "Use a reaction ability first?", buttons))
-	if pick < 0:
-		return extra
-	var o: Dictionary = ropts[pick]
+	return int(await _ask_for(def, "%s is attacked" % def.name, "Use a reaction ability first?", buttons))
+
+
+func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) -> Dictionary:
+	var c := cmb()
 	var x := 0
 	if o.ab.x_mana:
 		x = await _ask_x(o.user, o.ab)
