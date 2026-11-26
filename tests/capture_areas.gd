@@ -49,7 +49,7 @@ func _run() -> void:
 	await frames(3)
 	var pc: Dictionary = t.add_character_file(ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json"))
 	var ch: Character = t.characters[int(pc.id)]
-	for a in ["fireball", "crowd-control"]:
+	for a in ["fireball", "crowd-control", "mud-wall", "secret-art--skeletal-champion"]:
 		ch.abilities.append(idx(t.rd, a))
 	var a1: Dictionary = t.add_monster("acolyte")
 	var a2: Dictionary = t.add_monster("acolyte")
@@ -79,6 +79,27 @@ func _run() -> void:
 	await frames(4)
 	ok(t.state.roll_log.size() > log0, "Fireball resolves on the picked targets")
 	await shot("3_fireball_done")
+	# a wall: 4 squares clicked on the map, cleared later
+	pc.ap = 4
+	t._use_ability(int(pc.id), card(t, pc, "mud-wall"))
+	await frames(3)
+	ok(t.target_mode == "terrain", "Mud Wall asks for squares")
+	for x in [8, 9, 10, 11]:
+		t._target_click(Vector2i(x, 5))
+		await frames(1)
+	ok(t.state.placed.size() == 1 and t.state.map.terrain(Vector2i(9, 5)) == BattleMap.T.LOW_COVER and t.target_mode == "", "4 squares of low cover placed and listed")
+	await shot("4_mud_wall")
+	t.clear_placed(0)
+	ok(t.state.placed.is_empty() and t.state.map.terrain(Vector2i(9, 5)) != BattleMap.T.LOW_COVER, "the GM clears it")
+	# a summon: a Skeletal Champion token on the caster's side, joining at initiative 0
+	pc.ap = 4
+	pc.mana = 12
+	var n0: int = t.state.tokens.size()
+	t._use_ability(int(pc.id), card(t, pc, "secret-art--skeletal-champion"))
+	await frames(4)
+	var champ: Dictionary = t.state.tokens.back() if t.state.tokens.size() > n0 else {}
+	ok(not champ.is_empty() and str(champ.get("monster", "")) == "skeletal-champion" and str(champ.side) == "party" and (t.state.combat.order as Array).has(int(champ.id)), "Skeletal Champion summoned on the party's side, in the turn order")
+	await shot("5_summon")
 	if fails == 0:
 		print("areas capture: 0 failed")
 	else:

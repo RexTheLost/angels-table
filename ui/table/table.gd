@@ -1922,8 +1922,9 @@ func _combat_tools(t: Dictionary) -> void:
 		return
 	var p := c.profile(t)
 	info_box.add_child(_heading("Turn" if c.is_current(t) else "Waiting"))
-	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana [b]%d[/b] / %d" % [int(t.get("ap", 0)), int(p.max_ap),
-		c.rp_now(t), int(p.max_rp), int(t.get("mana", p.max_mana)), int(p.max_mana)]))
+	var mana_txt := "-" if int(p.max_mana) < 0 else "[b]%d[/b] / %d" % [int(t.get("mana", p.max_mana)), int(p.max_mana)]
+	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana %s" % [int(t.get("ap", 0)), int(p.max_ap),
+		c.rp_now(t), int(p.max_rp), mana_txt]))
 	if not c.is_current(t) or not can_control(t):
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up." if can_control(t) else "Not yours to control."]))
 		if can_control(t) and t.has("prepared") and c.interrupting() < 0:
@@ -2128,6 +2129,9 @@ func _begin_target(kind: String) -> void:
 
 
 func _cancel_target() -> void:
+	if target_mode == "terrain":
+		_end_terrain()
+		return
 	if target_mode != "":
 		target_mode = ""
 		_recompute_reach()
@@ -2210,6 +2214,9 @@ func _target_status() -> String:
 
 
 func _target_click(c: Vector2i) -> void:
+	if target_mode == "terrain":
+		_terrain_click(c)
+		return
 	var t := state.token_at(c) if state.map.in_bounds(c) else {}
 	var att := state.token(selected)
 	if target_mode == "ab_multi" and not pending_area.is_empty() and not att.is_empty() and state.map.in_bounds(c):
@@ -2740,10 +2747,113 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false))}
 		move_mode = "free"
 		_log("   %s may now move up to %d ft%s (pick a square)." % [user.name, feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) else ""])
+	if sp.has("summon"):
+		_summon(user, sp.summon, vars)
 	if sp.has("note"):
 		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), sp.note])
 	busy = false
 	_after_combat_change()
+	if sp.has("terrain"):
+		_begin_terrain(user, ab, sp.terrain, vars)
+
+
+## Summon (spec "summon": {monster: id or [ids] (random pick), count, custom: {name, hp, guard...}}):
+## tokens on the summoner's side next to it, acting at initiative 0 (after everyone else).
+func _summon(user: Dictionary, s: Dictionary, vars: Dictionary) -> void:
+	var n := maxi(1, int(abl().eval_expr(str(s.get("count", "1")), user, vars).value))
+	for i in n:
+		var t := {}
+		if s.has("custom"):
+			t = add_custom_enemy((s.custom as Dictionary).duplicate(true), str(user.side))
+		else:
+			var ids: Array = s.monster if s.monster is Array else [s.monster]
+			var pick := str(ids[0])
+			if ids.size() > 1:
+				var r := cmb().dice.roll(1, ids.size())
+				pick = str(ids[int(r.total) - 1])
+			t = add_monster(pick, str(user.side))
+		if t.is_empty():
+			continue
+		var cell := state.free_cell_near(TableState.cell_of(user))
+		t.cell = [cell.x, cell.y]
+		t.summoned_by = int(user.id)
+		if in_combat():
+			for l in cmb().add_to_order(t, 0):
+				_log(l)
+		_log("   %s summons [b]%s[/b]." % [user.name, t.name])
+	_rebuild_tokens()
+
+
+## Ability terrain (spec "terrain": {kind: wall | low_cover | high_cover | difficult,
+## cells: "4*x" (click squares one by one) or area: "20x20" (click to place)}): painted on the
+## map and listed so the GM can clear it when the effect ends.
+var pending_terrain := {}
+
+
+func _begin_terrain(user: Dictionary, ab: Dictionary, tr: Dictionary, vars: Dictionary) -> void:
+	var kinds := {"wall": BattleMap.T.WALL, "low_cover": BattleMap.T.LOW_COVER, "high_cover": BattleMap.T.HIGH_COVER, "difficult": BattleMap.T.DIFFICULT}
+	var cells := int(abl().eval_expr(str(tr.get("cells", "0")), user, vars).value)
+	var area := 0
+	if tr.has("area"):
+		area = CharacterBuilder.leading_int(str(tr.area))
+	pending_terrain = {"user": int(user.id), "name": str(ab.name), "kind": int(kinds.get(str(tr.get("kind", "wall")), BattleMap.T.WALL)),
+		"left": cells, "area": area, "range": maxi(5, int(abl().range_for(user, ab, _weapon_of(user)))), "placed": []}
+	target_mode = "terrain"
+	_log("   %s: click %s on the map (within %d ft)%s." % [ab.name, ("%d squares" % cells) if area == 0 else ("where the %dx%d ft area goes" % [area, area]), int(pending_terrain.range), "; Esc / B when done" if area == 0 else ""])
+	_recompute_reach()
+	_show_info()
+
+
+func _terrain_click(c: Vector2i) -> void:
+	var pt := pending_terrain
+	var user := state.token(int(pt.get("user", -1)))
+	if user.is_empty() or not state.map.in_bounds(c):
+		_end_terrain()
+		return
+	var d := cmb().distance_ft(user, {"cell": [c.x, c.y], "size": "Medium"})
+	if d > int(pt.range):
+		_log("[color=#%s]Out of range (%d ft).[/color]" % [C_BAD.to_html(false), d])
+		return
+	var cells: Array[Vector2i] = []
+	if int(pt.area) > 0:
+		cells = abl().area_cells(user, {"shape": "square", "size": int(pt.area)}, c)
+	else:
+		cells = [c]
+	for cc in cells:
+		if not state.map.in_bounds(cc) or not state.token_at(cc).is_empty() and int(pt.kind) in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER]:
+			continue
+		(pt.placed as Array).append([cc.x, cc.y, state.map.terrain(cc)])
+		state.map.set_terrain(cc, int(pt.kind))
+	_rebuild_map()
+	if int(pt.area) > 0:
+		_end_terrain()
+		return
+	pt.left = int(pt.left) - 1
+	if int(pt.left) <= 0:
+		_end_terrain()
+
+
+func _end_terrain() -> void:
+	var pt := pending_terrain
+	if not (pt.get("placed", []) as Array).is_empty():
+		state.placed.append({"name": str(pt.name), "cells": pt.placed})
+		_log("   %s: %d squares on the map (GM tools can clear it when it ends)." % [pt.name, (pt.placed as Array).size()])
+	pending_terrain = {}
+	target_mode = ""
+	_recompute_reach()
+	_show_info()
+
+
+## Remove an ability's terrain (back to what was there).
+func clear_placed(i: int) -> void:
+	if i < 0 or i >= state.placed.size():
+		return
+	var p: Dictionary = state.placed[i]
+	for cc in p.cells:
+		state.map.set_terrain(Vector2i(int(cc[0]), int(cc[1])), int(cc[2]))
+	state.placed.remove_at(i)
+	_rebuild_map()
+	_log("[b]%s[/b] is gone from the map." % p.name)
 
 
 static func _short_text(s: String, n: int) -> String:
@@ -2916,6 +3026,13 @@ func _condition_tools(t: Dictionary) -> void:
 		for ln in c.add_condition(t, n, int(val.value), until, c.current_id()):
 			_log("[b]GM[/b]:" + ln)
 		_after_combat_change()))
+	# ability terrain still on the map (walls, nets, ice...): clear it when the effect ends
+	for pi in state.placed.size():
+		var prow := HBoxContainer.new()
+		info_box.add_child(prow)
+		prow.add_child(_rich("On the map: [b]%s[/b] (%d squares)" % [state.placed[pi].name, (state.placed[pi].cells as Array).size()]))
+		var pidx := pi
+		prow.add_child(_button("Clear", func(): clear_placed(pidx); _show_info()))
 	# falling (rulebook: 1d6 true damage per 10 ft, prone at 30 ft+; jumping down counts 30 ft less)
 	var fall := HBoxContainer.new()
 	info_box.add_child(fall)

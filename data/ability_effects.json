@@ -778,7 +778,12 @@
   "note": "Mark a 15x15 area: anyone moving more than 5 ft through it falls prone (use Prone). Lasts until your next turn."
  },
  "invisible-wall": {
-  "note": "Paint a 5 ft Low cover square (it counts as High cover against the first ranged attack)."
+  "note": "Low cover (counts as High cover against the first ranged attack).",
+  "terrain": {
+   "kind": "low_cover",
+   "cells": "1"
+  },
+  "target": "self"
  },
  "allow-me-to-clean-that-": {
   "note": "Remove a terrain effect (up to 15x15) and step onto it, or remove 1 negative physical condition from an ally (condition tool)."
@@ -1654,10 +1659,20 @@
   "note": "Frost damage."
  },
  "sheet-ice": {
-  "note": "20x20 ft of difficult terrain within 120 ft until the end of your next turn; 1 mana per instance keeps it another turn. Mark it on the map."
+  "note": "Until the end of your next turn (1 mana per instance: another turn). Clear it when it ends.",
+  "terrain": {
+   "kind": "difficult",
+   "area": "20x20"
+  },
+  "target": "self"
  },
  "glacial-wall": {
-  "note": "4 x X connected 5 ft ice cubes within 30 ft for up to 24 hours: HP 20 + Focus each, low cover, double damage from Fire. Mark them on the map."
+  "note": "4 x X ice cubes within 30 ft, low cover, up to 24 hours: HP 20 + Focus each, double damage from Fire.",
+  "terrain": {
+   "kind": "low_cover",
+   "cells": "4*x"
+  },
+  "target": "self"
  },
  "frost-coffin": {
   "target": "enemy",
@@ -2368,7 +2383,12 @@
   "note": "5 Light attacks split between enemies in a 25x25 ft area; those damaged are Blinded 2 for ranged attacks while inside it and you may shoot them when they do."
  },
  "mud-wall": {
-  "note": "A wall within 40 ft: 4 ft high, up to 20 ft long, low cover, difficult to cross, 60 HP per 5 ft. Mark it on the map."
+  "note": "A wall up to 20 ft long within 40 ft: low cover, difficult to cross, 60 HP per 5 ft.",
+  "terrain": {
+   "kind": "low_cover",
+   "cells": "4"
+  },
+  "target": "self"
  },
  "fissure": {
   "note": "A 15 ft wide fissure up to 30 ft away on natural ground: everyone in it falls 20 ft (falling damage); those at the edge may pay 1 RP to sidestep out."
@@ -3030,7 +3050,11 @@
   "note": "Detonate one of your zombies: Dark damage to everyone in 15x15 ft around it (the zombie dies). +2 damage per extra zombie detonated."
  },
  "bring-out-your-dead": {
-  "note": "Encounter Start: summon 3 zombies within 10 ft (as Raise Undead x3, no corpses needed; limits apply)."
+  "note": "Encounter Start: 3 zombies as one Zombies group token (Raise Undead x3, no corpses; limits apply).",
+  "summon": {
+   "monster": "zombies"
+  },
+  "target": "self"
  },
  "kibaku-fuda-shuriken": {
   "target": "enemy",
@@ -4635,10 +4659,20 @@
   "note": "Create 5 illusionary Heavy Spin Fluttering Blades within 20 ft for the encounter (outside your limit)."
  },
  "earthen-divide": {
-  "note": "A straight wall 20 ft high, 5 ft wide, 20 ft long (HP 20 + Focus per segment). Overcharge X mana: +20 ft per X. Mark it on the map."
+  "note": "A straight wall 20 ft high and 20 ft long (+20 ft per X mana); HP 20 + Focus per segment.",
+  "terrain": {
+   "kind": "wall",
+   "cells": "4+4*x"
+  },
+  "target": "self"
  },
  "pillar-of-earth": {
-  "note": "A 5x5 ft, 20 ft pillar under someone within 60 ft (1 RP to step aside); HP 20 + Focus per block. Mark it."
+  "note": "A 20 ft pillar within 60 ft (someone standing there may pay 1 RP to step aside; move them up otherwise); HP 20 + Focus per block.",
+  "terrain": {
+   "kind": "high_cover",
+   "cells": "1"
+  },
+  "target": "self"
  },
  "spike-field": {
   "target": "self",
@@ -4648,7 +4682,11 @@
     "mana": 1
    }
   },
-  "note": "A 20x20 ft field within 30 ft: Focus full pierce damage per 5 ft moved across it (beyond 5 ft per move; forced movement once)."
+  "note": "A 20x20 ft field within 30 ft: Focus full pierce damage per 5 ft moved across it (beyond 5 ft per move; forced movement once).",
+  "terrain": {
+   "kind": "difficult",
+   "area": "20x20"
+  }
  },
  "second-tremor": {
   "target": "enemy",
@@ -4875,7 +4913,28 @@
   "note": "Your clone helps: your next Ninjutsu costs 1 AP less."
  },
  "ougi--taju-bunshin-no-jutsu": {
-  "note": "3 illusionary copies (1 HP each) act with 2 AP from your next turn. The GM adds tokens."
+  "note": "3 illusionary copies (1 HP; they vanish on any damage) act with 2 AP from your next turn.",
+  "summon": {
+   "custom": {
+    "name": "Illusory copy",
+    "type": "Illusion",
+    "hp": "1",
+    "evasion": "10 / 10",
+    "guard": "0 / 0",
+    "ap": "2",
+    "rp": "0",
+    "focus": "0",
+    "power": "0",
+    "agility": "0",
+    "toughness": "0",
+    "movementSpeed": "20ft",
+    "lightAttack": "+0 Accuracy, 2d4",
+    "heavyAttack": "-",
+    "initiative": "+0"
+   },
+   "count": "3"
+  },
+  "target": "self"
  },
  "blocking-move": {
   "note": "Reaction (1 RP): step in front of a moving target; its move ends, it's Challenged, your next Block on it is free; leaving you: a Sure Hit Heavy attack."
@@ -5040,16 +5099,28 @@
   }
  },
  "raise-undead-ii": {
-  "note": "Raise a corpse within 60 ft as a zombie group token (up to Necromancer level + 1). The GM adds / updates the token."
+  "note": "A corpse within 60 ft rises; zombies act as one group token (up to Necromancer level + 1).",
+  "summon": {
+   "monster": "zombies"
+  },
+  "target": "self"
  },
  "thanergetic-bloom": {
-  "note": "Opener: a temporary zombie within 60 ft for the encounter."
+  "note": "Opener: a temporary zombie for the encounter.",
+  "summon": {
+   "monster": "zombies"
+  },
+  "target": "self"
  },
  "command-undead": {
   "note": "One Necromancer summon acts as if it spent 1 AP."
  },
  "secret-art--skeletal-champion": {
-  "note": "Form a Skeletal Champion within 40 ft until the encounter ends (Monster page stats; zombies become 5 temp HP each). The GM adds the token."
+  "note": "The Skeletal Champion (Monster page stats) until the encounter ends; each zombie you had becomes 5 temporary HP for it (add them).",
+  "summon": {
+   "monster": "skeletal-champion"
+  },
+  "target": "self"
  },
  "stolen-power": {
   "target": "enemy",
@@ -5577,7 +5648,12 @@
   "note": "Already Dazed: +8 full pierce Arcane damage instead of the Daze."
  },
  "arcane-net": {
-  "note": "A 20x20 ft net within 60 ft: difficult terrain for enemies; 0 RP: cancel it to root everyone in it until its next turn."
+  "note": "Difficult for its enemies; 0 RP: cancel it to root everyone in it until its next turn.",
+  "terrain": {
+   "kind": "difficult",
+   "area": "20x20"
+  },
+  "target": "self"
  },
  "astra-beams": {
   "target": "enemy",
@@ -5935,10 +6011,50 @@
   "note": "A target slowed by Petrifying Gaze: -1 Agility (stacks)."
  },
  "frost-creation--tower": {
-  "note": "Summon a 10 ft frost tower within 40 ft: 45 HP, Guard 4, no reactions, always hit; at initiative 0 it makes a Light attack (Frost, Half Pierce) on every enemy within 20 ft. The GM adds the token."
+  "note": "At initiative 0 it makes a Light attack (Frost, Half Pierce, the caster's stats) on every enemy within 20 ft; 45 HP, Guard 4, no reactions, always hit.",
+  "summon": {
+   "custom": {
+    "name": "Frost Tower",
+    "type": "Summoned structure",
+    "hp": "45",
+    "evasion": "0 / 0",
+    "guard": "4 / 4",
+    "ap": "1",
+    "rp": "0",
+    "focus": "0",
+    "power": "0",
+    "agility": "0",
+    "toughness": "4",
+    "movementSpeed": "0ft",
+    "lightAttack": "+0 Accuracy, 2d4",
+    "heavyAttack": "-",
+    "initiative": "+0"
+   }
+  },
+  "target": "self"
  },
  "frosty-start": {
-  "note": "Encounter Start: +5 initiative and one Frost Creation: Tower within 40 ft."
+  "note": "Encounter Start: +5 initiative (adjust it) and a Frost Tower.",
+  "summon": {
+   "custom": {
+    "name": "Frost Tower",
+    "type": "Summoned structure",
+    "hp": "45",
+    "evasion": "0 / 0",
+    "guard": "4 / 4",
+    "ap": "1",
+    "rp": "0",
+    "focus": "0",
+    "power": "0",
+    "agility": "0",
+    "toughness": "4",
+    "movementSpeed": "0ft",
+    "lightAttack": "+0 Accuracy, 2d4",
+    "heavyAttack": "-",
+    "initiative": "+0"
+   }
+  },
+  "target": "self"
  },
  "full-petrify": {
   "target": "enemy",
@@ -6503,7 +6619,16 @@
   "note": "Reaction (1 RP): +10 Guard but no actions; attacks auto-hit but can't crit; ends at its turn start if it likes."
  },
  "summon-beast": {
-  "note": "Summon a Wolf, Boar, Giant Spider or Cheetah (random) next to it; acts at initiative 0. The GM adds the token from the bestiary."
+  "note": "A Wolf, Boar, Giant Spider or Cheetah (random) joins next to it at initiative 0.",
+  "summon": {
+   "monster": [
+    "wolf",
+    "boar",
+    "giant-spider",
+    "cheetah"
+   ]
+  },
+  "target": "self"
  },
  "sweep": {
   "target": "enemies_in_range",
@@ -6610,7 +6735,12 @@
   "note": "Hit or miss, a DC 15 save or knocked back 30 ft; hitting a wall or creature: both take Heavy damage."
  },
  "transmute-low-wall--body-": {
-  "note": "A 3 ft wall up to 120 ft long within 60 ft: difficult terrain for 10 minutes. Mark it on the map."
+  "note": "A 3 ft wall up to 120 ft long (24 squares) within 60 ft for 10 minutes; crumbles when Alchemic Flare or another wall is used.",
+  "terrain": {
+   "kind": "difficult",
+   "cells": "24"
+  },
+  "target": "self"
  },
  "ultimate-lifeform": {
   "note": "Reaction (0 RP, 2 mana): remove all stacks of one status effect from itself."
@@ -6645,7 +6775,12 @@
   "note": "No damage. Rooted until it or an ally spends 4 AP, or it takes Fire damage."
  },
  "webbing": {
-  "note": "Cover a 30x30 ft area within 60 ft in webs: everyone in it is Slowed; fire destroys it (Burning 10 to those touching it)."
+  "note": "Everyone in the webs is Slowed (condition tool); fire destroys them (Burning 10 to those touching).",
+  "terrain": {
+   "kind": "difficult",
+   "area": "30x30"
+  },
+  "target": "self"
  },
  "zero-impact-generator--left-arm-": {
   "note": "Reaction (0 RP): a 35 HP shield that protects the other body parts (not the left arm)."

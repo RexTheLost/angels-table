@@ -1873,6 +1873,30 @@ func end_interrupt() -> Array[String]:
 	return []
 
 
+## A token joining a fight in progress (a summon): placed in the order by its initiative
+## (summons act at initiative 0, after everyone else).
+func add_to_order(t: Dictionary, init: int) -> Array[String]:
+	if not active():
+		return []
+	var order: Array = state.combat.order
+	if order.has(int(t.id)):
+		return []
+	t.initiative = init
+	t.ap = int(profile(t).max_ap)
+	t.rp = int(profile(t).max_rp)
+	var at := order.size()
+	for i in order.size():
+		var o := int(order[i])
+		var oi := int(event_by_order_id(o).get("initiative", 0)) if o <= EVENT_ID_BASE else int(state.token(o).get("initiative", 0))
+		if oi < init:
+			at = i
+			break
+	order.insert(at, int(t.id))
+	if at <= int(state.combat.get("turn", -1)):
+		state.combat.turn = int(state.combat.turn) + 1   # keep the current turn on the same token
+	return ["   %s joins the fight at initiative %d." % [t.name, init]] as Array[String]
+
+
 ## Delay (Encounter Start): lower its initiative to any number from 0 to its current one.
 func delay(t: Dictionary, init: int) -> Array[String]:
 	if phase() != "start":
