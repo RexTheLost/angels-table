@@ -673,7 +673,7 @@ GAP FILL (2026-11-25, released in 0.16)
 - Weapon attachments: Character.attachments; Combat._apply_attachments / attachment_actions.
 - Languages after creation: the Language Training breakthrough in level-up mode (tested).
 
-MECHANICS MODELED (2026-11-26, 0.16 - 0.18): 971 of 1116 abilities automated
+MECHANICS MODELED (2026-11-26, 0.16 - 0.19): 1033 of 1116 abilities automated
 -------------------------------------------------------------------------------
 Spec keys added to data/ability_effects.json (see the code comment next to each):
 - Elements: spec "element" {from mastered / mastered_or_arcane / any / ryujin / [list], effects
@@ -706,8 +706,14 @@ Spec keys added to data/ability_effects.json (see the code comment next to each)
   take_easy, grove.
 - A monster action sharing its id with a class ability gets its own entry as "m:<id>"
   (Weight of the World, Bestial Command).
-Still GM notes (145): no rules text on the site (21), creation / crafting catalogues (~25),
-senses / exploration / story (~45), one-off combat rules (~55). STATUS.txt lists examples.
+- 0.19 one-off rules: spec "odd" (table._odd_ability: bunshin, past_self, traps, shadow, blade,
+  jade, armatae, hug, mage_armor, resheathe, flare, hallowed, barrage, drill, travelers_end,
+  prepared_talisman, within_ink, always_prepared, gene, golden, ...); body doubles (clone_of:
+  shared HP / AP, is_current, profile, list_for = Ninjutsu); temp_abilities; traps on the token;
+  movement hooks table._move_hooks; turn-start marks table._turn_start_marks; requires dead /
+  self_cond / killed; raise_dead, convert, call_toward, reveal_area, astra; Persist on poisons.
+Still GM notes (83), none a combat rule: no rules text on the site (21), creation / crafting
+catalogues (25), senses / exploration / story (37). STATUS.txt lists examples.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
