@@ -983,6 +983,14 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	if gm:
 		mode = "gm"
 	var sidestep := gm or (mode == "free" and bool(t.get("free_move", {}).get("sidestep", false)))
+	var fm: Dictionary = t.get("free_move", {})
+	if mode == "free" and fm.has("toward"):
+		# "all movement must be made towards you": never end farther from them
+		var tw := state.token(int(fm.toward))
+		if not tw.is_empty() and cmb().distance_ft({"cell": [path[-1].x, path[-1].y], "size": t.size}, tw) > int(fm.get("toward_from", 9999)):
+			_log("[color=#%s]That move must go toward %s.[/color]" % [C_BAD.to_html(false), tw.name])
+			moving = false
+			return
 	var cost := 0 if gm else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
 	var from_cell := TableState.cell_of(t)
 	var end := await _walk_path(t, path, sidestep)
@@ -1002,9 +1010,49 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		for l in cmb().zone_enter(t, from_cell):
 			_log(l)
 		_draw_zones()
+		if in_combat() and mode != "gm":
+			# Feigned Retreat: the first enemy to close in on them draws an opportunity attack
+			for f in state.tokens.duplicate():
+				if cmb().has_cond(f, "feigned") and Combat.hostile(f, t) and cmb().alive(f):
+					var r := int(cmb().profile(f).reach)
+					var was := cmb().distance_ft(f, {"cell": [from_cell.x, from_cell.y], "size": t.size})
+					if cmb().distance_ft(f, t) <= r and was > r:
+						cmb().remove_condition(f, "feigned")
+						await _opportunity(f, t, "closes in after the Feigned Retreat")
+	if mode == "free" and str(fm.get("then", "")) != "":
+		await _after_granted_move(t, fm)
 	if mode != "move" and mode != "gm":
 		move_mode = "move"
+	if mode == "free" and t.has("acting_out") and int(t.get("ap", 0)) <= 0:
+		for l in cmb().end_interrupt():      # a granted move only: done once they've moved
+			_log(l)
 	_after_combat_change()
+
+
+## After a granted move: Anvil Tactics (ending in melee with an ally opposite: an opportunity attack
+## with Lock On), Feigned Retreat (clear of enemies: attack the first one that closes in).
+func _after_granted_move(t: Dictionary, fm: Dictionary) -> void:
+	var c := cmb()
+	match str(fm.then):
+		"anvil":
+			for e in state.tokens:
+				if not Combat.hostile(e, t) or not c.alive(e) or c.distance_ft(t, e) > int(c.profile(t).reach):
+					continue
+				var ec := TableState.cell_of(e)
+				var opp := ec * 2 - TableState.cell_of(t)
+				var flank := state.tokens.any(func(o): return int(o.id) != int(t.id) and not Combat.hostile(o, t) and c.alive(o) and TableState.cell_of(o) == opp)
+				if flank:
+					_log("   Anvil Tactics: %s strikes %s, an ally on the far side (Lock On)." % [t.name, e.name])
+					var roll := c.roll_attack(t, "opp_light", {"two_handed": false})
+					roll.lock_on = true
+					var rr := await _choose_reaction(t, e, roll, "none")
+					for l in c.resolve(t, e, roll, str(rr.reaction), "none", rr.extra).lines:
+						_log(l)
+					return
+		"feigned":
+			if not state.tokens.any(func(e): return Combat.hostile(e, t) and c.alive(e) and c.distance_ft(t, e) <= int(c.profile(e).reach)):
+				for l in c.add_condition(t, "feigned", 0, c.until_start_of(int(t.id)), int(fm.get("by", t.id))):
+					_log(l)
 
 
 # ================================================================ UI
@@ -2119,7 +2167,11 @@ func _combat_tools(t: Dictionary) -> void:
 			_ability_list(t)
 		return
 	if c.interrupting() == int(t.id):
-		info_box.add_child(_rich("[color=#e2b55a]Prepared action: act now with your %d AP, then press Done.[/color]" % int(t.get("ap", 0))))
+		if t.has("acting_out"):
+			info_box.add_child(_rich("[color=#e2b55a]%s: act now (%d AP%s), then press End turn to hand back.[/color]" % [str(t.acting_out), int(t.get("ap", 0)),
+				(", free move %d ft" % int(t.free_move.get("feet", 0))) if t.has("free_move") else ""]))
+		else:
+			info_box.add_child(_rich("[color=#e2b55a]Prepared action: act now with your %d AP, then press Done.[/color]" % int(t.get("ap", 0))))
 	if bool(t.get("mortal", false)):
 		info_box.add_child(_rich("Mortally wounded: no actions."))
 		info_box.add_child(_button("End turn", _end_turn))
@@ -3085,6 +3137,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 					_log(l)
 			_log("   %s: %s." % [ab.name, el.capitalize()])
 	vars.src_kw = (ab.get("keywords", []) as Array).duplicate()
+	vars.ab_name = str(ab.name)
 	var spell := a.has_kw(ab, "Spell")
 	if spell and c.has_cond(user, "selective") and targets.size() > 1:
 		# Selective Casting: the Spell skips up to Focus targets the caster chooses (their allies)
@@ -3233,6 +3286,14 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		_log("   %s may now %s up to %d ft%s (pick a square)." % [user.name, "teleport" if sp.move.get("teleport", false) else "move", feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) and not sp.move.get("teleport", false) else ""])
 	if sp.has("summon"):
 		_summon(user, sp.summon, vars)
+	if sp.has("revive_summon"):
+		_revive_summon(user)
+	if sp.has("towers_act"):
+		await _towers_act(user, int(sp.towers_act))
+	if sp.has("combine"):
+		for tgt in targets:
+			if int(tgt.id) != int(user.id):
+				_combine(user, tgt)
 	if sp.has("cleanse"):
 		# remove harmful effects the caster picks (Purify, Paragon of Virtue, Purification Circle...)
 		for tgt in targets:
@@ -3437,6 +3498,65 @@ func _cut_magic(user: Dictionary, ab: Dictionary, targets: Array) -> void:
 		if ok:
 			for l in c.remove_magic(tgt, m):
 				_log(l)
+
+
+# ---------------------------------------------------------------- summons
+## Quick Revive: the summon killed most recently this encounter comes back next to you.
+func _revive_summon(user: Dictionary) -> void:
+	var lost: Array = user.get("lost_summons", [])
+	while not lost.is_empty():
+		var old := state.token(int(lost.pop_back()))
+		if old.is_empty():
+			continue
+		old.erase("dead")
+		old.erase("downed")
+		old.erase("prone")
+		old.hp = int(old.max_hp)
+		old.conditions = {}
+		var cell := state.free_cell_near(TableState.cell_of(user))
+		old.cell = [cell.x, cell.y]
+		_log("   %s is summoned back." % old.name)
+		_rebuild_tokens()
+		return
+	_log("   [color=#%s]No summon of yours has fallen this encounter.[/color]" % C_BAD.to_html(false))
+
+
+## Reverberant Frost: each of your Frost Towers within range makes its Light attack on every enemy
+## within 20 ft (Frost, Half Pierce, always hits).
+func _towers_act(user: Dictionary, rng: int) -> void:
+	var c := cmb()
+	for tw in state.tokens.duplicate():
+		if int(tw.get("summoned_by", -1)) != int(user.id) or str(tw.name).find("Frost Tower") < 0 or not c.alive(tw) or c.distance_ft(user, tw) > rng:
+			continue
+		for e in state.tokens.duplicate():
+			if not Combat.hostile(e, tw) or not c.alive(e) or c.distance_ft(tw, e) > 20:
+				continue
+			var roll := c.roll_attack(user, "light", {"two_handed": false}, {"dtype": "frost", "half_pierce": true})
+			roll.sure_hit = true
+			_log("   %s fires at %s." % [tw.name, e.name])
+			for l in c.resolve(user, e, roll, "none", "none", {}).lines:
+				_log(l)
+
+
+## Combine (slimes): the adjacent slime merges into you, adding its HP and mana (up to your maximum;
+## reaching full HP also restores 1 RP).
+func _combine(user: Dictionary, tgt: Dictionary) -> void:
+	var c := cmb()
+	if not abl().list_for(tgt).any(func(cd): return str(cd.id) == "combine"):
+		_log("   [color=#%s]%s can't combine with %s (only slimes that can Combine).[/color]" % [C_BAD.to_html(false), user.name, tgt.name])
+		return
+	var mx := int(user.get("max_hp", user.hp))
+	user.hp = mini(mx, int(user.hp) + int(tgt.get("hp", 0)))
+	var mm := int(c.profile(user).max_mana)
+	if mm > 0:
+		user.mana = mini(mm, int(user.get("mana", 0)) + int(tgt.get("mana", 0)))
+	if int(user.hp) >= mx:
+		user.rp = mini(int(c.profile(user).max_rp), int(user.get("rp", 0)) + 1)
+	_log("   %s combines with %s: %d / %d HP%s." % [user.name, tgt.name, int(user.hp), mx, " (+1 RP)" if int(user.hp) >= mx else ""])
+	state.tokens.erase(tgt)
+	if in_combat():
+		(state.combat.order as Array).erase(int(tgt.id))
+	_rebuild_tokens()
 
 
 ## Pick an element. from: "mastered" (yours), "mastered_or_arcane", "any", or a list; exclude one.

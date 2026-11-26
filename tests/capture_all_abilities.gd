@@ -64,6 +64,11 @@ func _run() -> void:
 		ally.cell = [8, 8]
 		foe.cell = [9, 7]
 		foe2.cell = [11, 7]
+		t.state.combat.erase("interrupt")
+		t.state.combat.erase("act_queue")
+		for tok in [pc, ally, foe, foe2]:
+			tok.erase("acting_out")
+			tok.erase("free_move")
 		pc.ap = 12
 		pc.rp = 6
 		pc.mana = 40

@@ -48,6 +48,9 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"x_attack": "X-Attack (+1 Focus, +1 Power)", "bestial_wrath": "Bestial Wrath (+2 Focus / Power, stays at 1 HP)",
+	"empowered": "Empowered (+X max AP)", "independent": "Independent Action", "ap_less_next": "-X AP next turn",
+	"feigned": "Feigned Retreat (attacks the first enemy to close in)", "power_up": "+X Power", "focus_up": "+X Focus",
 	"spell_ap_minus": "Presence of Mind (next Spell -X AP)", "spell_lengthen": "Lengthened Incantation (next Spell +2 AP, +Light damage)",
 	"spell_true": "Ultimate Spell (next Spell under 5 AP: true damage)", "spell_reach2": "Increased Reach (next Spell range x2)",
 	"selective": "Selective Casting (next Spell skips allies)", "persistent": "Persistent Spell (next Spell's effect +1 turn)",
@@ -109,6 +112,29 @@ func _init(s: TableState, d: Dice, r: RulesData, chars: Dictionary) -> void:
 ##  toughness, evasion, dodge, guard, block, max_mana, weapons: [...], reach, reach_min,
 ##  light: {acc, dmg}, heavy: {acc, dmg}, heavy_2h_dmg}
 func profile(t: Dictionary) -> Dictionary:
+	var p := _profile_base(t)
+	var fb := stat_bonus(t, "focus")
+	var pb := stat_bonus(t, "power")
+	if fb != 0:
+		p.focus = int(p.get("focus", 0)) + fb
+	if pb != 0:
+		p.power = int(p.get("power", 0)) + pb
+	return p
+
+
+## Temporary Focus / Power from conditions (X-Attack, Bestial Wrath, a Fire / Holy weapon...).
+func stat_bonus(t: Dictionary, stat: String) -> int:
+	var b := cond_value(t, stat + "_up")
+	if has_cond(t, "x_attack"):
+		b += 1
+	if has_cond(t, "bestial_wrath"):
+		b += 2
+	if stat == "power" and (has_cond(t, "imbue_fire") or has_cond(t, "imbue_holy")):
+		b += 1
+	return b
+
+
+func _profile_base(t: Dictionary) -> Dictionary:
 	var ch: Character = characters.get(int(t.id))
 	if ch != null:
 		var p := character_profile(ch, rd)
@@ -526,6 +552,7 @@ func max_ap_now(t: Dictionary) -> int:
 		m = mini(m, 2)
 	if has_cond(t, "shaken"):
 		m -= 1
+	m += cond_value(t, "empowered")       # Empower Beast: +2 max AP and AP recovery
 	return maxi(0, m)
 
 
@@ -686,6 +713,9 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	lines.append_array(expire_zones(int(t.id)))
 	lines.append_array(zone_trigger(t, "start"))
 	t.ap = max_ap_now(t)
+	if has_cond(t, "ap_less_next"):
+		t.ap = maxi(0, int(t.ap) - cond_value(t, "ap_less_next"))     # Shock & Awe: 1 less AP
+		remove_condition(t, "ap_less_next")
 	if has_cond(t, "ap_next"):
 		t.ap = int(t.ap) + cond_value(t, "ap_next")     # Store Time: extra AP this turn
 		remove_condition(t, "ap_next")
@@ -1191,6 +1221,9 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		acc_bonus += buster
 		remove_condition(att, "buster")
 	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1) + buster
+	var pwr := stat_bonus(att, "power")
+	if pwr != 0:
+		dmg_bonus += pwr * (2 if base == "heavy" else 1)      # +Power: +1 Light / +2 Heavy damage per point
 	if has_flag(att, "bravado") and has_cond(att, "tipsy"):
 		dmg_bonus += 2 if base == "heavy" else 1      # Spirited Bravado: +1 Power while Tipsy
 	if has_cond(att, "next_damage") and not is_opportunity(kind):
@@ -1454,6 +1487,10 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 			return lines
 	var r := Checks.take_damage(int(t.hp), int(t.get("temp_hp", 0)), dmg, true_damage)
 	var was_downed := flag(t, "downed")
+	if has_cond(t, "bestial_wrath") and int(r.hp) <= 1:
+		r.hp = 1        # Bestial Wrath: can't drop below 1 HP; it ends at 1 HP
+		remove_condition(t, "bestial_wrath")
+		lines.append("   %s's Bestial Wrath holds it at 1 HP (and ends)." % t.name)
 	t.hp = int(r.hp)
 	t.temp_hp = int(r.temp_hp)
 	var p := profile(t)
@@ -1469,6 +1506,12 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.dead = true
 		t.prone = true
 		lines.append("   [color=#ee7a6e][b]%s dies.[/b][/color]" % t.name)
+		if t.has("summoned_by"):
+			var sb := state.token(int(t.summoned_by))
+			if not sb.is_empty():
+				var lost: Array = sb.get("lost_summons", [])
+				lost.append(int(t.id))       # Quick Revive brings back the most recent one
+				sb.lost_summons = lost
 		if str(t.get("kind", "")) == "mount" and t.has("rider"):
 			# a slain mount throws its rider: dismounted and prone on their square
 			var rider := state.token(int(t.rider))
@@ -2217,16 +2260,58 @@ func interrupting() -> int:
 	return int(state.combat.get("interrupt", -1))
 
 
+## An ally acts now, out of turn (Bestial Command, Shock & Awe, Order: Retreat, Reposition...):
+## with `ap` AP to spend and / or a free move {feet, sidestep, toward: id}. One at a time: the
+## others wait in a queue; the turn returns to whoever's turn it is when they're done.
+func queue_act(t: Dictionary, ap: int, move := {}, why := "") -> Array[String]:
+	var q: Array = state.combat.get("act_queue", [])
+	q.append({"id": int(t.id), "ap": ap, "move": move, "why": why})
+	state.combat.act_queue = q
+	if interrupting() < 0:
+		return _next_act()
+	return ["   %s will act next (%s)." % [t.name, why]] as Array[String]
+
+
+func _next_act() -> Array[String]:
+	var q: Array = state.combat.get("act_queue", [])
+	while not q.is_empty():
+		var e: Dictionary = q.pop_front()
+		var t := state.token(int(e.id))
+		if t.is_empty() or not alive(t) or flag(t, "downed"):
+			continue
+		state.combat.interrupt = int(t.id)
+		t.interrupt_ap0 = int(t.get("ap", 0))
+		t.ap = int(e.ap)
+		t.acting_out = str(e.why)
+		if not (e.move as Dictionary).is_empty():
+			var mv: Dictionary = (e.move as Dictionary).duplicate()
+			if mv.has("toward"):
+				var tw := state.token(int(mv.toward))
+				mv.toward_from = distance_ft(t, tw) if not tw.is_empty() else 0
+			t.free_move = mv
+		return ["   [b]%s[/b] acts now (%s): %d AP%s." % [t.name, e.why, int(e.ap), (", move up to %d ft" % int(e.move.feet)) if not (e.move as Dictionary).is_empty() else ""]] as Array[String]
+	return []
+
+
 func end_interrupt() -> Array[String]:
 	var id := interrupting()
 	if id < 0:
 		return []
 	state.combat.erase("interrupt")
 	var t := state.token(id)
+	var lines: Array[String] = []
 	if not t.is_empty():
-		t.ap = 0
-		return ["   %s's prepared action is done." % t.name] as Array[String]
-	return []
+		if t.has("acting_out"):
+			lines.append("   %s is done (%s)." % [t.name, str(t.acting_out)])
+			t.erase("acting_out")
+			t.erase("free_move")
+			t.ap = int(t.get("interrupt_ap0", 0))
+			t.erase("interrupt_ap0")
+		else:
+			t.ap = 0
+			lines.append("   %s's prepared action is done." % t.name)
+	lines.append_array(_next_act())
+	return lines
 
 
 # ---------------------------------------------------------------- zones

@@ -473,6 +473,8 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 			return {"ok": false, "why": "no line of sight"}
 	if req.get("prone", false) and not c.flag(target, "prone"):
 		return {"ok": false, "why": "target must be prone"}
+	if req.get("summon_of_user", false) and int(target.get("summoned_by", -1)) != int(t.id):
+		return {"ok": false, "why": "only your own summon"}
 	if req.get("rp0", false) and c.rp_now(target) > 0:
 		return {"ok": false, "why": "target must have 0 RP"}
 	if req.get("grunt", false) and c.profile(target).rank != "grunt":
@@ -673,6 +675,10 @@ func _until(code: String, user: Dictionary, target: Dictionary) -> Dictionary:
 			return c.until_end_of_this(int(target.id))
 		"this_turn":
 			return c.until_end_of_this(int(user.id))
+		"caster_start_3":    # "lasts for 3 rounds"
+			var u3 := c.until_start_of(int(user.id))
+			u3.count = 3
+			return u3
 	return {}
 
 
@@ -687,6 +693,24 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 	for cn in c.conds(target):        # c_sanctify, c_burning ...: a condition's value on the target
 		vars["c_" + str(cn)] = c.cond_value(target, str(cn))
 	for ef in effects:
+		if ef.has("act_now") and c.active():
+			# the target acts now, out of turn, with these AP (Bestial Command, Shock & Awe...)
+			var apn := int(c.max_ap_now(target)) if str(ef.act_now) == "max" else int(eval_expr(str(ef.act_now), user, vars).value)
+			if int(target.id) == int(user.id):
+				target.ap = int(target.get("ap", 0)) + apn
+				lines.append("   %s gains %d AP to spend now." % [target.name, apn])
+			else:
+				lines.append_array(c.queue_act(target, apn, {}, str(vars.get("ab_name", "ability"))))
+		if ef.has("grant_move") and c.active():
+			# the target moves now (Order: Retreat, Reposition, Anvil Tactics, Feigned Retreat...)
+			var gm: Dictionary = ef.grant_move
+			var mv := {"feet": int(eval_expr(str(gm.get("feet", "speed")), target, vars).value), "sidestep": bool(gm.get("sidestep", false))}
+			if gm.get("toward", false):
+				mv.toward = int(user.id)
+			if gm.has("then"):
+				mv.then = str(gm.then)
+				mv.by = int(user.id)
+			lines.append_array(c.queue_act(target, 0, mv, str(vars.get("ab_name", "ability"))))
 		if ef.has("foretell"):
 			# Foretell: roll a d20 and keep it to replace a d20 roll later (one at a time)
 			target.foretell = c.dice.d20()

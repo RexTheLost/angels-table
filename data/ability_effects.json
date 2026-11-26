@@ -1165,10 +1165,27 @@
   "note": "For your summoned animal: also remove 1 negative effect; healing past its max becomes temporary HP."
  },
  "independent-action": {
-  "note": "Your summon acts on its own at initiative 0 with 2 AP and 1 RP (you pay any mana)."
+  "target": "ally",
+  "requires": {
+   "summon_of_user": true
+  },
+  "effects": [
+   {
+    "cond": "independent",
+    "until": ""
+   },
+   {
+    "act_now": "2"
+   }
+  ]
  },
  "bestial-command": {
-  "note": "Your summon takes basic actions with 2 AP. With Independent Action: Bestial Command for the encounter (+2 max AP / recovery for it; see the full text for your side)."
+  "target": "ally",
+  "effects": [
+   {
+    "act_now": "max"
+   }
+  ]
  },
  "dispel-magic": {
   "target": "any",
@@ -4369,7 +4386,16 @@
   ]
  },
  "order--retreat": {
-  "note": "A willing ally within 60 ft moves up to its speed toward you without provoking."
+  "target": "ally",
+  "effects": [
+   {
+    "grant_move": {
+     "feet": "speed",
+     "sidestep": true,
+     "toward": true
+    }
+   }
+  ]
  },
  "stratagem--lightning": {
   "note": "Encounter Start: everyone may also move up to their speed (move the tokens).",
@@ -5847,7 +5873,16 @@
   "target": "self"
  },
  "command-undead": {
-  "note": "One Necromancer summon acts as if it spent 1 AP."
+  "target": "ally",
+  "range": 60,
+  "requires": {
+   "summon_of_user": true
+  },
+  "effects": [
+   {
+    "act_now": "1"
+   }
+  ]
  },
  "secret-art--skeletal-champion": {
   "note": "The Skeletal Champion (Monster page stats) until the encounter ends; each zombie you had becomes 5 temporary HP for it (add them).",
@@ -6210,13 +6245,41 @@
   "note": "Next to another ally: +1 Guard and +4 Block."
  },
  "feigned-retreat": {
-  "note": "Allies in a 15x15 ft square within 40 ft may sidestep up to their speed toward you; those who got clear get a free opportunity attack on the first enemy to close in."
+  "target": "multi",
+  "effects": [
+   {
+    "grant_move": {
+     "feet": "speed",
+     "sidestep": true,
+     "toward": true,
+     "then": "feigned"
+    }
+   }
+  ]
  },
  "anvil-tactics": {
-  "note": "An ally within 80 ft moves up to its speed; ending in melee with an ally opposite: an opportunity attack with Lock On."
+  "target": "ally",
+  "effects": [
+   {
+    "grant_move": {
+     "feet": "speed",
+     "then": "anvil"
+    }
+   }
+  ]
  },
  "secret-art--shock---awe": {
-  "note": "You and up to 3 allies within 40 ft gain 3 AP to spend now (not on Setup); 1 less AP next turn."
+  "target": "multi",
+  "effects": [
+   {
+    "act_now": "3"
+   },
+   {
+    "cond": "ap_less_next",
+    "value": "1",
+    "until": ""
+   }
+  ]
  },
  "kiri-tsuke-ii": {
   "target": "enemy",
@@ -6412,10 +6475,20 @@
   "note": "While it lasts, on-damage effects only trigger if real HP is hit."
  },
  "x-attack": {
-  "note": "Your summon gets +1 Focus and +1 Power."
+  "target": "ally",
+  "requires": {
+   "summon_of_user": true
+  },
+  "effects": [
+   {
+    "cond": "x_attack",
+    "until": ""
+   }
+  ]
  },
  "quick-revive": {
-  "note": "Resummon the animal killed most recently this encounter within 40 ft."
+  "target": "self",
+  "revive_summon": true
  },
  "leashing": {
   "note": "Your summoned animal.",
@@ -6428,7 +6501,19 @@
   ]
  },
  "secret-art--bestial-wrath": {
-  "note": "Your summon gets AP up to its max to use now, +2 Focus and Power, and can't drop below 1 HP for 3 rounds."
+  "target": "ally",
+  "requires": {
+   "summon_of_user": true
+  },
+  "effects": [
+   {
+    "cond": "bestial_wrath",
+    "until": "caster_start_3"
+   },
+   {
+    "act_now": "max"
+   }
+  ]
  },
  "flying-kick": {
   "target": "enemy",
@@ -6636,7 +6721,9 @@
   "note": "Two different targets in reach."
  },
  "combine": {
-  "note": "Combine with an adjacent slime that also has Combine: add HP and mana (max not exceeded; at max HP +1 RP)."
+  "target": "ally",
+  "range": 5,
+  "combine": true
  },
  "consume": {
   "target": "enemy",
@@ -6865,7 +6952,14 @@
   "note": "First action: drop a creature rooted by Vine Grab into the pitcher: Stunned, Heavy full pierce damage at the start of each of its turns until the plant dies."
  },
  "empower-beast": {
-  "note": "A summoned animal within 40 ft: +2 max AP and AP recovery until the encounter ends."
+  "target": "ally",
+  "effects": [
+   {
+    "cond": "empowered",
+    "value": "2",
+    "until": ""
+   }
+  ]
  },
  "esoteric-art--all-out": {
   "note": "Its mount is dead: Guard and Block become 0, +2 AP per turn."
@@ -7213,7 +7307,15 @@
   "note": "Physical (Piercing), Rapid."
  },
  "ixilune-s-command": {
-  "note": "Move one of its Swarms up to 20 ft, or sidestep an ally up to 20 ft (1 AP or 1 RP)."
+  "target": "ally",
+  "effects": [
+   {
+    "grant_move": {
+     "feet": "20",
+     "sidestep": true
+    }
+   }
+  ]
  },
  "ixith-swarm": {
   "note": "A 15x15 ft swarm within 40 ft: anyone else ending a turn inside takes full pierce Light damage (the summoner's own creatures excepted: clear them by hand). Up to two.",
@@ -7458,7 +7560,18 @@
   ]
  },
  "reposition": {
-  "note": "A willing grunt ally within 60 ft may sidestep up to twice its speed."
+  "target": "ally",
+  "requires": {
+   "grunt": true
+  },
+  "effects": [
+   {
+    "grant_move": {
+     "feet": "speed*2",
+     "sidestep": true
+    }
+   }
+  ]
  },
  "resync-bite": {
   "target": "enemy",
@@ -7470,7 +7583,8 @@
   "note": "Reaction (0 RP) after teleporting with Desync. Half Pierce."
  },
  "reverberant-frost": {
-  "note": "Every frost tower within 40 ft makes its attack now."
+  "target": "self",
+  "towers_act": 40
  },
  "rock-crunching-bite": {
   "target": "enemy",
