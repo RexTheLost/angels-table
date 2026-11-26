@@ -272,7 +272,10 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 			r.ap = maxi(0, r.ap - c.cond_value(t, "spell_ap_minus"))
 		if c.has_cond(t, "spell_free_ap2") and int(ab.ap) <= 2:
 			r.ap = 0
-	if sp.get("requires", {}).get("mounted", false) and not t.has("mount"):
+	if sp.get("requires", {}).get("moved", 0) and int(t.get("moved_ft", 0)) < int(sp.requires.moved):
+		r.why = "move at least %d ft first" % int(sp.requires.moved)
+		return r
+	if sp.get("requires", {}).get("mounted", false) and not t.has("mount") and not c.has_flag(t, "own_mount"):
 		r.why = "must be mounted"
 		return r
 	if has_kw(ab, "Artifice") and c.has_cond(t, "no_artifice"):
@@ -407,6 +410,9 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		return lines
 	if not has_kw(ab, "Stealth"):
 		lines.append_array(c.reveal(t, ab.name))   # abilities without the Stealth keyword end Hiding
+	if c.has_cond(t, "burrowed") and str(ab.id) != "gnome-claws":
+		c.remove_condition(t, "burrowed")      # Gnome Claws: any action but moving / defending ends it
+		lines.append("   %s comes up out of the ground." % t.name)
 	if int(r.mana) > 0 and c.has_cond(t, "mana_crash"):
 		# Mage's Blood: the next time they use mana, 4d6+8 damage
 		c.remove_condition(t, "mana_crash")
@@ -784,6 +790,47 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				lines.append("   %s teleports 40 ft (d8: %d)." % [target.name, d8])
 			else:
 				lines.append("   %s's teleport fails (d8: %d, blocked) — the potion is wasted." % [target.name, d8])
+		if ef.has("elev"):
+			# Spirit Jump: straight up (you and your mount); lands at the end of the turn
+			target.elev = int(ef.elev)
+			var mt := c.state.mount_of(target)
+			if not mt.is_empty():
+				mt.elev = int(ef.elev)
+			lines.append("   %s leaps %d ft into the air." % [target.name, int(ef.elev)])
+		if ef.get("airheart", false):
+			target.elev = maxi(0, int(target.get("elev", 0)) - 25)     # Airheart Gravity Turn
+			if target.has("staff"):
+				target.staff.last_dir = [0, 0]       # free to turn
+			lines.append("   %s drops 25 ft and turns." % target.name)
+		if ef.get("jump_back", false) and target.has("prev_cell"):
+			var pc_ := Vector2i(int(target.prev_cell[0]), int(target.prev_cell[1]))
+			if c.state.can_place(int(target.id), pc_, BattleMap.size_cells(target.size)):
+				target.cell = [pc_.x, pc_.y]
+				lines.append("   %s jumps back to where they were." % target.name)
+		if ef.has("kill_if"):
+			# Weight of the World: grunts and summons die outright
+			if c.profile(target).rank == "grunt" or target.has("summoned_by"):
+				target.hp = mini(0, int(target.get("hp", 0)))
+				target.dead = true
+				lines.append("   [color=#ee7a6e][b]%s is crushed.[/b][/color]" % target.name)
+				continue
+		if ef.has("cond_stack"):
+			var cur := c.cond_value(target, str(ef.cond_stack))
+			lines.append_array(c.add_condition(target, str(ef.cond_stack), cur + 1, {}, int(user.id)))
+		if ef.has("pull_center") and vars.has("center"):
+			var ctr: Vector2i = vars.center
+			lines.append_array(_pull({"id": -1, "name": "the centre", "cell": [ctr.x, ctr.y], "size": "Medium"}, target, int(ef.pull_center)))
+		if ef.get("rescue", false):
+			if user.has("rescuing"):
+				var ra := c.state.token(int(user.rescuing))
+				user.erase("rescuing")
+				if not ra.is_empty():
+					c.remove_condition(ra, "rescued")
+					lines.append("   %s sets %s down." % [user.name, ra.name])
+			elif int(target.id) != int(user.id):
+				user.rescuing = int(target.id)
+				lines.append_array(c.add_condition(target, "rescued", 0, {}, int(user.id)))
+				lines.append("   %s pulls %s up onto the mount." % [user.name, target.name])
 		if ef.has("foretell"):
 			# Foretell: roll a d20 and keep it to replace a d20 roll later (one at a time)
 			target.foretell = c.dice.d20()

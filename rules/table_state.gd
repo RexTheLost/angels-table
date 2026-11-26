@@ -23,6 +23,7 @@ var trades: Array = []
 var zones: Array = []            # lasting ability areas (Combat zones)
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
 var bg := ""                     # map image under the grid (base64 JPEG), "" = none
+var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
 var next_trade_id := 1
 var rng_seed := 0
 
@@ -83,12 +84,23 @@ static func paired(a: Dictionary, b: Dictionary) -> bool:
 
 
 ## Cells for BattleMap.reachable(): hostile tokens block, everyone else can be passed.
+const SIZES := ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
+
+
 func blockers_for(mover: Dictionary) -> Dictionary:
 	var enemies := {}
 	var others := {}
+	var tr_size := -1
+	var rider := rider_of(mover)
+	if (mover.get("conditions", {}) as Dictionary).has("trample") or (not rider.is_empty() and (rider.get("conditions", {}) as Dictionary).has("trample")):
+		var mnt := mount_of(mover)
+		tr_size = SIZES.find(str(mnt.size if not mnt.is_empty() else mover.size))      # Trample: ride into enemies at least one size smaller than the mount
 	for t in tokens:
 		if int(t.id) == int(mover.id) or bool(t.get("dead", false)) or paired(mover, t):
 			continue   # the dead (and your own mount / rider) don't block
+		var hostile_t: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
+		if hostile_t and tr_size > 0 and SIZES.find(str(t.size)) < tr_size:
+			continue
 		var hostile: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		for c in cells_of(t):
 			if hostile:
@@ -126,7 +138,75 @@ func teleport_reach(t: Dictionary, feet: int) -> Dictionary:
 func move_reach(t: Dictionary, feet: int, mode := "move") -> Dictionary:
 	if mode == "free" and bool(t.get("free_move", {}).get("teleport", false)):
 		return teleport_reach(t, feet)
+	if mode == "free" and str(t.get("free_move", {}).get("piece", "")) != "":
+		return piece_reach(t, str(t.free_move.piece))
 	return reach_for(t, feet)
+
+
+## Ground height of a square (raised / sunken by abilities), and a token's height (+ any jump).
+func height_at(c: Vector2i) -> int:
+	return int(heights.get("%d,%d" % [c.x, c.y], 0))
+
+
+func height_of(t: Dictionary) -> int:
+	return height_at(cell_of(t)) + int(t.get("elev", 0))
+
+
+## Chess piece moves (Move Piece): Pawn 2 orthogonal / 1 diagonal, Knight's L (jumps over others),
+## Bishop 8 diagonal, Rook 8 orthogonal, Queen 8 any line. Lines stop at a wall or an ally; a
+## creature in the way is the end of the line (the piece attacks it). {cell: {cost, from, attack}}
+func piece_reach(t: Dictionary, kind: String) -> Dictionary:
+	var start := cell_of(t)
+	var out := {start: {"cost": 0, "from": start}}
+	var orth := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var diag := [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+	if kind == "knight":
+		for o in orth:
+			for dg in diag:
+				if (o.x != 0 and dg.x != o.x) or (o.y != 0 and dg.y != o.y):
+					continue
+				var c: Vector2i = start + o + dg
+				if not map.in_bounds(c) or not map.fits(c, 1):
+					continue
+				var who := token_at(c)
+				if not who.is_empty() and not _piece_foe(t, who):
+					continue
+				out[c] = {"cost": 15, "from": start, "attack": not who.is_empty()}
+		return out
+	var lines := []
+	match kind:
+		"pawn":
+			for o in orth:
+				lines.append([o, 2])
+			for dg in diag:
+				lines.append([dg, 1])
+		"bishop":
+			for dg in diag:
+				lines.append([dg, 8])
+		"rook":
+			for o in orth:
+				lines.append([o, 8])
+		_:
+			for d in orth + diag:
+				lines.append([d, 8])
+	for ln in lines:
+		var prev := start
+		for i in range(1, int(ln[1]) + 1):
+			var c: Vector2i = start + (ln[0] as Vector2i) * i
+			if not map.in_bounds(c) or not map.fits(c, 1):
+				break
+			var who := token_at(c)
+			if not who.is_empty():
+				if _piece_foe(t, who):
+					out[c] = {"cost": i * 5, "from": prev, "attack": true}
+				break
+			out[c] = {"cost": i * 5, "from": prev}
+			prev = c
+	return out
+
+
+func _piece_foe(piece: Dictionary, other: Dictionary) -> bool:
+	return not bool(other.get("dead", false)) and str(other.get("side", "")) != str(piece.get("side", ""))
 
 
 func reach_for(t: Dictionary, feet: int) -> Dictionary:
@@ -215,7 +295,7 @@ func add_log(text: String) -> void:
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
-		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "zones": zones}
+		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "zones": zones, "heights": heights}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -244,6 +324,8 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.placed = d.get("placed", [])
 	s.zones = d.get("zones", [])
 	s.bg = str(d.get("bg", ""))
+	for k in d.get("heights", {}):
+		s.heights[str(k)] = int(d.heights[k])
 	for tr in s.trades:
 		tr.id = int(tr.id)
 		tr.a = int(tr.a)

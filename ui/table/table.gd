@@ -277,6 +277,14 @@ func _draw_zones() -> void:
 			if state.map.in_bounds(c):
 				cells.append(c)
 				cols.append(col)
+	for k in state.heights:
+		# raised ground (green, stronger the higher) and pits (dark blue)
+		var hv := int(state.heights[k])
+		var p := str(k).split(",")
+		var hc := Vector2i(int(p[0]), int(p[1]))
+		if hv != 0 and state.map.in_bounds(hc):
+			cells.append(hc)
+			cols.append(Color(0.35, 0.8, 0.35, clampf(0.2 + hv / 60.0, 0.2, 0.6)) if hv > 0 else Color(0.1, 0.15, 0.45, clampf(0.25 - hv / 60.0, 0.25, 0.7)))
 	mm.instance_count = cells.size()
 	for i in cells.size():
 		var c: Vector2i = cells[i]
@@ -925,6 +933,8 @@ func _show_hover() -> void:
 			_show_targets()
 		return
 	var t := state.token(selected)
+	if t.is_empty():
+		return
 	if in_combat() and reach.is_empty():
 		status_label.text = "%s: %s" % [t.name, "not their turn" if not cmb().is_current(t) else ("can't move (prone: Stand or Crawl)" if bool(t.get("prone", false)) else "no AP left to move")]
 		return
@@ -984,6 +994,38 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		mode = "gm"
 	var sidestep := gm or (mode == "free" and bool(t.get("free_move", {}).get("sidestep", false)))
 	var fm: Dictionary = t.get("free_move", {})
+	if cmb().has_cond(t, "rescued") and not gm:
+		_log("[color=#%s]%s is riding along (Rescue) until set down.[/color]" % [C_BAD.to_html(false), t.name])
+		moving = false
+		return
+	if not gm and mode != "free" and cmb().has_cond(t, "jumping"):
+		_log("[color=#%s]%s is in the air: no movement until landing (end of turn).[/color]" % [C_BAD.to_html(false), t.name])
+		moving = false
+		return
+	if not gm and not cmb().has_cond(t, "climbing") and not t.has("staff") and not bool(t.get("flying", false)) and str(fm.get("piece", "")) == "":
+		# raised ground: a 10 ft rise needs climbing (Cave Raider, Ninja Run)
+		var hprev := state.height_at(TableState.cell_of(t))
+		for pc_ in path:
+			var hh := state.height_at(pc_)
+			if hh - hprev >= 10:
+				_log("[color=#%s]A %d ft rise: %s would need to climb.[/color]" % [C_BAD.to_html(false), hh - hprev, t.name])
+				moving = false
+				return
+			hprev = hh
+	if mode == "free" and str(fm.get("piece", "")) != "":
+		await _move_piece_to(t, path, rch, fm)
+		moving = false
+		_after_combat_change()
+		return
+	var trampling := in_combat() and not gm and (cmb().has_cond(t, "trample") or cmb().has_cond(state.rider_of(t), "trample"))
+	if trampling:
+		sidestep = true      # Trample: no opportunity attacks while moving
+		path = await _trample_path(t, path)
+		if path.is_empty():
+			moving = false
+			_after_combat_change()
+			return
+	t.prev_cell = [TableState.cell_of(t).x, TableState.cell_of(t).y]
 	if mode == "free" and fm.has("toward"):
 		# "all movement must be made towards you": never end farther from them
 		var tw := state.token(int(fm.toward))
@@ -995,6 +1037,15 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	var from_cell := TableState.cell_of(t)
 	var end := await _walk_path(t, path, sidestep)
 	_staff_moved(t, from_cell, end)
+	t.moved_ft = int(t.get("moved_ft", 0)) + ft
+	if trampling:
+		var rr_ := state.rider_of(t) if not state.rider_of(t).is_empty() else t
+		cmb().remove_condition(rr_, "trample")      # "until you stop moving"
+		cmb().remove_condition(rr_, "cavalry")
+	var drop := state.height_at(from_cell) - state.height_at(end)
+	if drop >= 10 and in_combat() and not gm and not bool(t.get("flying", false)):
+		for l in cmb().fall_damage(t, drop, true):     # stepping down off raised ground: a jump down
+			_log(l)
 	moving = false
 	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "sneak": "sneaks", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
@@ -1034,6 +1085,110 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		for l in cmb().end_interrupt():      # a granted move only: done once they've moved
 			_log(l)
 	_after_combat_change()
+
+
+## Trample along a path: each smaller enemy in the way may spend 1 RP to step aside; else the mount
+## makes a Sure Hit Light attack (Cavalry Charge: +1 damage per 10 ft moved, max +10; Heavy Trample:
+## the rider's Toughness instead of the mount's Power). On damage they fall prone into the square you
+## came from and you keep going; otherwise the move stops before them.
+func _trample_path(t: Dictionary, path: Array[Vector2i]) -> Array[Vector2i]:
+	var c := cmb()
+	var rider := state.rider_of(t) if not state.rider_of(t).is_empty() else t
+	var mount := t if str(t.get("kind", "")) == "mount" else state.mount_of(t)
+	var att := mount if not mount.is_empty() else t
+	var hit_ids: Array = rider.get("trampled", [])
+	var out: Array[Vector2i] = []
+	var prev := TableState.cell_of(t)
+	var moved := 0
+	for cell in path:
+		moved += BattleMap.FEET
+		var foe := {}
+		for f in state.map.footprint(cell, BattleMap.size_cells(att.size)):
+			var o := state.token_at(f)
+			if not o.is_empty() and Combat.hostile(o, rider) and c.alive(o) and int(o.id) != int(att.id):
+				foe = o
+		if foe.is_empty() or hit_ids.has(int(foe.id)):
+			if not foe.is_empty():
+				break
+			out.append(cell)
+			prev = cell
+			continue
+		hit_ids.append(int(foe.id))
+		rider.trampled = hit_ids
+		var aside := false
+		if c.rp_now(foe) >= 1:
+			aside = c.rp_now(foe) >= 2 if _auto_for(foe) else (await _ask_for(foe, "Trample", "[b]%s[/b] tramples toward [b]%s[/b]. Spend 1 RP to move out of the way?" % [rider.name, foe.name],
+				[{"id": "yes", "label": "Step aside (1 RP)"}, {"id": "no", "label": "Stand"}])) == "yes"
+		if aside:
+			var spot := state.free_cell_near(TableState.cell_of(foe))
+			if c.distance_ft(foe, {"cell": [spot.x, spot.y], "size": "Medium"}) <= 5 and not path.has(spot):
+				foe.rp = int(foe.rp) - 1
+				foe.cell = [spot.x, spot.y]
+				_log("   %s dives out of the way." % foe.name)
+				out.append(cell)
+				prev = cell
+				continue
+		var roll := c.roll_attack(att, "light", {"two_handed": false})
+		roll.sure_hit = true
+		var bonus := mini(10, moved / 10) if c.has_cond(rider, "cavalry") else 0
+		if c.has_flag(rider, "heavy_trample"):
+			bonus += int(c.profile(rider).toughness) - int(c.profile(att).power)
+		roll.damage = maxi(0, int(roll.damage) + bonus)
+		_log("   %s tramples %s%s:" % [att.name, foe.name, (" (+%d charge)" % bonus) if bonus > 0 else ""])
+		var res := c.resolve(att, foe, roll, "none", "none", {})
+		for l in res.lines:
+			_log(l)
+		if res.hit and int(res.damage) > 0:
+			if c.alive(foe):
+				foe.cell = [prev.x, prev.y]
+				for l in c.add_condition(foe, "prone"):
+					_log(l)
+			out.append(cell)
+			prev = cell
+		else:
+			break
+	return out
+
+
+## Move Piece: the piece's move; a creature at the end of a line is attacked (Heavy, Physical
+## bludgeoning, the caster's stats). On damage it's promoted; on a kill it takes the square. A Knight
+## that doesn't kill stays where it was; other pieces stop next to their target.
+func _move_piece_to(p: Dictionary, path: Array[Vector2i], rch: Dictionary, fm: Dictionary) -> void:
+	var c := cmb()
+	var goal: Vector2i = path[-1]
+	var owner := state.token(int(p.get("summoned_by", -1)))
+	var info: Dictionary = rch.get(goal, {})
+	p.erase("free_move")
+	if not info.get("attack", false):
+		p.cell = [goal.x, goal.y]
+		_log("   %s (%s) moves." % [p.name, str(p.get("piece", "pawn")).capitalize()])
+	else:
+		var foe := state.token_at(goal)
+		var knight := str(p.get("piece", "")) == "knight"
+		if not knight:
+			var before: Vector2i = info.get("from", TableState.cell_of(p))
+			p.cell = [before.x, before.y]
+		var att := owner if not owner.is_empty() else p
+		var roll := c.roll_attack(att, "heavy", {"two_handed": false}, {"dtype": "physical"})
+		var rr := await _choose_reaction(p, foe, roll, "none")
+		_log("   %s strikes %s:" % [p.name, foe.name])
+		var res := c.resolve(p, foe, roll, str(rr.reaction), "none", rr.extra)
+		for l in res.lines:
+			_log(l)
+		if res.hit and int(res.damage) > 0:
+			if not c.alive(foe) or foe.get("dead", false):
+				p.cell = [goal.x, goal.y]      # Killing Blow: it takes the square
+			var nxt: String = {"pawn": "bishop", "bishop": "rook", "knight": "rook", "rook": "queen"}.get(str(p.get("piece", "pawn")), "")
+			if nxt == "bishop" and not _auto_for(owner if not owner.is_empty() else p):
+				nxt = await _ask_for(owner if not owner.is_empty() else p, "Promotion", "Promote the pawn to:", [{"id": "bishop", "label": "Bishop"}, {"id": "knight", "label": "Knight"}])
+			if nxt != "":
+				p.piece = nxt
+				p.name = "%s puppet" % nxt.capitalize()
+				_log("   It's promoted: %s." % p.name)
+	_rebuild_tokens()
+	if p.has("acting_out"):
+		for l in c.end_interrupt():
+			_log(l)
 
 
 ## After a granted move: Anvil Tactics (ending in melee with an ally opposite: an opportunity attack
@@ -1326,6 +1481,9 @@ func _show_info() -> void:
 		info_box.add_child(_rich("[color=#%s]No token selected.[/color]" % C_DIM.to_html(false)))
 		return
 	var t := state.token(selected)
+	if t.is_empty():
+		selected = -1      # (the token was removed: unsummoned, combined...)
+		return
 	info_box.add_child(_heading(str(t.name)))
 	if is_client():
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Your character." if my_tokens.has(int(t.id)) else "Someone else's token: the GM or its player controls it."]))
@@ -2151,6 +2309,8 @@ func _combat_tools(t: Dictionary) -> void:
 	var mana_txt := "-" if int(p.max_mana) < 0 else "[b]%d[/b] / %d" % [int(t.get("mana", p.max_mana)), int(p.max_mana)]
 	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana %s" % [int(t.get("ap", 0)), int(p.max_ap),
 		c.rp_now(t), int(p.max_rp), mana_txt]))
+	if state.height_of(t) != 0:
+		info_box.add_child(_rich("Height: [b]%+d ft[/b]%s" % [state.height_of(t), " (in the air)" if int(t.get("elev", 0)) > 0 else ""]))
 	if not c.is_current(t) or not can_control(t):
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up." if can_control(t) else "Not yours to control."]))
 		if can_control(t) and t.has("prepared") and c.interrupting() < 0:
@@ -2531,6 +2691,8 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 				busy = false
 				_after_combat_change()
 				return
+	if str(chk.cover) == "low" and "bow" in str(w.get("name", "")).to_lower() and state.height_of(att) >= state.height_of(def) + 10:
+		chk.cover = "none"      # Bow High Ground: shooting down from 10 ft or more, low cover doesn't count
 	var roll := cmb().roll_attack(att, kind, w)
 	var tr := await _attack_tricks(att, def, roll, str(chk.cover))
 	if tr.get("negated", false):
@@ -3279,6 +3441,20 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		user.weapon_poison.name = str(ab.name)
 		for l in c.add_condition(user, "weapon_poison", int(sp.weapon_poison.get("hits", 1)), {}, int(user.id)):
 			_log(l)
+	if sp.has("summon_piece"):
+		await _summon_piece(user)
+	if sp.has("move_piece"):
+		await _move_pieces(user, targets, str(sp.move_piece) == "all", str(sp.move_piece) == "check")
+	if sp.has("eidolon"):
+		await _eidolon(user, str(sp.eidolon), int(ab.mana) if not ab.x_mana else x)
+		if str(sp.eidolon) == "channel":
+			busy = false
+			_after_combat_change()
+			return
+	if sp.has("mythical"):
+		await _mythical(user, targets)
+	if sp.has("dullahan"):
+		_dullahan(user)
 	if sp.has("add_weapon"):
 		await _add_weapon(user, str(sp.add_weapon))
 	if sp.has("swap_weapon"):
@@ -3382,6 +3558,13 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 			var uo: Dictionary = user.get("used_on", {})
 			uo["%s:%d" % [ab.id, int(tgt.id)]] = int(state.combat.get("round", 0))
 			user.used_on = uo
+	if targets.size() > 1:
+		var sx := 0
+		var sy := 0
+		for o in targets:
+			sx += TableState.cell_of(o).x
+			sy += TableState.cell_of(o).y
+		vars.center = Vector2i(roundi(float(sx) / targets.size()), roundi(float(sy) / targets.size()))     # (Singularity Collapse)
 	if sp.has("save"):
 		var pot := c.potency_of(user) + int(vars.get("potency_plus", 0))
 		for tgt in targets:
@@ -3635,6 +3818,261 @@ func _cut_magic(user: Dictionary, ab: Dictionary, targets: Array) -> void:
 		if ok:
 			for l in c.remove_magic(tgt, m):
 				_log(l)
+
+
+# ---------------------------------------------------------------- ground and gravity
+
+## A pit opens: everyone in it may spend 1 RP to sidestep 5 ft out; the rest fall to the bottom.
+func _pit_falls(user: Dictionary, pt: Dictionary) -> void:
+	var c := cmb()
+	var cells := {}
+	for p in pt.placed:
+		cells[Vector2i(int(p[0]), int(p[1]))] = true
+	for o in state.tokens.duplicate():
+		if not c.alive(o) or bool(o.get("flying", false)) or not cells.has(TableState.cell_of(o)):
+			continue
+		var out_cell := Vector2i(-1, -1)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			var cc: Vector2i = TableState.cell_of(o) + d
+			if not cells.has(cc) and state.can_place(int(o.id), cc, 1):
+				out_cell = cc
+				break
+		var dodge := false
+		if out_cell.x >= 0 and c.rp_now(o) >= 1 and in_combat():
+			dodge = (Combat.hostile(o, user) or not _auto_for(o)) if _auto_for(o) else (await _ask_for(o, str(pt.name), "The ground opens under [b]%s[/b]. Spend 1 RP to sidestep 5 ft out?" % o.name,
+				[{"id": "yes", "label": "Sidestep (1 RP)"}, {"id": "no", "label": "Fall"}])) == "yes"
+		if dodge:
+			o.rp = int(o.rp) - 1
+			o.cell = [out_cell.x, out_cell.y]
+			_log("   %s leaps clear." % o.name)
+		else:
+			for l in c.fall_damage(o, -int(pt.height)):
+				_log(l)
+	_rebuild_tokens()
+
+
+## Black Hole: every enemy within 120 ft of it saves or is pulled 20 ft toward it.
+func _black_hole_pull(user: Dictionary, z: Dictionary) -> void:
+	var c := cmb()
+	var cells: Array = c.zone_cells(z)
+	if cells.is_empty():
+		return
+	var ctr: Vector2i = cells[cells.size() / 2]
+	var hole := {"id": -1, "name": "the Black Hole", "cell": [ctr.x, ctr.y], "size": "Medium"}
+	_log("   The Black Hole pulls:")
+	for o in state.tokens.duplicate():
+		if Combat.hostile(o, user) and c.alive(o) and c.distance_ft(o, hole) <= 120:
+			var s := await _save_with_tricks(user, o, c.potency_of(user))
+			if not s.success:
+				for l in abl()._pull(hole, o, 20):
+					_log(l)
+	_rebuild_tokens()
+
+
+func _black_hole_detonate(user: Dictionary, z: Dictionary) -> void:
+	var c := cmb()
+	var cells: Array = c.zone_cells(z)
+	var ctr: Vector2i = cells[cells.size() / 2] if not cells.is_empty() else TableState.cell_of(user)
+	var hole := {"id": -1, "name": "the Black Hole", "cell": [ctr.x, ctr.y], "size": "Medium"}
+	for o in state.tokens.duplicate():
+		if Combat.hostile(o, user) and c.alive(o) and c.distance_ft(o, hole) <= 15:
+			var roll := c.roll_attack(user, "heavy", {"two_handed": false})
+			var rr := await _choose_reaction(user, o, roll, "none")
+			for l in c.resolve(user, o, roll, str(rr.reaction), "none", rr.extra).lines:
+				_log(l)
+
+
+# ---------------------------------------------------------------- chess puppets and Eidolons
+
+const PIECE_COST := {"pawn": 0, "knight": 1, "bishop": 1, "rook": 2, "queen": 3}
+
+
+## Summon Piece: a Pawn, or (Overcharge, extra mana) a Knight / Bishop (1), Rook (2), Queen (3).
+func _summon_piece(user: Dictionary) -> void:
+	var kind := "pawn"
+	if not _auto_for(user):
+		var opts := []
+		for k in PIECE_COST:
+			opts.append({"id": k, "label": "%s%s" % [k.capitalize(), (" (+%d mana)" % PIECE_COST[k]) if PIECE_COST[k] > 0 else ""], "ok": int(user.get("mana", 0)) >= PIECE_COST[k]})
+		kind = await _ask_for(user, "Summon Piece", "Which puppet?", opts)
+	user.mana = int(user.get("mana", 0)) - int(PIECE_COST.get(kind, 0))
+	var hp := 20 + int(cmb().profile(user).focus)
+	var t := add_custom_enemy({"name": "%s puppet" % kind.capitalize(), "type": "Puppet (structure)", "hp": str(hp), "evasion": "0 / 0", "guard": "0 / 0",
+		"ap": "0", "rp": "0", "focus": "0", "power": "0", "agility": "0", "toughness": "0", "movementSpeed": "0ft", "lightAttack": "-", "heavyAttack": "-", "initiative": "+0"}, str(user.side))
+	var cell := state.free_cell_near(TableState.cell_of(user))
+	t.cell = [cell.x, cell.y]
+	t.summoned_by = int(user.id)
+	t.piece = kind
+	_log("   %s summons a %s puppet." % [user.name, kind.capitalize()])
+	_rebuild_tokens()
+
+
+## Move Piece / Check / Checkmate: your puppet(s) move like chess pieces (sidesteps), out of turn.
+func _move_pieces(user: Dictionary, targets: Array, all_pieces: bool, check := false) -> void:
+	var c := cmb()
+	var ps: Array = []
+	if all_pieces:
+		ps = state.tokens.filter(func(o): return o.has("piece") and int(o.get("summoned_by", -1)) == int(user.id) and c.alive(o))
+	else:
+		ps = targets.filter(func(o): return o.has("piece") and int(o.get("summoned_by", -1)) == int(user.id))
+	if ps.is_empty():
+		_log("   [color=#%s]No puppet piece of yours to move.[/color]" % C_BAD.to_html(false))
+		return
+	for p in ps:
+		for l in c.queue_act(p, 0, {"feet": 40, "sidestep": true, "piece": str(p.piece)}, "Move Piece"):
+			_log(l)
+		if check:
+			user.piece_check = int(p.id)      # Check: move it again at the start of your next turn, free
+
+
+## Eidolons (Summoner): the contracts you have, by breakthrough name.
+const EIDOLONS := {
+	"fortuna": {"name": "Fortuna, Lady Luck", "channel": "channel-eidolon--draw-luck", "lesser": "jack-of-hearts", "eidolon": "fortuna"},
+	"ixilune": {"name": "Ixilune, The Swarm", "channel": "channel-eidolon--distracting-swarm", "lesser": "devouring-swarm", "eidolon": "ixilune"},
+	"pipoltr": {"name": "Pipoltr, The Gardener", "channel": "channel-eidolon--vine-wall-cover", "lesser": "rhinoceros-beetle", "eidolon": "pipoltr"},
+}
+
+
+func _contracts(t: Dictionary) -> Array:
+	var out := []
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return EIDOLONS.keys()       # a monster summoner: any
+	for idx in ch.abilities:
+		var nm := str(rd.by_index(str(idx)).get("name", "")).to_lower()
+		for k in EIDOLONS:
+			if nm.begins_with("summon contract") and k in nm:
+				out.append(k)
+	return out
+
+
+func _eidolon(user: Dictionary, what: String, x: int) -> void:
+	var c := cmb()
+	match what:
+		"attune":
+			var cs := _contracts(user)
+			if cs.is_empty():
+				_log("   [color=#%s]%s has no Summon Contract.[/color]" % [C_BAD.to_html(false), user.name])
+				return
+			var k: String = cs[0]
+			if cs.size() > 1 and not _auto_for(user):
+				k = await _ask_for(user, "Attune Eidolon", "Attune to which Eidolon?", cs.map(func(o): return {"id": o, "label": EIDOLONS[o].name}))
+			user.attuned = k
+			_log("   %s attunes to %s." % [user.name, EIDOLONS[k].name])
+		"channel":
+			var k := str(user.get("attuned", ""))
+			if k == "":
+				_log("   [color=#%s]Attune to an Eidolon first.[/color]" % C_BAD.to_html(false))
+				return
+			var cd := Abilities.card(rd.find("abilities", "trueAbilityId", str(EIDOLONS[k].channel)))
+			busy = false
+			await _use_ability(int(user.id), cd)
+		"lesser", "eidolon":
+			var k := str(user.get("attuned", ""))
+			if k == "":
+				_log("   [color=#%s]Attune to an Eidolon first.[/color]" % C_BAD.to_html(false))
+				return
+			var t := add_monster(str(EIDOLONS[k][what]), str(user.side))
+			if t.is_empty():
+				return
+			var cell := state.free_cell_near(TableState.cell_of(user))
+			t.cell = [cell.x, cell.y]
+			t.summoned_by = int(user.id)
+			t.eidolon_of = k
+			t.summon_mana = x
+			if in_combat():
+				for l in c.add_to_order(t, 0):
+					_log(l)
+			_log("   %s calls %s." % [user.name, t.name])
+			_rebuild_tokens()
+		"unsummon":
+			for o in state.tokens.duplicate():
+				if int(o.get("summoned_by", -1)) == int(user.id) and o.has("eidolon_of"):
+					var back := int(o.get("summon_mana", 0)) / 2
+					user.mana = mini(int(c.profile(user).max_mana), int(user.get("mana", 0)) + back)
+					state.tokens.erase(o)
+					if in_combat():
+						(state.combat.order as Array).erase(int(o.id))
+					_log("   %s unsummons %s (+%d mana)." % [user.name, o.name, back])
+			_rebuild_tokens()
+
+
+## Mythical Awakening: the mount's signature attack, with the mount's stats (Pegasus, Wyvern, Dragonfly).
+func _mythical(user: Dictionary, targets: Array) -> void:
+	var c := cmb()
+	var m := state.mount_of(user)
+	if m.is_empty():
+		_log("   [color=#%s]Mythical Awakening needs a mount.[/color]" % C_BAD.to_html(false))
+		return
+	var kind := (str(m.get("monster", "")) + " " + str(m.name)).to_lower()
+	var tgt: Dictionary = targets[0] if not targets.is_empty() and int(targets[0].id) != int(user.id) else {}
+	if "dragonfly" in kind:
+		if int(user.get("mana", 0)) < 4:
+			_log("   Darting Mirage needs 4 mana.")
+			return
+		user.mana = int(user.mana) - 4
+		for o in [user, m]:
+			for l in c.add_condition(o, "darting_mirage", 0, c.until_start_of(int(user.id)), int(user.id)):
+				_log(l)
+		return
+	if tgt.is_empty() or c.distance_ft(user, tgt) > 60:
+		_log("   [color=#%s]Pick an enemy within 60 ft.[/color]" % C_BAD.to_html(false))
+		return
+	if "pegasus" in kind:
+		if c.rp_now(user) < 1 or int(user.get("mana", 0)) < 2:
+			_log("   Bellerophon needs 1 RP and 2 mana.")
+			return
+		user.rp = int(user.rp) - 1
+		user.mana = int(user.mana) - 2
+		var spot := state.free_cell_near(TableState.cell_of(tgt), BattleMap.size_cells(m.size))
+		m.cell = [spot.x, spot.y]
+		user.cell = [spot.x, spot.y]
+		_log("   Bellerophon: %s sweeps in on %s." % [m.name, tgt.name])
+		var roll := c.roll_attack(m, "heavy", {"two_handed": false})
+		roll.lock_on = true
+		var rr := await _choose_reaction(m, tgt, roll, "none")
+		for l in c.resolve(m, tgt, roll, str(rr.reaction), "none", rr.extra).lines:
+			_log(l)
+	elif "wyvern" in kind:
+		if int(user.get("ap", 0)) < 2 or int(user.get("mana", 0)) < 2:
+			_log("   Reginliev needs 2 AP and 2 mana.")
+			return
+		user.ap = int(user.ap) - 2
+		user.mana = int(user.mana) - 2
+		var a := Vector2(TableState.cell_of(user))
+		var b := Vector2(TableState.cell_of(tgt))
+		_log("   Reginliev: %s breathes a line of destruction." % m.name)
+		for o in state.tokens.duplicate():
+			if not Combat.hostile(o, user) or not c.alive(o):
+				continue
+			var p := Vector2(TableState.cell_of(o))
+			var tt := clampf((p - a).dot(b - a) / maxf(0.01, (b - a).length_squared()), 0.0, 1.0)
+			var on_line := (a + (b - a) * tt).distance_to(p) <= 0.6
+			if on_line or c.distance_ft(o, tgt) <= 10:
+				var roll := c.roll_attack(m, "heavy", {"two_handed": false})
+				var rr := await _choose_reaction(m, o, roll, "none")
+				for l in c.resolve(m, o, roll, str(rr.reaction), "none", rr.extra).lines:
+					_log(l)
+	else:
+		_log("   This mount (%s) has no Mythical Awakening in the rules." % m.name)
+	_rebuild_tokens()
+
+
+## Dullahan's Mount: a black horse appears under you (+30 ft speed, Large, straight lines); it vanishes when you dismount.
+func _dullahan(user: Dictionary) -> void:
+	if user.has("mount"):
+		return
+	var h := add_custom_enemy({"name": "Dullahan's horse", "type": "Mount (part of the rider)", "hp": str(int(user.get("max_hp", 30))), "evasion": "0 / 0", "guard": "0 / 0",
+		"ap": "0", "rp": "0", "focus": "0", "power": "0", "agility": "0", "toughness": "0", "movementSpeed": "%dft" % (cmb().speed_of(user) + 30), "lightAttack": "-", "heavyAttack": "-", "initiative": "+0"}, str(user.side))
+	h.kind = "mount"
+	h.size = "Large"
+	h.custom.mount = {"speed": cmb().speed_of(user) + 30, "line": true, "size": "Large", "flying": false, "text": "Dullahan's Mount: part of the rider; straight lines only; attacks on it hit the rider."}
+	h.dullahan = true
+	h.cell = user.cell.duplicate()
+	h.rider = int(user.id)
+	user.mount = int(h.id)
+	_log("   A black horse rises under %s." % user.name)
+	_rebuild_tokens()
 
 
 # ---------------------------------------------------------------- weapons from abilities
@@ -3923,7 +4361,12 @@ func _begin_terrain(user: Dictionary, ab: Dictionary, tr: Dictionary, vars: Dict
 	if tr.has("area"):
 		area = CharacterBuilder.leading_int(str(tr.area))
 	pending_terrain = {"user": int(user.id), "name": str(ab.name), "kind": int(kinds.get(str(tr.get("kind", "wall")), BattleMap.T.WALL)),
-		"left": cells, "area": area, "range": maxi(5, int(abl().range_for(user, ab, _weapon_of(user)))), "placed": []}
+		"left": cells, "area": area, "range": maxi(5, int(abl().range_for(user, ab, _weapon_of(user)))), "placed": [], "height": int(tr.get("height", 0))}
+	if int(tr.get("height", 0)) > 0 and int(user.get("mana", 0)) >= 1 and int(user.get("ap", 0)) >= 1 and in_combat() and not _auto_for(user) and tr.get("overcharge", false):
+		if await _ask_for(user, str(ab.name), "Overcharge: 1 AP and 1 mana to raise it another 10 ft?", [{"id": "no", "label": "10 ft"}, {"id": "yes", "label": "20 ft (1 AP, 1 mana)"}]) == "yes":
+			user.ap = int(user.ap) - 1
+			user.mana = int(user.mana) - 1
+			pending_terrain.height = int(tr.height) + 10
 	target_mode = "terrain"
 	_log("   %s: click %s on the map (within %d ft)%s." % [ab.name, ("%d squares" % cells) if area == 0 else ("where the %dx%d ft area goes" % [area, area]), int(pending_terrain.range), "; Esc / B when done" if area == 0 else ""])
 	_recompute_reach()
@@ -3931,6 +4374,11 @@ func _begin_terrain(user: Dictionary, ab: Dictionary, tr: Dictionary, vars: Dict
 
 
 func _terrain_click(c: Vector2i) -> void:
+	await _terrain_click_do(c)
+	_draw_zones()
+
+
+func _terrain_click_do(c: Vector2i) -> void:
 	var pt := pending_terrain
 	var user := state.token(int(pt.get("user", -1)))
 	if user.is_empty() or not state.map.in_bounds(c):
@@ -3951,11 +4399,22 @@ func _terrain_click(c: Vector2i) -> void:
 		if pt.has("zone"):
 			(pt.placed as Array).append([cc.x, cc.y, -1])     # a zone: no terrain painted
 			continue
+		if int(pt.get("height", 0)) != 0:
+			# raised ground (Terracing: natural ground not already raised) or a pit (Fissure, Destroy Ground)
+			var hk := "%d,%d" % [cc.x, cc.y]
+			var old := int(state.heights.get(hk, 0))
+			if int(pt.height) > 0 and old > 0:
+				continue
+			state.heights[hk] = old + int(pt.height)
+			(pt.placed as Array).append([cc.x, cc.y, state.map.terrain(cc), old])
+			continue
 		if not state.token_at(cc).is_empty() and int(pt.kind) in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER]:
 			continue
 		(pt.placed as Array).append([cc.x, cc.y, state.map.terrain(cc)])
 		state.map.set_terrain(cc, int(pt.kind))
 	_rebuild_map()
+	if int(pt.get("height", 0)) < 0:
+		await _pit_falls(state.token(int(pt.user)), pt)
 	if int(pt.area) > 0:
 		_end_terrain()
 		return
@@ -3969,8 +4428,16 @@ func _end_terrain() -> void:
 	if pt.has("zone") and not (pt.get("placed", []) as Array).is_empty():
 		var u := state.token(int(pt.user))
 		var zc: Array = (pt.placed as Array).map(func(p): return [int(p[0]), int(p[1])])
-		for l in cmb().add_zone(_zone_from(u, {"name": pt.name}, pt.zone, zc)):
+		var zd := _zone_from(u, {"name": pt.name}, pt.zone, zc)
+		for l in cmb().add_zone(zd):
 			_log(l)
+		if pt.zone.get("black_hole", false):
+			for ef in u.get("effects", []):
+				if str(ef.get("name", "")) == str(pt.name):
+					ef.zone = int(zd.id)
+			pending_terrain = {}
+			target_mode = ""
+			await _black_hole_pull(u, zd)
 		pending_terrain = {}
 		target_mode = ""
 		_draw_zones()
@@ -3993,6 +4460,8 @@ func clear_placed(i: int) -> void:
 	var p: Dictionary = state.placed[i]
 	for cc in p.cells:
 		state.map.set_terrain(Vector2i(int(cc[0]), int(cc[1])), int(cc[2]))
+		if (cc as Array).size() > 3:
+			state.heights["%d,%d" % [int(cc[0]), int(cc[1])]] = int(cc[3])      # the ground goes back
 	state.placed.remove_at(i)
 	_rebuild_map()
 	_log("[b]%s[/b] is gone from the map." % p.name)
@@ -4114,9 +4583,21 @@ func _upkeep_prompts() -> void:
 			else:
 				keep = (await _ask_for(t, "Upkeep", "Keep [b]%s[/b] going? Upkeep: %s" % [ef.name, Abilities.upkeep_text(ef)],
 					[{"id": "pay", "label": "Pay %s" % Abilities.upkeep_text(ef)}, {"id": "drop", "label": "Let it end"}])) == "pay"
+		var bh: Dictionary = {}
+		for z in state.zones:
+			if ef.has("zone") and int(z.get("id", -1)) == int(ef.zone):
+				bh = z
+		if not keep and not bh.is_empty():
+			# Black Hole: instead of upkeep, detonate it — a Heavy attack on every enemy within 15 ft
+			if _auto_for(t) or await _ask_for(t, str(ef.name), "Detonate the Black Hole (a Heavy attack on every enemy within 15 ft)?", [{"id": "yes", "label": "Detonate"}, {"id": "no", "label": "Let it fade"}]) == "yes":
+				await _black_hole_detonate(t, bh)
+			state.zones.erase(bh)
+			_draw_zones()
 		var lines := abl().pay_upkeep(t, ef) if keep else abl().drop_effect(t, ef)
 		for l in lines:
 			_log(l)
+		if keep and not bh.is_empty():
+			await _black_hole_pull(t, bh)
 	_after_combat_change()
 
 
@@ -5071,6 +5552,10 @@ func dismount(t: Dictionary, fast := false) -> void:
 	if spot != Vector2i(-1, -1):
 		t.cell = [spot.x, spot.y]
 	_log("[b]%s[/b] dismounts." % t.name)
+	if m.get("dullahan", false):
+		state.tokens.erase(m)      # Dullahan's Mount: the horse vanishes
+		_log("   The black horse fades away.")
+		_rebuild_tokens()
 	_after_mount_change()
 
 
@@ -5136,7 +5621,7 @@ func _after_mount_change() -> void:
 func _mount_tools(t: Dictionary) -> void:
 	if t.kind == "mount":
 		var s: Dictionary = t.custom.mount
-		info_box.add_child(_rich("[color=#%s]Mount: %s ft, %s%s. %s[/color]" % [C_DIM.to_html(false), int(s.speed), str(s.size),
+		info_box.add_child(_rich("[color=#%s]Mount: %s ft, %s%s. %s %s[/color]" % [C_DIM.to_html(false), int(s.speed), str(s.size),
 			", flies" if bool(s.flying) else "", " Ridden by %s." % state.rider_of(t).get("name", "?") if t.has("rider") else "Nobody riding it.",
 			"Only moves when its rider moves."]))
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short_text(str(s.text), 600)]))

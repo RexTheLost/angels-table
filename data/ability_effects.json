@@ -778,7 +778,17 @@
   "note": "Allies within 5 ft may spend 0 RP: 2 Mana to heal 15 HP, or recover 1 Mana (once a day, counts as their food). Use the heal tool for each."
  },
  "trample": {
-  "note": "After moving 20+ ft mounted: Trample until you stop (no opportunity attacks; move into smaller enemies, who may pay 1 RP to step aside, otherwise they take the mount's trample damage). The GM resolves the overrun."
+  "target": "self",
+  "requires": {
+   "mounted": true,
+   "moved": 20
+  },
+  "effects": [
+   {
+    "cond": "trample",
+    "until": "this_turn"
+   }
+  ]
  },
  "forged-knowledge": {
   "note": "Rage: with a weapon you crafted, maximise one damage die of the attack (set it by hand in the roll)."
@@ -987,7 +997,12 @@
   "note": "Encounter Start: mount your staff and fly up to double your speed (Fly the staff, then move)."
  },
  "airheart-gravity-turn": {
-  "note": "Drop 25 ft of altitude to change direction mid-move; the rest of the move carries on (the turn rating doesn't apply)."
+  "target": "self",
+  "effects": [
+   {
+    "airheart": true
+   }
+  ]
  },
  "barrel-roll": {
   "note": "A Dodge that removes Lock On; spend 1 more RP and the attack misses outright, even with Sure Hit.",
@@ -1081,7 +1096,13 @@
   "note": "With a Killing Blow, everyone who took damage becomes Shaken too (condition tool)."
  },
  "terracing": {
-  "note": "Raise the natural ground in a 25x25 ft square around you by 10 ft (Overcharge 1 AP + 1 mana: 10 ft more). Mark it on the map."
+  "target": "self",
+  "terrain": {
+   "kind": "floor",
+   "area": "25x25",
+   "height": 10,
+   "overcharge": true
+  }
  },
  "four-field-system": {
   "craft": {
@@ -2316,7 +2337,13 @@
   "note": "Shieldbreaker."
  },
  "cave-raider": {
-  "note": "Until the start of your next turn: climb at your speed; with rope, rappel down up to 50 ft for 5 ft of movement."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "climbing",
+    "until": "caster_start"
+   }
+  ]
  },
  "take-it-easy": {
   "note": "Gathering: no check; take 25% of the outcrop's base material as a bonus, no Node or Lucky progress."
@@ -2713,7 +2740,13 @@
   "target": "self"
  },
  "fissure": {
-  "note": "A 15 ft wide fissure up to 30 ft away on natural ground: everyone in it falls 20 ft (falling damage); those at the edge may pay 1 RP to sidestep out."
+  "note": "A 15 ft wide fissure: placed as a 15x15 ft area at the point (stretch it with GM tools).",
+  "target": "self",
+  "terrain": {
+   "kind": "floor",
+   "area": "15x15",
+   "height": -20
+  }
  },
  "seismic-shove": {
   "target": "enemy",
@@ -2744,7 +2777,9 @@
   "note": "Earth damage to enemies touching the ground. Magic walls and objects take 10x damage."
  },
  "move-piece": {
-  "note": "Move one of your puppet pieces as its chess type allows (a sidestep; Killing Blow). Move its token."
+  "target": "ally",
+  "range": 60,
+  "move_piece": "one"
  },
  "castling": {
   "note": "Reaction (0 RP): swap places with one of your Rook pieces.",
@@ -2757,10 +2792,13 @@
   ]
  },
  "check": {
-  "note": "Move a piece so it threatens an enemy (no attack); next turn you may move it again for free."
+  "target": "ally",
+  "range": 60,
+  "move_piece": "check"
  },
  "secret-art--checkmate": {
-  "note": "Move all your pieces as if with Move Piece."
+  "target": "self",
+  "move_piece": "all"
  },
  "steady-ground": {
   "target": "ally_or_self",
@@ -2805,7 +2843,16 @@
   "note": "The ally gets 1 RP that must go to a Block with +Focus x 2."
  },
  "rescue---drop": {
-  "note": "Put a willing adjacent ally on your mount; they ride along (no other actions) until either of you drops them (0 AP or 1 RP). One at a time."
+  "target": "ally",
+  "range": 5,
+  "requires": {
+   "mounted": true
+  },
+  "effects": [
+   {
+    "rescue": true
+   }
+  ]
  },
  "intercept": {
   "note": "Move to the ally first (sidestep them 5 ft and take their square); the attack targets you and you Block it.",
@@ -2818,7 +2865,9 @@
   }
  },
  "shared-defense": {
-  "note": "Passive: your mount within 120 ft may use your defences, and you may spend RP for it while dismounted."
+  "flags": [
+   "shared_defense"
+  ]
  },
  "secret-art--moving-castle": {
   "target": "self",
@@ -2995,7 +3044,23 @@
   "note": "+2 damage per point of Power over the target's. Combo after Meteor Cleave: 1 AP less."
  },
  "cavalry-charge": {
-  "note": "Spend up to 4 AP moving; after 20 ft you get the Trample effect, +1 damage per 10 ft moved (max +10)."
+  "target": "self",
+  "requires": {
+   "mounted": true
+  },
+  "move": {
+   "feet": "speed*x"
+  },
+  "effects": [
+   {
+    "cond": "trample",
+    "until": "this_turn"
+   },
+   {
+    "cond": "cavalry",
+    "until": "this_turn"
+   }
+  ]
  },
  "break-away": {
   "target": "self",
@@ -4194,7 +4259,9 @@
   "note": "During it: 1 AP for a Light or 2 AP for a Heavy weapon attack, then change direction."
  },
  "secret-art--mythical-awakening": {
-  "note": "Your mount's signature attack by type (Pegasus: sidestep 60 ft + Heavy with Lock On; Wyvern: Heavy on all enemies ...). See the full text."
+  "target": "any",
+  "range": 60,
+  "mythical": true
  },
  "master-of-the-empty-sky": {
   "note": "Passive: flying, +2 cover bonus to evasion and Dodge against ranged attacks.",
@@ -4339,16 +4406,23 @@
   "note": "Block; at 0 damage the attacker is Disarmed until its next turn."
  },
  "channel-eidolon": {
-  "note": "Use your attuned Eidolon's ability (costs and effects from the attunement)."
+  "target": "self",
+  "as_action": true,
+  "eidolon": "channel"
  },
  "summon-lesser-eidolon": {
-  "note": "Summon your Eidolon's minions within 30 ft for up to 5 minutes (costs by attunement; pay the upkeep). The GM adds the tokens."
+  "target": "self",
+  "as_action": true,
+  "eidolon": "lesser"
  },
  "unsummon": {
-  "note": "Unsummon your Eidolon or Lesser Eidolon and recover half its mana cost. Also as an Encounter Conclusion."
+  "target": "self",
+  "eidolon": "unsummon"
  },
  "secret-art--summon-eidolon": {
-  "note": "Summon your Eidolon's proxy within 30 ft for up to 5 minutes (costs by attunement; pay the upkeep). The GM adds the token."
+  "target": "self",
+  "as_action": true,
+  "eidolon": "eidolon"
  },
  "staggering-slice": {
   "target": "enemy",
@@ -5249,7 +5323,12 @@
   "note": "Jump to it (no opportunity attacks): it and everyone within 5 ft, Fire damage."
  },
  "jump-back": {
-  "note": "Jump back to your previous location without provoking (move your token)."
+  "target": "self",
+  "effects": [
+   {
+    "jump_back": true
+   }
+  ]
  },
  "secret-art--dragonslaying-jump": {
   "target": "enemy",
@@ -5489,13 +5568,42 @@
   "note": "Or pull it 20 ft toward you (move it by hand)."
  },
  "singularity-collapse": {
-  "note": "Everyone in a 25x25 ft square within 60 ft saves or is pulled 10 ft toward the centre."
+  "target": "multi",
+  "save": {
+   "on_fail": [
+    {
+     "pull_center": 10
+    }
+   ]
+  }
  },
  "weight-of-the-world": {
-  "note": "Reaction (1 RP): a target within 40 ft loses 40 ft of elevation; hitting the ground: falling damage for the rest and Prone."
+  "target": "enemies_in_range",
+  "range": 1000,
+  "effects": [
+   {
+    "kill_if": "grunt_or_summon"
+   },
+   {
+    "cond_stack": "burdened"
+   }
+  ]
  },
  "secret-art--black-hole": {
-  "note": "A black hole within 60 ft: on cast and upkeep (1 mana), enemies within 120 ft save or are pulled 20 ft toward it; moving away from it they're Slowed."
+  "target": "self",
+  "effect": {
+   "kind": "upkeep",
+   "upkeep": {
+    "mana": 1
+   }
+  },
+  "zone": {
+   "area": "5x5",
+   "trigger": "none",
+   "who": "enemies",
+   "black_hole": true,
+   "effects": []
+  }
  },
  "compression": {
   "target": "enemy",
@@ -5747,7 +5855,9 @@
   "note": "Reaction (1 RP): step in front of a moving target; its move ends, it's Challenged, your next Block on it is free; leaving you: a Sure Hit Heavy attack."
  },
  "heavy-trample": {
-  "note": "Passive: Trample may use your Toughness instead of your mount's Power."
+  "flags": [
+   "heavy_trample"
+  ]
  },
  "armored-blow": {
   "target": "enemy",
@@ -8059,7 +8169,8 @@
   "note": "After a 10 minute channel, meet the Eidolons that wish to meet you (story)."
  },
  "attune-eidolon": {
-  "note": "Encounter Start: attune to an Eidolon (pay its cost), activate its passive and gain its Channel / Summon abilities."
+  "target": "self",
+  "eidolon": "attune"
  },
  "bear-maul": {
   "target": "enemy",
@@ -8289,7 +8400,12 @@
   ]
  },
  "destroy-ground": {
-  "note": "A 10x10x10 ft hole in natural earth within 5 ft: those in it may pay 1 RP to sidestep out, else fall 10 ft (falling damage)."
+  "target": "self",
+  "terrain": {
+   "kind": "floor",
+   "area": "10x10",
+   "height": -10
+  }
  },
  "discern-immunities": {
   "note": "Learn one target's resistances for the encounter (ask the GM)."
@@ -8373,7 +8489,8 @@
   "note": "Encounter Start: 1 stack of Tipsy."
  },
  "dullahan-s-mount": {
-  "note": "Conjure a black horse and ride it: +30 ft speed, Large, straight-line moves; it vanishes when you dismount (adjust the speed / size)."
+  "target": "self",
+  "dullahan": true
  },
  "eat-anything": {
   "note": "Passive: Junk units count as food (mana as usual, no stocks)."
@@ -8629,16 +8746,34 @@
   ]
  },
  "glide": {
-  "note": "Reaction (1 RP): fall 15 ft per round and move sideways; no falling damage on landing."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "glide",
+    "until": ""
+   }
+  ]
  },
  "gnome-claws": {
-  "note": "Burrow through natural earth at your speed: +10 / +20 Dodge while not attacking (ends on other actions)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "burrowed",
+    "until": ""
+   }
+  ]
  },
  "good-fortune": {
   "note": "Passive: 500 Clim per IP spent at the end of each interlude."
  },
  "graceful-landing": {
-  "note": "Reaction (0 RP): until your next turn, falls count as 50 ft lower (use the jumped option or subtract by hand)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "graceful",
+    "until": "caster_start"
+   }
+  ]
  },
  "graceful-service": {
   "note": "Give someone an extra Encounter Conclusion action (uses yours)."
@@ -8890,10 +9025,18 @@
   "note": "Passive: no darkness penalties within 120 ft with any weak light."
  },
  "ninja-run": {
-  "note": "Your next move may go over water or up walls."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "climbing",
+    "until": "this_turn"
+   }
+  ]
  },
  "own-mount": {
-  "note": "Passive: you count as mounted for abilities that need it."
+  "flags": [
+   "own_mount"
+  ]
  },
  "pack-tactics": {
   "note": "Pick a target: until your turn ends, +2 melee accuracy against it while an ally is next to it."
@@ -9123,7 +9266,16 @@
   "note": "Passive: no penalties from webs; climb walls at half speed without checks."
  },
  "spirit-jump": {
-  "note": "You and your mount jump 60 ft up and 5 ft sideways; you land at your turn's end (no fall damage)."
+  "target": "self",
+  "effects": [
+   {
+    "elev": 60
+   },
+   {
+    "cond": "jumping",
+    "until": ""
+   }
+  ]
  },
  "spirited-bravado": {
   "note": "Passive: while Tipsy, +1 Power.",
@@ -9231,26 +9383,7 @@
  },
  "summon-piece": {
   "target": "self",
-  "summon": {
-   "custom": {
-    "name": "Pawn puppet",
-    "type": "Puppet (structure)",
-    "hp": "20",
-    "evasion": "0 / 0",
-    "guard": "0 / 0",
-    "ap": "0",
-    "rp": "0",
-    "focus": "0",
-    "power": "0",
-    "agility": "0",
-    "toughness": "0",
-    "movementSpeed": "0ft",
-    "lightAttack": "+0 Accuracy, 2d4",
-    "heavyAttack": "-",
-    "initiative": "+0"
-   }
-  },
-  "note": "A Pawn puppet (HP 20 + Focus, no evasion or guard; a structure) until the encounter ends; raise its HP by your Focus."
+  "summon_piece": true
  },
  "swallow-acrobatics": {
   "target": "self",

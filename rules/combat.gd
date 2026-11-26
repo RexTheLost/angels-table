@@ -40,7 +40,7 @@ const INJURY_TEXT := {
 	"Laceration Injury": "1d6 true damage when it spends all its AP in a turn",
 	"Foot Injury": "speed -5 ft"}
 const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "surprised", "defend",
-	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count",
+	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
 	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used"]
@@ -48,6 +48,9 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"trample": "Trample (ride into smaller enemies)", "cavalry": "Cavalry Charge (+1 trample damage per 10 ft)", "glide": "Glide (no fall damage)", "graceful": "Graceful Landing (falls 50 ft shorter)",
+	"burrowed": "Burrowed (+10 Evasion, +20 Dodge)", "climbing": "Climbing (walls, cliffs)", "burdened": "+X Burden", "jumping": "Jumping (lands at the end of the turn)",
+	"rescued": "Rescued (on a mount)", "darting_mirage": "Darting Mirage (attacks miss unless crit / Sure Hit)",
 	"agility_up": "+X Agility", "toughness_up": "+X Toughness", "speed_up": "+X ft speed", "rp_max_up": "+X max RP",
 	"regen": "Regenerating X HP a turn", "crystal_stasis": "Crystal stasis (no actions, -200 damage)", "horse_legs": "Horse Elixir (speed 50 ft)",
 	"immune_neg": "Immunity (negates the next X negative effects)", "ignore_injury": "Ignoring an injury's penalties",
@@ -563,8 +566,11 @@ func aura_bonus(t: Dictionary, stat: String) -> int:
 
 
 func evasion_of(t: Dictionary) -> int:
+	var sd := _shared_defender(t)
+	if not sd.is_empty():
+		return evasion_of(sd)      # Shared Defense: the mount uses its rider's defenses
 	var p := profile(t)
-	var w := 2 if injured(t, "Wound Injury") else 0
+	var w := (2 if injured(t, "Wound Injury") else 0) - (10 if has_cond(t, "burrowed") else 0)
 	return int(p.evasion) - cond_value(t, "stagger") + cond_value(t, "evasion_up") + aura_bonus(t, "evasion") - w
 
 
@@ -572,14 +578,33 @@ func dodge_of(t: Dictionary) -> int:
 	var p := profile(t)
 	if has_cond(t, "root"):
 		return 13 + int(p.agility) - cond_value(t, "stagger")
-	return evasion_of(t) + int(p.dodge) - int(p.evasion)
+	var sd := _shared_defender(t)
+	if not sd.is_empty():
+		return dodge_of(sd)
+	return evasion_of(t) + int(p.dodge) - int(p.evasion) + (10 if has_cond(t, "burrowed") else 0)
+
+
+## Shared Defense: a mount within 120 ft of its rider (who has the ability) defends with the rider's numbers.
+func _shared_defender(t: Dictionary) -> Dictionary:
+	if str(t.get("kind", "")) != "mount":
+		return {}
+	var r := state.token(int(t.get("rider", t.get("last_rider", -1))))
+	if r.is_empty() or not has_flag(r, "shared_defense") or distance_ft(r, t) > 120:
+		return {}
+	return r
 
 
 func guard_of(t: Dictionary) -> int:
+	var sd := _shared_defender(t)
+	if not sd.is_empty():
+		return guard_of(sd)
 	return maxi(0, int(profile(t).guard) - cond_value(t, "sunder") + cond_value(t, "guard_up"))
 
 
 func block_of(t: Dictionary) -> int:
+	var sd := _shared_defender(t)
+	if not sd.is_empty():
+		return block_of(sd)
 	return maxi(0, int(profile(t).block) - cond_value(t, "sunder") + cond_value(t, "guard_up"))
 
 
@@ -748,6 +773,13 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 			t.erase("foretell")
 			t.erase("foretell_turns")
 	t.erase("attacked_recently")   # Hide: "since the end of your last turn"
+	if has_cond(t, "jumping"):
+		remove_condition(t, "jumping")      # Spirit Jump: lands straight down, no fall damage
+		t.erase("elev")
+		var mt := state.mount_of(t)
+		if not mt.is_empty():
+			mt.erase("elev")
+		lines.append("   %s lands." % t.name)
 	t.erase("stealth_attack")
 	return lines
 
@@ -761,6 +793,13 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		lines.append("   %s regenerates." % t.name)      # Axolotl Elixir: Toughness HP each turn
 		lines.append_array(heal(t, cond_value(t, "regen")))
 	t.ap = max_ap_now(t)
+	t.moved_ft = 0
+	t.erase("trampled")
+	if t.has("piece_check"):
+		var pz := state.token(int(t.piece_check))      # Check: the piece moves again, free
+		t.erase("piece_check")
+		if not pz.is_empty() and alive(pz):
+			lines.append_array(queue_act(pz, 0, {"feet": 40, "sidestep": true, "piece": str(pz.get("piece", "pawn"))}, "Check"))
 	if has_cond(t, "ap_less_next"):
 		t.ap = maxi(0, int(t.ap) - cond_value(t, "ap_less_next"))     # Shock & Awe: 1 less AP
 		remove_condition(t, "ap_less_next")
@@ -1272,6 +1311,10 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		acc_bonus += buster
 		remove_condition(att, "buster")
 	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1) + buster
+	if has_cond(att, "burrowed"):
+		remove_condition(att, "burrowed")      # Gnome Claws ends; bursting out to attack: +2 accuracy
+		if not w.get("ranged", false):
+			acc_bonus += 2
 	var pwr := stat_bonus(att, "power")
 	if pwr != 0:
 		dmg_bonus += pwr * (2 if base == "heavy" else 1)      # +Power: +1 Light / +2 Heavy damage per point
@@ -1363,6 +1406,8 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var hit: bool = blocked or sure or accuracy >= evasion
 	if extra.get("auto_miss", false):
 		hit = false
+	if has_cond(def, "darting_mirage") and not roll.sure_hit and int(roll.d20) < 20 - cond_value(def, "expose"):
+		hit = false     # Darting Mirage: only critical hits and Sure Hit attacks land
 	if extra.get("auto_hit", false):
 		hit = true      # VIP Protection: "this attack automatically hits you"
 	var crit_on := 20 - cond_value(def, "expose")
@@ -1562,6 +1607,8 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.dead = true
 		t.prone = true
 		lines.append("   [color=#ee7a6e][b]%s dies.[/b][/color]" % t.name)
+		if t.has("rescuing"):
+			t.erase("rescuing")
 		if t.has("summoned_by"):
 			var sb := state.token(int(t.summoned_by))
 			if not sb.is_empty():
@@ -1724,6 +1771,11 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 ## that can't move the full distance deals fall damage for the distance it couldn't move.
 func fall_damage(t: Dictionary, feet: int, jumped := false) -> Array[String]:
 	var lines: Array[String] = []
+	if has_cond(t, "glide") and feet > 0:
+		remove_condition(t, "glide")      # Glide: no falling damage on landing, and it ends
+		return ["   %s glides down safely." % t.name] as Array[String]
+	if has_cond(t, "graceful"):
+		feet -= 50                        # Graceful Landing: falls count 50 ft lower
 	var ft := maxi(0, feet - (30 if jumped else 0))
 	var n := ft / 10
 	if n <= 0 or not alive(t):
@@ -2266,6 +2318,15 @@ func grapple_redirect(def: Dictionary) -> Dictionary:
 ## Grab Ally: after the holder moves, the held ally is put next to it (on the square it left, or
 ## the nearest free one).
 func drag_ally(t: Dictionary, from: Vector2i) -> Array[String]:
+	if t.has("rescuing"):
+		# Rescue: the ally rides along on the mount (kept on the square next to it)
+		var ra := state.token(int(t.rescuing))
+		if not ra.is_empty():
+			for cell in [from] + range(-1, 3).map(func(dx): return TableState.cell_of(t) + Vector2i(dx, -1)) + range(-1, 3).map(func(dx): return TableState.cell_of(t) + Vector2i(dx, 2)):
+				if distance_ft(ra, t, cell) <= 5 and state.can_place(int(ra.id), cell, BattleMap.size_cells(ra.size)):
+					ra.cell = [cell.x, cell.y]
+					break
+		return []
 	if not t.has("grabbing"):
 		return []
 	var a := state.token(int(t.grabbing))
