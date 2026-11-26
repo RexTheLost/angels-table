@@ -97,6 +97,37 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 	return {"enemies": enemies, "others": others}
 
 
+## A teleport: every free square within `feet` (no path; walls don't matter, but the square must be
+## one you can see: no wall square on the straight line to it).
+func teleport_reach(t: Dictionary, feet: int) -> Dictionary:
+	var start := cell_of(t)
+	var n := BattleMap.size_cells(t.size)
+	var k := feet / BattleMap.FEET
+	var out := {start: {"cost": 0, "from": start}}
+	for x in range(start.x - k, start.x + k + 1):
+		for y in range(start.y - k, start.y + k + 1):
+			var c := Vector2i(x, y)
+			if c == start or not map.in_bounds(c) or not can_place(int(t.id), c, n):
+				continue
+			var seen := true
+			var steps := maxi(absi(c.x - start.x), absi(c.y - start.y))
+			for i in range(1, steps):
+				var p := Vector2(start).lerp(Vector2(c), float(i) / steps).round()
+				if map.terrain(Vector2i(p)) == BattleMap.T.WALL:
+					seen = false
+					break
+			if seen:
+				out[c] = {"cost": maxi(absi(c.x - start.x), absi(c.y - start.y)) * BattleMap.FEET, "from": start}
+	return out
+
+
+## Squares a token may move to: a teleporting ability move, or walking within `feet`.
+func move_reach(t: Dictionary, feet: int, mode := "move") -> Dictionary:
+	if mode == "free" and bool(t.get("free_move", {}).get("teleport", false)):
+		return teleport_reach(t, feet)
+	return reach_for(t, feet)
+
+
 func reach_for(t: Dictionary, feet: int) -> Dictionary:
 	var bl := blockers_for(t)
 	var mount := mount_of(t)

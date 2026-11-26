@@ -608,6 +608,13 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 			lines.append("   %s regains %d mana (%d / %d)." % [target.name, v, int(target.mana), mx])
 		if ef.get("prone", false):
 			lines.append_array(c.add_condition(target, "prone"))
+		if ef.has("ap"):
+			# Haste and the like: AP to spend now (this turn)
+			var apv := int(eval_expr(str(ef.ap), user, vars).value)
+			target.ap = int(target.get("ap", 0)) + apv
+			lines.append("   %s gains %d AP (now %d)." % [target.name, apv, int(target.ap)])
+		if ef.has("next_damage"):
+			lines.append_array(c.add_condition(target, "next_damage", int(eval_expr(str(ef.next_damage), user, vars).value)))
 		if ef.has("heal_self"):
 			var hs := eval_expr(str(ef.heal_self), user, vars)
 			lines.append_array(c.heal(user, int(hs.value)))
@@ -852,12 +859,12 @@ func reaction_options(def: Dictionary, ranged: bool) -> Array:
 				continue
 			var kind := ""
 			var val := ""
-			for k in ["shield", "barrier", "per_x"]:
+			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus"]:
 				if rs.has(k):
 					kind = k
 					val = str(rs[k])
 			if rs.get("auto_miss", false):
 				kind = "auto_miss"
 			var chk := check(u, ab, {"x": 1} if ab.x_mana else {})
-			out.append({"ab": ab, "user": u, "kind": kind, "value": val, "ok": chk.ok, "why": chk.why})
+			out.append({"ab": ab, "user": u, "kind": kind, "value": val, "ok": chk.ok, "why": chk.why, "rs": rs})
 	return out

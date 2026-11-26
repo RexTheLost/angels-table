@@ -1046,7 +1046,7 @@
   "reaction": {
    "for": "self",
    "trigger": "attacked",
-   "shield": "5"
+   "block_bonus": "5"
   },
   "note": "A Block with +5 Guard against the attack."
  },
@@ -1095,7 +1095,8 @@
   "reaction": {
    "for": "ally",
    "trigger": "attacked",
-   "shield": "focus"
+   "shield": "focus",
+   "then": "block"
   },
   "note": "Also grants the ally 1 RP that must go to a basic Dodge or Block against this attack."
  },
@@ -1474,7 +1475,7 @@
   "reaction": {
    "for": "ally",
    "trigger": "attacked",
-   "shield": "5"
+   "block_bonus": "5"
   },
   "note": "The ally gets 1 RP for a Block with +5 Guard, then heals half the damage blocked."
  },
@@ -1495,7 +1496,12 @@
   "note": "If your VIP is at 0 HP or lower: Lock On and Block Crush."
  },
  "at-your-side": {
-  "note": "Teleport up to 40 ft to a square next to your VIP (move your token)."
+  "note": "Teleport up to 40 ft to a square next to your VIP.",
+  "target": "self",
+  "move": {
+   "feet": "40",
+   "teleport": true
+  }
  },
  "memory-of-the-grove": {
   "note": "Gathering: after a check you may reroll the die and keep the first result to swap in later (track it by hand)."
@@ -1636,9 +1642,12 @@
    {
     "cond": "haste",
     "until": "this_turn"
+   },
+   {
+    "ap": "2"
    }
   ],
-  "note": "+2 AP for the rest of this turn (add by hand); once per target per turn."
+  "note": "+2 AP for the rest of this turn; once per target per turn."
  },
  "secret-art--galaxy-stop": {
   "note": "2000 ft radius: every non-heroic unit can take no actions until the end of its next turn (stun them with the condition tool)."
@@ -1894,10 +1903,20 @@
   "note": "Arcane, Fire, Water, Frost, Wind, Lightning and Earth in turn. Overcharge 1 mana: two more (Holy and Dark)."
  },
  "intercede": {
-  "note": "Reaction (0 RP): the target of an attack within 30 ft gets damage reduction equal to your Toughness."
+  "note": "Reaction (0 RP): the target of an attack within 30 ft gets damage reduction equal to your Toughness.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "shield": "toughness"
+  }
  },
  "shrug-it-off": {
-  "note": "Reaction (0 RP, 1 mana): you get damage reduction equal to your Toughness against this attack."
+  "note": "Reaction (0 RP, 1 mana): you get damage reduction equal to your Toughness against this attack.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "toughness"
+  }
  },
  "crowd-control": {
   "target": "multi",
@@ -1943,9 +1962,12 @@
    {
     "cond": "haste",
     "until": "this_turn"
+   },
+   {
+    "ap": "2"
    }
   ],
-  "note": "Full pierce Dark damage that ignores Dark resistance. You gain Haste: +2 AP this turn (add by hand)."
+  "note": "Full pierce Dark damage that ignores Dark resistance. You gain Haste: +2 AP this turn."
  },
  "schadenfreude": {
   "note": "Reaction (1 RP): redirect an attack to another ally in its range. If they don't react, your next Malevolent Phantasm ignores its requirement and costs no mana."
@@ -2133,7 +2155,12 @@
   }
  },
  "faerie-light-eyes--time-dilation": {
-  "note": "Reaction: Dodge with a bonus of 2X (X = mana spent)."
+  "note": "Reaction: Dodge with a bonus of 2X (X = mana spent).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "2*x"
+  }
  },
  "faerie-light-eyes---empty": {
   "target": "enemy",
@@ -2462,7 +2489,7 @@
   "reaction": {
    "for": "ally",
    "trigger": "attacked",
-   "shield": "focus*2"
+   "block_bonus": "focus*2"
   },
   "note": "The ally gets 1 RP that must go to a Block with +Focus x 2."
  },
@@ -3143,7 +3170,14 @@
   "note": "Roll a d20 and store it: you or an ally may use it in place of a d20 roll later (one at a time)."
  },
  "prediction": {
-  "note": "Reaction (1 RP): remove Sure Hit and Lock On from an attack on an ally within 60 ft; it gets +2 to its next Dodge."
+  "note": "Reaction (1 RP): remove Sure Hit and Lock On from an attack on an ally within 60 ft; it gets +2 to its next Dodge.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "dodge_bonus": "2",
+   "no_lock_on": true,
+   "free": false
+  }
  },
  "secret-art--gate-of-fate": {
   "note": "Reaction (0 RP, 1 mana): an ally within 120 ft rolls a 1: make it a 20."
@@ -3456,7 +3490,7 @@
   "reaction": {
    "for": "self",
    "trigger": "attacked",
-   "shield": "0"
+   "block_bonus": "0"
   },
   "note": "Block; if it reduces the damage to 0 the attacker becomes Burning Focus x 3."
  },
@@ -3490,7 +3524,12 @@
   "note": "1 mana less if you're Isolated."
  },
  "shadow-step": {
-  "note": "Teleport up to twice your speed (move your token). At night 2 mana less."
+  "note": "Teleport up to twice your speed. At night 2 mana less.",
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "teleport": true
+  }
  },
  "shade-form": {
   "target": "self",
@@ -3614,7 +3653,12 @@
   "note": "Move to it first; your mount makes the attack (use its stats if different)."
  },
  "aerial-loop": {
-  "note": "Reaction (1 RP): you and your mount Dodge with +5 evasion."
+  "note": "Reaction (1 RP): you and your mount Dodge with +5 evasion.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "5"
+  }
  },
  "flyby-attack": {
   "target": "self",
@@ -3740,7 +3784,7 @@
   "reaction": {
    "for": "self",
    "trigger": "attacked",
-   "shield": "0"
+   "block_bonus": "0"
   },
   "note": "Block; at 0 damage the attacker is Disarmed until its next turn."
  },
@@ -4194,7 +4238,8 @@
   "reaction": {
    "for": "ally",
    "trigger": "attacked",
-   "shield": "0"
+   "dodge_bonus": "focus",
+   "no_lock_on": true
   },
   "note": "The ally gets 1 RP for a basic Dodge (+Focus) or Block; the attack loses Lock On and Sure Hit."
  },
@@ -4442,7 +4487,12 @@
     "heal": "power*2"
    }
   ],
-  "note": "Remove your Bone Armor; +2 Power on your next attack."
+  "note": "Remove your Bone Armor; +2 Power on your next attack.",
+  "self": [
+   {
+    "next_damage": "2"
+   }
+  ]
  },
  "call-of-the-grave": {
   "target": "enemy",
@@ -4595,7 +4645,12 @@
   }
  },
  "crusader-s-advance": {
-  "note": "Teleport next to the enemy under your Mark of Justice (within 60 ft; move your token)."
+  "note": "Teleport next to the enemy under your Mark of Justice (within 60 ft; move your token).",
+  "target": "self",
+  "move": {
+   "feet": "60",
+   "teleport": true
+  }
  },
  "secret-art--divine-judgement": {
   "target": "enemy",
@@ -4616,7 +4671,7 @@
   "reaction": {
    "for": "self",
    "trigger": "attacked",
-   "shield": "0"
+   "block_bonus": "0"
   },
   "note": "Block, then Challenge every enemy within 5 ft until your next turn (condition tool)."
  },
@@ -4631,7 +4686,12 @@
   "note": "First action of your turn: DR 1000 against everything but you deal half damage; +2 AP (add by hand)."
  },
  "fae-knight-style--carapace": {
-  "note": "Reaction (0 RP): a Fluttering Blade returns and you Dodge or Block (cancels it). Overcharge 1 RP or mana: help an ally within 30 ft."
+  "note": "Reaction (0 RP): a Fluttering Blade returns and you Dodge or Block (cancels it). Overcharge 1 RP or mana: help an ally within 30 ft.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0"
+  }
  },
  "fae-knight-style--megasoma": {
   "target": "enemy",
@@ -4777,7 +4837,12 @@
   "note": "Double speed toward it, immune to Slow, difficult terrain and mind effects that stop the chase; +1d4 accuracy against it."
  },
  "smash-through-the-pain": {
-  "note": "Reaction (1 RP): the next attack's damage is reduced by 3 + Power."
+  "note": "Reaction (1 RP): the next attack's damage is reduced by 3 + Power.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "3+power"
+  }
  },
  "victory_or_death": {
   "note": "Your melee weapon attacks this turn deal maximum damage, and so do weapon attacks on you until your next turn. Once per encounter."
@@ -4884,7 +4949,12 @@
   "note": "Shatter a Glacial Wall within 80 ft: every enemy within 5 ft of it. Frost damage."
  },
  "glacial-bastion": {
-  "note": "Reaction (1 RP): encase yourself in a Glacial Wall (HP 20 + Focus) until your next turn: untargetable; leftover damage goes to you."
+  "note": "Reaction (1 RP): encase yourself in a Glacial Wall (HP 20 + Focus) until your next turn: untargetable; leftover damage goes to you.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "barrier": "20+focus"
+  }
  },
  "secret-art--whiteout": {
   "target": "self",
@@ -5194,7 +5264,12 @@
   "note": "Single-target ranged weapon attacks on allies within 20 ft target you instead."
  },
  "secret-art--shield-wall": {
-  "note": "Reaction (1 RP, 6 mana): you and allies within 20 ft take 75 less damage from this attack."
+  "note": "Reaction (1 RP, 6 mana): you and allies within 20 ft take 75 less damage from this attack.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "75"
+  }
  },
  "blast-wave": {
   "target": "enemies_in_range",
@@ -5473,7 +5548,13 @@
   "note": "Reaction (0 RP, 1 mana): one or more start / end of turn negative effects on a target trigger a turn later."
  },
  "secret-art--double-accel": {
-  "note": "+4 AP now; AP recovery -3 until the end of your next turn (adjust by hand)."
+  "note": "+4 AP now; AP recovery -3 until the end of your next turn (adjust by hand).",
+  "target": "self",
+  "self": [
+   {
+    "ap": "4"
+   }
+  ]
  },
  "heavenly-lightning-stance": {
   "target": "self",
@@ -5524,7 +5605,12 @@
   "note": "Swap places with a willing ally or non-heroic enemy within 20 ft. AP or RP."
  },
  "misdirected-blow": {
-  "note": "Reaction (1 RP, 2 mana): Dodge; if it misses, the attack hits another enemy within 5 ft with the same roll."
+  "note": "Reaction (1 RP, 2 mana): Dodge; if it misses, the attack hits another enemy within 5 ft with the same roll.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0"
+  }
  },
  "secret-art--the-grand-theater": {
   "note": "Allies within 40 ft sidestep up to their speed, you sidestep the enemies; then everyone gets 2 AP to attack others."
@@ -5690,7 +5776,12 @@
   "note": "Mounted: a straight line toward a target over 20 ft away; Trample after 20 ft (no opportunity attacks; move into smaller enemies)."
  },
  "blink": {
-  "note": "Teleport within 40 ft; its next basic Heavy attack costs 0 AP."
+  "note": "Teleport within 40 ft; its next basic Heavy attack costs 0 AP.",
+  "target": "self",
+  "move": {
+   "feet": "40",
+   "teleport": true
+  }
  },
  "blizzard": {
   "note": "Encounter Start: a 160 ft blizzard around it: everyone not immune to Frost is Slowed and sees 15 ft (a heat source removes the Slow)."
@@ -5773,7 +5864,12 @@
   "note": "Rooted until it spends 1 AP (2 AP if it took damage)."
  },
  "crab-flexibility": {
-  "note": "Reaction (0 RP, 1 mana): Block or Dodge, then automatically the other against the next attack."
+  "note": "Reaction (0 RP, 1 mana): Block or Dodge, then automatically the other against the next attack.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "block_bonus": "0"
+  }
  },
  "crab-grab": {
   "target": "enemy",
@@ -5797,7 +5893,12 @@
   "note": "Sure Hit; Full Pierce against an overburdened enemy."
  },
  "crystal-barrier": {
-  "note": "Reaction (0 RP): 5 less damage from attacks until its next turn."
+  "note": "Reaction (0 RP): 5 less damage from attacks until its next turn.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "5"
+  }
  },
  "crystal-burst": {
   "target": "enemies_in_range",
@@ -5838,7 +5939,12 @@
   "note": "Instead of an opportunity attack (1 RP); then sidestep up to twice its speed toward the target."
  },
  "defensive-curl": {
-  "note": "Reaction (1 RP): a stance until the end of the current turn: Block for 0 RP, no reaction attacks."
+  "note": "Reaction (1 RP): a stance until the end of the current turn: Block for 0 RP, no reaction attacks.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "block_bonus": "0"
+  }
  },
  "desync": {
   "note": "Reaction (0 RP) after a successful Dodge: teleport up to 20 ft."
@@ -5852,7 +5958,13 @@
   "note": "At 0 HP: it explodes at the start of the turn of whoever triggered it: a Heavy attack on everyone within 20 ft (Sure Hit, Full Pierce)."
  },
  "devour-corpse": {
-  "note": "Eat an adjacent corpse (remove it): +2 AP now and +2 max AP until the encounter ends."
+  "note": "Eat an adjacent corpse (remove it): +2 AP now and +2 max AP until the encounter ends.",
+  "target": "self",
+  "self": [
+   {
+    "ap": "2"
+   }
+  ]
  },
  "dig-deeper": {
   "target": "enemy",
@@ -5896,7 +6008,12 @@
   "note": "Flying: move up to 40 ft to it first. On damage: no opportunity attacks this turn and a free move at the end of its turn."
  },
  "divine-shield": {
-  "note": "It automatically Blocks the next attack on it."
+  "note": "It automatically Blocks the next attack on it.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "block_bonus": "0"
+  }
  },
  "draining-touch": {
   "target": "enemy",
@@ -5951,7 +6068,12 @@
   "note": "At 0 HP: a Precise attack with Heavy damage, Fire, on everyone within 5 ft."
  },
  "faewolf-flash": {
-  "note": "Teleport within 40 ft; its next Heavy attack this turn costs 0 AP."
+  "note": "Teleport within 40 ft; its next Heavy attack this turn costs 0 AP.",
+  "target": "self",
+  "move": {
+   "feet": "40",
+   "teleport": true
+  }
  },
  "feast": {
   "target": "enemy",
@@ -6237,7 +6359,12 @@
   "note": "Both on Ink; Trick Attack. Light 1 AP or Heavy 2 AP."
  },
  "inky-dodge": {
-  "note": "Reaction (1 RP): Dodge, then teleport up to 40 ft."
+  "note": "Reaction (1 RP): Dodge, then teleport up to 40 ft.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0"
+  }
  },
  "insect-assault": {
   "target": "enemy",
@@ -6411,7 +6538,12 @@
   "note": "The turn after The Blur first breaks: feared enemies pay +1 AP to attack it and it gets +4 to hit them, until they hit it or it defends."
  },
  "perfect-shell": {
-  "note": "Reaction (0 RP): Block a ranged attack whose accuracy is below its Dodge."
+  "note": "Reaction (0 RP): Block a ranged attack whose accuracy is below its Dodge.",
+  "reaction": {
+   "for": "self",
+   "trigger": "ranged",
+   "block_bonus": "0"
+  }
  },
  "poison-bite": {
   "target": "enemy",
@@ -6542,7 +6674,13 @@
   "note": "Only after dealing damage to the target this turn."
  },
  "slime-body-ii": {
-  "note": "Reaction (1 RP): DR 100 against the physical damage of this attack."
+  "note": "Reaction (1 RP): DR 100 against the physical damage of this attack.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "physical"
+  }
  },
  "sludge-blast": {
   "target": "enemy",
@@ -6616,7 +6754,12 @@
   "note": "Encounter Start: anyone ending a turn within 5 ft (10 ft in a storm) gains Static Power x 2."
  },
  "stone-form": {
-  "note": "Reaction (1 RP): +10 Guard but no actions; attacks auto-hit but can't crit; ends at its turn start if it likes."
+  "note": "Reaction (1 RP): +10 Guard but no actions; attacks auto-hit but can't crit; ends at its turn start if it likes.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "10"
+  }
  },
  "summon-beast": {
   "note": "A Wolf, Boar, Giant Spider or Cheetah (random) joins next to it at initiative 0.",
@@ -6786,10 +6929,21 @@
   "note": "Reaction (0 RP): a 35 HP shield that protects the other body parts (not the left arm)."
  },
  "absorb-ice": {
-  "note": "Reaction (1 RP): DR 100 against this Frost damage; if it came from an enemy, gain that much temporary HP for the encounter (see the text)."
+  "note": "Reaction (1 RP): DR 100 against this Frost damage; if it came from an enemy, gain that much temporary HP for the encounter (see the text).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "frost"
+  }
  },
  "adaptive-defense": {
-  "note": "Reaction (1 RP, 2 mana): Block, then DR 4 against that damage type until the end of your next turn."
+  "note": "Reaction (1 RP, 2 mana): Block, then DR 4 against that damage type until the end of your next turn.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "block_bonus": "0"
+  }
  },
  "advanced-artificing": {
   "note": "Crafting: add a B-type modification to an artifice (cost per the mods page)."
@@ -6901,11 +7055,10 @@
   "target": "self",
   "self": [
    {
-    "cond": "haste",
-    "until": "this_turn"
+    "ap": "2"
    }
   ],
-  "note": "Haste: +2 AP this turn (add by hand)."
+  "note": "Haste: +2 AP this turn."
  },
  "carpenter-basics": {
   "note": "Crafting: wood weapon / tool A-type modifications, joining and assembling."
@@ -6970,13 +7123,31 @@
   "note": "Encounter Conclusion: eat a dead enemy; also prevents one injury."
  },
  "consume-fire": {
-  "note": "Reaction (1 RP): DR 100 against this Fire damage; from an enemy, 2 mana heals you that much (up to 100)."
+  "note": "Reaction (1 RP): DR 100 against this Fire damage; from an enemy, 2 mana heals you that much (up to 100).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "fire"
+  }
  },
  "consume-lightning": {
-  "note": "Reaction (1 RP): DR 100 against this Lightning damage; from an enemy, gain Lightning Boost (see the text)."
+  "note": "Reaction (1 RP): DR 100 against this Lightning damage; from an enemy, gain Lightning Boost (see the text).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "lightning"
+  }
  },
  "consume-wind": {
-  "note": "Reaction (1 RP): DR 100 against this Wind damage; from an enemy, gain Wind Boost (more speed; see the text)."
+  "note": "Reaction (1 RP): DR 100 against this Wind damage; from an enemy, gain Wind Boost (more speed; see the text).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "wind"
+  }
  },
  "corpse-domination": {
   "note": "Raise a corpse within 30 ft under your command as a non-heroic unit with its stats from life (the GM adds the token)."
@@ -7025,7 +7196,12 @@
   "note": "Take 10 instead of rolling a skill check."
  },
  "divine-providence": {
-  "note": "Reaction (0 RP): Divine Protection (DR 100 against the next damage) or Fortune (see the text)."
+  "note": "Reaction (0 RP): Divine Protection (DR 100 against the next damage) or Fortune (see the text).",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100"
+  }
  },
  "divine-release": {
   "target": "self",
@@ -7183,10 +7359,20 @@
   "note": "Charm: if your Focus beats its, it moves up to its speed toward you (stops before damage). See the text vs grunts."
  },
  "faerie-flash": {
-  "note": "Teleport up to twice your speed to a free square you see (once per encounter; move your token)."
+  "note": "Teleport up to twice your speed to a free square you see (once per encounter; move your token).",
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "teleport": true
+  }
  },
  "faerie-flash-ii": {
-  "note": "Teleport up to twice your speed to a free square you see (move your token)."
+  "note": "Teleport up to twice your speed to a free square you see.",
+  "target": "self",
+  "move": {
+   "feet": "speed*2",
+   "teleport": true
+  }
  },
  "farming-basics": {
   "note": "Farming: Spiritual Ground (1 IP: 10 plots) and more (see the text)."
@@ -7402,7 +7588,13 @@
   "note": "Passive: +1 damage against undead (+2 on Heavy attacks)."
  },
  "lightning-rod": {
-  "note": "Reaction (1 RP): DR 100 against this Lightning attack; from an enemy, your next Lightning attack gets its Power as a bonus."
+  "note": "Reaction (1 RP): DR 100 against this Lightning attack; from an enemy, your next Lightning attack gets its Power as a bonus.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "lightning"
+  }
  },
  "lightning-weapon-expert": {
   "note": "Passive: you start with Flash Star Blade Style unlocked at level 1."
@@ -7430,9 +7622,12 @@
     "cond": "aim",
     "value": "3",
     "until": ""
+   },
+   {
+    "next_damage": "3"
    }
   ],
-  "note": "Reaction (1 RP, 1 mana): your next attack gets +3 accuracy and +3 damage (add the damage)."
+  "note": "Reaction (1 RP, 1 mana): your next attack gets +3 accuracy and +3 damage."
  },
  "mana_eater": {
   "note": "Passive: eat Magical Fuel instead of food; no need to breathe."
@@ -7537,7 +7732,13 @@
   "note": "Passive: diseased or poisoned, your melee damage passes it on (they save as normal)."
  },
  "predict": {
-  "note": "Reaction (1 RP, 1 mana): Dodge and remove Lock On from the attack."
+  "note": "Reaction (1 RP, 1 mana): Dodge and remove Lock On from the attack.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0",
+   "no_lock_on": true
+  }
  },
  "prehensile-tail": {
   "note": "Passive: carry and use objects with your tail (no weapons, nothing heavy)."
@@ -7573,7 +7774,13 @@
   "note": "Regain the Iai state; your next Iai Strike this encounter gains Full Pierce."
  },
  "resist-poison": {
-  "note": "Reaction (1 RP): DR 100 against this damage and the poison doesn't take hold."
+  "note": "Reaction (1 RP): DR 100 against this damage and the poison doesn't take hold.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "poison"
+  }
  },
  "revealing-light": {
   "note": "A 40 ft pulse: everyone in range is revealed (remove Hiding) and glows until your next turn (see the text)."
@@ -7635,7 +7842,13 @@
   "note": "Reaction (0 RP): an ally within 30 ft gains temporary HP equal to the attack's damage."
  },
  "slime-body": {
-  "note": "Reaction (1 RP): DR 100 against physical damage from the next attack."
+  "note": "Reaction (1 RP): DR 100 against physical damage from the next attack.",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "shield": "100",
+   "only_type": "physical"
+  }
  },
  "solar-radiance": {
   "note": "Passive: sunlight in a 60 ft radius (or 5 ft)."

@@ -1426,6 +1426,43 @@ func test_weapon_attachments() -> void:
 	eq(int(c.preview(pc, ac, r, "none", "none").accuracy) - a0, 4, "Anti-Air sight: +4 against a flying target")
 
 
+func test_more_automation() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	make_current(c, pc)
+	# a Dodge-with-bonus reaction: free Dodge, bonus added, Lock On removed when it says so
+	var r := roll_of("light", 15, 5, "10", 10)
+	r.lock_on = true
+	var base := c.preview(ac, pc, r, "dodge", "none")
+	var boosted := c.preview(ac, pc, r, "dodge", "none", {"dodge_bonus": 5, "no_lock_on": true})
+	check(int(boosted.evasion) > int(base.evasion), "Dodge +5 and no Lock On (Aerial Loop / Predict)")
+	pc.rp = 0
+	var res := c.resolve(ac, pc, roll_of("light", 15, 5, "10", 10), "dodge", "none", {"free_reaction": "dodge", "dodge_bonus": 0})
+	eq(str(res.reaction), "dodge", "the reaction ability pays for the Dodge (0 RP left, still dodges)")
+	# typed shield: DR 100 Fire only stops Fire
+	var rf := roll_of("light", 15, 5, "20", 20)
+	rf.dtype = "fire"
+	eq(int(c.preview(ac, pc, rf, "none", "none", {"shield": 100, "shield_type": "fire"}).damage), 0, "Consume Fire stops Fire damage")
+	var rp := roll_of("light", 15, 5, "20", 20)
+	rp.dtype = "physical"
+	check(int(c.preview(ac, pc, rp, "none", "none", {"shield": 100, "shield_type": "fire"}).damage) > 0, "...but not Physical")
+	# AP effect and next-attack damage
+	var a := Abilities.new(c)
+	pc.ap = 1
+	a.apply_effects(pc, pc, [{"ap": "2"}])
+	eq(int(pc.ap), 3, "Haste: +2 AP now")
+	a.apply_effects(pc, pc, [{"next_damage": "3"}])
+	var w := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	var r1 := c.roll_attack(pc, "light", w)
+	check(int(r1.get("dmg_bonus", 0)) >= 3 and not c.has_cond(pc, "next_damage"), "the next attack gets +3 damage, once")
+	# teleport: any free square within range you can see, through gaps but not past walls
+	c.state.map.set_terrain(Vector2i(4, 4), BattleMap.T.WALL)
+	var tr := c.state.teleport_reach(pc, 20)
+	check(tr.has(Vector2i(6, 2)) and not tr.has(Vector2i(3, 2)) and not tr.has(Vector2i(7, 2)), "teleport: free squares within 20 ft (not occupied, not beyond range)")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

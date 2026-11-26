@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -1113,6 +1113,9 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		acc_bonus += buster
 		remove_condition(att, "buster")
 	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1) + buster
+	if has_cond(att, "next_damage") and not is_opportunity(kind):
+		dmg_bonus += cond_value(att, "next_damage")    # "+X damage on your next attack"
+		remove_condition(att, "next_damage")
 	if has_cond(att, "no_power"):
 		dmg_bonus -= int(p.power) * (2 if base == "heavy" else 1)
 		remove_condition(att, "no_power")
@@ -1166,10 +1169,11 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var evasion := evasion_of(def) + int(cv.evasion)
 	var guard := guard_of(def) + int(cv.guard)
 	var wound := (def.get("injuries", []) as Array).has("Wound Injury")
-	if reaction == "dodge" and not roll.get("lock_on", false):
-		evasion = dodge_of(def) + int(cv.evasion)   # Lock On ignores the Dodge bonus
+	var lock_on: bool = roll.get("lock_on", false) and not extra.get("no_lock_on", false)
+	if reaction == "dodge" and not lock_on:
+		evasion = dodge_of(def) + int(cv.evasion) + int(extra.get("dodge_bonus", 0))   # Lock On ignores the Dodge bonus
 	elif reaction == "block" and not roll.get("block_crush", false):
-		guard = block_of(def) + int(cv.guard)       # Block Crush ignores Block's extra Guard
+		guard = block_of(def) + int(cv.guard) + int(extra.get("guard_bonus", 0))       # Block Crush ignores Block's extra Guard
 	var accuracy := int(roll.accuracy) + cond_value(def, "illumination")
 	if has_cond(att, "anti_air") and bool(roll.get("ranged", false)) and bool(def.get("flying", false)):
 		accuracy += cond_value(att, "anti_air")    # Anti-Air Weapon Sight
@@ -1200,6 +1204,8 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	if hit and (is_opportunity(str(roll.kind)) or roll.get("crushing", false)) and not blocked and absorbed == 0:
 		dmg = maxi(dmg, int(pa.power))
 	var shield := int(extra.get("shield", 0))
+	if str(extra.get("shield_type", "")) != "" and DamageTypes.main_of(str(roll.get("dtype", ""))) != str(extra.shield_type):
+		shield = 0     # "DR 100 against Fire damage": only that type
 	if hit and shield > 0:
 		dmg = maxi(0, dmg - shield)
 	# damage resistance / weakness by type (after Guard; rulebook "Damage Types")
@@ -1245,6 +1251,9 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 		if o.id == react and o.ok:
 			opts_ok = true
 			react_cost = int(o.rp)
+	if str(extra.get("free_reaction", "")) != "" and react == str(extra.free_reaction):
+		opts_ok = true      # a reaction ability already paid for this Dodge / Block
+		react_cost = 0
 	if not opts_ok:
 		react = "none"
 	if react != "none" and active():

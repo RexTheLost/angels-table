@@ -868,7 +868,7 @@ func _recompute_reach() -> void:
 		mm.instance_count = 0
 		_show_hover()
 		return
-	reach = state.reach_for(t, budget)
+	reach = state.move_reach(t, budget, move_mode)
 	var cells := reach.keys().filter(func(c): return not reach[c].get("pass_only", false) and c != TableState.cell_of(t))
 	var n := BattleMap.size_cells(t.size)
 	mm.instance_count = cells.size()
@@ -2431,6 +2431,8 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 	var extra := await _reaction_abilities(att, def)
 	if extra.get("auto_miss", false):
 		return {"reaction": "none", "extra": extra}
+	if str(extra.get("free_reaction", "")) != "":
+		return {"reaction": str(extra.free_reaction), "extra": extra}   # the reaction ability's own Dodge / Block
 	var opts := c.reactions_for(def, roll)
 	var prev := {}
 	for o in opts:
@@ -2816,9 +2818,9 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				_log(l)
 	if sp.has("move") and not sp.has("reaction"):
 		var feet := int(a.eval_expr(str(sp.move.feet), user, vars).value)
-		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false))}
+		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false)) or bool(sp.move.get("teleport", false)), "teleport": bool(sp.move.get("teleport", false))}
 		move_mode = "free"
-		_log("   %s may now move up to %d ft%s (pick a square)." % [user.name, feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) else ""])
+		_log("   %s may now %s up to %d ft%s (pick a square)." % [user.name, "teleport" if sp.move.get("teleport", false) else "move", feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) and not sp.move.get("teleport", false) else ""])
 	if sp.has("summon"):
 		_summon(user, sp.summon, vars)
 	if sp.has("note"):
@@ -2988,6 +2990,12 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 	for l in abl().pay(o.user, o.ab, {"x": x}):
 		_log(l)
 	var val := int(abl().eval_expr(str(o.value), o.user, {"x": x}).value)
+	if o.rs.get("no_lock_on", false):
+		extra.no_lock_on = true
+	if str(o.rs.get("only_type", "")) != "":
+		extra.shield_type = str(o.rs.only_type)
+	if str(o.rs.get("then", "")) in ["dodge", "block"] and str(o.kind) in ["shield", "per_x"]:
+		extra.free_reaction = str(o.rs.then)      # "grants 1 RP that must be spent on the Block action"
 	match str(o.kind):
 		"shield":
 			extra.shield = int(extra.get("shield", 0)) + val
@@ -2996,6 +3004,16 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 		"barrier":
 			for l in c.add_condition(def, "barrier", val, c.until_start_of(int(def.id)), int(o.user.id)):
 				_log(l)
+		"dodge_bonus":
+			extra.dodge_bonus = int(extra.get("dodge_bonus", 0)) + val
+			if o.rs.get("free", true):
+				extra.free_reaction = "dodge"
+			_log("   %s Dodges with +%d%s." % [def.name, val, " (Lock On removed)" if o.rs.get("no_lock_on", false) else ""])
+		"block_bonus":
+			extra.guard_bonus = int(extra.get("guard_bonus", 0)) + val
+			if o.rs.get("free", true):
+				extra.free_reaction = "block"
+			_log("   %s Blocks with +%d Guard." % [def.name, val])
 		"auto_miss":
 			extra.auto_miss = true
 			_log("   %s vanishes — the attack misses. (Place the token with GM move, up to 40 ft.)" % def.name)
@@ -3328,7 +3346,7 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			if int(rb.budget) <= 0:
 				net.toast(peer, "%s can't move right now." % t.name)
 				return
-			var rch := state.reach_for(t, int(rb.budget))
+			var rch := state.move_reach(t, int(rb.budget), str(rb.mode))
 			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
 			if path.is_empty():
 				net.toast(peer, "%s can't reach that square." % t.name)
