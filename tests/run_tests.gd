@@ -1756,6 +1756,21 @@ func test_items() -> void:
 	eq(c.max_ap_now(pc), ap0 + 1, "Demonblood Potion ignores the injury's penalty")
 
 
+func test_interlude_abilities() -> void:
+	var rd := RulesData.open()
+	var c := Campaign.new()
+	var sheet := {"name": "Test", "abilities": [str(rd.find("abilities", "trueAbilityId", "craft-pemmican").get("indexId", "")),
+		str(rd.find("abilities", "trueAbilityId", "good-fortune").get("indexId", ""))], "materials": {"Food": 900}}
+	Interlude.start(c, 2, [{"key": "k", "name": "Test"}])
+	check(Interlude.can(c, "k", "pemmican", sheet, rd).ok, "Craft Pemmican: an errand for those who have it")
+	eq(Interlude.can(c, "k", "milk", sheet, rd).ok, false, "Provide Milk needs the ability")
+	var out := Interlude.resolve(rd, c, "k", "pemmican", sheet, {}, Dice.new(), "auto")
+	eq(int(out.sheet.materials.get("Pemmican Bars", 0)), 22, "900 Food -> 22 Pemmican Bars")
+	var s := {"kind": "craft", "dice": 5, "points": 3, "hp": 50, "bonus": 0, "used": [], "log": [], "rolls": [3]}
+	Crafting.class_craft(s, "Reverse Polarity", {"dice": 0, "invert_last": true}, Dice.new())
+	eq([int(s.points), int(s.rolls[-1])], [8, 8], "Reverse Polarity: a 3 becomes an 8")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

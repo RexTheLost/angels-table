@@ -92,7 +92,8 @@ static func craft_action(s: Dictionary, action: String, dice: Dice) -> String:
 	var line := ""
 	match action:
 		"basic":
-			var r := int(dice.roll(1, 10).total)
+			var r := maxi(int(dice.roll(1, 10).total), int(s.get("min_die", 0)))
+			s.erase("min_die")
 			s.rolls = (s.get("rolls", []) as Array) + [r]
 			s.points = int(s.points) + r + int(s.bonus)
 			line = "Basic Craft: d10 %d + %d = %d" % [r, int(s.bonus), r + int(s.bonus)]
@@ -292,6 +293,8 @@ static func end_gather(s: Dictionary, o: Dictionary) -> Dictionary:
 	if np_ok:
 		var mat := str(o.lucky_material) if str(o.variation) == "Deep" and last else str(o.material)
 		got[mat] = int(got.get(mat, 0)) + int(o.yield)
+	if int(s.get("easy_bonus", 0)) > 0:
+		got[str(o.material)] = int(got.get(str(o.material), 0)) + int(o.yield) / 4 * int(s.easy_bonus)
 	if lp_ok:
 		got[str(o.lucky_material)] = int(got.get(str(o.lucky_material), 0)) + int(o.lucky_yield)
 	o.hp = maxi(0, int(o.hp) - 1)
@@ -338,9 +341,27 @@ static func class_craft(s: Dictionary, ab_name: String, sp: Dictionary, dice: Di
 	if str(sp.get("not_type", "")) != "" and str(s.type) == str(sp.not_type):
 		return "!not for %s" % sp.not_type
 	var spent_before := 5 - int(s.dice)
+	var rl: Array = s.get("rolls", [])
+	if (sp.has("invert_last") or sp.has("reroll_last")) and rl.is_empty():
+		return "!no crafting die rolled yet"
 	s.dice = int(s.dice) - need
 	(s.used as Array).append(key)
 	var line := ab_name + ": "
+	if sp.get("invert_last", false) or sp.get("reroll_last", false):
+		# Reverse Polarity (1 <-> 10) / Alchemic Catch (reroll, keep the second): the last crafting die
+		var old := int(rl[-1])
+		var nw := 11 - old if sp.get("invert_last", false) else int(dice.roll(1, 10).total)
+		rl[-1] = nw
+		s.rolls = rl
+		s.points = int(s.points) + nw - old
+		line += "the last die %d becomes %d → %d / %d" % [old, nw, int(s.points), int(s.hp)]
+		(s.log as Array).append(line)
+		return line
+	if sp.has("min_next"):
+		s.min_die = int(sp.min_next)      # Stabilize Matter: the next crafting d10 can't roll under 6
+		line += "the next die is at least %d" % int(sp.min_next)
+		(s.log as Array).append(line)
+		return line
 	if sp.has("points"):
 		var expr := str(sp.points)
 		var pts := int(dice.roll_expr(expr).total) if "d" in expr else int(expr)
@@ -386,7 +407,17 @@ static func class_gather(s: Dictionary, ab_name: String, sp: Dictionary, dice: D
 		return "!once per session"
 	s.dice = int(s.dice) - need
 	(s.used as Array).append(key)
+	if sp.get("take_easy", false):
+		# Take It Easy: no check; 25% of the outcrop's base yield as a bonus, no NP / LP progress
+		s.easy_bonus = int(s.get("easy_bonus", 0)) + 1
+		var tl := "%s: no check, a quarter of the base yield set aside" % ab_name
+		(s.log as Array).append(tl)
+		return tl
 	var die := _die(s, dice)
+	if sp.get("grove", false):
+		# Memory of the Grove: reroll; the first die is kept to replace a later one
+		s.grove = die
+		die = _die(s, dice)
 	var bonus := int(s.bonus) + int(s.focus) + int(sp.get("bonus", 0))
 	if bool(sp.get("half_bonus", false)):
 		bonus = (int(s.bonus) + int(s.focus)) / 2

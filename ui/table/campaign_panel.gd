@@ -636,6 +636,27 @@ func _action_details(key: String, id: String) -> void:
 			_detail_text(v, detail, "items", "Which item")
 		"class_action":
 			_detail_text(v, detail, "note", "Which ability, and what you do")
+		"repair", "siphon":
+			_detail_text(v, detail, "items", "Which item")
+		"deconstruct":
+			var its: Array = (sheet.get("items", {}) as Dictionary).keys()
+			var nm: Array = its.map(func(k): return str(tb.rd.find("items", "itemId", str(k)).get("name", k)))
+			_detail_opt(v, detail, "item_label", "Item ", nm)
+			detail.item = str(its[0]) if not its.is_empty() else ""
+			v.get_child(v.get_child_count() - 1).get_child(1).item_selected.connect(func(i): detail.item = str(its[i]))
+			_detail_opt(v, detail, "material", "Into ", ["Iron", "Pine", "Hunter (leather)", "Alchemy units", "Magical Fuel", "Junk"])
+		"procure":
+			_detail_text(v, detail, "item", "Which base item (and how many)")
+		"talisman":
+			var ch := Character.from_dict(sheet)
+			var sp: Array = []
+			for idx in ch.abilities:
+				var e: Dictionary = tb.rd.by_index(str(idx))
+				if "Spell" in str(e.get("keywords", "")):
+					sp.append(e)
+			_detail_opt(v, detail, "spell_label", "Spell ", sp.map(func(e): return str(e.name)))
+			detail.spell = str(sp[0].trueAbilityId) if not sp.is_empty() else ""
+			v.get_child(v.get_child_count() - 1).get_child(1).item_selected.connect(func(i): detail.spell = str(sp[i].trueAbilityId))
 	var r2 := HBoxContainer.new()
 	v.add_child(r2)
 	r2.add_child(tb._button("Do it", func():

@@ -46,11 +46,37 @@ const ACTIONS := {
 		"text": "Give a young animal a Growth Potion: it grows up."},
 	"train_animal": {"name": "Train an animal", "ip": 1, "judgment": false,
 		"text": "An Animal Husbandry check against the GM's DC: trained (a mount you can ride)."},
+	# class / race abilities that are interlude actions (needs: the ability's id)
+	"repair": {"name": "Repair gear", "ip": 0, "errand": true, "judgment": false, "needs": ["repair-armor", "repair-artifice", "repair-weapon", "repair-wood-weapon"],
+		"text": "Repair a broken armour, artifice or weapon (your repair ability)."},
+	"pemmican": {"name": "Craft Pemmican", "ip": 0, "errand": true, "judgment": false, "needs": ["craft-pemmican"],
+		"text": "1000 Food units into 25 Pemmican Bars."},
+	"milk": {"name": "Provide Milk", "ip": 0, "errand": true, "judgment": false, "needs": ["provide-milk"], "text": "400 units of milk (Food)."},
+	"deconstruct": {"name": "Deconstruction", "ip": 1, "judgment": false, "needs": ["deconstruction"],
+		"text": "Break up to 5 basic items into materials (500 per ingot or block, else 1 per Clim)."},
+	"siphon": {"name": "Siphon Material", "ip": 0, "errand": true, "judgment": true, "needs": ["siphon-material"],
+		"text": "Take the alloyed material back out of an item (it loses the effect)."},
+	"procure": {"name": "Procurement", "ip": 1, "judgment": false, "needs": ["procurement"],
+		"text": "Work toward buying a base item: +500 points toward its price."},
+	"talisman": {"name": "Create Talismans", "ip": 1, "judgment": false, "needs": ["create-talisman"],
+		"text": "Inscribe a Spell you know on a talisman (up to 5 per IP; use it later for its AP and mana)."},
 }
 
 ## Order shown to players.
 const ORDER := ["job", "train", "rest", "recover", "heal", "learn", "gather", "craft", "investigate",
-	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand", "appraise_ws", "infirmary", "hatch", "grow", "train_animal"]
+	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand", "appraise_ws", "infirmary", "hatch", "grow", "train_animal",
+	"repair", "pemmican", "milk", "deconstruct", "siphon", "procure", "talisman"]
+
+
+## Does the sheet have this ability (by its trueAbilityId)?
+static func has_ability(sheet: Dictionary, rd: RulesData, id: String) -> bool:
+	for idx in sheet.get("abilities", []):
+		var e := rd.by_index(str(idx))
+		if e.has("associatedAbility"):
+			e = rd.by_index(str(e.associatedAbility))
+		if str(e.get("trueAbilityId", "")) == id:
+			return true
+	return false
 
 const GATHER_MATERIALS := ["Iron", "Pine", "Alchemy units", "Hunter (leather)", "Magical Fuel", "Food", "Junk"]
 
@@ -104,6 +130,8 @@ static func can(c: Campaign, key: String, action: String, sheet: Dictionary, rd:
 			return {"ok": false, "why": "no errand or interlude points left"}
 	elif int(me.ip) < int(a.ip) and not (action == "shop" and not Housing.find_facility(c.houses, "Shop").is_empty()):
 		return {"ok": false, "why": "no IP left"}
+	if a.has("needs") and not (a.needs as Array).any(func(n): return has_ability(sheet, rd, str(n))):
+		return {"ok": false, "why": "needs the ability"}
 	var inj: Array = sheet.get("injuries", []) if typeof(sheet.get("injuries")) == TYPE_ARRAY else []
 	var animals: Array = sheet.get("animals", []) if typeof(sheet.get("animals")) == TYPE_ARRAY else []
 	match action:
@@ -141,10 +169,15 @@ static func can(c: Campaign, key: String, action: String, sheet: Dictionary, rd:
 	return {"ok": true, "why": ""}
 
 
-## Spends the points for an action (errands use errand points first).
-static func spend(c: Campaign, key: String, action: String) -> void:
+## Spends the points for an action (errands use errand points first). Overtime (Again!): Heal
+## Injury, Appraise or Mentor taken a second time costs an errand point.
+static func spend(c: Campaign, key: String, action: String, sheet := {}, rd: RulesData = null) -> void:
 	var me: Dictionary = c.interlude.chars[key]
 	var a: Dictionary = ACTIONS[action]
+	if rd != null and action in ["heal", "appraise", "mentor"] and int(me.ep) > 0 and has_ability(sheet, rd, "overtime-again-") \
+			and (me.done as Array).any(func(d): return str(d.action) == action):
+		me.ep = int(me.ep) - 1
+		return
 	if action == "shop":
 		var shop := Housing.find_facility(c.houses, "Shop")
 		if not shop.is_empty():
@@ -168,7 +201,9 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 	var a: Dictionary = ACTIONS[action]
 	var out := {"sheet": {}, "target_sheet": {}, "text": "", "request": false}
 	var entry := {"action": action, "name": a.name, "detail": detail, "result": ""}
-	spend(c, key, action)
+	var ip_before := int(c.interlude.chars[key].ip)
+	spend(c, key, action, sheet, rd)
+	var spent_ip := ip_before - int(c.interlude.chars[key].ip)
 	# facilities: the Appraiser's Workshop bonus, the Dojo's extra students (rulebook "Housing")
 	if action in ["appraise", "appraise_ws"]:
 		var ws := Housing.find_facility(c.houses, "Appraiser's Workshop")
@@ -212,6 +247,9 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 				var extra := ""
 				var sauna := Housing.find_facility(c.houses, "Sauna")
 				var shrine := Housing.find_facility(c.houses, "Shrine")
+				if has_ability(sheet, rd, "hibernate"):
+					s.temp_hp = int(s.temp_hp) * 2       # Hibernate: the Rest's temporary HP doubled
+					extra += " (hibernating: HP doubled)"
 				if not sauna.is_empty():
 					s.temp_hp = int(s.temp_hp) * 2
 					Housing.use_facility(sauna)
@@ -300,11 +338,56 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 			"craft":
 				out.text = "%s starts crafting." % who
 				s = {}
+			"pemmican", "milk":
+				var mm: Dictionary = s.get("materials", {}) if typeof(s.get("materials")) == TYPE_DICTIONARY else {}
+				if action == "pemmican":
+					var food := mini(1000, int(mm.get("Food", 0)))
+					mm.Food = int(mm.get("Food", 0)) - food
+					mm["Pemmican Bars"] = int(mm.get("Pemmican Bars", 0)) + food / 40
+					out.text = "%s turns %d Food into %d Pemmican Bars." % [who, food, food / 40]
+				else:
+					mm.Food = mini(1000, int(mm.get("Food", 0)) + 400)
+					out.text = "%s provides 400 units of milk." % who
+				s.materials = mm
+			"deconstruct":
+				var it := rd.find("items", "itemId", str(detail.get("item", "")))
+				if it.is_empty():
+					out.text = "%s: Deconstruction (pick an item)." % who
+					s = {}
+				else:
+					var n := mini(5, int((s.get("items", {}) as Dictionary).get(str(it.itemId), 0)))
+					var units := CharacterBuilder.leading_int(str(it.get("cost", "0"))) * n
+					s = Encounter.adjust_sheet(rd, s, 0, 0, 0, {str(it.itemId): -n})
+					var md: Dictionary = s.get("materials", {}) if typeof(s.get("materials")) == TYPE_DICTIONARY else {}
+					var mat := str(detail.get("material", "Junk"))
+					md[mat] = mini(1000, int(md.get(mat, 0)) + units)
+					s.materials = md
+					out.text = "%s deconstructs %d x %s into %d units of %s." % [who, n, it.name, units, mat]
+			"procure":
+				var pr: Dictionary = s.get("procurement", {}) if typeof(s.get("procurement")) == TYPE_DICTIONARY else {}
+				pr.points = int(pr.get("points", 0)) + 500
+				pr.item = str(detail.get("item", pr.get("item", "")))
+				s.procurement = pr
+				out.text = "%s works on procuring %s: %d points." % [who, pr.item if pr.item != "" else "an item", int(pr.points)]
+			"talisman":
+				var tl: Array = s.get("talismans", []) if typeof(s.get("talismans")) == TYPE_ARRAY else []
+				if str(detail.get("spell", "")) != "":
+					tl.append(str(detail.spell))
+				s.talismans = tl
+				out.text = "%s inscribes a talisman: %s." % [who, str(rd.find("abilities", "trueAbilityId", str(detail.get("spell", ""))).get("name", "a Spell"))]
+			"repair":
+				out.text = "%s: %s%s." % [who, a.name, _detail_text(detail)]
+				s = {}
 			_:
 				var roll := _judgment_roll(action, sheet, detail, dice)
 				out.text = "%s: %s%s%s" % [who, a.name, _detail_text(detail), (" — " + roll) if roll != "" else ""]
 				s = {}
 		out.sheet = s
+	if spent_ip > 0 and has_ability(sheet, rd, "good-fortune") and mode != "tracking":
+		# Good Fortune: 500 Clim per interlude point spent
+		var gs: Dictionary = out.sheet if not (out.sheet as Dictionary).is_empty() else sheet.duplicate(true)
+		out.sheet = Encounter.adjust_sheet(rd, gs, 0, 0, 500 * spent_ip)
+		out.text += " (Good Fortune: +%d Clim)" % (500 * spent_ip)
 	entry.result = out.text
 	(c.interlude.chars[key].done as Array).append(entry)
 	c.add_log("interlude", out.text)

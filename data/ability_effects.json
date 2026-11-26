@@ -960,34 +960,44 @@
   "note": "Flashback, once per arc: buy a base item worth up to 1000 Clim and draw it (add it with GM tools, Awards)."
  },
  "repair-armor": {
-  "note": "Errand: repair a broken armour."
+  "note": "Errand: repair a broken armour.",
+  "interlude": "repair"
  },
  "repair-artifice": {
-  "note": "Errand: repair a broken artifice."
+  "note": "Errand: repair a broken artifice.",
+  "interlude": "repair"
  },
  "repair-weapon": {
-  "note": "Errand: repair a broken smithed weapon."
+  "note": "Errand: repair a broken smithed weapon.",
+  "interlude": "repair"
  },
  "repair-wood-weapon": {
-  "note": "Errand: repair a broken carpentry weapon."
+  "note": "Errand: repair a broken carpentry weapon.",
+  "interlude": "repair"
  },
  "craft-pemmican": {
-  "note": "Errand: up to 1000 food units into 25 Pemmican Bars (an IP: 2000 into 50). Adjust materials / items with GM tools."
+  "note": "Errand: up to 1000 food units into 25 Pemmican Bars (an IP: 2000 into 50). Adjust materials / items with GM tools.",
+  "interlude": "pemmican"
  },
  "procurement": {
-  "note": "Interlude: a long purchase goal; +500 points per IP gained (or spent). The GM tracks it in Notes."
+  "note": "Interlude: a long purchase goal; +500 points per IP gained (or spent). The GM tracks it in Notes.",
+  "interlude": "procure"
  },
  "bulk-orders": {
   "note": "Passive: 10% off when buying 5+ of the same item (4000+ units of a commodity)."
  },
  "overtime-again-": {
-  "note": "Passive: repeat Heal Injury, Appraise or Mentor for an errand; your Rest can go to another character."
+  "note": "Your Rest can go to another character instead (tell the GM).",
+  "flags": [
+   "overtime"
+  ]
  },
  "field-medic": {
   "note": "Passive: medical and surgery kits weigh 1 burden less."
  },
  "deconstruction": {
-  "note": "Errand / IP: break up to 5 basic items into materials (500 per ingot or block, else 1 per Clim of value)."
+  "note": "Errand / IP: break up to 5 basic items into materials (500 per ingot or block, else 1 per Clim of value).",
+  "interlude": "deconstruct"
  },
  "abjurer-s-blast": {
   "target": "enemy",
@@ -1232,7 +1242,8 @@
   }
  },
  "siphon-material": {
-  "note": "Errand: take the special material out of an item, losing that item's material effect."
+  "note": "Errand: take the special material out of an item, losing that item's material effect.",
+  "interlude": "siphon"
  },
  "secret-art--transmute-proto-armatae": {
   "note": "Build and pilot a 15 ft Proto Armatae (Large, 15x15 ft); creatures around are pushed out. The GM sets its stats from the full text."
@@ -1763,7 +1774,11 @@
   }
  },
  "memory-of-the-grove": {
-  "note": "Gathering: after a check you may reroll the die and keep the first result to swap in later (track it by hand)."
+  "note": "The stored first die can replace a later one (tell the GM).",
+  "gather": {
+   "dice": 1,
+   "grove": true
+  }
  },
  "trail-mix": {
   "note": "Camp action: up to 5 trail meals (20 food units each): 1 mana, keeps starvation away."
@@ -2411,7 +2426,10 @@
   ]
  },
  "take-it-easy": {
-  "note": "Gathering: no check; take 25% of the outcrop's base material as a bonus, no Node or Lucky progress."
+  "gather": {
+   "dice": 1,
+   "take_easy": true
+  }
  },
  "silentium": {
   "target": "enemy",
@@ -3381,7 +3399,10 @@
   "note": "Create your personal Artificer's Glove with one property (change it as an errand). See the full text for glove types."
  },
  "reverse-polarity": {
-  "note": "Crafting / gathering: invert the die result (1 becomes 10, 2 becomes 9...)."
+  "craft": {
+   "dice": 0,
+   "invert_last": true
+  }
  },
  "expertise-study--artificing-": {
   "note": "Passive: 5 Expertise Points in 3 Artificing crafts, and one weapon proficiency."
@@ -3737,7 +3758,8 @@
   "note": "Keep your distance from one enemy: whenever it moves you may move as far away for 0 RP (no opportunity attack from it). See the full text."
  },
  "create-talisman": {
-  "note": "Interlude (1 IP): inscribe a Spell you know (or a special talisman) on paper to use later; it's consumed."
+  "note": "Interlude (1 IP): inscribe a Spell you know (or a special talisman) on paper to use later; it's consumed.",
+  "interlude": "talisman"
  },
  "preparedness": {
   "note": "Passive: up to 3 talismans or scrolls don't count toward your burden."
@@ -9039,7 +9061,9 @@
   ]
  },
  "good-fortune": {
-  "note": "Passive: 500 Clim per IP spent at the end of each interlude."
+  "flags": [
+   "good_fortune"
+  ]
  },
  "graceful-landing": {
   "target": "self",
@@ -9114,7 +9138,10 @@
   "note": "Passive: glow (30 ft light) on and off at will."
  },
  "hibernate": {
-  "note": "Passive: the Rest action's temporary HP is doubled; resting at night heals Toughness more."
+  "note": "At night rests you also recover your Toughness in HP.",
+  "flags": [
+   "hibernate"
+  ]
  },
  "highly-sensitive-to-magic": {
   "note": "Passive: enter the Aetherie class without its requirements, 100 EXP cheaper."
@@ -9408,7 +9435,8 @@
   "note": "Passive: carry and use objects with your tail (no weapons, nothing heavy)."
  },
  "provide-milk": {
-  "note": "Errand (1 EP): 400 units of milk."
+  "note": "Errand (1 EP): 400 units of milk.",
+  "interlude": "milk"
  },
  "raise-undead": {
   "target": "self",
@@ -9815,10 +9843,18 @@
   ]
  },
  "transmutation-basics": {
-  "note": "Crafting co-craft options: Alchemic Catch (reroll a crafting die), Temperature Shock (see the text)."
+  "note": "Alchemic Catch is automated (Co-Craft: reroll the last crafting die, keep the new one).",
+  "craft": {
+   "dice": 0,
+   "reroll_last": true
+  }
  },
  "transmuter-tricks": {
-  "note": "Crafting co-craft options: Stabilize Matter (next d10 at least 6), A Small Bit of Creation (see the text)."
+  "note": "Stabilize Matter is automated (Co-Craft: the next crafting d10 is at least 6); A Small Bit of Creation: see the text.",
+  "craft": {
+   "dice": 0,
+   "min_next": 6
+  }
  },
  "tremorsense": {
   "note": "You know where everything touching the ground within range is until your turn ends (+40 ft per extra mana).",
