@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -106,7 +106,9 @@ func _init(s: TableState, d: Dice, r: RulesData, chars: Dictionary) -> void:
 func profile(t: Dictionary) -> Dictionary:
 	var ch: Character = characters.get(int(t.id))
 	if ch != null:
-		return character_profile(ch, rd)
+		var p := character_profile(ch, rd)
+		_apply_attachments(t, ch, p)
+		return p
 	if t.has("custom"):
 		return monster_profile(t.custom)
 	var m := rd.find("monsters", "monsterId", str(t.get("monster", ""))) if rd else {}
@@ -1105,7 +1107,12 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 	if has_cond(att, "aim"):
 		acc_bonus += cond_value(att, "aim") * (2 if base == "precise" else 1)
 		remove_condition(att, "aim")
-	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1)
+	var buster := 0
+	if has_cond(att, "buster") and not w.get("ranged", false) and not kind.begins_with("thrown") and kind != "rock":
+		buster = cond_value(att, "buster")    # Buster Weapon: +3 accuracy, +3 damage on this melee attack
+		acc_bonus += buster
+		remove_condition(att, "buster")
+	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1) + buster
 	if has_cond(att, "no_power"):
 		dmg_bonus -= int(p.power) * (2 if base == "heavy" else 1)
 		remove_condition(att, "no_power")
@@ -1124,7 +1131,7 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		"full_pierce": kind == "rock" or mods.get("full_pierce", false),
 		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false),
 		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
-		"dtype": _attack_type(att, w, mods),
+		"dtype": _attack_type(att, w, mods), "ranged": bool(w.get("ranged", false)) or kind.begins_with("thrown") or kind == "rock",
 		"trick": mods.get("trick", false) or attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock"),
 		"free": mods.get("free", false),
 		"prone_ok": mods.get("prone_ok", false),
@@ -1164,6 +1171,8 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	elif reaction == "block" and not roll.get("block_crush", false):
 		guard = block_of(def) + int(cv.guard)       # Block Crush ignores Block's extra Guard
 	var accuracy := int(roll.accuracy) + cond_value(def, "illumination")
+	if has_cond(att, "anti_air") and bool(roll.get("ranged", false)) and bool(def.get("flying", false)):
+		accuracy += cond_value(att, "anti_air")    # Anti-Air Weapon Sight
 	var blocked := reaction == "block"
 	var sure: bool = roll.sure_hit or downed
 	var hit: bool = blocked or sure or accuracy >= evasion
@@ -1534,6 +1543,92 @@ func push(att: Dictionary, def: Dictionary, resist: bool) -> Dictionary:
 		lines.append("[b]%s[/b] pushes [b]%s[/b] (2 AP), but there's no room behind them." % [att.name, def.name])
 	out.lines = lines
 	return out
+
+
+# ================================================================ weapon attachments
+## Rulebook "Artifice Attachments" + the official Weapon Attachment items: one attachment per
+## regularly crafted weapon, set on the sheet (ch.attachments: weapon name -> {item, element}).
+##   Blaster Weapon: activated (1 AP, a shell), the melee weapon fires elemental blasts to 80 ft.
+##   Elemental Weapon Artifice: activated (1 AP, a shell), the weapon deals its element for a minute.
+##   Buster Weapon: 0 RP when making a melee attack: +3 accuracy and +3 damage (a shell).
+##   Anti-Air Weapon Sight: 0 AP (a shell): +4 accuracy with ranged attacks vs flying targets until
+##   the start of your next turn.   Silencer / Transforming Weapon: noted only.
+
+const ATTACHMENTS := ["blaster-weapon", "elemental-weapon-artifice", "buster-weapon", "anti-air-weapon-sight", "silencer", "transforming-weapon"]
+
+
+func _apply_attachments(t: Dictionary, ch: Character, p: Dictionary) -> void:
+	var on: Dictionary = t.get("artifice_on", {})
+	for w in p.weapons:
+		var a: Dictionary = ch.attachments.get(str(w.name), {})
+		if a.is_empty():
+			continue
+		w.attachment = str(a.get("item", ""))
+		var el := str(a.get("element", "arcane"))
+		match w.attachment:
+			"blaster-weapon":
+				if bool(on.get(str(w.name), false)):
+					w.ranged = true
+					w.range = 80
+					w.reach_min = 0
+					w.dtype = el
+					w.name = str(w.name) + " (blaster)"
+			"elemental-weapon-artifice":
+				if bool(on.get(str(w.name), false)):
+					w.dtype = el
+
+
+## Attachment actions a token can take now: [{id, name, cost, weapon}].
+func attachment_actions(t: Dictionary) -> Array:
+	var out := []
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return out
+	var on: Dictionary = t.get("artifice_on", {})
+	for wn in ch.attachments:
+		var a: Dictionary = ch.attachments[wn]
+		match str(a.get("item", "")):
+			"blaster-weapon":
+				out.append({"id": "blaster", "weapon": wn, "cost": 1, "name": "%s: %s" % [wn, "back to melee" if on.get(wn, false) else "Blaster mode"]})
+			"elemental-weapon-artifice":
+				if not on.get(wn, false):
+					out.append({"id": "elemental", "weapon": wn, "cost": 1, "name": "%s: %s edge" % [wn, str(a.get("element", "arcane")).capitalize()]})
+			"buster-weapon":
+				if not has_cond(t, "buster"):
+					out.append({"id": "buster", "weapon": wn, "cost": 0, "name": "%s: prime the Buster (+3 / +3)" % wn})
+			"anti-air-weapon-sight":
+				if not has_cond(t, "anti_air"):
+					out.append({"id": "anti_air", "weapon": wn, "cost": 0, "name": "%s: anti-air sight" % wn})
+	return out
+
+
+func use_attachment(t: Dictionary, id: String, weapon: String) -> Array[String]:
+	var act := {}
+	for a in attachment_actions(t):
+		if str(a.id) == id and str(a.weapon) == weapon:
+			act = a
+	if act.is_empty():
+		return []
+	if active() and (not is_current(t) or int(t.get("ap", 0)) < int(act.cost)):
+		return ["[color=#ee7a6e]%s needs %d AP on its turn.[/color]" % [act.name, int(act.cost)]] as Array[String]
+	spend_ap(t, int(act.cost))
+	var on: Dictionary = t.get("artifice_on", {})
+	var lines: Array[String] = []
+	match id:
+		"blaster":
+			on[weapon] = not bool(on.get(weapon, false))
+			lines.append("[b]%s[/b] switches the %s to %s (%d AP)%s." % [t.name, weapon, "Blaster mode: elemental blasts to 80 ft" if on[weapon] else "melee", int(act.cost), "" if on[weapon] else "; the shell is spent"])
+		"elemental":
+			on[weapon] = true
+			lines.append("[b]%s[/b] activates the %s's elemental artifice (1 AP, a shell): its damage is %s for a minute." % [t.name, weapon, str(characters[int(t.id)].attachments[weapon].get("element", "arcane")).capitalize()])
+		"buster":
+			add_condition(t, "buster", 3)
+			lines.append("[b]%s[/b] primes the Buster (a shell): the next melee attack gets +3 accuracy and +3 damage." % t.name)
+		"anti_air":
+			add_condition(t, "anti_air", 4, until_start_of(int(t.id)))
+			lines.append("[b]%s[/b] switches on the anti-air sight (a shell): +4 accuracy with ranged attacks against flying targets until their next turn." % t.name)
+	t.artifice_on = on
+	return lines
 
 
 # ================================================================ damage types

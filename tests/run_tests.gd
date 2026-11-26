@@ -1371,6 +1371,61 @@ func test_facility_effects() -> void:
 	check(str(m.text).contains("Ana, Bo") and str(m.text).contains("only 2 at once"), "Dojo level 1: one extra student (%s)" % m.text)
 
 
+func test_language_later() -> void:
+	# learning a language later: the Language Training breakthrough (100 EXP) in level-up mode
+	var rd := RulesData.open()
+	var b := CharacterBuilder.new(rd)
+	var sheet := b.build().to_dict()
+	sheet.creation = b.to_dict()
+	var nb := CharacterBuilder.from_dict(sheet.creation, rd)
+	nb.awards.exp = 500
+	sheet.creation = nb.to_dict()
+	nb = CharacterBuilder.from_dict(sheet.creation, rd)
+	var lt := rd.find("breakthroughs", "name", "Language Training")
+	nb.breakthroughs.append(str(lt.breakthroughId))
+	nb.bt_choice(nb.breakthroughs.size() - 1)
+	nb.bt_choices[nb.breakthroughs.size() - 1] = {"language": "Old Westrian"}
+	var r: Dictionary = LevelUp.apply(rd, sheet, nb.to_dict(), false)
+	check(r.ok and (Character.from_dict(r.sheet).languages as Array).has("Old Westrian"), "a language learned later (Language Training) is on the sheet: %s" % str(r.get("why", "")))
+
+
+func test_weapon_attachments() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	var ch: Character = c.characters[int(pc.id)]
+	var mel := ""
+	for w in c.profile(pc).weapons:
+		if not w.ranged and str(w.name) != "Unarmed":
+			mel = str(w.name)
+	if mel == "":
+		ch.items["light-sword--one-handed-"] = 1
+		mel = "Light Sword (One-Handed)"
+	ch.items["blaster-weapon"] = 1
+	ch.attachments = {mel: {"item": "blaster-weapon", "element": "fire"}}
+	c.start()
+	make_current(c, pc)
+	var acts := c.attachment_actions(pc)
+	check(acts.any(func(a): return a.id == "blaster"), "a Blaster on the sword offers Blaster mode")
+	c.use_attachment(pc, "blaster", mel)
+	var bw: Array = c.profile(pc).weapons.filter(func(w): return str(w.name).begins_with(mel))
+	check(not bw.is_empty() and bw[0].ranged and int(bw[0].range) == 80 and str(bw[0].dtype) == "fire", "Blaster mode: an 80 ft ranged Fire weapon (1 AP)")
+	ch.attachments = {mel: {"item": "buster-weapon"}}
+	pc.ap = 4
+	var w0: Dictionary = c.profile(pc).weapons.filter(func(w): return str(w.name) == mel)[0]
+	var plain := c.roll_attack(pc, "light", w0)
+	c.use_attachment(pc, "buster", mel)
+	var boosted := c.roll_attack(pc, "light", w0)
+	eq(int(boosted.acc_bonus) - int(plain.acc_bonus), 3, "Buster: +3 accuracy on the melee attack")
+	check(not c.has_cond(pc, "buster"), "and it's spent")
+	var r := roll_of("light", 10, 0, "5", 5)
+	r.ranged = true
+	ac.flying = true
+	var a0 := int(c.preview(pc, ac, r, "none", "none").accuracy)
+	c.add_condition(pc, "anti_air", 4)
+	eq(int(c.preview(pc, ac, r, "none", "none").accuracy) - a0, 4, "Anti-Air sight: +4 against a flying target")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

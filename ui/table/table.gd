@@ -1294,6 +1294,7 @@ func _show_info() -> void:
 	_combat_tools(t)
 	_mount_tools(t)
 	_staff_tools(t)
+	_attachment_tools(t)
 	_trade_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
@@ -3357,6 +3358,12 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			await _execute_ability(t, ab, targets, x)
 		"action":
 			_basic_action_for(t, str(m.get("act", "")))
+		"set_attachment":
+			set_attachment(t, str(m.get("weapon", "")).left(80), str(m.get("item", "")), str(m.get("element", "arcane")))
+		"attachment":
+			for l in cmb().use_attachment(t, str(m.get("act", "")), str(m.get("weapon", ""))):
+				_log(l)
+			_after_combat_change()
 		"taction":
 			var tg2 := state.token(int(m.get("target", -1)))
 			if not tg2.is_empty():
@@ -4263,6 +4270,98 @@ func staff_config(t: Dictionary, item_id: String, cfg: Dictionary) -> void:
 	store_sheet(t, sheet)
 	_log("[b]%s[/b] sets up the staff: %s." % [t.name, ", ".join([str(cfg.get("model", ""))] + Array(cfg.get("parts", [])) + Array(cfg.get("mods", [])))])
 	_show_info()
+
+
+## Weapon attachments (official Weapon Attachment items): set them on the sheet; in a fight, use them.
+func _attachment_tools(t: Dictionary) -> void:
+	if t.kind != "pc" or not can_control(t) or not characters.has(int(t.id)):
+		return
+	var ch: Character = characters[int(t.id)]
+	var owned := ch.items.keys().filter(func(k): return Combat.ATTACHMENTS.has(str(k)))
+	if owned.is_empty() and ch.attachments.is_empty():
+		return
+	info_box.add_child(_heading("Weapon attachments"))
+	for wn in ch.attachments:
+		var it := rd.find("items", "itemId", str(ch.attachments[wn].get("item", "")))
+		info_box.add_child(_rich("%s: [b]%s[/b]%s" % [wn, it.get("name", "?"), (" (%s)" % str(ch.attachments[wn].element).capitalize()) if ch.attachments[wn].has("element") else ""]))
+	if in_combat():
+		for a in cmb().attachment_actions(t):
+			var aa: Dictionary = a
+			var b := _button("%s%s" % [aa.name, (" (%d AP)" % int(aa.cost)) if int(aa.cost) > 0 else ""], func():
+				if is_client():
+					net.intent({"what": "attachment", "id": int(t.id), "act": str(aa.id), "weapon": str(aa.weapon)})
+					return
+				for l in cmb().use_attachment(t, str(aa.id), str(aa.weapon)):
+					_log(l)
+				_after_combat_change())
+			b.disabled = not cmb().is_current(t)
+			info_box.add_child(_fit(b))
+	info_box.add_child(_button("Attach / detach…%s" % (" (4 AP)" if in_combat() else ""), _attachment_dialog.bind(t)))
+
+
+func _attachment_dialog(t: Dictionary) -> void:
+	var ch: Character = characters[int(t.id)]
+	var v := _open_modal("Weapon attachments")
+	v.add_child(_rich("One artifice attachment per regularly crafted weapon (not artifice weapons or Astra Relics). Attaching or detaching takes 4 AP in a fight; a Buster can only be removed with an errand in town."))
+	var weapons: Array = []
+	for id in ch.items:
+		var it := rd.find("items", "itemId", str(id))
+		if str(it.get("subType", "")) == "Weapon" and str(it.get("craftingType", "")) != "Artificing" and str(it.get("type", "")) != "Astra Relic":
+			weapons.append(str(it.name))
+	var owned := ch.items.keys().filter(func(k): return Combat.ATTACHMENTS.has(str(k)))
+	if weapons.is_empty() or owned.is_empty():
+		v.add_child(_rich("Needs a weapon and an attachment item on the sheet."))
+		v.add_child(_button("Close", _close_modal))
+		return
+	var wo := OptionButton.new()
+	for w in weapons:
+		wo.add_item(w)
+	v.add_child(wo)
+	var ao := OptionButton.new()
+	ao.add_item("(none: detach)")
+	for k in owned:
+		ao.add_item(str(rd.find("items", "itemId", str(k)).get("name", k)))
+		ao.set_item_metadata(ao.item_count - 1, str(k))
+	v.add_child(ao)
+	var eo := OptionButton.new()
+	var els := ["arcane", "fire", "water", "frost", "wind", "lightning", "earth", "holy", "dark"]
+	for e in els:
+		eo.add_item("element: " + e.capitalize())
+	v.add_child(eo)
+	v.add_child(_button("Save", func():
+		var wn: String = weapons[wo.selected]
+		var item: String = "" if ao.selected == 0 else str(ao.get_item_metadata(ao.selected))
+		_close_modal()
+		if is_client():
+			net.intent({"what": "set_attachment", "id": int(t.id), "weapon": wn, "item": item, "element": els[eo.selected]})
+			return
+		set_attachment(t, wn, item, els[eo.selected])))
+	v.add_child(_button("Cancel", _close_modal))
+
+
+## Put an attachment item on a weapon ("" = detach). In a fight it costs 4 AP on its turn.
+func set_attachment(t: Dictionary, wn: String, item: String, element: String) -> void:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null or (item != "" and (not Combat.ATTACHMENTS.has(item) or not ch.items.has(item))):
+		return
+	var out := sheet_of(t).duplicate(true)
+	var att: Dictionary = out.get("attachments", {}) if typeof(out.get("attachments")) == TYPE_DICTIONARY else {}
+	if item == "" and str(att.get(wn, {}).get("item", "")) == "buster-weapon" and in_combat():
+		_log("[color=#%s]A Buster can only be removed with an errand in town.[/color]" % C_BAD.to_html(false))
+		return
+	if in_combat():
+		if not cmb().is_current(t) or int(t.get("ap", 0)) < 4:
+			_log("[color=#%s]Attaching or detaching takes 4 AP on your turn.[/color]" % C_BAD.to_html(false))
+			return
+		cmb().spend_ap(t, 4)
+	if item == "":
+		att.erase(wn)
+	else:
+		att[wn] = {"item": item, "element": element}
+	out.attachments = att
+	store_sheet(t, out)
+	_log("[b]%s[/b]: %s %s." % [t.name, wn, "has no attachment now" if item == "" else "gets the " + str(rd.find("items", "itemId", item).get("name", item))])
+	_after_combat_change()
 
 
 func _staff_tools(t: Dictionary) -> void:
