@@ -673,7 +673,7 @@ GAP FILL (2026-11-25, released in 0.16)
 - Weapon attachments: Character.attachments; Combat._apply_attachments / attachment_actions.
 - Languages after creation: the Language Training breakthrough in level-up mode (tested).
 
-MECHANICS MODELED (2026-11-26, 0.16 - 0.19): 1033 of 1116 abilities automated
+MECHANICS MODELED (2026-11-26, 0.16 - 0.20): all 1116 abilities automated
 -------------------------------------------------------------------------------
 Spec keys added to data/ability_effects.json (see the code comment next to each):
 - Elements: spec "element" {from mastered / mastered_or_arcane / any / ryujin / [list], effects
@@ -712,8 +712,14 @@ Spec keys added to data/ability_effects.json (see the code comment next to each)
   shared HP / AP, is_current, profile, list_for = Ninjutsu); temp_abilities; traps on the token;
   movement hooks table._move_hooks; turn-start marks table._turn_start_marks; requires dead /
   self_cond / killed; raise_dead, convert, call_toward, reveal_area, astra; Persist on poisons.
-Still GM notes (83), none a combat rule: no rules text on the site (21), creation / crafting
-catalogues (25), senses / exploration / story (37). STATUS.txt lists examples.
+- 0.20, the last 83: light and vision (state.light, Combat.can_see / lit / light_radius /
+  in_magic_dark / _los_zone; state.vision hides unseen enemies from players), BattleMap DOOR /
+  DOOR_OPEN / WATER and per-token move_ignore, state.environment / cold (_kept_warm), spec "sense"
+  (table._sense_ability), Rest (rules/rest.gd; GM tools Rest + Shop tabs), Character fields
+  respec_credits / genes / glove / farm / food_bonus / starvation / armory / soulmate, interlude
+  adapt / biohack / glove / ground / sow / harvest / regrow, CharacterBuilder.free_classes, crafting
+  spec mod_catalog, zone alarm / burst / hidden_ward / dark / blocks_los, Rewind snapshots.
+Every one of the 1116 abilities is modeled.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------

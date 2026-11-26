@@ -1,6 +1,6 @@
 ANGEL'S TABLE - FEATURES AND STATE OF DEVELOPMENT
 =================================================
-As of 2026-11-26, version 0.19.0 released
+As of 2026-11-26, version 0.20.0 released
 Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
 Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
 Download page: https://rexthelost.github.io/angels-table-builds/
@@ -45,7 +45,7 @@ Abilities
 - Every official ability has an entry: all 973 (class tiers 1-3, race and key abilities, crafting
   cores) plus all 163 monster actions.
 - Costs, timing, requirements and once-per-turn limits are checked for every one.
-- 1033 of the 1116 resolve by themselves: attacks (including double and maximised damage),
+- All 1116 resolve on the table: attacks (including double and maximised damage),
   healing, temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
   (shields, barriers, auto-miss), summons (real tokens), walls / nets / ice (painted on the map)
   and lasting zones (Flame Wall, swarms, spike fields, static fields, blizzards) that trigger on
@@ -76,7 +76,20 @@ Abilities
   First Response, Graceful Service, Break Free and more.
 - Area abilities show their template (15x15 square, cone, line, radius) on the map; a click picks
   everyone inside.
-- The other 83 show a short note telling the GM what to do (see Known gaps).
+- Light and vision: the GM sets the scene's light (bright, dim, dark). In the dark you only see
+  lit squares (Hearthlight, Solar Radiance, glowing tokens) unless you have Darkvision (60 ft),
+  Nightvision (120 ft with weak light) or Thermal Vision (120 ft, even hiding creatures); what no
+  one on your side can see can't be targeted and isn't shown to players. Magical Darkness and
+  Glittershards block line of sight.
+- Doors (Interact opens / closes them; Tap Cracker from 45 ft), deep water (difficult terrain
+  unless you swim: Amphibious, Aquatic Fae), the scene's ground (Freerunner, Forest Walker) and
+  extreme cold (Frost damage each turn; Enduring Warmth and Warm Together protect).
+- Exploration: Psychometry reads the room behind a door (lifts its fog, senses auras), the
+  Blackbird drone lifts fog where it flies, Sense Magic, Decipher Magic (a skill challenge), Track,
+  wards (Alarm, Explosive, Hidden), Mind Connection with Conduit, Lifesense, Lord of Mercenary.
+- Questions for the GM (Receive Oracle, Mind's Eye, Speak with Dead, Astral Projection) go to the
+  log and, with the AI GM on, to the AI GM.
+- Secret Art: Rewind puts HP, mana, AP, RP, positions and conditions back to before your last action.
 - Checked side by side against the official text on 2026-11-25 and corrected.
 
 GM tools
@@ -95,8 +108,13 @@ Campaigns
   abilities work inside those sessions (also Reverse Polarity, Alchemic Catch, Stabilize Matter,
   Take It Easy, Memory of the Grove).
 - Ability interlude actions: Repair, Craft Pemmican, Provide Milk, Deconstruction, Procurement,
-  Siphon Material, Create Talismans; Good Fortune, Hibernate and Overtime (Again!) apply by
-  themselves.
+  Siphon Material, Create Talismans, Human Adaptability (undo a purchase in level-up), Biohacking,
+  the Artificer's Glove, farming (Spiritual Ground, Sow, Harvest, Infuse Qi, Bountiful Harvest),
+  Regrowing Limbs; Good Fortune, Hibernate and Overtime (Again!) apply by themselves.
+- Crafting cores list their modifications in the mod dialog (Efficient Dilution, Stone Grinding,
+  stocks...) and crafted potions / flasks / elixirs use them (stronger heals, gentler elixirs).
+- Character creation: classes some abilities start unlocked (Blue Soul, Mercantile...), Highly
+  Sensitive to Magic, Expertise Studies, Field Medic and Preparedness on the burden.
 
 Items
 - 52 potions, elixirs, flasks and poisons from the official items work on the table: drink or
@@ -105,6 +123,13 @@ Items
 - Item abilities: Throw Potion, Doctor Jekyll, Counter-Potion, Quickdraw Alchemy, Combat Chemistry,
   Imaginary Consumables, Store / Consume Item; improvised and imaginary weapons, Shooting Form,
   weapon swaps; talismans (inscribe a Spell, use it later, Talisman Recursion, Secret Talisman).
+
+Rest, food and shopping
+- GM tools, Rest: Toughness x 1 / 2 / 3 HP by the lodging, one rest action each (Medical Kit,
+  Camping Kit, Culinary Kit meals, Surgery Kit, Sweet Dreams, Trail Mix...), meals for mana
+  (gourmet stocks give their food buff), and starvation for a day without food (Ruminant
+  Metabolism, Eat Anything, Mana Eater, Tireless Undead, Hibernate).
+- GM tools, Shop: buy at the official prices and sell for half (Bulk Orders, Overcharge and Discount).
 
 Mounts
 - Horse, wolf, boar, pegasus, wyvern and giant dragonfly, with stats read from the official items.
@@ -170,8 +195,8 @@ Build plan (from DESIGN.txt)
 12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
 
 Testing
-- 1960 automatic rule checks, all passing.
-- 28 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
+- 1979 automatic rule checks, all passing.
+- 29 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
   templates / walls / summons, dice tricks, spells, allies, items, ground and mounts, GM tools,
   campaign, housing, mounts, airships, dice, online, phone, controller, VR, AI GM), all passing.
 - Every automated ability is used once on the real table (a smoke test): no errors.
@@ -184,12 +209,9 @@ Not tested yet
 - No full session with 4+ real players yet.
 
 Known gaps
-- 83 abilities are still GM notes, none of them a combat rule:
-  - 21 have no rules text on the official site yet (God's Blessing, Unerring Aim, Track, Snatch...).
-  - 25 belong to character creation or crafting catalogues (class unlocks like Blue Soul,
-    Expertise Studies, the crafting cores' modification lists, farming, Biohacking).
-  - 37 are senses, exploration and story (Darkvision, Psychometry, Blackbird, alarm and explosive
-    wards, Receive Oracle, Lord of Mercenary, shop discounts) that the GM narrates.
+- Every ability is modeled. What the GM still decides: the answers to questions (Oracle, Mind's
+  Eye...), seed yields and difficulties for farming, X-cost crafting mods (their own pages), and
+  the light level and ground of each scene.
 - A summon's or clone's own special rules (shared HP, acting only on your AP) are the GM's call.
 - Ability terrain is cleared by the GM when the effect ends (it's listed on the token panel).
 - Not built: voice chat (by choice: use Discord) and a spectator mode.
