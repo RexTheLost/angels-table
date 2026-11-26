@@ -905,13 +905,62 @@
   }
  },
  "quick-artifice-reload": {
-  "note": "Reload one shell into an artifice within 5 ft (a staff: Reload)."
+  "odd": "reload",
+  "target": "self"
  },
  "weapon-maintenance": {
-  "note": "Encounter Start / Flashback: a smithed weapon gets +1 Power or Focus material bonus (both if you smithed it); if no bonus applies, its crit range improves by 1."
+  "target": "ally_or_self",
+  "choose": [
+   {
+    "label": "+1 Power material bonus",
+    "effects": [
+     {
+      "cond": "power_up",
+      "value": "1",
+      "until": ""
+     }
+    ]
+   },
+   {
+    "label": "+1 Focus material bonus",
+    "effects": [
+     {
+      "cond": "focus_up",
+      "value": "1",
+      "until": ""
+     }
+    ]
+   },
+   {
+    "label": "Both (you smithed it)",
+    "effects": [
+     {
+      "cond": "power_up",
+      "value": "1",
+      "until": ""
+     },
+     {
+      "cond": "focus_up",
+      "value": "1",
+      "until": ""
+     }
+    ]
+   },
+   {
+    "label": "No bonus applies: crit range +1",
+    "effects": [
+     {
+      "cond": "keen",
+      "until": ""
+     }
+    ]
+   }
+  ]
  },
  "transmute-weapon": {
-  "note": "Transmute a basic weapon or shield into your or an ally's hand (lasts the encounter). The GM decides if materials are there."
+  "odd": "transmute_weapon",
+  "target": "ally_or_self",
+  "range": 30
  },
  "transmute-terrain": {
   "note": "Per mana: 4 connected squares of solid terrain (or difficult: repaint); can push creatures; segments have HP (GM).",
@@ -957,7 +1006,8 @@
   ]
  },
  "always-prepared": {
-  "note": "Flashback, once per arc: buy a base item worth up to 1000 Clim and draw it (add it with GM tools, Awards)."
+  "odd": "always_prepared",
+  "target": "self"
  },
  "repair-armor": {
   "note": "Errand: repair a broken armour.",
@@ -1034,7 +1084,8 @@
   ]
  },
  "take-off": {
-  "note": "Encounter Start: mount your staff and fly up to double your speed (Fly the staff, then move)."
+  "odd": "take_off",
+  "target": "self"
  },
  "airheart-gravity-turn": {
   "target": "self",
@@ -1246,7 +1297,8 @@
   "interlude": "siphon"
  },
  "secret-art--transmute-proto-armatae": {
-  "note": "Build and pilot a 15 ft Proto Armatae (Large, 15x15 ft); creatures around are pushed out. The GM sets its stats from the full text."
+  "odd": "armatae",
+  "target": "self"
  },
  "true-divine-release": {
   "target": "self",
@@ -1501,7 +1553,9 @@
   ]
  },
  "zhen-jiao": {
-  "note": "Passive: moving toward an enemy as part of a Martial Artist / Bajiquan ability: +3 damage per 5 ft moved (once per attack)."
+  "flags": [
+   "zhen_jiao"
+  ]
  },
  "elbow-uppercut": {
   "target": "enemy",
@@ -1624,7 +1678,8 @@
   }
  },
  "unconventional-weapon": {
-  "note": "Your weapon also counts as another weapon group for the next attack (both groups' properties; meets ability requirements; may change its damage type)."
+  "odd": "unconventional",
+  "target": "self"
  },
  "disarming-attack": {
   "target": "enemy",
@@ -1659,7 +1714,9 @@
   "note": "You must end next to an enemy you can attack in melee. On your turn only."
  },
  "break-free": {
-  "note": "When an enemy would Stun, Root or Fear you: enter Rage Stance for free and be immune to that effect while the Rage lasts."
+  "flags": [
+   "break_free"
+  ]
  },
  "reckless-strike": {
   "target": "enemy",
@@ -1668,10 +1725,13 @@
   }
  },
  "gene-activation": {
-  "note": "Consume a gene: one chimera racial ability until the end of your next turn."
+  "odd": "gene",
+  "target": "self"
  },
  "helix-siphon": {
-  "note": "Hitting a Chimera in melee (or touching an ally Chimera / downed enemy): copy a gene until the end of combat."
+  "flags": [
+   "helix_siphon"
+  ]
  },
  "g--shift": {
   "target": "self",
@@ -1705,7 +1765,13 @@
   "note": "Setup. Everyone in a 15x15 ft line in the direction you choose."
  },
  "focused-power": {
-  "note": "Maximise the Inexorable Shadow Stance damage (both to you and to the enemy) instead of rolling."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "focused_power",
+    "until": "this_turn"
+   }
+  ]
  },
  "shadow-counter": {
   "target": "enemy",
@@ -1806,7 +1872,12 @@
   "note": "Gathering: a check into NP (or LP by hand); if the die beats your previous roll, add your Foraging skill (max +10) by hand."
  },
  "forager-s-eye": {
-  "note": "Search a 30x30 ft area within 120 ft for hidden plants, fungi or creatures (or all hostile units); the GM reveals what's there."
+  "target": "self",
+  "effects": [
+   {
+    "reveal_area": 120
+   }
+  ]
  },
  "counter-stance": {
   "target": "self",
@@ -1907,7 +1978,9 @@
   "note": "Deals no damage now: on hit (even guarded) the target takes Heavy damage at the start of your next turn, against its Guard then. Undo the damage now and apply it then."
  },
  "attacks-from-the-past": {
-  "note": "After a melee weapon attack: repeat it from one of your past-self tokens (base cost 2 AP or lower; pay any mana; no Secret Arts or limited attacks)."
+  "flags": [
+   "attacks_from_past"
+  ]
  },
  "secret-art--everything--everywhere--all-at-once": {
   "target": "enemy",
@@ -2550,7 +2623,9 @@
   "note": "Name an ability it used this encounter: it can't use it while this lasts (not Secret / Climax / Esoteric Arts)."
  },
  "faerie-light-eyes--golden-illusion": {
-  "note": "Copy the forgotten ability into your own until the encounter ends (one at a time; requirements still apply)."
+  "odd": "golden",
+  "target": "enemy",
+  "range": 60
  },
  "thread-of-defiance": {
   "target": "ally",
@@ -3274,11 +3349,13 @@
  },
  "iai-strike": {
   "target": "enemy",
+  "requires": {
+   "self_cond": "sheathed"
+  },
   "attack": {
    "kind": "heavy",
    "lock_on": true
-  },
-  "note": "From the Sheathed state; you lose it afterwards."
+  }
  },
  "kiri-tsuke": {
   "target": "enemy",
@@ -3540,7 +3617,14 @@
   "note": "Everyone in your Mist; on a fail they also can't help allies there."
  },
  "traveler-s-end": {
-  "note": "Song: +3 Potency for Mist of the Vale and Despair of Isolation; the mist can't be removed. See the full text for the finale."
+  "target": "self",
+  "odd": "travelers_end",
+  "effect": {
+   "kind": "song",
+   "upkeep": {
+    "mana": 1
+   }
+  }
  },
  "lord-of-mercenary": {
   "note": "Flashback: hire an NPC for the adventure (weekly cost). The GM adds the token."
@@ -3680,7 +3764,16 @@
   "note": "Up to 5 allies including you."
  },
  "healing-seed": {
-  "note": "The next time Regrowth heals that ally it also removes all stacks of one debuff (Persist: pay its mana then)."
+  "target": "ally_or_self",
+  "requires": {
+   "cond": "regrowth"
+  },
+  "effects": [
+   {
+    "cond": "healing_seed",
+    "until": ""
+   }
+  ]
  },
  "sudden-growth": {
   "note": "Reaction (1 RP): trigger Regrowth's healing now.",
@@ -3737,7 +3830,8 @@
   "note": "Then move up to your speed without provoking and become Hidden from anyone you have cover / concealment from."
  },
  "bunshin-tai-no-jutsu": {
-  "note": "Create a body double within 5 ft sharing your HP, mana, AP and RP (the GM adds a token)."
+  "odd": "bunshin",
+  "target": "self"
  },
  "kage-shuriken-no-jutsu": {
   "target": "enemy",
@@ -3771,7 +3865,16 @@
   "note": "Allies within 30 ft of your start may pay 1 RP to move up to twice their speed toward you, ignoring natural difficult terrain."
  },
  "secret-art--chase-the-horizon": {
-  "note": "Keep your distance from one enemy: whenever it moves you may move as far away for 0 RP (no opportunity attack from it). See the full text."
+  "target": "enemy",
+  "range": 120,
+  "requires": {
+   "mounted": true
+  },
+  "effects": [
+   {
+    "mark_self": "chase"
+   }
+  ]
  },
  "create-talisman": {
   "note": "Interlude (1 IP): inscribe a Spell you know (or a special talisman) on paper to use later; it's consumed.",
@@ -4155,7 +4258,14 @@
   "note": "Holy damage; no Pinpoint."
  },
  "squadsight": {
-  "note": "Reaction (0 RP, 1 mana): an ally within 300 ft uses your Perception and may see and measure ranged range from you until your next turn (max twice its range)."
+  "target": "ally",
+  "range": 300,
+  "effects": [
+   {
+    "cond": "squadsight",
+    "until": "caster_start"
+   }
+  ]
  },
  "pathfinder": {
   "target": "self",
@@ -4869,10 +4979,12 @@
   }
  },
  "place-trap": {
-  "note": "Spend 1 minute (Simple) or 1 hour (any) on an undetermined trap (max 2); when an enemy is within 20 ft, trigger it for 0 RP and pick its effect."
+  "odd": "traps",
+  "target": "self"
  },
  "ambush-trapper": {
-  "note": "Encounter Start: one Place Trap 0 RP trigger this encounter without setting it up (costs a Trap)."
+  "odd": "ambush_trap",
+  "target": "self"
  },
  "secret-art--guiding-shot": {
   "target": "enemy",
@@ -4891,10 +5003,21 @@
   "note": "Overcharge: spend X HP (max Toughness) for +X damage."
  },
  "feeding-frenzy": {
-  "note": "Reaction (0 RP) after downing an enemy: Vampire Bite it for 0 RP."
+  "flags": [
+   "feeding_frenzy"
+  ]
  },
  "vampiric-domination": {
-  "note": "A target within 20 ft treats you as its master and obeys most commands (not suicidal or against its nature). The GM plays it."
+  "target": "enemy",
+  "range": 20,
+  "requires": {
+   "cond": "charm"
+  },
+  "effects": [
+   {
+    "convert": true
+   }
+  ]
  },
  "secret-art--bloody-ritual": {
   "target": "enemies_in_range",
@@ -4938,7 +5061,9 @@
   }
  },
  "resistant-venom": {
-  "note": "Passive: your Poison effects gain Persist 1."
+  "flags": [
+   "resistant_venom"
+  ]
  },
  "crippling-poison": {
   "note": "Reaction (0 RP, 1 mana) during its move. Overcharge 1 mana: also halves fixed-distance moves.",
@@ -4971,7 +5096,17 @@
   "note": "On damage its Toxic gains a stack (max 3); with 2+ stacks it deals damage at its turn end."
  },
  "maximum-dose": {
-  "note": "Reaction (0 RP, 1 mana): maximise the damage of your Toxic on a target within 60 ft."
+  "target": "enemy",
+  "range": 60,
+  "requires": {
+   "cond": "toxic"
+  },
+  "effects": [
+   {
+    "cond": "max_toxic",
+    "until": ""
+   }
+  ]
  },
  "outbreak": {
   "target": "enemy",
@@ -4995,7 +5130,19 @@
   "note": "Bounded Field on a door or container: opening or attacking it deals Heavy Fire damage within 10 ft, loudly."
  },
  "sapping-ward": {
-  "note": "Bounded Field on a room (20 ft radius, +20 per extra ward): see the text for what it drains from intruders."
+  "target": "self",
+  "zone": {
+   "area": "40x40",
+   "trigger": "enter",
+   "who": "enemies",
+   "save": true,
+   "effects": [
+    {
+     "cond": "weakened",
+     "until": ""
+    }
+   ]
+  }
  },
  "two-point-strike": {
   "target": "enemy",
@@ -5392,7 +5539,9 @@
   "note": "Sure Hit, Full Pierce. A 15 ft wide line; then a shockwave Heavy attack on anyone still in it."
  },
  "prepared-talisman": {
-  "note": "Place a talisman on a surface or target within 5 ft (its normal cost; unwilling: accuracy roll). Removing it costs its AP."
+  "odd": "prepared_talisman",
+  "target": "any",
+  "range": 5
  },
  "spiritual-reading": {
   "note": "The GM may also tell its Spirit Core.",
@@ -5409,7 +5558,8 @@
   ]
  },
  "secret-art--within-this-ink--the-perfect-answer": {
-  "note": "Flashback: draw and use a talisman of any base-game spell (not Secret / Esoteric), paying its costs and calligraphy units."
+  "odd": "within_ink",
+  "target": "self"
  },
  "disarming-shot": {
   "target": "enemy",
@@ -5528,7 +5678,13 @@
   "note": "Sure Hit, Full Pierce. On damage it plummets (falling damage). Overcharge: +60 ft range per AP."
  },
  "forward-momentum": {
-  "note": "Until your next turn: on damage of each single-target melee attack, push it 5 ft and follow 5 ft without provoking."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "forward_momentum",
+    "until": "caster_start"
+   }
+  ]
  },
  "riposte-ii": {
   "target": "enemy",
@@ -5693,7 +5849,8 @@
   "note": "The blade follows it everywhere and Challenges it; see the text for its opportunity attacks."
  },
  "secret-art---faerie-light-eyes--jade-shelterbelt": {
-  "note": "Create 5 illusionary Heavy Spin Fluttering Blades within 20 ft for the encounter (outside your limit)."
+  "odd": "jade",
+  "target": "self"
  },
  "earthen-divide": {
   "note": "A straight wall 20 ft high and 20 ft long (+20 ft per X mana); HP 20 + Focus per segment.",
@@ -6044,7 +6201,9 @@
   "target": "self"
  },
  "blocking-move": {
-  "note": "Reaction (1 RP): step in front of a moving target; its move ends, it's Challenged, your next Block on it is free; leaving you: a Sure Hit Heavy attack."
+  "flags": [
+   "blocking_move"
+  ]
  },
  "heavy-trample": {
   "flags": [
@@ -6424,7 +6583,9 @@
   "note": "Every enemy in reach now and at the start of each of your turns while the stance lasts."
  },
  "hide-in-shadows": {
-  "note": "Teleport into a target's shadow within 40 ft and travel with it; damage forces you out. See the text."
+  "odd": "shadow",
+  "target": "any",
+  "range": 40
  },
  "darkness": {
   "target": "self",
@@ -6442,13 +6603,20 @@
   "note": "Dodge as 99 and remove Lock On."
  },
  "secret-art--nightcaller": {
-  "note": "Until the encounter ends it counts as night for your abilities and items."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "night",
+    "until": ""
+   }
+  ]
  },
  "lifesense": {
   "note": "You know your Soulmate's direction (exact place within 300 ft) and current HP, mana and RP."
  },
  "faithful-shield": {
-  "note": "Until your next turn: one free Shelter for your Soulmate (Overcharge 4 AP: two)."
+  "odd": "faithful",
+  "target": "self"
  },
  "quick-assist": {
   "note": "Teleport next to your Soulmate first; the attack resolves against you with a Block; they may then make an opportunity attack.",
@@ -6603,7 +6771,13 @@
   "note": "Reaction (0 RP)."
  },
  "unmoving-mountain": {
-  "note": "Reaction (0 RP, 1 mana): take the attack on your Guard without the Block bonus; if you take no damage, Mandate the attacker."
+  "target": "self",
+  "reaction": {
+   "for": "self",
+   "in_effect": "earth-stance",
+   "after_no_damage": true,
+   "acc_penalty": "0"
+  }
  },
  "wall-formation": {
   "target": "allies_in_range",
@@ -6966,10 +7140,14 @@
   "note": "Everyone in line of sight; +10 accuracy (add it)."
  },
  "alchemic-barrage-ii--backpack-": {
-  "note": "Setup: mark a target at the end of its turn; at its next turn start, Light attacks (Arcane, +10 accuracy) on the mark, one per party member; then mark another."
+  "odd": "barrage",
+  "target": "enemy",
+  "range": 120
  },
  "alchemic-flare--body-": {
-  "note": "Fill the Transmute Low Wall area with gas; next turn ignite it: Heavy Fire damage to everyone in it (Sure Hit)."
+  "odd": "flare",
+  "target": "self",
+  "range": 120
  },
  "ancestor's-blessing": {
   "note": "Reaction at 25% HP or less: also 2 AP more on its next turn (add them then).",
@@ -7113,7 +7291,9 @@
   "note": "Sure Hit, Full Pierce. On damage it burrows into the target and moves with it."
  },
  "claw-drill": {
-  "note": "After Vital Flurry: mark an enemy; at its next turn start sidestep to it and make 2 Light attacks."
+  "odd": "drill",
+  "target": "enemy",
+  "range": 999
  },
  "cleaving-strike": {
   "target": "multi",
@@ -7392,7 +7572,13 @@
   "note": "Reaction (0 RP, 1 mana)."
  },
  "exousiai-s-presence": {
-  "note": "Encounter Start: the astra level within 3000 ft rises by 1 (Astra Poisoning worsens). See the rulebook's Astra rules."
+  "note": "Astra Poisoning: the rulebook's Astra rules (the GM applies them).",
+  "target": "self",
+  "effects": [
+   {
+    "astra": 1
+   }
+  ]
  },
  "explode-self": {
   "target": "enemies_in_range",
@@ -7594,7 +7780,16 @@
   ]
  },
  "goring-charge": {
-  "note": "Charge (2+ AP), destroying non-metal / stone objects in the way; creatures behind them are knocked Prone and take Light damage. See the text for the attack."
+  "target": "self",
+  "move": {
+   "feet": "speed*x"
+  },
+  "effects": [
+   {
+    "cond": "goring",
+    "until": "this_turn"
+   }
+  ]
  },
  "grab": {
   "target": "enemy",
@@ -7628,7 +7823,8 @@
   ]
  },
  "hallowed-ground": {
-  "note": "A blessed 10 ft radius around where it stands: allies there heal their Toughness when they spend an RP."
+  "odd": "hallowed",
+  "target": "self"
  },
  "headbutt": {
   "target": "enemy",
@@ -8380,7 +8576,8 @@
   "note": "Crafting: add a B-type modification to an artifice (cost per the mods page)."
  },
  "aerial-mode-switch": {
-  "note": "Switch the staff between Hover Mode (normal one-handed attacks, 10 ft) and Aerial Mode (staff tools on the table)."
+  "odd": "staff_mode",
+  "target": "self"
  },
  "aftershock": {
   "note": "Reaction (0 RP, 1 mana) when your attack misses: Half Pierce Physical damage equal to your Power to it (half if it Dodged) and every enemy within 5 ft (apply theirs).",
@@ -8457,7 +8654,17 @@
   }
  },
  "begin-the-final-calculation": {
-  "note": "Start the Final Theorem: you can't hide, and your first Thaumaturge spell each turn raises a Theorem level."
+  "target": "self",
+  "as_action": true,
+  "effects": [
+   {
+    "cond": "theorem_prep",
+    "until": ""
+   },
+   {
+    "remove": "hiding"
+   }
+  ]
  },
  "biohacking": {
   "note": "Start of an arc: add a Chimera gene from a blood sample to your gene inventory (more for IP)."
@@ -8630,10 +8837,26 @@
   }
  },
  "corpse-domination": {
-  "note": "Raise a corpse within 30 ft under your command as a non-heroic unit with its stats from life (the GM adds the token)."
+  "target": "any",
+  "requires": {
+   "dead": true
+  },
+  "effects": [
+   {
+    "raise_dead": "half"
+   }
+  ]
  },
  "corpse-puppetry": {
-  "note": "Control a corpse under a week old within 30 ft for simple actions (no combat)."
+  "target": "any",
+  "requires": {
+   "dead": true
+  },
+  "effects": [
+   {
+    "raise_dead": "puppet"
+   }
+  ]
  },
  "culinary-basics": {
   "note": "Crafting: stocks (Mushroom, Meaty ...) that add food bonuses to cooked meals."
@@ -8903,7 +9126,9 @@
   ]
  },
  "eternal-mirane-cage": {
-  "note": "Instead of killing the target, encase it in ice for 10 years at negative max HP + 1 (story)."
+  "flags": [
+   "mirane_cage"
+  ]
  },
  "eternal-vigil": {
   "note": "Passive: in statue mode asleep you still make Perception checks."
@@ -8952,7 +9177,11 @@
  "faerie-eyes--calling": {
   "target": "enemy",
   "range": 30,
-  "note": "Charm: if your Focus beats its, it moves up to its speed toward you (stops before damage). See the text vs grunts."
+  "effects": [
+   {
+    "call_toward": true
+   }
+  ]
  },
  "faerie-flash": {
   "note": "Teleport up to twice your speed to a free square you see (once per encounter; move your token).",
@@ -8980,7 +9209,9 @@
   }
  },
  "feign-death": {
-  "note": "Passive: the first time you're downed each encounter, Play Dead for 0 RP; +10 to playing dead."
+  "flags": [
+   "feign_death"
+  ]
  },
  "fiery-rebirth": {
   "target": "self",
@@ -9036,7 +9267,9 @@
   "note": "Or Mandate instead of Challenge (swap it)."
  },
  "first-response": {
-  "note": "With a Medical Kit: your Encounter Conclusion gives someone Second Wind +1d6."
+  "flags": [
+   "first_response"
+  ]
  },
  "flight": {
   "target": "self",
@@ -9049,7 +9282,8 @@
   "note": "Reaction (0 RP): controlled flight at your speed; damage while flying drops you 20 ft."
  },
  "fluttering-blade": {
-  "note": "Make a familiar melee weapon within 120 ft float and fight for you (see the text)."
+  "odd": "blade",
+  "target": "self"
  },
  "forest-walker": {
   "note": "Passive: ignore natural difficult terrain (vines, foliage)."
@@ -9101,7 +9335,9 @@
   ]
  },
  "graceful-service": {
-  "note": "Give someone an extra Encounter Conclusion action (uses yours)."
+  "flags": [
+   "graceful_service"
+  ]
  },
  "gravitational_ki": {
   "target": "any",
@@ -9187,7 +9423,15 @@
   "note": "Passive: +20 to jumping checks."
  },
  "horse-body": {
-  "note": "Passive: carry an ally without slowing, +2 burden, Large (5 ft spaces are difficult terrain)."
+  "note": "You count as Large; tight spaces are difficult terrain.",
+  "target": "ally",
+  "range": 5,
+  "as_action": true,
+  "effects": [
+   {
+    "rescue": true
+   }
+  ]
  },
  "horse-step-acceleration": {
   "target": "self",
@@ -9200,7 +9444,9 @@
   "note": "+30 ft speed until your next turn, straight-line moves only (adjust the speed)."
  },
  "hover": {
-  "note": "Passive: hover 5 ft above the ground (not a flying target)."
+  "flags": [
+   "hover"
+  ]
  },
  "hug-tight": {
   "target": "enemy",
@@ -9250,7 +9496,9 @@
   "note": "Leap 30 ft up, then sidestep; Skydive any time during it."
  },
  "just-a-hug": {
-  "note": "Grapple a non-heroic enemy (or willing ally) no larger than you: both rooted, it can't attack, you Block attacks on it. Use Grapple on the table."
+  "odd": "hug",
+  "target": "any",
+  "range": 5
  },
  "ki-blast-ii": {
   "target": "enemy",
@@ -9298,7 +9546,8 @@
   "note": "+10 ft unarmed range, threatened range 5-15 ft (see the text)."
  },
  "mage-armor": {
-  "note": "Encounter Start: magical Light, Medium or Heavy armour until the encounter ends (no stacking)."
+  "odd": "mage_armor",
+  "target": "self"
  },
  "mana-burst": {
   "target": "self",
@@ -9398,7 +9647,8 @@
   "note": "End it to negate being knocked back or prone. AP or RP."
  },
  "past-self": {
-  "note": "Place a past-self token where you stand (until the encounter ends); weapon attacks may come from it."
+  "odd": "past_self",
+  "target": "self"
  },
  "perish": {
   "target": "enemy",
@@ -9446,7 +9696,9 @@
   "note": "Controlled flight and hover at your speed."
  },
  "plaguebringer": {
-  "note": "Passive: diseased or poisoned, your melee damage passes it on (they save as normal)."
+  "flags": [
+   "plaguebringer"
+  ]
  },
  "predict": {
   "note": "Reaction (1 RP, 1 mana): Dodge and remove Lock On from the attack.",
@@ -9489,7 +9741,8 @@
   ]
  },
  "resheathe": {
-  "note": "Regain the Iai state; your next Iai Strike this encounter gains Full Pierce."
+  "odd": "resheathe",
+  "target": "self"
  },
  "resist-poison": {
   "note": "Reaction (1 RP): DR 100 against this damage and the poison doesn't take hold.",
@@ -9606,7 +9859,16 @@
   "note": "A willing target. Your next Dark spell or attack deals that much extra (add it)."
  },
  "soul-strike": {
-  "note": "After a Killing Blow: if it's still at 0 HP or less it dies, and its soul orb makes a Light Dark attack on a second target (see the text)."
+  "target": "enemy",
+  "range": 60,
+  "requires": {
+   "killed": true
+  },
+  "attack": {
+   "kind": "choose",
+   "weapon": "none",
+   "type": "dark"
+  }
  },
  "sound-the-retreat": {
   "target": "self",
@@ -9790,7 +10052,9 @@
   "note": "Before an Unarmed Strike attack, move 5 ft per AP spent without provoking."
  },
  "tengu-aura-weapon": {
-  "note": "Passive: your weapons count as silver against fiends (stops their regeneration)."
+  "flags": [
+   "tengu"
+  ]
  },
  "tengu-mask": {
   "target": "self",
@@ -9825,7 +10089,16 @@
   "note": "Crafting: wood weapon / tool B-type modifications."
  },
  "tiny-pixie": {
-  "note": "Passive: Tiny (share squares), -2 Toughness, +2 Agility; 5 ft walking speed."
+  "note": "You can share a square with another creature (GM move).",
+  "stats": {
+   "agility": 2,
+   "toughness": -2,
+   "evasion": 2,
+   "dodge": 2
+  },
+  "flags": [
+   "tiny_walk"
+  ]
  },
  "tireless_undead": {
   "note": "Passive: always rested, no sleep needed."

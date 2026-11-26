@@ -212,6 +212,24 @@ func automated(ab: Dictionary) -> bool:
 ## Every ability card a token has: a character's race / class / breakthrough abilities (key
 ## abilities give their associated ability), or a monster's active actions and passive abilities.
 func list_for(t: Dictionary) -> Array:
+	var out := _list_for_base(t)
+	if t.has("clone_of"):
+		# a body double: its maker's Ninjutsu abilities only
+		var o := c.state.token(int(t.clone_of))
+		if not o.is_empty():
+			out = _list_for_base(o).filter(func(cd): return has_kw(cd, "Ninjutsu"))
+	for id in t.get("temp_abilities", []):
+		var e := c.rd.find("abilities", "trueAbilityId", str(id)) if c.rd else {}
+		if e.is_empty() and c.rd:
+			e = c.rd.find("monster_actions", "monsterActiveActionsId", str(id))
+		if not e.is_empty() and not out.any(func(cd): return str(cd.id) == str(id)):
+			var cd := card(e)
+			cd.keywords = (cd.keywords as Array) + ["Illusion"] if t.has("golden") else cd.keywords
+			out.append(cd)
+	return out
+
+
+func _list_for_base(t: Dictionary) -> Array:
 	var out := []
 	var seen := {}
 	var ch: Character = c.characters.get(int(t.id))
@@ -274,6 +292,21 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 			r.ap = maxi(0, r.ap - c.cond_value(t, "spell_ap_minus"))
 		if c.has_cond(t, "spell_free_ap2") and int(ab.ap) <= 2:
 			r.ap = 0
+	if sp.get("requires", {}).has("self_cond") and not c.has_cond(t, str(sp.requires.self_cond)):
+		r.why = "needs %s" % Combat.cond_label(str(sp.requires.self_cond), 0).get_slice(" (", 0)
+		return r
+	if sp.get("requires", {}).get("killed", false) and int(t.get("killed_round", -1)) != int(c.state.combat.get("round", -2)):
+		r.why = "needs a killing blow this round"
+		return r
+	if "must be night" in str(ab.get("requirement", "")).to_lower() and not c.has_cond(t, "night") and not bool(c.state.combat.get("night", false)):
+		r.why = "only at night"
+		return r
+	if "must be day" in str(ab.get("requirement", "")).to_lower() and (c.has_cond(t, "night") or bool(c.state.combat.get("night", false))):
+		r.why = "only by day"
+		return r
+	if c.has_cond(t, "hugged") and not sp.get("attack", {}).is_empty():
+		r.why = "can't attack while held"
+		return r
 	if sp.get("requires", {}).get("moved", 0) and int(t.get("moved_ft", 0)) < int(sp.requires.moved):
 		r.why = "move at least %d ft first" % int(sp.requires.moved)
 		return r
@@ -432,6 +465,8 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 	if has_kw(ab, "Idol") and c.has_cond(t, "mashup") and str(spec(ab).get("effect", {}).get("kind", "")) == "song":
 		t.mashup_now = true
 		c.remove_condition(t, "mashup")
+	if int(r.rp) > 0 and c.active():
+		lines.append_array(c.rp_spent(t))
 	if int(r.mana) > 0 and c.has_cond(t, "mana_crash"):
 		# Mage's Blood: the next time they use mana, 4d6+8 damage
 		c.remove_condition(t, "mana_crash")
@@ -519,6 +554,10 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 	var kind := target_kind(ab)
 	var sp := spec(ab)
 	var req: Dictionary = sp.get("requires", {})
+	if req.get("dead", false):
+		return {"ok": bool(target.get("dead", false)) or int(target.get("hp", 1)) <= 0, "why": "needs a fallen target"}
+	if target.get("untargetable", false):
+		return {"ok": false, "why": "can't be targeted"}
 	if not c.alive(target):
 		return {"ok": false, "why": "dead"}
 	var same := int(t.id) == int(target.id)
@@ -878,6 +917,38 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				if str(e2.get("kind", "")) == "concentration":
 					(target.effects as Array).erase(e2)
 					lines.append("   %s loses %s." % [target.name, e2.get("name", "concentration")])
+		if ef.get("convert", false):
+			# Vampiric Domination: it serves you now
+			target.side = str(user.side)
+			target.summoned_by = int(user.id)
+			lines.append("   %s now serves %s." % [target.name, user.name])
+		if ef.has("raise_dead"):
+			# Corpse Domination / Puppetry: the fallen rise on your side
+			target.erase("dead")
+			target.erase("downed")
+			target.erase("prone")
+			target.conditions = {}
+			target.side = str(user.side)
+			target.summoned_by = int(user.id)
+			target.hp = maxi(1, int(target.get("max_hp", 2)) / 2) if str(ef.raise_dead) == "half" else 1
+			if str(ef.raise_dead) == "puppet":
+				c.add_condition(target, "puppet_corpse", 0, {}, int(user.id))
+			if c.active() and not (c.state.combat.order as Array).has(int(target.id)):
+				lines.append_array(c.add_to_order(target, 0))
+			lines.append("   %s rises under %s's command (%d HP)." % [target.name, user.name, int(target.hp)])
+		if ef.get("call_toward", false):
+			# Faerie Eyes: Calling — it walks its speed toward you (if your Focus is higher; grunts always)
+			if c.profile(target).rank == "grunt" or int(c.profile(user).focus) > int(c.profile(target).focus):
+				lines.append_array(_pull(user, target, c.speed_of(target)))
+			else:
+				lines.append("   %s resists the call." % target.name)
+		if ef.has("reveal_area"):
+			for o in c.state.tokens:
+				if c.has_cond(o, "hiding") and Combat.hostile(o, user) and c.distance_ft(target, o) <= int(ef.reveal_area) and c.cover_between(user, o) != "full":
+					lines.append_array(c.reveal(o, "found by %s" % user.name))
+		if ef.has("astra"):
+			c.state.combat.astra = int(c.state.combat.get("astra", 0)) + int(ef.astra)
+			lines.append("   The astra level rises to %d (Astra Poisoning rules)." % int(c.state.combat.astra))
 		if ef.has("mark_self"):
 			# Vital Flurry: the user remembers this target
 			lines.append_array(c.add_condition(user, str(ef.mark_self), int(target.id), {}, int(user.id)))
@@ -941,6 +1012,8 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			if vars.get("persistent", false) and not und.is_empty():
 				und.count = int(und.get("count", 1)) + 1      # Persistent Spell: lasts 1 turn longer
 			lines.append_array(c.add_condition(target, str(ef.cond), val, und, int(user.id)))
+			if c.has_flag(user, "resistant_venom") and str(ef.cond) in ["toxic", "poisoned", "wyvern_poison"] and c.conds(target).has(str(ef.cond)):
+				c.conds(target)[str(ef.cond)].persist = 1       # Resistant Venom: Persist 1
 			if vars.has("src_kw") and c.conds(target).has(str(ef.cond)):
 				c.conds(target)[str(ef.cond)].kw = vars.src_kw      # what made it (Dispel Magic, Genjutsu Kai)
 		if ef.has("dispel"):
@@ -1275,6 +1348,8 @@ func reaction_options(def: Dictionary, ranged: bool) -> Array:
 				continue
 			if str(rs.get("trigger", "")) == "ranged" and not ranged:
 				continue
+			if rs.has("in_effect") and not (u.get("effects", []) as Array).any(func(e): return str(e.get("id", "")) == str(rs.in_effect)):
+				continue      # e.g. Unmoving Mountain: only in Earth Stance
 			var mine := int(u.id) == int(def.id)
 			if str(rs.for) == "self" and not mine:
 				continue

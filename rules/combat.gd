@@ -48,6 +48,13 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"keen": "Keen weapon (crit range +1)", "focused_power": "Focused Power (next shadow damage maximised)", "sheathed": "Sheathed (Iai)",
+	"iai_pierce": "Next Iai Strike: Full Pierce", "chase": "Chasing the Horizon", "squadsight": "Squadsight (uses an ally's Perception)",
+	"forward_momentum": "Forward Momentum (push and follow)", "in_shadow": "Inside a shadow", "faithful": "Faithful Shield (X free Shelters)",
+	"barrage_mark": "Marked for a barrage", "drill_mark": "Marked by Claw Drill", "theorem": "Theorem level X", "theorem_prep": "Preparing the Final Theorem",
+	"ice_cage": "Encased in Mirane ice", "night": "Night (for your abilities)", "travelers_end": "Traveler's End (Mist Potency +3)",
+	"healing_seed": "Healing Seed (Regrowth also cleanses)", "max_toxic": "Next Toxic damage maximised", "goring": "Goring Charge",
+	"hugged": "In a hug (can't attack)", "puppet_corpse": "Puppeted corpse (no attacks)", "astra_up": "Astra level +X",
 	"check_bonus": "+X to the next skill check", "reason_bonus": "+X to the next Reason check", "armor_shared": "Wearing an ally's armour",
 	"max_one_die": "Next attack: one damage die maximised", "wotm": "Weight of the Mountain (next 2H attack: Focus to damage)",
 	"windflow": "Windflow X (+5 ft speed each)", "all_out": "All Out (Guard / Block 0, +2 AP)", "pack_mark": "Pack Tactics target",
@@ -132,6 +139,8 @@ func _init(s: TableState, d: Dice, r: RulesData, chars: Dictionary) -> void:
 ##  toughness, evasion, dodge, guard, block, max_mana, weapons: [...], reach, reach_min,
 ##  light: {acc, dmg}, heavy: {acc, dmg}, heavy_2h_dmg}
 func profile(t: Dictionary) -> Dictionary:
+	if t.has("clone_of") and state.token(int(t.clone_of)).size() > 0:
+		return profile(state.token(int(t.clone_of)))      # a body double has its maker's stats
 	var p := _profile_base(t)
 	if t.has("extra_weapons") and p.has("weapons"):
 		p.weapons = (t.extra_weapons as Array) + (p.weapons as Array)     # Imaginary Weapon, a grabbed chair, Shooting Form
@@ -388,7 +397,7 @@ func current_id() -> int:
 
 
 func is_current(t: Dictionary) -> bool:
-	return int(t.id) == current_id()
+	return int(t.id) == current_id() or (t.has("clone_of") and int(t.clone_of) == current_id())     # a body double acts on its maker's turn
 
 
 static func flag(t: Dictionary, k: String) -> bool:
@@ -401,7 +410,7 @@ func alive(t: Dictionary) -> bool:
 
 ## Can act on its own turn (downed characters still can, with downed actions).
 func can_act(t: Dictionary) -> bool:
-	return alive(t) and not flag(t, "mortal") and not has_cond(t, "crystal_stasis")
+	return alive(t) and not flag(t, "mortal") and not has_cond(t, "crystal_stasis") and not has_cond(t, "ice_cage")
 
 
 ## RP usable now: a surprised character has 0 RP until its first turn or it is attacked.
@@ -432,6 +441,8 @@ func speed_of(t: Dictionary) -> int:
 		s += 10     # Scurry Away: +10 ft after Disengage
 	if has_cond(t, "horse_legs"):
 		s = maxi(s, 50)      # Horse Elixir: your speed becomes 50 ft
+	if has_flag(t, "tiny_walk") and not bool(t.get("flying", false)) and state.mount_of(t).is_empty():
+		s = mini(s, 5)       # Tiny Pixie: walking speed 5 ft
 	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
 	s += 5 * cond_value(t, "windflow")  # Plume Treading Art
 	return s / 2 if has_cond(t, "slow") else s
@@ -495,6 +506,18 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 	for tc in DamageTypes.TYPE_IMMUNE:
 		if c.has(tc) and n in DamageTypes.TYPE_IMMUNE[tc]:
 			lines.append("   %s is immune to %s (%s)." % [t.name, n.capitalize(), cond_label(tc, 0)])
+			return lines
+	if n in ["stun", "root", "fear"] and source >= 0 and hostile(state.token(int(source)), t) and t.has("hp"):
+		if (t.get("rage_immune", []) as Array).has(n) and has_cond(t, "rage"):
+			lines.append("   %s is immune to %s while raging (Break Free)." % [t.name, n.capitalize()])
+			return lines
+		if not has_cond(t, "rage") and Abilities.new(self).list_for(t).any(func(cd): return str(cd.id) == "break-free"):
+			# Break Free: into Rage Stance for free, immune to this for the Rage
+			c["rage"] = {"value": 0, "until": {}, "source": int(t.id)}
+			var ri: Array = t.get("rage_immune", [])
+			ri.append(n)
+			t.rage_immune = ri
+			lines.append("   %s Breaks Free: enters Rage Stance, immune to %s." % [t.name, n.capitalize()])
 			return lines
 	if has_cond(t, "immune_neg") and (MIND_CONDS.has(n) or PHYSICAL_CONDS.has(n)):
 		var left := cond_value(t, "immune_neg") - 1     # Immunity Elixir: the next 3 negative effects
@@ -629,6 +652,14 @@ func guard_of_base(t: Dictionary) -> int:
 func block_of(t: Dictionary) -> int:
 	if has_cond(t, "all_out"):
 		return 0
+	if has_cond(t, "block_up"):
+		return block_of_plain(t) + cond_value(t, "block_up")
+	return block_of_plain(t)
+
+
+func block_of_plain(t: Dictionary) -> int:
+	if has_cond(t, "all_out"):
+		return 0
 	var lender := state.token(int(conds(t).get("armor_shared", {}).get("source", -1)))
 	if not lender.is_empty() and int(lender.id) != int(t.id):
 		return maxi(int(profile(t).block), block_of(lender))
@@ -653,6 +684,17 @@ func max_ap_now(t: Dictionary) -> int:
 
 
 ## Save: 2d10 + Toughness against a Potency (ties pass, as Checks.save).
+## Hallowed Ground: allies in the blessed area regain HP equal to their Toughness when they spend RP.
+func rp_spent(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	for z in state.zones:
+		if bool(z.get("hallowed", false)) and in_zone(z, t) and not hostile(state.token(int(z.owner)), t):
+			lines.append("   Hallowed Ground:")
+			lines.append_array(heal(t, int(profile(t).toughness)))
+			break
+	return lines
+
+
 ## Damage reduction against one damage type (Elemental Resistance / Immunity Elixir).
 func type_dr(t: Dictionary, dtype: String) -> int:
 	var main := DamageTypes.main_of(dtype)
@@ -843,12 +885,17 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 			remove_condition(t, "blood_frenzy")
 			lines.append("   %s's Blood Frenzy ends (no mana)." % t.name)
 	t.turn_start_cell = [TableState.cell_of(t).x, TableState.cell_of(t).y]
-	if has_cond(t, "regen") and alive(t):
+	if has_cond(t, "regen") and alive(t) and not has_cond(t, "silvered"):
 		lines.append("   %s regenerates." % t.name)      # Axolotl Elixir: Toughness HP each turn
 		lines.append_array(heal(t, cond_value(t, "regen")))
 	t.ap = max_ap_now(t)
 	t.moved_ft = 0
 	t.erase("trampled")
+	for cl in state.tokens:
+		if int(cl.get("clone_of", -1)) == int(t.id):
+			cl.ap = int(t.ap)     # the body double shares the AP
+	if t.has("temp_abilities") and t.has("gene_until") and int(t.gene_until) <= int(state.combat.get("round", 0)):
+		t.erase("temp_abilities")
 	if t.has("piece_check"):
 		var pz := state.token(int(t.piece_check))      # Check: the piece moves again, free
 		t.erase("piece_check")
@@ -875,10 +922,19 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 			lines.append_array(apply_damage(t, int(r.total), true))
 		if has_cond(t, "toxic"):
 			var r := dice.roll(1, 6)
+			if has_cond(t, "max_toxic"):
+				r = {"rolls": [6], "total": 6}      # Maximum Dose
+				remove_condition(t, "max_toxic")
 			lines.append("   %s takes 1d6 %s toxic damage (full pierce)." % [t.name, str(r.rolls)])
 			lines.append_array(apply_damage(t, int(r.total)))
 		if has_cond(t, "regrowth"):
 			lines.append_array(heal(t, cond_value(t, "regrowth")))
+			if has_cond(t, "healing_seed"):
+				remove_condition(t, "healing_seed")       # Healing Seed: the Regrowth also lifts a debuff
+				var hc := harmful_conds(t)
+				if not hc.is_empty():
+					remove_condition(t, str(hc[0]))
+					lines.append("   %s's %s is cleansed." % [t.name, str(hc[0]).capitalize()])
 	if flag(t, "mortal"):
 		lines.append("[b]%s[/b] is mortally wounded and can't act; their effects end." % t.name)
 		t.ap = 0
@@ -1076,9 +1132,21 @@ func skill_check_event(t: Dictionary, ev: Dictionary, skill: String) -> Dictiona
 
 
 func spend_ap(t: Dictionary, n: int) -> bool:
+	if t.has("clone_of"):
+		var o := state.token(int(t.clone_of))      # a body double spends its maker's AP
+		if not o.is_empty():
+			t.ap = int(o.get("ap", 0))
+			if int(o.ap) < n:
+				return false
+			o.ap = int(o.ap) - n
+			t.ap = int(o.ap)
+			return true
 	if int(t.get("ap", 0)) < n:
 		return false
 	t.ap = int(t.ap) - n
+	for cl in state.tokens:
+		if int(cl.get("clone_of", -1)) == int(t.id):
+			cl.ap = int(t.ap)
 	return true
 
 
@@ -1414,6 +1482,14 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 	if has_cond(att, "spear_charge"):
 		dmg_bonus += mini(10, int(att.get("moved_ft", 0)) / 10)      # Spear Charge: +1 per 10 ft moved
 		remove_condition(att, "spear_charge")
+	if att.has("next_dtype"):
+		mods = mods.duplicate()
+		mods.dtype = str(att.next_dtype)      # Unconventional Weapon
+		att.erase("next_dtype")
+	if has_cond(att, "shadow_pierce"):
+		mods = mods.duplicate()
+		mods.full_pierce = true               # out of the shadow (Hide in Shadows)
+		remove_condition(att, "shadow_pierce")
 	var sure_pierce := has_cond(att, "next_sure_pierce")
 	if sure_pierce:
 		remove_condition(att, "next_sure_pierce")      # Heaven's Fall Dive
@@ -1496,7 +1572,7 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 		hit = false     # Darting Mirage: only critical hits and Sure Hit attacks land
 	if extra.get("auto_hit", false):
 		hit = true      # VIP Protection: "this attack automatically hits you"
-	var crit_on := 20 - cond_value(def, "expose")
+	var crit_on := 20 - cond_value(def, "expose") - (1 if has_cond(att, "keen") else 0) - (1 if has_cond(att, "thread_triumph") else 0)
 	var crit: bool = hit and not blocked and ((int(roll.d20) >= crit_on and not roll.sure_hit) or roll.get("force_crit", false)) and not has_flag(def, "headless")
 	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
 	if has_flag(att, "last_rites") and "undead" in str(_type_of(def)).to_lower():
@@ -1549,7 +1625,7 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 	var def := grapple_redirect(def_in)
 	var redirected := int(def.id) != int(def_in.id)
 	if redirected:
-		reaction = "none"
+		reaction = "block" if bool(def.get("hugging", false)) else "none"      # Just a Hug: it Blocks for them
 		extra = {}
 	var guard_in := {}
 	if not redirected and int(extra.get("redirect_to", -1)) >= 0:
@@ -1585,11 +1661,13 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 		react_cost = 0
 	if not opts_ok:
 		react = "none"
+	var hallow_lines: Array[String] = []
 	if react != "none" and active():
 		if flag(def, "defend"):
 			def.erase("defend")
 		else:
 			def.rp = int(def.get("rp", 0)) - react_cost
+			hallow_lines = rp_spent(def)
 	var res := preview(att, def, roll, react, cover, extra)
 	if has_cond(def, "illumination"):
 		remove_condition(def, "illumination")   # consumed even on a miss
@@ -1604,6 +1682,7 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 	def.erase("surprised")   # "until they take their first turn or are attacked once"
 	def.erase("play_dead")
 	var lines: Array[String] = []
+	lines.append_array(hallow_lines)
 	if redirected:
 		lines.append("   %s is grappled: the attack hits %s instead (no defence)." % [def_in.name, def.name])
 	if not guard_in.is_empty():
@@ -1667,6 +1746,16 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		lines.append("   %s's staff shield takes %d (%d left)." % [t.name, soak, int(t.staff.shield_left)])
 		if dmg <= 0:
 			return lines
+	if t.has("clone_of"):
+		# a Bunshin clone shares its maker's HP
+		var orig := state.token(int(t.clone_of))
+		if not orig.is_empty() and alive(orig):
+			lines.append("   (the clone's damage goes to %s)" % orig.name)
+			lines.append_array(apply_damage(orig, dmg, true_damage))
+			t.hp = int(orig.hp)
+			if not alive(orig) or flag(orig, "downed"):
+				t.dead = true
+			return lines
 	if has_cond(t, "crystal_stasis"):
 		dmg = maxi(0, dmg - 200)      # Diamondize Potion: all damage reduced by 200
 		lines.append("   %s's crystal stasis absorbs the blow." % t.name)
@@ -1714,6 +1803,10 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.downed = true
 		t.prone = true
 		t.downed_count = int(t.get("downed_count", 0)) + 1
+		if has_flag(t, "feign_death") and not flag(t, "feigned"):
+			t.feigned = true
+			t.play_dead = true       # Feign Death: Play Dead for free (+10)
+			lines.append("   %s plays dead (Feign Death, +10)." % t.name)
 		lines.append("   [color=#ee7a6e][b]%s is downed[/b] and falls prone.[/color]" % t.name)
 		# Concentration ends when downed, and upkeep can't be paid while downed
 		for ef in (t.get("effects", []) as Array).duplicate():
@@ -2059,8 +2152,12 @@ func attachment_actions(t: Dictionary) -> Array:
 	if ch == null:
 		return out
 	var on: Dictionary = t.get("artifice_on", {})
+	var spent: Dictionary = t.get("shell_spent", {})
 	for wn in ch.attachments:
 		var a: Dictionary = ch.attachments[wn]
+		if spent.get(wn, false) and not on.get(wn, false):
+			out.append({"id": "reload", "weapon": wn, "cost": 1, "name": "%s: reload a shell (1 AP)" % wn})
+			continue
 		match str(a.get("item", "")):
 			"blaster-weapon":
 				out.append({"id": "blaster", "weapon": wn, "cost": 1, "name": "%s: %s" % [wn, "back to melee" if on.get(wn, false) else "Blaster mode"]})
@@ -2085,7 +2182,16 @@ func use_attachment(t: Dictionary, id: String, weapon: String) -> Array[String]:
 		return []
 	if active() and (not is_current(t) or int(t.get("ap", 0)) < int(act.cost)):
 		return ["[color=#ee7a6e]%s needs %d AP on its turn.[/color]" % [act.name, int(act.cost)]] as Array[String]
+	var spent: Dictionary = t.get("shell_spent", {})
+	if id == "reload":
+		spend_ap(t, int(act.cost))
+		spent.erase(weapon)
+		t.shell_spent = spent
+		return ["[b]%s[/b] reloads a shell into the %s (%d AP)." % [t.name, weapon, int(act.cost)]] as Array[String]
 	spend_ap(t, int(act.cost))
+	if id in ["elemental", "buster", "anti_air"] or (id == "blaster" and not bool(t.get("artifice_on", {}).get(weapon, false))):
+		spent[weapon] = true       # the loaded shell is used: reload before the next use
+		t.shell_spent = spent
 	var on: Dictionary = t.get("artifice_on", {})
 	var lines: Array[String] = []
 	match id:
@@ -2784,13 +2890,15 @@ func can_conclude(t: Dictionary) -> bool:
 	if flag(t, "escaped"):
 		return false     # "After escaping a battle, you cannot take encounter conclusion actions."
 	return phase() == "conclusion" and profile(t).rank == "pc" and alive(t) and not flag(t, "downed") \
-		and not flag(t, "mortal") and not (state.combat.concluded as Array).has(int(t.id))
+		and not flag(t, "mortal") and (not (state.combat.concluded as Array).has(int(t.id)) or int(t.get("extra_conclusion", 0)) > 0)
 
 
 func conclusion_action(t: Dictionary, id: String) -> Array[String]:
 	var lines: Array[String] = []
 	if not can_conclude(t):
 		return lines
+	if (state.combat.concluded as Array).has(int(t.id)):
+		t.extra_conclusion = int(t.extra_conclusion) - 1     # Graceful Service's extra action
 	(state.combat.concluded as Array).append(int(t.id))
 	match id:
 		"second_wind":
