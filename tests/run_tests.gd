@@ -1781,6 +1781,60 @@ func test_monster_override_spec() -> void:
 	check(a.spec(m_card).get("effects", [{}])[0].has("kill_if"), "Weight of the World (monster): kills grunts and summons")
 
 
+func test_light_and_vision() -> void:
+	var a := ability_setup(["darkvision--passive-"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	ac.cell = [9, 2]
+	check(c.can_see(ac, pc), "bright: everyone sees")
+	c.state.light = "dark"
+	check(not c.can_see(ac, pc), "dark: an ordinary creature sees nothing unlit")
+	check(c.can_see(pc, ac), "darkvision sees 35 ft in the dark")
+	ac.cell = [11, 7]
+	c.state.map = BattleMap.new(30, 8)
+	ac.cell = [20, 2]
+	check(not c.can_see(pc, ac), "...but not beyond 60 ft")
+	c.add_condition(ac, "glowing", 30)
+	check(c.can_see(pc, ac), "a light source shows it")
+	check(c.state.hidden_from_players(ac) == false or not c.state.vision.is_valid(), "a lit enemy can be shown")
+	c.state.light = "dim"
+	c.remove_condition(ac, "glowing")
+	ac.cell = [7, 2]
+	check(c.can_see(ac, pc), "dim: ordinary eyes see 25 ft")
+	c.state.light = "bright"
+	var z := {"name": "Darkness", "owner": int(pc.id), "cells": [[4, 2]], "dark": true}
+	c.state.zones.append(z)
+	ac.cell = [6, 2]
+	eq(c.cover_between(ac, pc), "full", "magical darkness blocks line of sight")
+	c.state.zones.clear()
+
+
+func test_rest_and_vendor() -> void:
+	eq(Rest.rest_hp(4, "camp", false, false, false), 8, "a camp: Toughness x 2")
+	eq(Rest.rest_hp(4, "floor", true, false, false), 8, "Tireless Undead: counts as rested")
+	eq(Rest.rest_hp(4, "luxury", false, true, true), 16, "Hibernate at night: + Toughness")
+	eq(Rest.day_end(false, 0, 0, false), {"starvation": 1, "hungry_days": 1}, "a day without food: starvation 1")
+	eq(Rest.day_end(false, 0, 0, true).starvation, 0, "Ruminant Metabolism: the first day is free")
+	eq(Rest.buy_price(100, 5, true, false), 450, "Bulk Orders: 5 for -10%")
+	eq(Rest.buy_price(100, 1, true, true), 95, "Overcharge and Discount: -5%")
+	eq(Rest.sell_price(100, 1, true), 55, "...and sells for 10% more")
+	var ch := Character.new()
+	ch.main.toughness = 4
+	ch.starvation = 1
+	eq(ch.stat("toughness"), 3, "starvation lowers stats")
+
+
+func test_ability_unlocks() -> void:
+	var rd := RulesData.open()
+	var b := CharacterBuilder.new(rd)
+	var free := b.free_classes()
+	check(free is Dictionary, "free classes from abilities")
+	var re := RegEx.create_from_string("(?i)start with the (.+?) class unlocked(?: and at level (\\d))?")
+	var m := re.search("You start with the Hydromancer class unlocked and at level 2.")
+	eq([m.get_string(1), m.get_string(2)], ["Hydromancer", "2"], "Blue Soul's text: Hydromancer at level 2")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

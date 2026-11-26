@@ -26,9 +26,14 @@ static func apply(rd: RulesData, current: Dictionary, proposed_creation: Diction
 	var new_steps := {}
 	for c in nb.classes:
 		new_steps[str(c.id)] = int(c.steps)
+	var lowered := 0
 	for id in old_steps:
 		if int(new_steps.get(id, 0)) < int(old_steps[id]):
-			return {"ok": false, "why": "Earlier purchases can't be undone (%s)." % str(nb.class_data(id).get("name", id)), "sheet": {}}
+			lowered += int(old_steps[id]) - int(new_steps.get(id, 0))
+	if lowered > 0 and lowered > int(current.get("respec_credits", 0)) * 8:
+		for id in old_steps:
+			if int(new_steps.get(id, 0)) < int(old_steps[id]):
+				return {"ok": false, "why": "Earlier purchases can't be undone (%s) — Human Adaptability lets you, once per errand." % str(nb.class_data(id).get("name", id)), "sheet": {}}
 	var added := new_steps.keys().filter(func(id): return not old_steps.has(id))
 	if not added.is_empty() and not allow_new_class:
 		return {"ok": false, "why": "New classes are learned during an interlude.", "sheet": {}}
@@ -52,6 +57,8 @@ static func apply(rd: RulesData, current: Dictionary, proposed_creation: Diction
 	for k in Character.CAMPAIGN_KEYS:
 		if current.has(k):
 			out[k] = current[k]
+	if lowered > 0:
+		out.respec_credits = maxi(0, int(current.get("respec_credits", 0)) - 1)      # used up
 	for k in ["complete"]:
 		if current.has(k):
 			out[k] = current[k]

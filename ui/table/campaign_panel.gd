@@ -638,6 +638,31 @@ func _action_details(key: String, id: String) -> void:
 			_detail_text(v, detail, "note", "Which ability, and what you do")
 		"repair", "siphon":
 			_detail_text(v, detail, "items", "Which item")
+		"biohack":
+			var genes := []
+			for sr in tb.rd.get_list("ancestries"):
+				if "chimera" in str(sr.get("primaryRace", sr.get("race", ""))).to_lower() or "chimera" in str(sr.get("name", "")).to_lower():
+					for k in ["trait1", "trait2", "ability1", "ability2"]:
+						var ab: Dictionary = tb.rd.by_index(str(sr.get(k, "")))
+						if not ab.is_empty() and ab.has("trueAbilityId"):
+							genes.append(ab)
+			_detail_opt(v, detail, "gene_label", "Gene ", genes.map(func(g): return str(g.name)))
+			detail.gene = str(genes[0].trueAbilityId) if not genes.is_empty() else ""
+			if not genes.is_empty():
+				v.get_child(v.get_child_count() - 1).get_child(1).item_selected.connect(func(i): detail.gene = str(genes[i].trueAbilityId))
+		"glove":
+			_detail_opt(v, detail, "type", "Glove ", ["gamma", "sigma", "delta"])
+			_detail_opt(v, detail, "skill", "Delta skill ", RulesConst.SKILLS.keys())
+		"sow":
+			_detail_text(v, detail, "seed", "Seed (e.g. carrots, rare herb)")
+			_detail_opt(v, detail, "material", "Grows ", ["Food", "Alchemy units", "Herbs"])
+			_detail_text(v, detail, "units", "Yield per plot (units, from the GM)")
+			_detail_text(v, detail, "difficulty", "Difficulty per plot (from the GM)")
+			_detail_text(v, detail, "plots", "Plots (1-10)")
+			_detail_opt(v, detail, "qi_label", "Infuse Qi ", ["no", "yes"])
+			v.get_child(v.get_child_count() - 1).get_child(1).item_selected.connect(func(i): detail.qi = i == 1)
+			_detail_opt(v, detail, "bountiful_label", "Bountiful Harvest ", ["no", "yes"])
+			v.get_child(v.get_child_count() - 1).get_child(1).item_selected.connect(func(i): detail.bountiful = i == 1)
 		"deconstruct":
 			var its: Array = (sheet.get("items", {}) as Dictionary).keys()
 			var nm: Array = its.map(func(k): return str(tb.rd.find("items", "itemId", str(k)).get("name", k)))
@@ -1334,6 +1359,18 @@ func _mod_dialog(key: String) -> void:
 	cost.suffix = "points"
 	cost.value_changed.connect(func(x): form.cost = int(x))
 	v.add_child(cost)
+	# fixed-cost mods from your crafting core abilities (Efficient Dilution, Stone Grinding, stocks...)
+	var s: Dictionary = camp().crafts.get(key, {}) if camp() else {}
+	for cat in _session_abilities(key, "mod_catalog"):
+		for m in cat.spec:
+			if str(m.get("only", "")) != "" and str(s.get("type", "")) != str(m.only):
+				continue
+			var md: Dictionary = m
+			var mb: Button = tb._button("%s (%d points)" % [md.name, int(md.cost)], func():
+				tb._close_modal()
+				craft_op(key, "mod", {"name": str(md.name), "cost": int(md.cost)}))
+			mb.tooltip_text = str(md.get("text", ""))
+			v.add_child(mb)
 	var r := HBoxContainer.new()
 	v.add_child(r)
 	r.add_child(tb._button("Add mod", func(): tb._close_modal(); craft_op(key, "mod", form)))

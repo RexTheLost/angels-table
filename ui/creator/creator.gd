@@ -871,7 +871,7 @@ func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 	box.add_child(_label("%s  —  Tier %s  ·  %s  ·  difficulty %s" % [cd.name, cd.tier, roles, cd.difficulty], 20, C_ACCENT))
 	box.add_child(_more(_tx(cd, "description"), 500, 14, C_DIM))
 	var req := _tx(cd, "requirements")
-	var free := id == b.free_class_id()
+	var free := b.is_free_class(id) or (id == "aetherie" and b.has_true_ability("highly-sensitive-to-magic"))
 	var rrow := VBoxContainer.new()
 	box.add_child(rrow)
 	rrow.add_child(_rich("[b]Requirement:[/b] %s" % (req if req != "" else "None")))

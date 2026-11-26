@@ -52,12 +52,24 @@ var attachments := {}         # weapon attachments: weapon name -> {item: attach
 var ryujin := ""              # Ryujin's Mastery: the element chosen
 var talismans: Array = []     # Create Talisman: ability ids of the Spells inscribed (used up when used)
 var procurement := {}         # Procurement: {item, points}
-const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans", "procurement"]
+var respec_credits := 0       # Human Adaptability: one earlier purchase may be undone in level-up mode
+var genes: Array = []         # Biohacking: chimera genes kept in your DNA (ability ids)
+var glove := {}               # Artificer's Glove: {type: gamma | sigma | delta, skill}
+var farm := {}                # Spiritual Ground: {plots, seeds: [{name, units, material, difficulty, qi, bountiful}]}
+var food_bonus := {}          # gourmet meal buffs until the next rest: {stat: n}
+var starvation := 0           # levels of starvation (rulebook Food and Rest)
+var ate := true               # ate today (40 food units or a ration)
+var hungry_days := 0          # (Ruminant Metabolism: the first day without food is free)
+var armory := {}              # Dimensional Armory: itemId -> count (no burden)
+var soulmate := ""            # Soulmate (Lifesense, Faithful Shield): their name
+const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans", "procurement",
+	"respec_credits", "genes", "glove", "farm", "food_bonus", "starvation", "ate", "hungry_days", "armory", "soulmate"]
 
 
 func stat(n: String) -> int:
 	var base: int = main.get(n, sub.get(n, 0))
-	return base + int(stat_bonus.get(n, 0))
+	# food buffs (gourmet meals) and starvation (-1 to every stat per level)
+	return base + int(stat_bonus.get(n, 0)) + int(food_bonus.get(n, 0)) - starvation
 
 
 # ---- derived stats ----
@@ -169,7 +181,9 @@ func to_dict() -> Dictionary:
 		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
 		"size": size, "burden_limit": burden_limit, "extra": extra,
-		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin, "talismans": talismans, "procurement": procurement}
+		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin, "talismans": talismans, "procurement": procurement,
+		"respec_credits": respec_credits, "genes": genes, "glove": glove, "farm": farm, "food_bonus": food_bonus, "starvation": starvation,
+		"ate": ate, "hungry_days": hungry_days, "armory": armory, "soulmate": soulmate}
 
 
 static func from_dict(d: Dictionary) -> Character:
@@ -186,6 +200,6 @@ static func from_dict(d: Dictionary) -> Character:
 	for k in c.expertises:
 		c.expertises[k].points = int(c.expertises[k].points)
 	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip",
-			"shield_block", "burden_limit", "temp_hp", "temp_mana", "class_credits"]:
+			"shield_block", "burden_limit", "temp_hp", "temp_mana", "class_credits", "respec_credits", "starvation", "hungry_days"]:
 		c.set(f, int(c.get(f)))
 	return c

@@ -189,6 +189,36 @@ func free_class_id() -> String:
 	return ""
 
 
+## Classes a race / breakthrough ability starts unlocked: {classId: free levels} (Blue Soul and
+## Hydromancer: Hydromancer at level 2; Mercantile: Merchant; Mining Expertise: Miner; Lightning
+## Weapon Expert: Flash Star Blade Style), plus the clan's free class.
+func free_classes() -> Dictionary:
+	var out := {}
+	if free_class_id() != "":
+		out[free_class_id()] = 1
+	var re := RegEx.create_from_string("(?i)start with the (.+?) class unlocked(?: and at level (\\d))?")
+	for t in owned_texts():
+		for m in re.search_all(str(t)):
+			var want := m.get_string(1).to_lower()
+			for c in rd.get_list("classes"):
+				if str(c.name).to_lower() == want:
+					out[str(c.classId)] = maxi(int(out.get(str(c.classId), 0)), int(m.get_string(2)) if m.get_string(2) != "" else 1)
+	return out
+
+
+func is_free_class(id: String) -> bool:
+	return free_classes().has(id)
+
+
+## Ability ids (trueAbilityId) the character has.
+func has_true_ability(true_id: String) -> bool:
+	for id in abilities():
+		var e := rd.by_index(str(id))
+		if str(e.get("trueAbilityId", "")) == true_id:
+			return true
+	return false
+
+
 # ================================================================ budgets
 
 func breakthrough_exp_spent() -> int:
@@ -217,9 +247,13 @@ func class_cost(id: String, steps: int) -> Dictionary:
 	if steps <= 0:
 		return {"exp": 0, "ip": 0}
 	var tier := int(class_data(id).get("tier", "1"))
-	var free_unlock := id == free_class_id()
+	var fc := free_classes()
+	var free_unlock := fc.has(id)
+	var free_levels := int(fc.get(id, 0))
 	var exp := (0 if free_unlock else RulesConst.CLASS_EXP_PER_TIER * tier) \
-		+ (steps - 1) * RulesConst.CLASS_STEP_EXP
+		+ maxi(0, steps - maxi(1, free_levels)) * RulesConst.CLASS_STEP_EXP
+	if id == "aetherie" and has_true_ability("highly-sensitive-to-magic"):
+		exp = maxi(0, exp - 100)      # Highly Sensitive to Magic: 100 EXP less
 	return {"exp": exp, "ip": 0 if free_unlock else RulesConst.CLASS_UNLOCK_IP}
 
 
@@ -330,8 +364,18 @@ func item_burden(id: String) -> int:
 
 func burden() -> int:
 	var t := 0
+	var free_paper := 3 if has_true_ability("preparedness") else 0     # Preparedness: 3 talismans / scrolls
+	var medic := has_true_ability("field-medic")
 	for id in items:
-		t += item_burden(id) * int(items[id])
+		var b := item_burden(id)
+		if medic and ("medical-kit" in str(id) or "surgery-kit" in str(id) or "medical kit" in str(item(id).get("name", "")).to_lower()):
+			b = maxi(0, b - 1)          # Field Medic
+		var n := int(items[id])
+		if free_paper > 0 and ("talisman" in str(id) or "scroll" in str(id)):
+			var f := mini(free_paper, n)
+			free_paper -= f
+			n -= f
+		t += b * n
 	return t
 
 
@@ -827,7 +871,7 @@ func class_errors() -> Array[String]:
 		e.append("Unlocking %d classes needs more than 3 Interlude Points." % classes.size())
 	for c in classes:
 		var cd := class_data(c.id)
-		if not c.req_ok and c.id != free_class_id():
+		if not c.req_ok and not is_free_class(c.id) and not (c.id == "aetherie" and has_true_ability("highly-sensitive-to-magic")):
 			e.append("%s: confirm its requirement is met." % cd.name)
 		if c.steps >= 3:
 			var cap := class_skill_points(cd)
@@ -1044,6 +1088,16 @@ func build() -> Character:
 	ch.class_steps = {}
 	for c in classes:
 		ch.class_steps[c.id] = int(c.steps)
+	for fid in free_classes():
+		# a class an ability starts at level N (Blue Soul: Hydromancer 2) counts even if not bought
+		if int(ch.class_steps.get(fid, 0)) < int(free_classes()[fid]) and fid != free_class_id():
+			ch.class_steps[fid] = int(free_classes()[fid])
+	# Expertise Study: 5 expertise points in its crafts
+	for st in [["expertise-study--blacksmithing-", "Blacksmithing", 3], ["expertise-study--artificing-", "Artificing", 3],
+			["expertise-study--armorsmithing-", "Armorsmithing", 2], ["expertise-study--carpentry-", "Carpentry", 3]]:
+		if has_true_ability(str(st[0])):
+			for i in int(st[2]):
+				ch.expertises["%s: Expertise Study %d" % [st[1], i + 1]] = {"skill": st[1], "points": 5}
 	ch.items = items.duplicate()
 	for k in awards.get("items", {}):
 		ch.items[k] = int(ch.items.get(k, 0)) + int(awards.items[k])

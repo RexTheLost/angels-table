@@ -154,6 +154,11 @@ static func craft_result(rd: RulesData, sheet: Dictionary, s: Dictionary) -> Dic
 	if not bool(s.get("success", false)):
 		return sheet
 	var n := (3 if str(s.type) == "Alchemy" else 1) * (2 if bool(s.get("double", false)) else 1)
+	for m in s.get("mods", []):
+		if str(m) in ["Efficient Dilution", "Masterful Dilution"]:
+			n += 1        # one more Elixir / Potion / Flask / Poison / Salve
+		if str(m) == "Use Every Last Drop":
+			n += 2        # stock yield +2
 	var out := Encounter.adjust_sheet(rd, sheet, 0, 0, 0, {str(s.item): n})
 	if not (s.mods as Array).is_empty():
 		var crafted: Array = out.get("crafted", []) if typeof(out.get("crafted")) == TYPE_ARRAY else []

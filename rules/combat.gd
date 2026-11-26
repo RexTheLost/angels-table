@@ -48,6 +48,8 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"darkvision": "Darkvision (60 ft)", "mind_link": "Mind Connection", "glowing": "Glowing (light X ft)", "interact_minus": "Next Interact: -X AP",
+	"oracle_used": "Oracle used (until a rest)", "tracking": "Following tracks",
 	"keen": "Keen weapon (crit range +1)", "focused_power": "Focused Power (next shadow damage maximised)", "sheathed": "Sheathed (Iai)",
 	"iai_pierce": "Next Iai Strike: Full Pierce", "chase": "Chasing the Horizon", "squadsight": "Squadsight (uses an ally's Perception)",
 	"forward_momentum": "Forward Momentum (push and follow)", "in_shadow": "Inside a shadow", "faithful": "Faithful Shield (X free Shelters)",
@@ -159,6 +161,17 @@ func profile(t: Dictionary) -> Dictionary:
 				p.dodge = int(p.get("dodge", 0)) + sb
 	if has_cond(t, "rp_max_up"):
 		p.max_rp = int(p.get("max_rp", 0)) + cond_value(t, "rp_max_up")     # Bear Elixir
+	# wards and Mind Connection held up lower the caster's max mana (Alarm 1, Explosive 2, link 1)
+	var held := 0
+	for z in state.zones:
+		if int(z.get("owner", -1)) == int(t.id):
+			held += 1 if bool(z.get("alarm", false)) else (2 if int(z.get("burst", 0)) > 0 else 0)
+	for o in state.tokens:
+		if has_cond(o, "mind_link") and int(conds(o).mind_link.get("source", -1)) == int(t.id):
+			held += 1
+			break
+	if held > 0 and p.has("max_mana"):
+		p.max_mana = maxi(0, int(p.max_mana) - held)
 	return p
 
 
@@ -684,6 +697,89 @@ func max_ap_now(t: Dictionary) -> int:
 
 
 ## Save: 2d10 + Toughness against a Potency (ties pass, as Checks.save).
+# ================================================================ light and vision
+## The scene's light (state.light): bright = everyone sees; dim (weak light, a moon) = ordinary
+## eyes see 30 ft; dark = only lit squares. Light sources: glowing tokens (Hearthlight 30 ft, Solar
+## Radiance 60 ft sunlight, a lit torch...). Magical Darkness zones (dark: true) put out light and
+## blind those inside without darkvision. Darkvision sees 60 ft in the dark; Nightvision 120 ft with
+## any weak light; Thermal Vision 120 ft of warm bodies, even hiding ones (not magical concealment).
+
+func light_radius(t: Dictionary) -> int:
+	var r := cond_value(t, "glowing")
+	if has_flag(t, "solar"):
+		r = maxi(r, int(t.get("solar_radius", 60)))
+	return r
+
+
+func _los_zone(c: Vector2i) -> bool:
+	for z in state.zones:
+		if (bool(z.get("dark", false)) or bool(z.get("blocks_los", false))) and zone_cells(z).has(c):
+			return true
+	return false
+
+
+func in_magic_dark(c: Vector2i) -> bool:
+	for z in state.zones:
+		if bool(z.get("dark", false)) and zone_cells(z).has(c):
+			return true
+	return false
+
+
+func lit(c: Vector2i) -> bool:
+	if in_magic_dark(c):
+		return false
+	if state.light == "bright":
+		return true
+	for o in state.tokens:
+		var r := light_radius(o)
+		if r > 0 and alive(o) and distance_ft(o, {"cell": [c.x, c.y], "size": "Medium"}) <= r and not in_magic_dark(TableState.cell_of(o)):
+			return true
+	return false
+
+
+## Enduring Warmth (30 ft around its owner) and Warm Together (a hug) keep the cold off.
+func _kept_warm(t: Dictionary) -> bool:
+	if "frost" in str(_type_of(t)).to_lower() or "fire" in str(_type_of(t)).to_lower():
+		return true
+	for o in state.tokens:
+		if has_flag(o, "warmth") and alive(o) and distance_ft(o, t) <= 30 and not bool(o.get("warmth_off", false)):
+			return true
+	if has_flag(t, "warm_together") and t.has("grappling") and bool(t.get("hugging", false)):
+		return true
+	if t.has("grappled_by"):
+		var g := state.token(int(t.grappled_by))
+		if not g.is_empty() and has_flag(g, "warm_together") and bool(g.get("hugging", false)):
+			return true
+	return false
+
+
+func darkvision_ft(t: Dictionary) -> int:
+	if has_flag(t, "darkvision") or has_cond(t, "darkvision"):
+		return 60
+	return 0
+
+
+func can_see(viewer: Dictionary, target: Dictionary) -> bool:
+	if int(viewer.id) == int(target.id):
+		return true
+	var d := distance_ft(viewer, target)
+	var tc := TableState.cell_of(target)
+	if has_flag(viewer, "thermal") and d <= 120 and not has_cond(target, "presence_concealment") and not has_cond(target, "shadow_cloak") \
+			and not "undead" in str(_type_of(target)).to_lower() and not "construct" in str(_type_of(target)).to_lower():
+		return true       # warm bodies (not frozen ones or magical concealment)
+	if in_magic_dark(tc) or in_magic_dark(TableState.cell_of(viewer)):
+		return darkvision_ft(viewer) >= d
+	if lit(tc):
+		return true
+	if darkvision_ft(viewer) >= d:
+		return true
+	if state.light == "dim":
+		if has_flag(viewer, "nightvision") and d <= 120:
+			return true
+		return d <= 30
+	return false
+
+
 ## Hallowed Ground: allies in the blessed area regain HP equal to their Toughness when they spend RP.
 func rp_spent(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
@@ -885,6 +981,11 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 			remove_condition(t, "blood_frenzy")
 			lines.append("   %s's Blood Frenzy ends (no mana)." % t.name)
 	t.turn_start_cell = [TableState.cell_of(t).x, TableState.cell_of(t).y]
+	if state.cold > 0 and alive(t) and not _kept_warm(t):
+		lines.append("   The cold bites %s:" % t.name)        # extreme cold (the GM's environment)
+		lines.append_array(apply_damage(t, state.cold))
+	if in_magic_dark(TableState.cell_of(t)) and darkvision_ft(t) <= 0 and alive(t):
+		lines.append_array(add_condition(t, "blinded", 5, until_end_of_this(int(t.id)), -1))     # inside magical darkness
 	if has_cond(t, "regen") and alive(t) and not has_cond(t, "silvered"):
 		lines.append("   %s regenerates." % t.name)      # Axolotl Elixir: Toughness HP each turn
 		lines.append_array(heal(t, cond_value(t, "regen")))
@@ -1256,7 +1357,9 @@ func cover_between(att: Dictionary, def: Dictionary) -> String:
 			continue
 		var tt := m.terrain(c)
 		var by_def := _touches(c, def_cells)
-		if tt == BattleMap.T.WALL:
+		if _los_zone(c):
+			return "full"      # Darkness, Glittershards, smoke: no line of sight through
+		if tt == BattleMap.T.WALL or tt == BattleMap.T.DOOR:
 			return "full"
 		if tt == BattleMap.T.HIGH_COVER:
 			if not by_def:
@@ -1568,6 +1671,8 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 			if int(o.id) != int(att.id) and not hostile(o, att) and alive(o) and distance_ft(o, def) <= 5:
 				accuracy += 2      # Pack Tactics: an ally next to the target
 				break
+	if has_flag(att, "unerring") and bool(roll.get("ranged", false)) and ("structure" in str(_type_of(def)).to_lower() or "object" in str(_type_of(def)).to_lower()):
+		hit = true      # Unerring Aim: an unattended object always gets hit
 	if has_cond(def, "darting_mirage") and not roll.sure_hit and int(roll.d20) < 20 - cond_value(def, "expose"):
 		hit = false     # Darting Mirage: only critical hits and Sure Hit attacks land
 	if extra.get("auto_hit", false):
@@ -1845,6 +1950,8 @@ func actions_for(t: Dictionary) -> Array:
 	var mine := active() and is_current(t) and can_act(t)
 	var add := func(id: String, nm: String, ok: bool, why: String, target := false):
 		var cost := hide_cost(t) if id == "hide" else int(AP_COST.get(id, 0))
+		if id == "interact":
+			cost = maxi(0, cost - cond_value(t, "interact_minus"))      # Extra Arms, Fast Hands
 		if ok and mine and int(t.get("ap", 0)) < cost:
 			ok = false
 			why = "needs %d AP" % cost
@@ -1883,6 +1990,19 @@ func actions_for(t: Dictionary) -> Array:
 	if p.rank == "grunt":
 		add.call("retreat", "Retreat (no opportunity attacks)", not flag(t, "retreat_used"), "once per turn")
 	return out
+
+
+## The door next to a token (closed first), or (-1, -1).
+func _door_next_to(t: Dictionary) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	for f in state.cells_of(t):
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			var c: Vector2i = f + d
+			if state.map.in_bounds(c) and state.map.terrain(c) in [BattleMap.T.DOOR, BattleMap.T.DOOR_OPEN]:
+				if state.map.terrain(c) == BattleMap.T.DOOR:
+					return c
+				best = c
+	return best
 
 
 ## Do a basic action that has no target. Returns {ok, lines}.
@@ -1928,7 +2048,15 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 			t.hunker = true
 			lines.append("[b]%s[/b] Hunkers Down (2 AP): low cover next to them counts as high cover until their next turn." % t.name)
 		"interact":
-			lines.append("[b]%s[/b] interacts with an object (1 AP)." % t.name)
+			remove_condition(t, "interact_minus")
+			var door := _door_next_to(t)
+			if door.x >= 0:
+				var was := state.map.terrain(door)
+				state.map.set_terrain(door, BattleMap.T.DOOR_OPEN if was == BattleMap.T.DOOR else BattleMap.T.DOOR)
+				lines.append("[b]%s[/b] %s the door (%d AP)." % [t.name, "opens" if was == BattleMap.T.DOOR else "closes", int(act.cost)])
+				t.door_changed = true
+			else:
+				lines.append("[b]%s[/b] interacts with an object (%d AP)." % [t.name, int(act.cost)])
 		"extinguish":
 			remove_condition(t, "burning")
 			lines.append("[b]%s[/b] puts out the flames (1 AP)." % t.name)
@@ -2282,6 +2410,11 @@ const GRAPPLE_ESCAPE := 8
 
 
 func is_hidden_from(t: Dictionary, viewer: Dictionary) -> bool:
+	if hostile(t, viewer) and not can_see(viewer, t):
+		return true       # in the dark, out of sight
+	if has_cond(t, "hiding") and hostile(t, viewer) and has_flag(viewer, "thermal") and distance_ft(t, viewer) <= 120 \
+			and not has_cond(t, "presence_concealment") and not has_cond(t, "shadow_cloak"):
+		return false      # Thermal Vision finds hiding creatures by their heat
 	return has_cond(t, "hiding") and hostile(t, viewer)
 
 
@@ -2701,6 +2834,18 @@ func _zone_apply(z: Dictionary, t: Dictionary) -> Array[String]:
 	var owner := state.token(int(z.owner))
 	var src := owner if not owner.is_empty() else t
 	var lines: Array[String] = ["   %s is in %s:" % [t.name, z.name]] as Array[String]
+	if bool(z.get("alarm", false)):
+		lines.append("   [color=#ee7a6e][b]The Alarm Ward rings out[/b] — %s passed through it.[/color]" % t.name)
+		z.hidden_ward = false
+		return lines
+	if int(z.get("burst", 0)) > 0:
+		# Explosive Ward: everyone within the burst takes it
+		z.hidden_ward = false
+		lines.append("   [color=#ee7a6e]The ward explodes![/color]")
+		for o in state.tokens.duplicate():
+			if alive(o) and distance_ft(o, t) <= int(z.burst):
+				lines.append_array(Abilities.new(self).apply_effects(src, o, z.get("effects", []), {}))
+		return lines
 	if bool(z.get("save", false)):
 		var s := save_roll(t, potency_of(src))
 		lines.append(s.text)

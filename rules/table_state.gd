@@ -24,6 +24,11 @@ var zones: Array = []            # lasting ability areas (Combat zones)
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
 var bg := ""                     # map image under the grid (base64 JPEG), "" = none
 var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
+var light := "bright"            # the scene's light: bright (day), dim (weak light, a moon), dark (no light)
+var environment := ""            # the scene's ground: forest, city, ruins, cave, plains, swamp ...
+var cold := 0                    # extreme cold: this much Frost damage at the start of each turn (0 = none)
+var vision: Callable             # set by the table: can_see(viewer, target) for hiding tokens in the dark
+var move_ignore: Callable        # set by the table: terrain types a token moves through at full speed
 var next_trade_id := 1
 var rng_seed := 0
 
@@ -218,9 +223,9 @@ func reach_for(t: Dictionary, feet: int) -> Dictionary:
 		var mb := blockers_for(mount)
 		for k in mb.enemies:
 			bl.enemies[k] = true
-		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others)
+		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others, _ignore(mount))
 		return map.straight_lines(cell_of(mount), r, n, feet) if Mounts.line_only(mount) else r
-	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others)
+	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t))
 	if t.has("staff") and str(t.staff.get("mode", "aerial")) == "aerial":
 		# an Aerial Staff: straight lines with a line engine; turning back limits the move to its turn rating
 		var st: Dictionary = t.staff
@@ -295,7 +300,8 @@ func add_log(text: String) -> void:
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
-		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "zones": zones, "heights": heights}
+		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "zones": zones, "heights": heights,
+		"light": light, "environment": environment, "cold": cold}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -326,6 +332,9 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.bg = str(d.get("bg", ""))
 	for k in d.get("heights", {}):
 		s.heights[str(k)] = int(d.heights[k])
+	s.light = str(d.get("light", "bright"))
+	s.environment = str(d.get("environment", ""))
+	s.cold = int(d.get("cold", 0))
 	for tr in s.trades:
 		tr.id = int(tr.id)
 		tr.a = int(tr.a)
@@ -359,9 +368,22 @@ func set_fog(c: Vector2i, on: bool) -> void:
 
 
 ## Hidden from players: the GM ticked it, or every square it stands on is under fog.
+func _ignore(t: Dictionary) -> Array:
+	return move_ignore.call(t) if move_ignore.is_valid() else []
+
+
 func hidden_from_players(t: Dictionary) -> bool:
 	if bool(t.get("hidden", false)):
 		return true
+	# in the dark: an enemy no party member can see (light, darkvision, thermal vision) isn't shown
+	if light != "bright" and str(t.get("side", "")) == "enemy" and vision.is_valid():
+		var seen := false
+		for p in tokens:
+			if str(p.get("side", "")) == "party" and not bool(p.get("dead", false)) and vision.call(p, t):
+				seen = true
+				break
+		if not seen:
+			return true
 	# an enemy in the Hiding state (rulebook Stealth: enemies cannot see it)
 	if str(t.get("side", "")) == "enemy" and (t.get("conditions", {}) as Dictionary).has("hiding"):
 		return true

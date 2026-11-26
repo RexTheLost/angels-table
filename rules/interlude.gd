@@ -60,12 +60,28 @@ const ACTIONS := {
 		"text": "Work toward buying a base item: +500 points toward its price."},
 	"talisman": {"name": "Create Talismans", "ip": 1, "judgment": false, "needs": ["create-talisman"],
 		"text": "Inscribe a Spell you know on a talisman (up to 5 per IP; use it later for its AP and mana)."},
+	"adapt": {"name": "Human Adaptability", "ip": 0, "errand": true, "judgment": false, "needs": ["human-adaptability"],
+		"text": "Refund one earlier purchase (a class step or class) and learn something else in level-up mode."},
+	"biohack": {"name": "Biohacking", "ip": 0, "errand": true, "judgment": false, "needs": ["biohacking"],
+		"text": "Transmute a chimera gene from a blood sample into your DNA (gene inventory)."},
+	"glove": {"name": "Artificer's Glove", "ip": 0, "errand": true, "judgment": false, "needs": ["craft-artificer-s-glove"],
+		"text": "Make or re-tune your glove: Gamma (jam artifices), Sigma (heat sink), Delta (+10 to an expertise skill)."},
+	"ground": {"name": "Spiritual Ground", "ip": 1, "judgment": false, "needs": ["farming-basics"],
+		"text": "Create up to 10 farming plots (one spiritual ground at a time)."},
+	"sow": {"name": "Sow Seeds", "ip": 1, "judgment": false, "needs": ["farming-basics"],
+		"text": "Plant a set of seeds in each plot (the GM gives each seed's yield and difficulty)."},
+	"harvest": {"name": "Harvest", "ip": 1, "judgment": false, "needs": ["farming-basics"],
+		"text": "A crafting roll (5 d10 + Farming) against the seeds' total difficulty: harvest what it covers."},
+	"regrow": {"name": "Regrow a limb", "ip": 1, "judgment": false, "needs": ["regrowing-limbs"],
+		"text": "Regrow a lost limb (a hand, leg or foot injury goes)."},
+	"blackbird": {"name": "Build a Blackbird", "ip": 0, "errand": true, "judgment": false, "needs": ["blackbird"],
+		"text": "Make a new Blackbird drone after the last one was lost."},
 }
 
 ## Order shown to players.
 const ORDER := ["job", "train", "rest", "recover", "heal", "learn", "gather", "craft", "investigate",
 	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand", "appraise_ws", "infirmary", "hatch", "grow", "train_animal",
-	"repair", "pemmican", "milk", "deconstruct", "siphon", "procure", "talisman"]
+	"repair", "pemmican", "milk", "deconstruct", "siphon", "procure", "talisman", "adapt", "biohack", "glove", "ground", "sow", "harvest", "blackbird", "regrow"]
 
 
 ## Does the sheet have this ability (by its trueAbilityId)?
@@ -369,6 +385,73 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 				pr.item = str(detail.get("item", pr.get("item", "")))
 				s.procurement = pr
 				out.text = "%s works on procuring %s: %d points." % [who, pr.item if pr.item != "" else "an item", int(pr.points)]
+			"adapt":
+				s.respec_credits = int(s.get("respec_credits", 0)) + 1
+				out.text = "%s may undo one earlier purchase in level-up mode (Human Adaptability)." % who
+			"biohack":
+				var gs: Array = s.get("genes", []) if typeof(s.get("genes")) == TYPE_ARRAY else []
+				if str(detail.get("gene", "")) != "":
+					gs.append(str(detail.gene))
+				s.genes = gs
+				out.text = "%s transmutes a gene into their DNA: %s." % [who, str(detail.get("gene_label", detail.get("gene", "?")))]
+			"glove":
+				s.glove = {"type": str(detail.get("type", "delta")), "skill": str(detail.get("skill", "Athletics"))}
+				out.text = "%s tunes the Artificer's Glove: %s%s." % [who, str(s.glove.type).capitalize(), (" (+10 %s)" % s.glove.skill) if str(s.glove.type) == "delta" else ""]
+			"ground":
+				s.farm = {"plots": 10, "seeds": []}
+				out.text = "%s creates a Spiritual Ground: 10 plots." % who
+			"sow":
+				var fm: Dictionary = s.get("farm", {}) if typeof(s.get("farm")) == TYPE_DICTIONARY else {}
+				var seeds: Array = fm.get("seeds", [])
+				var sd := {"name": str(detail.get("seed", "Seeds")), "units": int(detail.get("units", 100)), "material": str(detail.get("material", "Food")),
+					"difficulty": int(detail.get("difficulty", 10))}
+				var qi := 0
+				if bool(detail.get("qi", false)) and Interlude.has_ability(sheet, rd, "farming-basics"):
+					qi = 20 if Interlude.has_ability(sheet, rd, "expert-farmer") else 10
+					sd.difficulty = int(sd.difficulty) + qi
+					sd.name = "%s (infused with Qi)" % sd.name
+				if bool(detail.get("bountiful", false)):
+					var ex := Interlude.has_ability(sheet, rd, "expert-farmer")
+					sd.units = int(sd.units) * (4 if ex else 2)
+					sd.difficulty = int(sd.difficulty) + (10 if ex else 5)
+				var n := mini(int(detail.get("plots", 1)), int(fm.get("plots", 0)) - seeds.size())
+				for i in maxi(0, n):
+					seeds.append(sd.duplicate())
+				fm.seeds = seeds
+				s.farm = fm
+				out.text = "%s sows %d plots with %s (difficulty %d each)." % [who, maxi(0, n), sd.name, int(sd.difficulty)]
+			"harvest":
+				var fm2: Dictionary = s.get("farm", {}) if typeof(s.get("farm")) == TYPE_DICTIONARY else {}
+				var seeds2: Array = (fm2.get("seeds", []) as Array).duplicate()
+				var rolls := dice.roll(5, 10)
+				var bonus := Crafting.gather_bonus(sheet, "Farming")
+				var score := int(rolls.total) + bonus * 5
+				seeds2.sort_custom(func(a1, b1): return int(a1.difficulty) < int(b1.difficulty))
+				var got := {}
+				var used := 0
+				var kept := 0
+				for sd2 in seeds2:
+					if used + int(sd2.difficulty) <= score:
+						used += int(sd2.difficulty)
+						got[str(sd2.material)] = int(got.get(str(sd2.material), 0)) + int(sd2.units)
+						kept += 1
+				s = Crafting.add_materials(s, got)
+				fm2.seeds = []
+				s.farm = fm2
+				out.text = "%s harvests: 5d10 %s + Farming = %d against the seeds; %d of %d plots harvested (%s)." % [who, str(rolls.rolls), score, kept, seeds2.size(), str(got)]
+			"regrow":
+				var injr: Array = s.get("injuries", [])
+				var limb := ""
+				for ij in injr:
+					if str(ij) in ["Main Hand Injury", "Off Hand Injury", "Leg Injury", "Foot Injury"]:
+						limb = str(ij)
+						break
+				injr.erase(limb)
+				s.injuries = injr
+				out.text = "%s regrows the limb%s." % [who, (" (" + limb + " gone)") if limb != "" else ""]
+			"blackbird":
+				s.blackbird_lost = false
+				out.text = "%s builds a new Blackbird." % who
 			"talisman":
 				var tl: Array = s.get("talismans", []) if typeof(s.get("talismans")) == TYPE_ARRAY else []
 				if str(detail.get("spell", "")) != "":

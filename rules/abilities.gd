@@ -292,6 +292,11 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 			r.ap = maxi(0, r.ap - c.cond_value(t, "spell_ap_minus"))
 		if c.has_cond(t, "spell_free_ap2") and int(ab.ap) <= 2:
 			r.ap = 0
+	if str(ab.name).begins_with("True Divine Release I") and not str(ab.name).begins_with("True Divine Release II") and c.has_flag(t, "gods_blessing"):
+		r.ap = maxi(0, r.ap - 4)       # God's Blessing
+	if str(ab.id) == "receive-oracle" and c.has_cond(t, "oracle_used"):
+		r.why = "used; it comes back after a rest"
+		return r
 	if sp.get("requires", {}).has("self_cond") and not c.has_cond(t, str(sp.requires.self_cond)):
 		r.why = "needs %s" % Combat.cond_label(str(sp.requires.self_cond), 0).get_slice(" (", 0)
 		return r
@@ -558,6 +563,8 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		return {"ok": bool(target.get("dead", false)) or int(target.get("hp", 1)) <= 0, "why": "needs a fallen target"}
 	if target.get("untargetable", false):
 		return {"ok": false, "why": "can't be targeted"}
+	if int(t.id) != int(target.id) and not c.can_see(t, target) and str(spec(ab).get("target", "")) != "self":
+		return {"ok": false, "why": "can't see it (darkness)"}
 	if not c.alive(target):
 		return {"ok": false, "why": "dead"}
 	var same := int(t.id) == int(target.id)
@@ -581,6 +588,12 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		var d := c.distance_ft(t, target)
 		if rng <= 0:
 			return {"ok": false, "why": "needs a ranged weapon" if int(ab.range_ft) == R_WEAPON_RANGED else "self only"}
+		if d > rng and c.has_flag(t, "conduit") and int(ab.range_ft) > 0:
+			# Conduit: cast it through a creature in your Mind Connection (it becomes the origin)
+			for o in c.state.tokens:
+				if c.has_cond(o, "mind_link") and int(c.conds(o).mind_link.get("source", -1)) == int(t.id) and c.distance_ft(o, target) <= rng:
+					d = c.distance_ft(o, target)
+					break
 		if d > rng:
 			return {"ok": false, "why": "out of range (%d ft, range %d ft)" % [d, rng]}
 		if c.cover_between(t, target) == "full":
@@ -1206,6 +1219,8 @@ func start_effect(user: Dictionary, ab: Dictionary, vars := {}) -> Array[String]
 	ef.name = ab.name
 	ef.kind = kind
 	ef.kw = (ab.get("keywords", []) as Array).duplicate()
+	if str(ab.name).begins_with("True Divine Release I") and not str(ab.name).begins_with("True Divine Release II") and c.has_flag(user, "gods_blessing"):
+		ef.upkeep = {}       # God's Blessing: no mana upkeep
 	if not ef.has("upkeep") and has_kw(ab, "Upkeep"):
 		ef.upkeep = parse_upkeep(str(ab.text))
 	effects.append(ef)
@@ -1362,9 +1377,11 @@ func reaction_options(def: Dictionary, ranged: bool) -> Array:
 				continue
 			if rs.has("redirect") and mine:
 				continue     # guards step in for someone else
+			if str(ab.id) in ["shelter", "vip-protection", "intercept"] and not (u.get("vips", []) as Array).is_empty() and not (u.vips as Array).has(int(def.id)):
+				continue     # only for your VIP(s) once you've named them
 			var kind := ""
 			var val := ""
-			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus", "redirect", "acc_penalty", "survive"]:
+			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus", "redirect", "acc_penalty", "survive", "cover"]:
 				if rs.has(k):
 					kind = k
 					val = str(rs[k])

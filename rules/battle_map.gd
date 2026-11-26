@@ -10,12 +10,12 @@ extends RefCounted
 
 const FEET := 5
 
-enum T { FLOOR, WALL, DIFFICULT, LOW_COVER, HIGH_COVER }
-const NAMES := ["Floor", "Wall", "Difficult terrain", "Low cover", "High cover"]
+enum T { FLOOR, WALL, DIFFICULT, LOW_COVER, HIGH_COVER, DOOR, DOOR_OPEN, WATER }
+const NAMES := ["Floor", "Wall", "Difficult terrain", "Low cover", "High cover", "Door (closed)", "Door (open)", "Deep water"]
 ## Low cover (crates, a chest-high wall) can be climbed over: passable, counts as difficult.
 ## High cover and walls block movement.
-const BLOCKING := [T.WALL, T.HIGH_COVER]
-const COSTLY := [T.DIFFICULT, T.LOW_COVER]
+const BLOCKING := [T.WALL, T.HIGH_COVER, T.DOOR]
+const COSTLY := [T.DIFFICULT, T.LOW_COVER, T.WATER]   # deep water: difficult terrain unless you swim
 
 const SIZE_CELLS := {"Tiny": 1, "Small": 1, "Medium": 1, "Large": 2, "Huge": 3}
 
@@ -66,9 +66,9 @@ func fits(c: Vector2i, n := 1) -> bool:
 
 
 ## Feet to enter the footprint at `c` (10 if any square of it is difficult).
-func enter_cost(c: Vector2i, n := 1) -> int:
+func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 	for f in footprint(c, n):
-		if terrain(f) in COSTLY:
+		if terrain(f) in COSTLY and not ignore.has(terrain(f)):
 			return FEET * 2
 	return FEET
 
@@ -77,7 +77,7 @@ func enter_cost(c: Vector2i, n := 1) -> int:
 ## `enemy_cells`: squares held by hostile creatures (can't enter);
 ## `other_cells`: squares held by anyone else (can pass, can't stop there).
 ## Returns {cell: {"cost": ft, "from": previous cell}} including start (cost 0).
-func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}) -> Dictionary:
+func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := []) -> Dictionary:
 	var best := {start: {"cost": 0, "from": start}}
 	var open := [start]
 	while not open.is_empty():
@@ -101,7 +101,7 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 					blocked = true
 			if blocked:
 				continue
-			var cost: int = best[cur].cost + enter_cost(nxt, n)
+			var cost: int = best[cur].cost + enter_cost(nxt, n, ignore)
 			if cost > budget_ft:
 				continue
 			if not best.has(nxt) or cost < best[nxt].cost:

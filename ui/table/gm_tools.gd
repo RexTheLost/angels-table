@@ -5,7 +5,7 @@ extends Node
 ## Clim / items written into the character sheets) and fog of war / player view.
 ## Opened with the "GM tools" button in the top bar. Lives beside table.gd; `tb` is the table.
 
-const TABS := ["Encounter", "Make enemy", "Events", "Checks", "Awards", "Map"]
+const TABS := ["Encounter", "Make enemy", "Events", "Checks", "Awards", "Rest", "Shop", "Map"]
 
 var tb: Node3D
 var panel: PanelContainer
@@ -113,6 +113,10 @@ func refresh() -> void:
 			_checks_tab()
 		"Awards":
 			_awards_tab()
+		"Rest":
+			_rest_tab()
+		"Shop":
+			_shop_tab()
 		"Map":
 			_map_tab()
 
@@ -436,6 +440,11 @@ func _group_check() -> void:
 			ok += 1
 		tb._log("   %s: d20 [%d] %+d = [b]%d[/b] %s" % [t.name, d, bonus, d + bonus, tb._mark(pass_)])
 	tb._log("   %d of %d succeed." % [ok, n])
+	if chk_skill == "Stealth":
+		for t in _party():
+			if picked.get(int(t.id), false) and tb.cmb().has_flag(t, "scout"):
+				tb._log("   Scouting Ahead: %s moves ahead; the party's lowest roll is theirs." % t.name)
+				break
 
 
 func _group_save() -> void:
@@ -510,6 +519,17 @@ func _map_tab() -> void:
 	r2.add_child(tb._button("Clear all fog", func():
 		tb.state.fog.clear()
 		tb._rebuild_fog()))
+	# the scene: light, ground, cold (rulebook senses: darkvision, nightvision, thermal vision, light sources)
+	var lr := _row()
+	lr.add_child(_option(["bright", "dim", "dark"], tb.state.light, func(v):
+		tb.state.light = v
+		tb._log("[b]GM[/b]: the light is %s." % {"bright": "bright (day)", "dim": "dim (weak light: ordinary eyes see 30 ft)", "dark": "dark (only light sources; darkvision 60 ft)"}[v]
+		)
+		tb._rebuild_tokens()))
+	lr.add_child(_option(["", "plains", "forest", "jungle", "swamp", "city", "ruins", "cave", "mountains", "sea"], tb.state.environment, func(v):
+		tb.state.environment = v))
+	lr.add_child(_spin(0, 30, tb.state.cold, "Cold dmg ", func(v): tb.state.cold = int(v)))
+	_t(_dim("Light: bright / dim / dark. Ground: Freerunner and Forest Walker ignore difficult terrain there. Cold: Frost damage at the start of each turn (Enduring Warmth protects)."))
 	var pv := CheckButton.new()
 	pv.text = "Player view (see what the players see)"
 	pv.button_pressed = tb.player_view
@@ -529,3 +549,240 @@ func _map_tab() -> void:
 		body.add_child(hc)
 	else:
 		_t(_dim("Select a token to hide it from the players."))
+
+
+# ================================================================ rest and food (rulebook Food and Rest)
+
+var rest_acc := "camp"
+var rest_night := true
+var rest_plan := {}       # token id -> {action, target, food}
+
+
+func _has_ab(t: Dictionary, id: String) -> bool:
+	return tb.abl().list_for(t).any(func(cd): return str(cd.id) == id)
+
+
+func _rest_tab() -> void:
+	_t(_dim("A rest: everyone gets HP back (Toughness x 1 on the floor, x 2 at a camp or basic room, x 3 in luxury), takes one rest action and eats. A day without 40 food units or a ration brings a level of starvation."))
+	var r := _row()
+	r.add_child(_option(Rest.ACCOMMODATION.keys(), rest_acc, func(v): rest_acc = v))
+	var nc := CheckBox.new()
+	nc.text = "At night"
+	nc.button_pressed = rest_night
+	nc.toggled.connect(func(on): rest_night = on)
+	r.add_child(nc)
+	var names := _party().map(func(o): return str(o.name))
+	for t in _party():
+		var p: Dictionary = rest_plan.get(int(t.id), {"action": "none", "target": str(t.name), "food": "ration"})
+		rest_plan[int(t.id)] = p
+		var row := _row()
+		var l := Label.new()
+		l.text = str(t.name)
+		l.custom_minimum_size.x = 120
+		row.add_child(l)
+		var acts := Rest.ACTIONS.keys().filter(func(a): return (a != "sweet_dreams" or _has_ab(t, "sweet-dreams")) and (a != "trail_mix" or _has_ab(t, "trail-mix")) \
+			and Rest.has_item(tb.sheet_of(t), Rest.needs_item(a)))
+		row.add_child(_option(acts, str(p.action), func(v): p.action = v))
+		row.add_child(_option(names, str(p.target), func(v): p.target = v))
+		var foods := ["ration", "cooked meal", "trail mix", "40 food units", "nothing"]
+		if _has_ab(t, "eat-anything"):
+			foods.append("40 junk units")
+		if _has_ab(t, "mana_eater"):
+			foods = ["40 magical fuel", "nothing"]
+		row.add_child(_option(foods, str(p.food), func(v): p.food = v))
+	if _party().is_empty():
+		_t(_dim("No player characters on the table."))
+		return
+	body.add_child(tb._button("Rest", _do_rest))
+
+
+func _do_rest() -> void:
+	var c: Combat = tb.cmb()
+	var acc := rest_acc
+	for t in _party():
+		if str(rest_plan.get(int(t.id), {}).get("action", "")) == "camping" and Rest.ACCOMMODATION[acc] < 2:
+			acc = "camp"
+			tb._log("   %s pitches a comfortable camp." % t.name)
+	tb._log("[b]GM[/b]: the party rests (%s%s)." % [acc, ", night" if rest_night else ""])
+	var by_name := {}
+	for t in _party():
+		by_name[str(t.name)] = t
+	var cooked := 0
+	var trail := 0
+	var cook_buff := {}
+	var medical_done := {}
+	# rest actions first (meals get cooked, kits used)
+	for t in _party():
+		var p: Dictionary = rest_plan.get(int(t.id), {})
+		var tg: Dictionary = by_name.get(str(p.get("target", "")), t)
+		var sh: Dictionary = tb.sheet_of(t)
+		match str(p.get("action", "none")):
+			"medical", "sweet_dreams":
+				if medical_done.has(int(tg.id)):
+					tb._log("   (%s was already treated this rest)" % tg.name)
+					continue
+				medical_done[int(tg.id)] = true
+				var amt := int(c.profile(tg).toughness) + 5
+				tb._log("   %s tends to %s (%s): +%d HP." % [t.name, tg.name, "Medical Kit" if p.action == "medical" else "Sweet Dreams", amt])
+				for l in c.heal(tg, amt):
+					tb._log(l)
+			"cook":
+				var mats: Dictionary = sh.get("materials", {}) if typeof(sh.get("materials")) == TYPE_DICTIONARY else {}
+				var n := mini(_party().size(), int(mats.get("Food", 0)) / 40)
+				if n <= 0:
+					tb._log("   %s has no food to cook." % t.name)
+					continue
+				mats.Food = int(mats.Food) - n * 40
+				var sh2 := sh.duplicate(true)
+				sh2.materials = mats
+				var stocks := int((sh.get("items", {}) as Dictionary).get("gourmet-cooking-stock", 0))
+				if stocks >= n:
+					cook_buff = Rest.stock_buff(sh)
+					tb.store_sheet(t, sh2)
+					tb.adjust_character(t, 0, 0, 0, {"gourmet-cooking-stock": -n})
+				else:
+					tb.store_sheet(t, sh2)
+				cooked += n
+				tb._log("   %s cooks %d meals%s." % [t.name, n, (" (gourmet: %s)" % str(cook_buff)) if not cook_buff.is_empty() else ""])
+			"trail_mix":
+				var mats2: Dictionary = sh.get("materials", {}) if typeof(sh.get("materials")) == TYPE_DICTIONARY else {}
+				var n2 := mini(5, int(mats2.get("Food", 0)) / 20)
+				mats2.Food = int(mats2.get("Food", 0)) - n2 * 20
+				var sh3 := sh.duplicate(true)
+				sh3.materials = mats2
+				tb.store_sheet(t, sh3)
+				trail += n2
+				tb._log("   %s mixes %d servings of trail mix." % [t.name, n2])
+			"surgery":
+				var ch: Character = tb.characters.get(int(t.id))
+				var tsh: Dictionary = tb.sheet_of(tg).duplicate(true)
+				var inj: Array = tsh.get("injuries", [])
+				if ch == null or int(ch.skills.get("Medicine", 0)) < 5 or inj.is_empty():
+					tb._log("   %s can't operate (needs 5 Medicine and an injury to treat)." % t.name)
+					continue
+				var d: int = tb.dice.d20()
+				var tot: int = d + ch.skill_total("Medicine")
+				var ok: bool = tot >= 15
+				tb._log("   %s operates on %s: Medicine d20 %d = %d vs DC 15, %s." % [t.name, tg.name, d, tot, "the injury is negated for the campaign" if ok else "no luck"])
+				if ok:
+					inj.pop_front()
+					tsh.injuries = inj
+					tb.store_sheet(tg, tsh)
+			"artificer", "patching":
+				tb._log("   %s patches gear (%s)." % [t.name, Rest.ACTIONS[p.action]])
+	# HP back, food, starvation
+	for t in _party():
+		var p: Dictionary = rest_plan.get(int(t.id), {})
+		var ch: Character = tb.characters.get(int(t.id))
+		var hp := Rest.rest_hp(int(c.profile(t).toughness), acc, _has_ab(t, "tireless_undead"), _has_ab(t, "hibernate"), rest_night)
+		for l in c.heal(t, hp):
+			tb._log(l)
+		var sh: Dictionary = tb.sheet_of(t).duplicate(true)
+		var ate := false
+		var mana := 0
+		sh.food_bonus = {}
+		match str(p.get("food", "nothing")):
+			"ration":
+				if int((sh.get("items", {}) as Dictionary).get("military-ration", 0)) > 0:
+					tb.adjust_character(t, 0, 0, 0, {"military-ration": -1})
+					sh = tb.sheet_of(t).duplicate(true)
+					sh.food_bonus = {}
+					ate = true
+					mana = 2
+			"cooked meal":
+				if cooked > 0:
+					cooked -= 1
+					ate = true
+					mana = 2
+					sh.food_bonus = cook_buff.duplicate()
+			"trail mix":
+				if trail > 0:
+					trail -= 1
+					ate = true
+					mana = 0 if "mirane" in str(sh.get("race_name", "")).to_lower() else 1
+			"40 food units", "40 junk units", "40 magical fuel":
+				var mk: String = {"40 food units": "Food", "40 junk units": "Junk", "40 magical fuel": "Magical Fuel"}[str(p.food)]
+				var mats3: Dictionary = sh.get("materials", {}) if typeof(sh.get("materials")) == TYPE_DICTIONARY else {}
+				if int(mats3.get(mk, 0)) >= 40:
+					mats3[mk] = int(mats3[mk]) - 40
+					sh.materials = mats3
+					ate = true
+		var de := Rest.day_end(ate, int(sh.get("starvation", 0)), int(sh.get("hungry_days", 0)), _has_ab(t, "ruminant-metabolism"))
+		sh.starvation = int(de.starvation)
+		sh.hungry_days = int(de.hungry_days)
+		sh.ate = ate
+		tb.store_sheet(t, sh)
+		if mana > 0:
+			var mx := int(c.profile(t).max_mana)
+			t.mana = mini(mx, int(t.get("mana", 0)) + mana)
+		tb._log("   %s: +%d HP%s%s." % [t.name, hp, (", +%d mana" % mana) if mana > 0 else (", ate" if ate else ", [color=#ee7a6e]didn't eat[/color]"),
+			(" — starvation %d" % int(de.starvation)) if int(de.starvation) > 0 else ""])
+	for t in _party():
+		c.remove_condition(t, "oracle_used")       # Receive Oracle comes back after a rest
+	tb._after_combat_change()
+
+
+# ================================================================ the vendor (buy / sell)
+
+var shop_who := ""
+var shop_q := ""
+var shop_n := 1
+
+
+func _shop_tab() -> void:
+	_t(_dim("A vendor: buy at the official price (Bulk Orders: -10% for 5 or more; Overcharge and Discount: -5% and +10% when selling). Selling gives half the price."))
+	var names := _party().map(func(o): return str(o.name))
+	if names.is_empty():
+		_t(_dim("No player characters on the table."))
+		return
+	if shop_who == "" or not names.has(shop_who):
+		shop_who = str(names[0])
+	var r := _row()
+	r.add_child(_option(names, shop_who, func(v):
+		shop_who = v
+		refresh()))
+	r.add_child(_spin(1, 99, shop_n, "x", func(v): shop_n = int(v)))
+	var sq := LineEdit.new()
+	sq.text = shop_q
+	sq.placeholder_text = "Search items (Enter)"
+	sq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sq.text_submitted.connect(func(v):
+		shop_q = v
+		refresh())
+	r.add_child(sq)
+	var t: Dictionary = _party().filter(func(o): return str(o.name) == shop_who)[0]
+	var bulk := _has_ab(t, "bulk-orders")
+	var disc := _has_ab(t, "overcharge-and-discount")
+	var ch: Character = tb.characters.get(int(t.id))
+	_t("%s has [b]%d Clim[/b]%s%s." % [t.name, ch.clim if ch else 0, "  (Bulk Orders)" if bulk else "", "  (Overcharge and Discount)" if disc else ""])
+	var shown := 0
+	for it in tb.rd.get_list("items"):
+		var cost := CharacterBuilder.leading_int(str(it.get("cost", "0")))
+		if cost <= 0 or (shop_q != "" and not shop_q.to_lower() in str(it.name).to_lower()):
+			continue
+		shown += 1
+		if shown > 25:
+			break
+		var row := _row()
+		var l := Label.new()
+		l.text = "%s (%d)" % [it.name, cost]
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		row.add_child(l)
+		var iid := str(it.itemId)
+		var price := Rest.buy_price(cost, shop_n, bulk, disc)
+		var bb: Button = tb._button("Buy %d for %d" % [shop_n, price], func():
+			if ch == null or ch.clim < price:
+				tb._log("[color=#ee7a6e]%s can't afford it.[/color]" % t.name)
+				return
+			tb.adjust_character(t, 0, 0, -price, {iid: shop_n})
+			tb._log("%s buys %d x %s for %d Clim." % [t.name, shop_n, it.name, price])
+			refresh())
+		row.add_child(bb)
+		var have := int(ch.items.get(iid, 0)) if ch else 0
+		if have > 0:
+			var sp := Rest.sell_price(cost, mini(have, shop_n), disc)
+			row.add_child(tb._button("Sell %d for %d" % [mini(have, shop_n), sp], func():
+				tb.adjust_character(t, 0, 0, sp, {iid: -mini(have, shop_n)})
+				tb._log("%s sells %d x %s for %d Clim." % [t.name, mini(have, shop_n), it.name, sp])
+				refresh()))

@@ -770,7 +770,14 @@
   "effect": {
    "kind": "concentration"
   },
-  "note": "Mark the 5 ft radius on the map (paint High cover / a fog patch): it blocks line of sight beyond 5 ft. Up to 10 minutes; end it for 0 AP."
+  "zone": {
+   "follow": true,
+   "radius": 5,
+   "trigger": "none",
+   "who": "all",
+   "blocks_los": true,
+   "effects": []
+  }
  },
  "snack-time-everyone--": {
   "target": "self",
@@ -987,13 +994,16 @@
   }
  },
  "track": {
-  "note": "Find tracks that aren't hidden and follow them at normal speed without checks."
+  "sense": "track",
+  "target": "self"
  },
  "decipher-magic": {
-  "note": "Start a skill challenge against a magic effect you see (GM tools, Events); disables tier 1 bounded fields."
+  "sense": "decipher",
+  "target": "self"
  },
  "blackbird": {
-  "note": "A walnut-sized scouting drone (3000 ft range, grainy image). The GM describes what it sees."
+  "sense": "blackbird",
+  "target": "self"
  },
  "sword-riding-art": {
   "note": "Ride your weapon: Flight for up to 5 minutes; damage above 5 ft drops you 20 ft.",
@@ -1034,7 +1044,9 @@
   "interlude": "procure"
  },
  "bulk-orders": {
-  "note": "Passive: 10% off when buying 5+ of the same item (4000+ units of a commodity)."
+  "flags": [
+   "bulk_orders"
+  ]
  },
  "overtime-again-": {
   "note": "Your Rest can go to another character instead (tell the GM).",
@@ -1043,7 +1055,9 @@
   ]
  },
  "field-medic": {
-  "note": "Passive: medical and surgery kits weigh 1 burden less."
+  "flags": [
+   "field_medic"
+  ]
  },
  "deconstruction": {
   "note": "Errand / IP: break up to 5 basic items into materials (500 per ingot or block, else 1 per Clim of value).",
@@ -1162,13 +1176,17 @@
   "note": "A 30 ft cone: a save or blown to the end of the cone and Prone. Smaller targets -1d4 on the save, bigger +1d4."
  },
  "psychometry": {
-  "note": "Touch a door: learn the room's layout and sense the creatures inside (brighter = stronger). The GM describes it."
+  "sense": "psychometry",
+  "target": "self"
  },
  "conduit": {
-  "note": "With Mind Connection: channel abilities through a connected creature (not ones needing an object or touch)."
+  "flags": [
+   "conduit"
+  ]
  },
  "tap-cracker": {
-  "note": "Open a door or use an object up to 45 ft away (also through Mind Connection). Overcharge 1 mana: unlock most doors."
+  "sense": "tap_cracker",
+  "target": "self"
  },
  "spirit-circuit-crash": {
   "target": "enemy",
@@ -1325,7 +1343,9 @@
   }
  },
  "god's_blessing": {
-  "note": "Passive: True Divine Release costs 4 AP less and has no upkeep."
+  "flags": [
+   "gods_blessing"
+  ]
  },
  "emergency-recall": {
   "note": "Your summon takes 100 less damage from the attack, then it's unsummoned if still alive.",
@@ -1453,7 +1473,9 @@
   "note": "Arcane damage."
  },
  "unerring_aim": {
-  "note": "Passive: an aimed shot at an unattended object in range always hits."
+  "flags": [
+   "unerring"
+  ]
  },
  "volley": {
   "target": "multi",
@@ -1477,14 +1499,17 @@
   "note": "Two different targets (Overcharge X mana: 2 + X targets)."
  },
  "send-to-armory": {
-  "note": "Teleport an unheld item you touch into your Dimensional Armory (if there's room)."
+  "sense": "armory",
+  "target": "self"
  },
  "fast-dimensional-equip": {
   "target": "self",
   "swap_weapon": true
  },
  "dimensional-armory-expansion": {
-  "note": "Passive: +4 burden in your Dimensional Armory and one 'dimensional set' (armour, cloak, weapons)."
+  "flags": [
+   "armory_plus"
+  ]
  },
  "full-dimensional-equip": {
   "note": "Armor and cloak swap: change them on the sheet.",
@@ -1838,7 +1863,9 @@
   }
  },
  "temporary_protection": {
-  "note": "An ally within 30 ft is also your VIP until the encounter ends."
+  "sense": "vip",
+  "target": "ally",
+  "range": 30
  },
  "vengeance": {
   "target": "enemy",
@@ -1863,7 +1890,9 @@
   }
  },
  "trail-mix": {
-  "note": "Camp action: up to 5 trail meals (20 food units each): 1 mana, keeps starvation away."
+  "flags": [
+   "trail_mix"
+  ]
  },
  "stalks-of-comparison": {
   "gather": {
@@ -2910,7 +2939,9 @@
   ]
  },
  "expertise-study--blacksmithing-": {
-  "note": "Passive: 5 Expertise Points in 3 blacksmithing crafts, and proficiency with one smithing melee weapon."
+  "flags": [
+   "expertise_study"
+  ]
  },
  "secret-art--shatter": {
   "target": "enemy",
@@ -3489,7 +3520,11 @@
   "note": "A straight line through enemies; every ally you pass through heals the same (heal them too)."
  },
  "craft-artificer-s-glove": {
-  "note": "Create your personal Artificer's Glove with one property (change it as an errand). See the full text for glove types."
+  "interlude": "glove",
+  "target": "any",
+  "range": 120,
+  "as_action": true,
+  "odd": "glove"
  },
  "reverse-polarity": {
   "craft": {
@@ -3498,7 +3533,9 @@
   }
  },
  "expertise-study--artificing-": {
-  "note": "Passive: 5 Expertise Points in 3 Artificing crafts, and one weapon proficiency."
+  "flags": [
+   "expertise_study"
+  ]
  },
  "secret-art--entropic-magic-pulse": {
   "target": "self",
@@ -3569,7 +3606,9 @@
   ]
  },
  "expertise-study--armorsmithing-": {
-  "note": "Passive: 5 Expertise Points in 2 armorsmithing crafts, Heavy Armor or Greatshield proficiency, expertise when making your own armour."
+  "flags": [
+   "expertise_study"
+  ]
  },
  "spiked-armor": {
   "target": "self",
@@ -3627,10 +3666,14 @@
   }
  },
  "lord-of-mercenary": {
-  "note": "Flashback: hire an NPC for the adventure (weekly cost). The GM adds the token."
+  "sense": "mercenary",
+  "target": "self",
+  "as_action": true
  },
  "overcharge-and-discount": {
-  "note": "Passive: 5% off with NPC vendors and sell for 10% more; 1 IP shares it with up to 9 others for an interlude."
+  "flags": [
+   "discount"
+  ]
  },
  "obvious-intent": {
   "note": "Reaction (0 RP, 1 mana): when an enemy moves to melee you, move up to your speed away.",
@@ -3796,7 +3839,8 @@
   "note": "On a Killing Blow it dies outright and you cast Raise Undead on it for 0 AP."
  },
  "speak_with_dead": {
-  "note": "An hour-long ritual by the corpse (known identity, a tool like an ouija board): talk with a recently dead soul. The GM plays it."
+  "sense": "speak_dead",
+  "target": "self"
  },
  "corpse-explosion": {
   "target": "multi",
@@ -3881,7 +3925,9 @@
   "interlude": "talisman"
  },
  "preparedness": {
-  "note": "Passive: up to 3 talismans or scrolls don't count toward your burden."
+  "flags": [
+   "preparedness"
+  ]
  },
  "sealing-talisman": {
   "target": "enemy",
@@ -4133,7 +4179,9 @@
   "note": "Everyone in a 25x25 ft area."
  },
  "scouting-ahead": {
-  "note": "Stealthy travel: scout ahead; you take the party's lowest roll."
+  "flags": [
+   "scout"
+  ]
  },
  "wire-sweep": {
   "target": "enemy",
@@ -4847,7 +4895,12 @@
   "note": "Your improvised weapon breaks."
  },
  "improvised-defense": {
-  "note": "Reaction (1 RP): grab an item as light, heavy or full cover while you Dodge or Block."
+  "target": "self",
+  "reaction": {
+   "for": "self",
+   "cover": "1",
+   "free": false
+  }
  },
  "bottle-toss": {
   "target": "enemy",
@@ -4877,10 +4930,19 @@
   ]
  },
  "fast-hands": {
-  "note": "Your next Interact with Object this turn costs 1 AP less."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "interact_minus",
+    "value": "1",
+    "until": "this_turn"
+   }
+  ]
  },
  "snatch": {
-  "note": "Reaction (0 RP): when a target within 5 ft interacts with a one-handed object, you steal it."
+  "flags": [
+   "snatch"
+  ]
  },
  "quick-getaway": {
   "target": "self",
@@ -4910,7 +4972,9 @@
   ]
  },
  "expertise-study--carpentry-": {
-  "note": "Passive: 5 Expertise Points in 3 carpentry crafts, and a carpentry weapon or chainsaw proficiency."
+  "flags": [
+   "expertise_study"
+  ]
  },
  "secret-art--beaver-timber-fang": {
   "target": "enemy",
@@ -4956,7 +5020,8 @@
   ]
  },
  "secret-art--rewind": {
-  "note": "Reaction: rewind your last action; HP, mana, AP and RP go back and that ability is unused (restore by hand)."
+  "sense": "rewind",
+  "target": "self"
  },
  "bear-trap": {
   "note": "A trap in an empty square within 5 ft: the first enemy to enter takes Light full pierce damage (Heavy vs beasts) and is Rooted until it spends 2 AP. Uses a Trap.",
@@ -5121,13 +5186,35 @@
   "note": "If it already has Toxic, trigger its damage now instead (roll 1d6 full pierce)."
  },
  "alarm-ward": {
-  "note": "Bounded Field on a room (40 ft radius, +40 per extra ward): you're alerted when someone else passes through."
+  "target": "self",
+  "zone": {
+   "area": "80x80",
+   "trigger": "enter",
+   "who": "enemies",
+   "alarm": true,
+   "effects": []
+  }
  },
  "hidden-wards": {
-  "note": "Passive: hide your Bounded Fields with a Stealth check."
+  "flags": [
+   "hidden_wards"
+  ]
  },
  "explosive-ward": {
-  "note": "Bounded Field on a door or container: opening or attacking it deals Heavy Fire damage within 10 ft, loudly."
+  "target": "self",
+  "zone": {
+   "area": "5x5",
+   "trigger": "enter",
+   "who": "enemies",
+   "once": true,
+   "burst": 10,
+   "effects": [
+    {
+     "dmg": "heavy",
+     "type": "fire"
+    }
+   ]
+  }
  },
  "sapping-ward": {
   "target": "self",
@@ -6589,10 +6676,17 @@
  },
  "darkness": {
   "target": "self",
+  "range": 40,
   "effect": {
    "kind": "concentration"
   },
-  "note": "15x15 ft of darkness within 40 ft blocks sight; those inside without darkvision are Blinded. Mark it."
+  "zone": {
+   "area": "15x15",
+   "trigger": "none",
+   "who": "all",
+   "dark": true,
+   "effects": []
+  }
  },
  "sable-grace": {
   "reaction": {
@@ -6612,7 +6706,8 @@
   ]
  },
  "lifesense": {
-  "note": "You know your Soulmate's direction (exact place within 300 ft) and current HP, mana and RP."
+  "sense": "lifesense",
+  "target": "self"
  },
  "faithful-shield": {
   "odd": "faithful",
@@ -8104,7 +8199,7 @@
   "note": "Teleport it next to the caster in a cage (55 HP, Guard 0, always hit); the stun ends when the cage or the caster drops to 0."
  },
  "nothing": {
-  "note": "(A placeholder on the official site; does nothing.)"
+  "placeholder": true
  },
  "oppressing-glare": {
   "target": "enemies_in_range",
@@ -8573,7 +8668,20 @@
   }
  },
  "advanced-artificing": {
-  "note": "Crafting: add a B-type modification to an artifice (cost per the mods page)."
+  "mod_catalog": [
+   {
+    "name": "Artifice Modification B",
+    "cost": 0,
+    "only": "Artificing",
+    "text": ""
+   },
+   {
+    "name": "Weapon Modification B",
+    "cost": 0,
+    "only": "Artificing",
+    "text": ""
+   }
+  ]
  },
  "aerial-mode-switch": {
   "odd": "staff_mode",
@@ -8589,13 +8697,73 @@
   ]
  },
  "alchemeister-core-crafting": {
-  "note": "Crafting options: Masterful Dilution (40 points: +1 product), Distillation (see the text)."
+  "mod_catalog": [
+   {
+    "name": "Masterful Dilution",
+    "cost": 40,
+    "only": "Alchemy",
+    "text": "+1 product (stacks)"
+   },
+   {
+    "name": "Distillation",
+    "cost": 40,
+    "only": "Alchemy",
+    "text": "Healing +8"
+   },
+   {
+    "name": "Explosive Lining",
+    "cost": 10,
+    "only": "Alchemy",
+    "text": "Flask area +5 ft more"
+   },
+   {
+    "name": "Purify Elixir",
+    "cost": 40,
+    "only": "Alchemy",
+    "text": "Elixir self-damage -5 more"
+   }
+  ]
  },
  "alchemist-core-crafting": {
-  "note": "Crafting options: Efficient Dilution (10 points: +1 product), Stone Grinding (see the text)."
+  "note": "Errand: Create Oil Coating.",
+  "mod_catalog": [
+   {
+    "name": "Efficient Dilution",
+    "cost": 10,
+    "only": "Alchemy",
+    "text": "+1 product"
+   },
+   {
+    "name": "Stone Grinding",
+    "cost": 10,
+    "only": "Alchemy",
+    "text": "Healing +5 on a heal / shield potion"
+   },
+   {
+    "name": "Pressurization",
+    "cost": 10,
+    "only": "Alchemy",
+    "text": "Flask area +5 ft"
+   },
+   {
+    "name": "Volatile Flask",
+    "cost": 10,
+    "only": "Alchemy",
+    "text": "Flask damage +5"
+   },
+   {
+    "name": "Detoxify Elixir",
+    "cost": 10,
+    "only": "Alchemy",
+    "text": "Elixir self-damage -3"
+   }
+  ]
  },
  "amphibious": {
-  "note": "Passive: swim at your speed and hold your breath for up to an hour."
+  "note": "Holds their breath for up to an hour.",
+  "flags": [
+   "swimmer"
+  ]
  },
  "anathema": {
   "target": "enemy",
@@ -8618,19 +8786,83 @@
   }
  },
  "aquatic-fae": {
-  "note": "Passive: 30 ft swim speed; Aqua Drill costs 0 mana as an RP ability in natural water."
+  "note": "Aqua Drill costs 0 mana as an RP ability in natural water.",
+  "flags": [
+   "swimmer"
+  ]
  },
  "armorsmith-basics": {
-  "note": "Crafting: armour A-type and Frame modifications (cost per the mods pages)."
+  "note": "Errands: Create Ingot, Tan Leather.",
+  "mod_catalog": [
+   {
+    "name": "Armorsmith's Modification A",
+    "cost": 0,
+    "only": "Armorsmithing",
+    "text": ""
+   },
+   {
+    "name": "Armorsmith's Modification Frame",
+    "cost": 0,
+    "only": "Armorsmithing",
+    "text": ""
+   },
+   {
+    "name": "Adaptive Layering",
+    "cost": 0,
+    "only": "Armorsmithing",
+    "text": ""
+   },
+   {
+    "name": "Cloak Layering",
+    "cost": 0,
+    "only": "Armorsmithing",
+    "text": ""
+   }
+  ]
  },
  "armorsmithing-expert": {
-  "note": "Crafting: armour B-type modifications."
+  "mod_catalog": [
+   {
+    "name": "Armorsmith's Modification B",
+    "cost": 0,
+    "only": "Armorsmithing",
+    "text": ""
+   }
+  ]
  },
  "artificer-basics": {
-  "note": "Crafting: artifice and weapon A-type modifications."
+  "note": "Errands: Craft Fuel Shells, Artifice Parts, Ingots.",
+  "mod_catalog": [
+   {
+    "name": "Artifice Modification A",
+    "cost": 0,
+    "only": "Artificing",
+    "text": ""
+   },
+   {
+    "name": "Artifice Modification C",
+    "cost": 0,
+    "only": "Artificing",
+    "text": ""
+   },
+   {
+    "name": "Weapon Modification A",
+    "cost": 0,
+    "only": "Artificing",
+    "text": ""
+   },
+   {
+    "name": "Firearm Alloy",
+    "cost": 0,
+    "only": "Artificing",
+    "text": ""
+   }
+  ]
  },
  "astral-projection": {
-  "note": "After a 10 minute channel, meet the Eidolons that wish to meet you (story)."
+  "sense": "astral",
+  "target": "self",
+  "as_action": true
  },
  "attune-eidolon": {
   "target": "self",
@@ -8667,10 +8899,24 @@
   ]
  },
  "biohacking": {
-  "note": "Start of an arc: add a Chimera gene from a blood sample to your gene inventory (more for IP)."
+  "interlude": "biohack"
  },
  "blacksmith-core-crafting": {
-  "note": "Crafting: weapon / tool A-type modifications and alloys."
+  "note": "Errand: Create Ingot.",
+  "mod_catalog": [
+   {
+    "name": "Blacksmith's Modification A",
+    "cost": 0,
+    "only": "Blacksmithing",
+    "text": ""
+   },
+   {
+    "name": "Weapon Alloy",
+    "cost": 0,
+    "only": "Blacksmithing",
+    "text": ""
+   }
+  ]
  },
  "blinding-dust": {
   "note": "Reaction (1 RP, 2 mana): the attacker is Blinded 6 for this attack; if it misses, sidestep 5 ft.",
@@ -8681,7 +8927,9 @@
   }
  },
  "blue-soul": {
-  "note": "Passive: you start with the Hydromancer class unlocked at level 2."
+  "flags": [
+   "class_unlock"
+  ]
  },
  "blue-tide": {
   "terrain": {
@@ -8719,7 +8967,27 @@
   "note": "Haste: +2 AP this turn."
  },
  "carpenter-basics": {
-  "note": "Crafting: wood weapon / tool A-type modifications, joining and assembling."
+  "note": "Errands: Create Oil Coating, Create Wood Block.",
+  "mod_catalog": [
+   {
+    "name": "Infuse Wand",
+    "cost": 5,
+    "only": "Carpentry",
+    "text": "the wand fires the oil's element"
+   },
+   {
+    "name": "Carpenter's Modification A",
+    "cost": 0,
+    "only": "Carpentry",
+    "text": ""
+   },
+   {
+    "name": "Joining and Assembling",
+    "cost": 0,
+    "only": "Carpentry",
+    "text": ""
+   }
+  ]
  },
  "cat-form": {
   "target": "self",
@@ -8859,7 +9127,57 @@
   ]
  },
  "culinary-basics": {
-  "note": "Crafting: stocks (Mushroom, Meaty ...) that add food bonuses to cooked meals."
+  "note": "Secret Ingredient: a special material (its own cost, add it as a mod).",
+  "mod_catalog": [
+   {
+    "name": "Mushroom Stock",
+    "cost": 15,
+    "only": "Culinary",
+    "text": "+1 Focus food buff"
+   },
+   {
+    "name": "Meaty Stock",
+    "cost": 15,
+    "only": "Culinary",
+    "text": "+1 Power"
+   },
+   {
+    "name": "Fish Stock",
+    "cost": 15,
+    "only": "Culinary",
+    "text": "+1 Toughness"
+   },
+   {
+    "name": "Vegetable Stock",
+    "cost": 15,
+    "only": "Culinary",
+    "text": "+1 Agility"
+   },
+   {
+    "name": "Spicy Stock",
+    "cost": 30,
+    "only": "Culinary",
+    "text": "+1 Crafting"
+   },
+   {
+    "name": "Herbal Stock",
+    "cost": 30,
+    "only": "Culinary",
+    "text": "+1 Gathering"
+   },
+   {
+    "name": "Stir Layered Flavors",
+    "cost": 30,
+    "only": "Culinary",
+    "text": "a second flavour"
+   },
+   {
+    "name": "Use Every Last Drop",
+    "cost": 15,
+    "only": "Culinary",
+    "text": "+2 stock"
+   }
+  ]
  },
  "dark-bolt": {
   "target": "enemy",
@@ -8872,10 +9190,19 @@
   "note": "Half Pierce. You may take Power + 3 true damage to give it Full Pierce."
  },
  "darkvision": {
-  "note": "Touch an ally: they share your 60 ft darkvision until the encounter ends."
+  "target": "ally",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "darkvision",
+    "until": ""
+   }
+  ]
  },
  "darkvision--passive-": {
-  "note": "Passive: 60 ft darkvision."
+  "flags": [
+   "darkvision"
+  ]
  },
  "death-perception": {
   "target": "enemies_in_range",
@@ -9011,7 +9338,9 @@
   "dullahan": true
  },
  "eat-anything": {
-  "note": "Passive: Junk units count as food (mana as usual, no stocks)."
+  "flags": [
+   "eat_anything"
+  ]
  },
  "elemental-convergence": {
   "note": "Encounter Start: master the chosen element until the encounter ends (swap once per turn for 1 mana: use it again).",
@@ -9104,7 +9433,12 @@
   }
  },
  "enduring-warmth": {
-  "note": "Passive: comforting heat within 30 ft against cold weather."
+  "sense": "warmth",
+  "target": "self",
+  "as_action": true,
+  "flags": [
+   "warmth"
+  ]
  },
  "envenom-weapon": {
   "target": "self",
@@ -9131,7 +9465,9 @@
   ]
  },
  "eternal-vigil": {
-  "note": "Passive: in statue mode asleep you still make Perception checks."
+  "flags": [
+   "vigil"
+  ]
  },
  "execute-heretic": {
   "target": "enemy",
@@ -9144,7 +9480,9 @@
   "note": "Damage equal to its max HP (Sure Hit, Full Pierce). Check the requirement first."
  },
  "expert-farmer": {
-  "note": "Farming: Greater Infuse Qi, Bountiful Harvest II (see the text)."
+  "flags": [
+   "expert_farmer"
+  ]
  },
  "explosive-advance": {
   "note": "Encounter Start: Horse Step Acceleration for the whole first round (+30 ft, straight lines) and up to 1 AP of movement now.",
@@ -9157,7 +9495,14 @@
   ]
  },
  "extra-arms": {
-  "note": "Your next Interact with Object costs 1 AP less."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "interact_minus",
+    "value": "1",
+    "until": "this_turn"
+   }
+  ]
  },
  "fading-counter": {
   "reaction": {
@@ -9200,7 +9545,7 @@
   }
  },
  "farming-basics": {
-  "note": "Farming: Spiritual Ground (1 IP: 10 plots) and more (see the text)."
+  "interlude": "ground"
  },
  "fast_runner": {
   "note": "Passive: base speed 25 ft.",
@@ -9286,13 +9631,24 @@
   "target": "self"
  },
  "forest-walker": {
-  "note": "Passive: ignore natural difficult terrain (vines, foliage)."
+  "flags": [
+   "forest_walker"
+  ]
  },
  "forgemaster-core-crafting": {
-  "note": "Crafting: weapon / tool B-type modifications."
+  "mod_catalog": [
+   {
+    "name": "Blacksmith's Modification B",
+    "cost": 0,
+    "only": "Blacksmithing",
+    "text": ""
+   }
+  ]
  },
  "freerunner": {
-  "note": "Passive: no difficult terrain penalty in forests, cities or ruins."
+  "flags": [
+   "freerunner"
+  ]
  },
  "genjutsu-kai": {
   "target": "ally_or_self",
@@ -9397,7 +9753,9 @@
   ]
  },
  "hearthlight": {
-  "note": "Passive: glow (30 ft light) on and off at will."
+  "sense": "glow",
+  "target": "self",
+  "as_action": true
  },
  "hibernate": {
   "note": "At night rests you also recover your Toughness in HP.",
@@ -9406,7 +9764,9 @@
   ]
  },
  "highly-sensitive-to-magic": {
-  "note": "Passive: enter the Aetherie class without its requirements, 100 EXP cheaper."
+  "flags": [
+   "aetherie_unlock"
+  ]
  },
  "holy-orders": {
   "target": "enemy",
@@ -9420,7 +9780,9 @@
   "note": "Only your Holy Order can be the target of your offensive abilities (or must be included). See the text."
  },
  "hopping_zombie": {
-  "note": "Passive: +20 to jumping checks."
+  "flags": [
+   "hopping"
+  ]
  },
  "horse-body": {
   "note": "You count as Large; tight spaces are difficult terrain.",
@@ -9460,7 +9822,7 @@
   "note": "Sure Hit, Full Pierce, Rapid."
  },
  "human-adaptability": {
-  "note": "Errand: swap one learned ability for another of the same EXP cost (pay the difference for a pricier one)."
+  "interlude": "adapt"
  },
  "hunting-wolf": {
   "target": "self",
@@ -9470,7 +9832,9 @@
   "note": "Move toward the target as if you spent X AP, at double speed."
  },
  "hydromancer": {
-  "note": "Passive: you start with the Hydromancer class unlocked at level 2."
+  "flags": [
+   "class_unlock"
+  ]
  },
  "increased-reach": {
   "target": "self",
@@ -9526,7 +9890,9 @@
   }
  },
  "lightning-weapon-expert": {
-  "note": "Passive: you start with Flash Star Blade Style unlocked at level 1."
+  "flags": [
+   "class_unlock"
+  ]
  },
  "loyalty": {
   "note": "Passive: within 5 ft of a heroic ally, +1 Guard and +2 Block.",
@@ -9536,7 +9902,9 @@
   }
  },
  "lucid_sleep": {
-  "note": "Passive: aware while asleep; never Surprised from sleeping."
+  "flags": [
+   "lucid_sleep"
+  ]
  },
  "luminous-form-stance": {
   "target": "self",
@@ -9564,7 +9932,10 @@
   "note": "Reaction (1 RP, 1 mana): your next attack gets +3 accuracy and +3 damage."
  },
  "mana_eater": {
-  "note": "Passive: eat Magical Fuel instead of food; no need to breathe."
+  "note": "No need to breathe.",
+  "flags": [
+   "mana_eater"
+  ]
  },
  "mana-sight": {
   "target": "any",
@@ -9576,16 +9947,23 @@
   ]
  },
  "mercantile": {
-  "note": "Passive: you start with the Merchant class unlocked at level 1."
+  "flags": [
+   "class_unlock"
+  ]
  },
  "mind-connection": {
-  "note": "Touch up to five willing people: a telepathic link (unlimited; lowers your max mana)."
+  "sense": "mind_link",
+  "target": "multi",
+  "range": 5
  },
  "mind-s-eye": {
-  "note": "Ask the GM for the rough best course of action right now."
+  "sense": "minds_eye",
+  "target": "self"
  },
  "mining-expertise": {
-  "note": "Passive: you start with the Miner class unlocked at level 1."
+  "flags": [
+   "class_unlock"
+  ]
  },
  "nature-s-grasp": {
   "target": "enemy",
@@ -9605,7 +9983,9 @@
   "note": "Rooted until your next turn or until it spends 2 AP with a slashing / fire attack."
  },
  "nightvision": {
-  "note": "Passive: no darkness penalties within 120 ft with any weak light."
+  "flags": [
+   "nightvision"
+  ]
  },
  "ninja-run": {
   "target": "self",
@@ -9710,7 +10090,10 @@
   }
  },
  "prehensile-tail": {
-  "note": "Passive: carry and use objects with your tail (no weapons, nothing heavy)."
+  "note": "The table doesn't limit hands, so Interact always works for you.",
+  "flags": [
+   "tail"
+  ]
  },
  "provide-milk": {
   "note": "Errand (1 EP): 400 units of milk.",
@@ -9724,10 +10107,17 @@
   "note": "A corpse within 30 ft rises; zombies act as one group token (up to Necromancer level + 1)."
  },
  "receive-oracle": {
-  "note": "Ask up to three yes / no questions; the GM gives a vision. Again after a rest."
+  "sense": "oracle",
+  "target": "self",
+  "effects": [
+   {
+    "cond": "oracle_used",
+    "until": ""
+   }
+  ]
  },
  "regrowing-limbs": {
-  "note": "Passive: regrow a lost limb."
+  "interlude": "regrow"
  },
  "regrowth": {
   "target": "ally_or_self",
@@ -9771,7 +10161,9 @@
   "note": "Fire your cannon behind you; its range isn't reduced."
  },
  "ruminant-metabolism": {
-  "note": "Passive: a day without food before starvation."
+  "flags": [
+   "ruminant"
+  ]
  },
  "ryujin-s-mastery": {
   "note": "Passive: one Elemental Mastery of your choice (Fire, Water, Ice, Wind, Lightning or Earth).",
@@ -9826,7 +10218,8 @@
   "note": "Encounter Start: your Manifestation (uses your stats) - move it and command its attacks (see the text)."
  },
  "sense_magic": {
-  "note": "Detect unhidden magical effects within 60 ft (ask the GM)."
+  "sense": "sense_magic",
+  "target": "self"
  },
  "shield-the-fallen": {
   "target": "ally",
@@ -9845,7 +10238,12 @@
   }
  },
  "solar-radiance": {
-  "note": "Passive: sunlight in a 60 ft radius (or 5 ft)."
+  "sense": "solar_dim",
+  "target": "self",
+  "as_action": true,
+  "flags": [
+   "solar"
+  ]
  },
  "soul-absorption": {
   "target": "ally",
@@ -10039,10 +10437,14 @@
   "note": "Your next move this turn doesn't provoke."
  },
  "sweet-dreams": {
-  "note": "Rest action: an ally heals 5 + Toughness after their rest (not with a Medical Kit)."
+  "flags": [
+   "sweet_dreams"
+  ]
  },
  "take-cover-": {
-  "note": "Low cover in a 20x20 ft area becomes high cover for your side until your next turn (Hunker-style; the GM may repaint)."
+  "sense": "take_cover",
+  "target": "any",
+  "range": 120
  },
  "tempestuous-fire-stance": {
   "target": "self",
@@ -10067,7 +10469,9 @@
   "note": "No mana or Aura abilities while concealed; end it for 1 AP or 1 RP."
  },
  "thermal-vision": {
-  "note": "Passive: see heat sources within 120 ft, even stealthed (not magic)."
+  "flags": [
+   "thermal"
+  ]
  },
  "thick-skull": {
   "flags": [
@@ -10086,7 +10490,14 @@
   "note": "When it takes damage you may pay 1 mana to heal it 3 + Focus (up to the damage)."
  },
  "timberwright-s-core-crafting": {
-  "note": "Crafting: wood weapon / tool B-type modifications."
+  "mod_catalog": [
+   {
+    "name": "Carpenter's Modification B",
+    "cost": 0,
+    "only": "Carpentry",
+    "text": ""
+   }
+  ]
  },
  "tiny-pixie": {
   "note": "You can share a square with another creature (GM move).",
@@ -10101,7 +10512,10 @@
   ]
  },
  "tireless_undead": {
-  "note": "Passive: always rested, no sleep needed."
+  "note": "Never needs to sleep.",
+  "flags": [
+   "tireless"
+  ]
  },
  "torture-techniques": {
   "target": "enemy",
@@ -10196,7 +10610,9 @@
   "note": "Reaction (0 RP, X mana): no more than the damage of the triggering attack."
  },
  "warm_together": {
-  "note": "Passive: with Just A Hug active, you and the target resist environmental cold."
+  "flags": [
+   "warm_together"
+  ]
  },
  "weighing-the-heart": {
   "situational": {

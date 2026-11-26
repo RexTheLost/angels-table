@@ -229,7 +229,10 @@ func _rebuild_map() -> void:
 	# walls, pillars (high cover), crates (low cover)
 	var kinds := {BattleMap.T.WALL: [Vector3(1, 1.1, 1), Color("4a4540")],
 		BattleMap.T.HIGH_COVER: [Vector3(0.7, 1.0, 0.7), Color("7c766c")],
-		BattleMap.T.LOW_COVER: [Vector3(0.8, 0.42, 0.8), Color("8a6239")]}
+		BattleMap.T.LOW_COVER: [Vector3(0.8, 0.42, 0.8), Color("8a6239")],
+		BattleMap.T.DOOR: [Vector3(0.9, 1.0, 0.25), Color("7a4a24")],
+		BattleMap.T.DOOR_OPEN: [Vector3(0.9, 0.06, 0.25), Color("9a6a3c")],
+		BattleMap.T.WATER: [Vector3(1.0, 0.03, 1.0), Color("2f5f9a")]}
 	for k in kinds:
 		var cells := []
 		for y in m.height:
@@ -271,6 +274,8 @@ func _draw_zones() -> void:
 	var cells := []
 	var cols := []
 	for z in state.zones:
+		if bool(z.get("hidden_ward", false)) and (player_view or is_client()):
+			continue      # Hidden Wards: players don't see them until they trigger
 		var o := state.token(int(z.owner))
 		var col := Color(1.0, 0.55, 0.1, 0.45) if str(o.get("side", "party")) == "party" else Color(0.95, 0.2, 0.2, 0.45)
 		for c in cmb().zone_cells(z):
@@ -1687,6 +1692,11 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 ## Antennae, Scent, Bear Shock, Draconic Presence, Weighing the Heart.
 func _situational_bonuses(t: Dictionary, skill: String) -> Array:
 	var out := []
+	var gl: Dictionary = sheet_of(t).get("glove", {}) if characters.has(int(t.id)) else {}
+	if str(gl.get("type", "")) == "delta" and str(gl.get("skill", "")) == skill:
+		out.append({"label": "Delta Glove", "value": 10})
+	if skill == "Athletics" and abl().list_for(t).any(func(cd): return str(cd.id) == "hopping_zombie"):
+		out.append({"label": "Hopping Zombie (a jump)", "value": 20})
 	for cd in abl().list_for(t):
 		var s = abl().spec(cd).get("situational", null)
 		if s is Dictionary and str(s.get("skill", "")) in [skill, "any"]:
@@ -2085,7 +2095,23 @@ var busy := false              # an attack or move is being resolved
 func cmb() -> Combat:
 	if combat == null or combat.state != state:
 		combat = Combat.new(state, dice, rd, characters)
+		state.vision = func(v, t): return combat.can_see(v, t)
+		state.move_ignore = func(t): return _move_ignore(t)
 	return combat
+
+
+## Terrain a token moves through at full speed: deep water for swimmers (Amphibious, Aquatic Fae,
+## aquatic monsters), difficult terrain in its home ground (Freerunner: forest / city / ruins;
+## Forest Walker: forest, jungle, swamp).
+func _move_ignore(t: Dictionary) -> Array:
+	var c := combat
+	var out := []
+	if c.has_flag(t, "swimmer") or "aquatic" in str(c._type_of(t)).to_lower() or bool(t.get("flying", false)):
+		out.append(BattleMap.T.WATER)
+	var env := str(state.environment).to_lower()
+	if (c.has_flag(t, "freerunner") and env in ["forest", "city", "ruins"]) or (c.has_flag(t, "forest_walker") and env in ["forest", "jungle", "swamp"]):
+		out.append(BattleMap.T.DIFFICULT)
+	return out
 
 
 func in_combat() -> bool:
@@ -2293,11 +2319,24 @@ func _start_combat_dialog() -> void:
 
 ## Rolls initiative and opens the Encounter Start phase; begin_round() gives the first turn.
 func start_combat(surprised: Array = [], first_shot := -1, mode := "combat") -> void:
+	var aware := surprised.filter(func(id): return cmb().has_flag(state.token(int(id)), "lucid_sleep") or cmb().has_flag(state.token(int(id)), "vigil"))
+	for id in aware:
+		surprised.erase(id)
+		_log("   %s was aware even asleep (not Surprised)." % state.token(int(id)).get("name", "?"))
 	for l in cmb().start(surprised, first_shot, true, mode):
 		_log(l)
 	for t in state.tokens:
 		if abl().list_for(t).any(func(cd): return str(cd.id) == "iai-strike"):
 			cmb().add_condition(t, "sheathed", 0, {}, int(t.id))      # Iai: the fight starts sheathed
+		if characters.has(int(t.id)):
+			var sg: Array = sheet_of(t).get("genes", [])
+			if not sg.is_empty():
+				t.genes = (t.get("genes", []) as Array) + sg      # Biohacking: genes kept in your DNA
+			var sm := str(sheet_of(t).get("soulmate", ""))
+			if sm != "":
+				for o in state.tokens:
+					if str(o.name) == sm:
+						t.soulmate = int(o.id)
 	move_mode = "move"
 	_after_combat_change()
 	var first: int = state.combat.order[0] if not (state.combat.order as Array).is_empty() else -1
@@ -2562,6 +2601,11 @@ func _basic_action_for(t: Dictionary, id: String) -> void:
 		move_mode = "move"
 	for l in r.get("lines", []):
 		_log(l)
+	if t.has("door_changed"):
+		t.erase("door_changed")
+		_rebuild_map()
+	if id == "interact" and r.ok:
+		await _snatch_offer(t)
 	if not r.ok:
 		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.get("why", "")])
 	_after_combat_change()
@@ -2747,6 +2791,8 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	if is_client():
 		net.intent({"what": "attack", "id": int(att.id), "target": int(def.id), "kind": kind, "weapon": int(weapon_choice.get(int(att.id), 0))})
 		return
+	if cmb().active() and cmb().is_current(att):
+		_rewind_snapshot(att)
 	busy = true
 	var w := _weapon_of(att)
 	var chk := cmb().attack_check(att, def, kind, w)
@@ -3100,6 +3146,10 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 		return {"reaction": "none", "extra": extra}
 	if str(extra.get("free_reaction", "")) != "":
 		return {"reaction": str(extra.free_reaction), "extra": extra}   # the reaction ability's own Dodge / Block
+	if str(extra.get("cover_bonus", "")) != "":
+		var order := ["none", "low", "high", "full"]
+		if order.find(str(extra.cover_bonus)) > order.find(cover):
+			cover = str(extra.cover_bonus)
 	var opts := c.reactions_for(def, roll)
 	var prev := {}
 	for o in opts:
@@ -3500,6 +3550,8 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	var sp := a.spec(ab)
 	var w := _weapon_of(user)
 	var vars := {"x": x, "dtype": a.damage_type(ab), "hp0": int(user.get("hp", 0))}
+	if str(ab.id) != "secret-art--rewind" and c.active() and c.is_current(user):
+		_rewind_snapshot(user)
 	busy = true
 	if sp.has("element"):
 		# an element you've mastered (rulebook masteries): pick it; it sets the damage type and the effect
@@ -3568,6 +3620,27 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	if c.has_cond(user, "potency_plus"):
 		vars.potency_plus = c.cond_value(user, "potency_plus")      # Dense Mana: this ability +2 Potency
 		c.remove_condition(user, "potency_plus")
+	if ab.has("item"):
+		# crafted mods on this item (alchemy cores): stronger healing, flask damage, gentler elixirs
+		var cm: Array = []
+		for cr in sheet_of(state.token(int(user.get("item_owner", user.id)))).get("crafted", []):
+			if str(cr.get("item", "")) == str(ab.item):
+				cm = cr.get("mods", [])
+		if not cm.is_empty():
+			sp = sp.duplicate(true)
+			var heal_plus := (5 if cm.has("Stone Grinding") else 0) + (8 if cm.has("Distillation") else 0)
+			var dmg_plus := 5 if cm.has("Volatile Flask") else 0
+			var detox := (3 if cm.has("Detoxify Elixir") else 0) + (5 if cm.has("Purify Elixir") else 0)
+			for ef in sp.get("effects", []):
+				if ef.has("heal") and heal_plus > 0:
+					ef.heal = "%s+%d" % [ef.heal, heal_plus]
+				if ef.has("temp_hp") and heal_plus > 0:
+					ef.temp_hp = "%s+%d" % [ef.temp_hp, heal_plus]
+				if ef.has("dmg") and ef.get("true", false) and detox > 0 and int(user.id) == int(targets[0].id if not targets.is_empty() else user.id):
+					ef.dmg = "max(0,%s-%d)" % [ef.dmg, detox]
+				elif ef.has("dmg") and dmg_plus > 0:
+					ef.dmg = "%s+%d" % [ef.dmg, dmg_plus]
+			_log("   (crafted: %s)" % ", ".join(cm))
 	if ab.has("talisman") and characters.has(int(user.id)):
 		# the talisman is used up (a Secret Art one: Secret Talisman, once per encounter, not your Secret Art use)
 		var sheet := sheet_of(user).duplicate(true)
@@ -3591,6 +3664,8 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		user.weapon_poison.name = str(ab.name)
 		for l in c.add_condition(user, "weapon_poison", int(sp.weapon_poison.get("hits", 1)), {}, int(user.id)):
 			_log(l)
+	if sp.has("sense"):
+		await _sense_ability(user, ab, str(sp.sense), targets)
 	if sp.has("odd"):
 		await _odd_ability(user, ab, str(sp.odd), targets, x, vars)
 		if str(sp.odd) in ["travelers_end", "within_ink", "flare"]:
@@ -3839,7 +3914,9 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 
 
 func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) -> Dictionary:
-	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "kw": (ab.get("keywords", []) as Array).duplicate(), "follow": bool(zs.get("follow", false)),
+	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "kw": (ab.get("keywords", []) as Array).duplicate(),
+		"alarm": bool(zs.get("alarm", false)), "burst": int(zs.get("burst", 0)), "dark": bool(zs.get("dark", false)), "blocks_los": bool(zs.get("blocks_los", false)),
+		"hidden_ward": bool(zs.get("alarm", false) or zs.get("burst", 0)) and cmb().has_flag(user, "hidden_wards"), "follow": bool(zs.get("follow", false)),
 		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
 		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
 		"end_effects": (zs.get("end_effects", []) as Array).duplicate(true),
@@ -4109,12 +4186,291 @@ func _after_attack_hooks(att: Dictionary, def: Dictionary, res: Dictionary, rr :
 					_log(l)
 
 
+# ---------------------------------------------------------------- senses and exploration (0.20)
+
+func _clear_fog_around(t: Dictionary, ft: int) -> void:
+	var tc := TableState.cell_of(t)
+	var r := ft / BattleMap.FEET
+	var n := 0
+	for dx in range(-r, r + 1):
+		for dy in range(-r, r + 1):
+			var cc := tc + Vector2i(dx, dy)
+			if state.fogged(cc):
+				state.set_fog(cc, false)
+				n += 1
+	if n > 0:
+		_rebuild_fog()
+
+
+## Snatch: when someone uses Interact with an object, an enemy next to them with Snatch takes it.
+func _snatch_offer(t: Dictionary) -> void:
+	var c := cmb()
+	for s in state.tokens:
+		if not Combat.hostile(s, t) or not c.alive(s) or c.distance_ft(s, t) > 5:
+			continue
+		if not abl().list_for(s).any(func(cd): return str(cd.id) == "snatch"):
+			continue
+		if not _auto_for(s) and await _ask_for(s, "Snatch", "%s is handling an object. Snatch it?" % t.name, [{"id": "yes", "label": "Snatch"}, {"id": "no", "label": "No"}]) != "yes":
+			continue
+		var ch: Character = characters.get(int(t.id))
+		if ch == null or ch.items.is_empty():
+			_log("   %s snatches what %s was holding." % [s.name, t.name])
+			return
+		var ids: Array = ch.items.keys()
+		var iid := str(ids[0])
+		if ids.size() > 1 and not _auto_for(s):
+			iid = await _ask_for(s, "Snatch", "Which object (one-handed)?", ids.map(func(k): return {"id": str(k), "label": str(rd.find("items", "itemId", str(k)).get("name", k))}))
+		adjust_character(t, 0, 0, 0, {iid: -1})
+		if characters.has(int(s.id)):
+			adjust_character(s, 0, 0, 0, {iid: 1})
+		_log("   %s snatches the %s from %s." % [s.name, rd.find("items", "itemId", iid).get("name", iid), t.name])
+		return
+
+
+## A question for the GM (Receive Oracle, Mind's Eye, Speak with Dead, Astral Projection, Track):
+## the player types it; it goes to the log for the GM and, with the AI GM on, to the AI GM.
+func _ask_gm(user: Dictionary, title: String, prompt: String) -> void:
+	var q := prompt
+	if not _auto_for(user):
+		var v: VBoxContainer = _open_modal(title)
+		v.add_child(_rich(prompt))
+		var e := LineEdit.new()
+		e.placeholder_text = "Your question(s)"
+		v.add_child(e)
+		var done := [false]
+		v.add_child(_button("Ask", func():
+			done[0] = true
+			_close_modal()))
+		while not done[0] and is_instance_valid(e):
+			await get_tree().process_frame
+		q = e.text if is_instance_valid(e) and e.text != "" else prompt
+	_log("[b]%s[/b] — %s: [i]%s[/i]  [color=#%s](GM: answer this)[/color]" % [user.name, title, q, C_DIM.to_html(false)])
+	if ai_gm != null and ai_gm.enabled():
+		ai_gm.declare(str(user.name), "%s: %s" % [title, q])
+
+
+func _sense_ability(user: Dictionary, ab: Dictionary, what: String, targets: Array) -> void:
+	var c := cmb()
+	var tgt: Dictionary = targets[0] if not targets.is_empty() else user
+	match what:
+		"glow":
+			if c.has_cond(user, "glowing"):
+				c.remove_condition(user, "glowing")
+				_log("   %s's light goes out." % user.name)
+			else:
+				c.add_condition(user, "glowing", 30, {}, int(user.id))
+				_log("   %s glows (light 30 ft)." % user.name)
+			_rebuild_tokens()
+		"solar_dim":
+			user.solar_radius = 5 if int(user.get("solar_radius", 60)) > 5 else 60
+			_log("   %s's radiance: %d ft." % [user.name, int(user.solar_radius)])
+			_rebuild_tokens()
+		"warmth":
+			user.warmth_off = not bool(user.get("warmth_off", false))
+			_log("   %s's warmth is %s." % [user.name, "off" if user.warmth_off else "on (30 ft)"])
+		"psychometry":
+			# touch a door: the room behind it is revealed (fog lifted) and the auras inside are read
+			var door := c._door_next_to(user)
+			var start := door if door.x >= 0 else TableState.cell_of(user)
+			var seen := {}
+			var open := [start]
+			while not open.is_empty() and seen.size() < 400:
+				var cc: Vector2i = open.pop_back()
+				if seen.has(cc) or not state.map.in_bounds(cc):
+					continue
+				var tt := state.map.terrain(cc)
+				if tt == BattleMap.T.WALL or (tt == BattleMap.T.DOOR and cc != start):
+					continue
+				seen[cc] = true
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					open.append(cc + d)
+			for cc in seen:
+				state.set_fog(cc, false)
+			_rebuild_fog()
+			var auras := []
+			for o in state.tokens:
+				if seen.has(TableState.cell_of(o)) and int(o.id) != int(user.id) and c.alive(o):
+					var rk := str(c.profile(o).rank)
+					auras.append({"grunt": "a faint light", "heroic": "a bright light", "boss": "a blinding light", "pc": "a bright light"}.get(rk, "a light"))
+			_log("   %s reads the room: %d squares%s." % [user.name, seen.size(), (" — auras: " + ", ".join(auras)) if not auras.is_empty() else ", no living auras"])
+		"blackbird":
+			var dr: Dictionary = state.add_token({"name": "%s's Blackbird" % user.name, "kind": "drone", "side": str(user.side), "cell": user.cell.duplicate(),
+				"size": "Tiny", "hp": 1, "max_hp": 1, "speed": 60, "color": "#303030"})
+			var sc := state.free_cell_near(TableState.cell_of(user))
+			dr.cell = [sc.x, sc.y]
+			dr.flying = true
+			dr.scout_radius = 30
+			dr.untargetable = true
+			dr.summoned_by = int(user.id)
+			_clear_fog_around(dr, 30)
+			_log("   %s launches the Blackbird (move it like a token: it lifts the fog 30 ft around it)." % user.name)
+			_rebuild_tokens()
+		"tap_cracker":
+			var best := Vector2i(-1, -1)
+			for y in state.map.height:
+				for x in state.map.width:
+					var cc2 := Vector2i(x, y)
+					if state.map.terrain(cc2) in [BattleMap.T.DOOR, BattleMap.T.DOOR_OPEN] and c.distance_ft(user, {"cell": [x, y], "size": "Medium"}) <= 45:
+						if best.x < 0 or c.distance_ft(user, {"cell": [x, y], "size": "Medium"}) < c.distance_ft(user, {"cell": [best.x, best.y], "size": "Medium"}):
+							best = cc2
+			if best.x < 0:
+				_log("   No door within 45 ft.")
+				return
+			var was := state.map.terrain(best)
+			state.map.set_terrain(best, BattleMap.T.DOOR_OPEN if was == BattleMap.T.DOOR else BattleMap.T.DOOR)
+			_rebuild_map()
+			_log("   %s %s a door from afar." % [user.name, "opens" if was == BattleMap.T.DOOR else "closes"])
+		"sense_magic":
+			var found := []
+			for o in state.tokens:
+				if c.distance_ft(user, o) <= 60:
+					for m in c.magic_effects(o):
+						found.append("%s on %s" % [m.label, o.name])
+			for z in state.zones:
+				if Combat._magic_kw(z.get("kw", []), "magic") and not bool(z.get("hidden_ward", false)):
+					found.append(str(z.name))
+			_log("   %s senses magic within 60 ft: %s." % [user.name, ", ".join(found) if not found.is_empty() else "nothing active"])
+		"decipher":
+			var effs := []
+			for o in state.tokens:
+				for m in c.magic_effects(o):
+					effs.append(m.label + " on " + str(o.name))
+			for z in state.zones:
+				if Combat._magic_kw(z.get("kw", []), "magic"):
+					effs.append(str(z.name))
+			if effs.is_empty():
+				_log("   No magic effect in sight to decipher.")
+				return
+			var pick := str(effs[0]) if effs.size() == 1 or _auto_for(user) else await _ask_for(user, str(ab.name), "Which effect?", effs.map(func(e): return {"id": str(e), "label": str(e)}))
+			var ev := {"name": "Decipher: %s" % pick, "hp": 3, "hazard": 3, "dc": 15, "initiative": 0, "description": "Understand the magic (tier 1 bounded fields can be disabled)."}
+			c.add_event(ev)
+			_log("   %s starts a skill challenge: %s (Events, DC 15)." % [user.name, ev.name])
+		"track":
+			for l in c.add_condition(user, "tracking", 0, {}, int(user.id)):
+				_log(l)
+			_log("   %s finds the tracks that aren't hidden and follows them at normal speed, no checks needed (GM: show the trail)." % user.name)
+		"oracle":
+			await _ask_gm(user, "Receive Oracle", "Up to three yes-or-no questions; the GM answers with a vision.")
+		"minds_eye":
+			await _ask_gm(user, "Mind's Eye", "What is the best course of action right now?")
+		"speak_dead":
+			await _ask_gm(user, "Speak with Dead", "Who are you calling, and what do you ask?")
+		"astral":
+			await _ask_gm(user, "Astral Projection", "You arrive between worlds. Which Eidolon do you seek?")
+		"lifesense", "soulmate":
+			var sm := state.token(int(user.get("soulmate", -1)))
+			if sm.is_empty() or what == "soulmate":
+				var allies: Array = state.tokens.filter(func(o): return int(o.id) != int(user.id) and not Combat.hostile(o, user) and str(o.get("kind", "")) == "pc")
+				if allies.is_empty():
+					_log("   No soulmate at the table.")
+					return
+				var sid := int(allies[0].id) if allies.size() == 1 or _auto_for(user) else int(await _ask_for(user, "Soulmate", "Who is your Soulmate?", allies.map(func(o): return {"id": str(o.id), "label": str(o.name)})))
+				user.soulmate = sid
+				sm = state.token(sid)
+				if characters.has(int(user.id)):
+					var shs := sheet_of(user).duplicate(true)
+					shs.soulmate = str(sm.name)
+					store_sheet(user, shs)
+			var dv := Vector2(TableState.cell_of(sm) - TableState.cell_of(user))
+			var dirs := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+			var di := posmod(roundi(dv.angle() / (PI / 4.0)), 8)
+			var pm := c.profile(sm)
+			_log("   %s senses %s: %s%s; %d / %d HP, %d mana, %d RP." % [user.name, sm.name, dirs[di] if dv.length() > 0 else "right here",
+				(" %d ft away" % c.distance_ft(user, sm)) if c.distance_ft(user, sm) <= 300 else " (far)", int(sm.hp), int(sm.max_hp), int(sm.get("mana", 0)), c.rp_now(sm)])
+		"mind_link":
+			for o in targets.slice(0, 5):
+				for l in c.add_condition(o, "mind_link", 0, {}, int(user.id)):
+					_log(l)
+			_log("   Linked minds can talk freely (use whispers); %s's max mana is 1 lower while it lasts." % user.name)
+		"mercenary":
+			var mercs := {"Archer": [250, "archer"], "Acolyte": [750, "acolyte"], "Tank": [500, "tank"], "Apprentice": [750, "apprentice"], "Rogue": [200, "rogue"], "Brute": [200, "brute"]}
+			var opts := mercs.keys().map(func(k): return {"id": k, "label": "%s (%d Clim / week)" % [k, int(mercs[k][0])]})
+			var mk := "Brute" if _auto_for(user) else await _ask_for(user, "Lord of Mercenary", "Hire whom?", opts)
+			var mt := add_monster(str(mercs[mk][1]), str(user.side))
+			if mt.is_empty():
+				mt = add_custom_enemy({"name": mk, "type": "Mercenary", "hp": "30", "evasion": "10 / 10", "guard": "2 / 2", "ap": "4", "rp": "2", "focus": "3", "power": "3",
+					"agility": "3", "toughness": "3", "movementSpeed": "30ft", "lightAttack": "+3 Accuracy, 2d4+3", "heavyAttack": "+3 Accuracy, 4d6+6", "initiative": "+1"}, str(user.side))
+			mt.name = "%s (mercenary)" % mt.name
+			mt.mercenary_of = int(user.id)
+			mt.summoned_by = int(user.id)
+			var cell := state.free_cell_near(TableState.cell_of(user))
+			mt.cell = [cell.x, cell.y]
+			adjust_character(user, 0, 0, -int(mercs[mk][0]), {})
+			_log("   %s hires a %s (%d Clim for the first week)." % [user.name, mk, int(mercs[mk][0])])
+			_rebuild_tokens()
+		"vip":
+			var vl: Array = user.get("vips", [])
+			if not vl.has(int(tgt.id)):
+				vl.append(int(tgt.id))
+			user.vips = vl
+			_log("   %s is now also %s's VIP." % [tgt.name, user.name])
+		"take_cover":
+			# Take Cover!: low cover in a 20x20 ft area is high cover for your side until your next turn
+			var tc := TableState.cell_of(tgt)
+			var changed := []
+			for dx in range(-2, 2):
+				for dy in range(-2, 2):
+					var cc3 := tc + Vector2i(dx, dy)
+					if state.map.in_bounds(cc3) and state.map.terrain(cc3) == BattleMap.T.LOW_COVER:
+						state.map.set_terrain(cc3, BattleMap.T.HIGH_COVER)
+						changed.append([cc3.x, cc3.y, BattleMap.T.LOW_COVER])
+			if not changed.is_empty():
+				state.placed.append({"name": "Take Cover! (until %s's next turn)" % user.name, "cells": changed})
+				_rebuild_map()
+			_log("   %d squares of low cover become high cover (clear them from the list at %s's next turn)." % [changed.size(), user.name])
+		"rewind":
+			var snap: Dictionary = user.get("rewind_snap", {})
+			if snap.is_empty():
+				_log("   Nothing to rewind.")
+				return
+			for o in state.tokens:
+				var old: Dictionary = (snap.tokens as Dictionary).get(str(o.id), {})
+				for k in ["hp", "temp_hp", "mana", "ap", "rp", "cell", "conditions", "used", "dead", "downed", "prone"]:
+					if old.has(k):
+						o[k] = old[k].duplicate(true) if typeof(old[k]) in [TYPE_DICTIONARY, TYPE_ARRAY] else old[k]
+					else:
+						o.erase(k)
+			state.zones = (snap.zones as Array).duplicate(true)
+			user.erase("rewind_snap")
+			var enc: Array = user.get("enc_used", [])
+			enc.append("secret")
+			user.enc_used = enc
+			_log("   [b]%s rewinds time[/b] to before their last action." % user.name)
+			_rebuild_tokens()
+			_draw_zones()
+		"armory":
+			var chs: Character = characters.get(int(user.id))
+			if chs == null or chs.items.is_empty():
+				return
+			var ids: Array = chs.items.keys()
+			var iid := str(ids[0]) if _auto_for(user) else await _ask_for(user, str(ab.name), "Send which item to the Dimensional Armory?", ids.map(func(k): return {"id": str(k), "label": str(rd.find("items", "itemId", str(k)).get("name", k))}))
+			var sh := sheet_of(user).duplicate(true)
+			var arm: Dictionary = sh.get("armory", {})
+			arm[iid] = int(arm.get(iid, 0)) + 1
+			sh.armory = arm
+			store_sheet(user, sh)
+			adjust_character(user, 0, 0, 0, {iid: -1})
+			_log("   The %s vanishes into %s's Dimensional Armory." % [rd.find("items", "itemId", iid).get("name", iid), user.name])
+
+
+## Before a creature's own action: a snapshot for Secret Art: Rewind.
+func _rewind_snapshot(user: Dictionary) -> void:
+	if not abl().list_for(user).any(func(cd): return str(cd.id) == "secret-art--rewind"):
+		return
+	var toks := {}
+	for o in state.tokens:
+		toks[str(o.id)] = o.duplicate(true)
+	user.rewind_snap = {"tokens": toks, "zones": state.zones.duplicate(true)}
+
+
 # ---------------------------------------------------------------- one-off abilities (0.19)
 
 ## After a token moves: Zhen Jiao (moved toward whom), Hide in Shadows (shadows ride along), Chase the
 ## Horizon (the chaser falls back and shoots), traps (an enemy came within 20 ft).
 func _move_hooks(t: Dictionary, from_cell: Vector2i, ft: int, cost: int) -> void:
 	var c := cmb()
+	if int(t.get("scout_radius", 0)) > 0:
+		_clear_fog_around(t, int(t.scout_radius))       # the Blackbird drone sees what's around it
 	var fake := {"cell": [from_cell.x, from_cell.y], "size": t.size}
 	t.last_move_ft = ft
 	t.last_move_toward = state.tokens.filter(func(o): return Combat.hostile(o, t) and c.alive(o) and c.distance_ft(t, o) < c.distance_ft(fake, o)).map(func(o): return int(o.id))
@@ -4556,6 +4912,40 @@ func _odd_ability(user: Dictionary, ab: Dictionary, what: String, targets: Array
 			c.add_condition(user, "block_up", int(vals[1]) - int(vals[0]), {}, int(user.id))
 			c.add_condition(user, "evasion_up", c.cond_value(user, "evasion_up") - int(vals[2]), {}, int(user.id))
 			_log("   %s is wrapped in magical %s armour." % [user.name, k2])
+		"glove":
+			var gl: Dictionary = sheet_of(user).get("glove", {})
+			match str(gl.get("type", "")):
+				"gamma":
+					# Artifice Jamming (1 RP): a small-shell artifice within 120 ft is jammed until 1 AP clears it
+					if c.rp_now(user) < 1 or c.distance_ft(user, tgt) > 120:
+						_log("   [color=#%s]Jamming needs 1 RP and a target within 120 ft.[/color]" % C_BAD.to_html(false))
+						return
+					user.rp = int(user.rp) - 1
+					var sp2: Dictionary = tgt.get("shell_spent", {})
+					var chj: Character = characters.get(int(tgt.id))
+					if chj != null:
+						for wn in chj.attachments:
+							sp2[wn] = true
+					tgt.shell_spent = sp2
+					tgt.erase("artifice_on")
+					_log("   %s jams %s's artifices (1 AP to clear: reload)." % [user.name, tgt.name])
+				"sigma":
+					# Heat Sink (0 RP, 1 mana; Overcharge 1 RP instead): one artifice may go again
+					if int(user.get("mana", 0)) >= 1:
+						user.mana = int(user.mana) - 1
+					elif c.rp_now(user) >= 1:
+						user.rp = int(user.rp) - 1
+					else:
+						return
+					var sp3: Dictionary = user.get("shell_spent", {})
+					if not sp3.is_empty():
+						sp3.erase(sp3.keys()[0])
+					user.shell_spent = sp3
+					_log("   %s's glove cools an artifice: it can fire again." % user.name)
+				"delta":
+					_log("   (the Delta Glove gives +%s 10; it's asked for on the check)" % str(gl.get("skill", "")))
+				_:
+					_log("   [color=#%s]Make the glove first (interlude errand).[/color]" % C_BAD.to_html(false))
 		"resheathe":
 			c.add_condition(user, "sheathed", 0, {}, int(user.id))
 			c.add_condition(user, "iai_pierce", 0, {}, int(user.id))
@@ -5399,6 +5789,13 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 				extra.auto_hit = true
 				extra.free_reaction = "none"
 			_log("   %s steps in to take the attack on %s%s." % [o.user.name, def.name, " (and Blocks it)" if str(o.rs.get("then", "")) == "block" else ""])
+		"cover":
+			# Improvised Defense: grab something as cover while you Dodge or Block
+			var cv := "low"
+			if not _auto_for(def):
+				cv = await _ask_for(def, str(o.ab.name), "What do you grab?", [{"id": "low", "label": "Something small (light cover)"}, {"id": "high", "label": "Something big (heavy cover)"}, {"id": "full", "label": "Something that hides you (full cover)"}])
+			extra.cover_bonus = cv
+			_log("   %s grabs %s cover." % [def.name, cv])
 		"block_bonus":
 			extra.guard_bonus = int(extra.get("guard_bonus", 0)) + val
 			if o.rs.get("free", true):
