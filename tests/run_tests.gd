@@ -1613,6 +1613,29 @@ func test_delayed_zone() -> void:
 	check(int(ac.hp) == hp0 - 9 and c.state.zones.is_empty(), "it lands at the start of the caster's next turn, then it's gone")
 
 
+func test_more_automation_5() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var a := Abilities.new(c)
+	var pcell := TableState.cell_of(pc)
+	var acell := TableState.cell_of(ac)
+	a.apply_effects(pc, ac, [{"swap": true}])
+	check(TableState.cell_of(pc) == acell and TableState.cell_of(ac) == pcell, "Swap: the two trade places")
+	ac.cell = [10, 6]
+	a.apply_effects(pc, ac, [{"bring": true}])
+	eq(c.distance_ft(pc, ac), 5, "Rescue: the target appears next to you")
+	a.apply_effects(pc, pc, [{"defend": true}])
+	check(bool(pc.get("defend", false)), "Raise Shield: next Block / Dodge costs 0 RP")
+	c.add_condition(pc, "ap_next", 1)
+	c._begin_turn(pc)
+	eq(int(pc.ap), int(c.profile(pc).max_ap) + 1, "Store Time: +1 AP this turn")
+	c.add_condition(pc, "next_lock_on")
+	var w := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	check(bool(c.roll_attack(pc, "light", w).lock_on) and not bool(c.roll_attack(pc, "light", w).lock_on), "Study Target: Lock On on the next attack only")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

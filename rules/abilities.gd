@@ -663,6 +663,28 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			lines.append_array(_knockback(user, target, int(ef.push)))
 		if ef.has("pull"):
 			lines.append_array(_pull(user, target, int(ef.pull)))
+		if ef.get("swap", false) and int(target.id) != int(user.id):
+			# swap places (Swap, Tag Rotation, Castling...): only if each fits in the other's square
+			var uc := TableState.cell_of(user)
+			var tc := TableState.cell_of(target)
+			if BattleMap.size_cells(user.size) == BattleMap.size_cells(target.size):
+				user.cell = [tc.x, tc.y]
+				target.cell = [uc.x, uc.y]
+				lines.append("   %s and %s swap places." % [user.name, target.name])
+		if ef.get("bring", false) and int(target.id) != int(user.id):
+			# teleport the target to an empty square next to the user (Rescue, Leashing)
+			var nc := c.state.free_cell_near(TableState.cell_of(user), BattleMap.size_cells(target.size))
+			target.cell = [nc.x, nc.y]
+			lines.append("   %s appears next to %s." % [target.name, user.name])
+		if ef.get("defend", false):
+			target.defend = true
+			lines.append("   %s's next Dodge or Block costs 0 RP." % target.name)
+		if ef.get("break_grapple", false) and target.has("grappled_by"):
+			var g := c.state.token(int(target.grappled_by))
+			if g.is_empty():
+				target.erase("grappled_by")
+			else:
+				lines.append_array(c.release_grapple(g, "%s slipped free" % target.name))
 		if ef.has("rp"):
 			var rpv := int(eval_expr(str(ef.rp), user, vars).value)
 			target.rp = mini(int(c.profile(target).max_rp), int(target.get("rp", 0)) + rpv)

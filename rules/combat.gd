@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "next_lock_on": "Next attack has Lock On", "next_trick": "Next attack is a Trick Attack", "ap_next": "+X AP next turn", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -666,6 +666,9 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	lines.append_array(expire_zones(int(t.id)))
 	lines.append_array(zone_trigger(t, "start"))
 	t.ap = max_ap_now(t)
+	if has_cond(t, "ap_next"):
+		t.ap = int(t.ap) + cond_value(t, "ap_next")     # Store Time: extra AP this turn
+		remove_condition(t, "ap_next")
 	t.turn_start_edge = on_map_edge(t)
 	if flag(t, "daze_next"):
 		t.ap = maxi(0, int(t.ap) - 1)
@@ -1184,6 +1187,15 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		expr = str(Dice.max_expr(expr))   # "the dice are maximised instead of rolling"
 	if not is_opportunity(kind) and not mods.get("free", false):
 		remove_condition(att, "unbalanced")
+	var next_lock := false
+	var next_trick := false
+	if not is_opportunity(kind):
+		if has_cond(att, "next_lock_on"):
+			next_lock = true                 # Study Target / Deus Vult: the next attack gains Lock On
+			remove_condition(att, "next_lock_on")
+		if has_cond(att, "next_trick"):
+			next_trick = true                # Warning Shot: the next attack gains Trick Attack
+			remove_condition(att, "next_trick")
 	var d20 := dice.d20()
 	var dmg := dice.roll_expr(expr)
 	return {"kind": kind, "weapon": str(w.get("name", "")), "d20": d20, "acc_bonus": acc_bonus,
@@ -1191,10 +1203,10 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		"dmg_bonus": dmg_bonus, "name": str(mods.get("name", "")),
 		"sure_hit": kind == "rock" or mods.get("sure_hit", false),
 		"full_pierce": kind == "rock" or mods.get("full_pierce", false),
-		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false),
+		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false) or next_lock,
 		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
 		"dtype": _attack_type(att, w, mods), "ranged": bool(w.get("ranged", false)) or kind.begins_with("thrown") or kind == "rock",
-		"trick": mods.get("trick", false) or attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock"),
+		"trick": mods.get("trick", false) or next_trick or attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock"),
 		"free": mods.get("free", false),
 		"prone_ok": mods.get("prone_ok", false),
 		"pinpoint": int(p.focus) if base == "precise" and not mods.get("no_pinpoint", false) else 0}
