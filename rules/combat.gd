@@ -48,6 +48,15 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"agility_up": "+X Agility", "toughness_up": "+X Toughness", "speed_up": "+X ft speed", "rp_max_up": "+X max RP",
+	"regen": "Regenerating X HP a turn", "crystal_stasis": "Crystal stasis (no actions, -200 damage)", "horse_legs": "Horse Elixir (speed 50 ft)",
+	"immune_neg": "Immunity (negates the next X negative effects)", "ignore_injury": "Ignoring an injury's penalties",
+	"no_injuries": "Wolverine Elixir (no injuries)", "mana_crash": "Circuit Crash (next mana use: 4d6+8 damage)",
+	"weapon_poison": "Poisoned weapon (X hits)", "wyvern_poison": "Wyvern poison (next full move: 3d6)", "silvered": "Silvered",
+	"phase_through": "Phase Through", "see_invisible": "Sees invisible creatures", "blood_elixir": "Blood Elixir (-15 max HP)",
+	"dr_arcane": "Arcane resistance X", "dr_fire": "Fire resistance X", "dr_water": "Water resistance X", "dr_frost": "Frost resistance X",
+	"dr_lightning": "Lightning resistance X", "dr_wind": "Wind resistance X", "dr_earth": "Earth resistance X", "dr_holy": "Holy resistance X", "dr_dark": "Dark resistance X",
+	"poison_used": "Poisoned once (this fight)",
 	"x_attack": "X-Attack (+1 Focus, +1 Power)", "bestial_wrath": "Bestial Wrath (+2 Focus / Power, stays at 1 HP)",
 	"empowered": "Empowered (+X max AP)", "independent": "Independent Action", "ap_less_next": "-X AP next turn",
 	"feigned": "Feigned Retreat (attacks the first enemy to close in)", "power_up": "+X Power", "focus_up": "+X Focus",
@@ -113,13 +122,32 @@ func _init(s: TableState, d: Dice, r: RulesData, chars: Dictionary) -> void:
 ##  light: {acc, dmg}, heavy: {acc, dmg}, heavy_2h_dmg}
 func profile(t: Dictionary) -> Dictionary:
 	var p := _profile_base(t)
+	if t.has("extra_weapons") and p.has("weapons"):
+		p.weapons = (t.extra_weapons as Array) + (p.weapons as Array)     # Imaginary Weapon, a grabbed chair, Shooting Form
 	var fb := stat_bonus(t, "focus")
 	var pb := stat_bonus(t, "power")
 	if fb != 0:
 		p.focus = int(p.get("focus", 0)) + fb
 	if pb != 0:
 		p.power = int(p.get("power", 0)) + pb
+	for st in ["agility", "toughness"]:
+		var sb := cond_value(t, st + "_up")       # Cat / Turtle Elixir
+		if sb != 0:
+			p[st] = int(p.get(st, 0)) + sb
+			if st == "agility":
+				p.evasion = int(p.get("evasion", 0)) + sb
+				p.dodge = int(p.get("dodge", 0)) + sb
+	if has_cond(t, "rp_max_up"):
+		p.max_rp = int(p.get("max_rp", 0)) + cond_value(t, "rp_max_up")     # Bear Elixir
 	return p
+
+
+## An injury's penalties count unless a Demonblood Potion is ignoring it (the first one).
+func injured(t: Dictionary, inj: String) -> bool:
+	var list: Array = t.get("injuries", [])
+	if not list.has(inj):
+		return false
+	return not (has_cond(t, "ignore_injury") and str(list[0]) == inj)
 
 
 ## Temporary Focus / Power from conditions (X-Attack, Bestial Wrath, a Fire / Holy weapon...).
@@ -362,7 +390,7 @@ func alive(t: Dictionary) -> bool:
 
 ## Can act on its own turn (downed characters still can, with downed actions).
 func can_act(t: Dictionary) -> bool:
-	return alive(t) and not flag(t, "mortal")
+	return alive(t) and not flag(t, "mortal") and not has_cond(t, "crystal_stasis")
 
 
 ## RP usable now: a surprised character has 0 RP until its first turn or it is attacked.
@@ -391,6 +419,9 @@ func speed_of(t: Dictionary) -> int:
 		s /= 2      # Grab Ally: half speed while holding a downed ally
 	if (flag(t, "disengage") or has_cond(t, "feinted_by_me")) and has_flag(t, "scurry"):
 		s += 10     # Scurry Away: +10 ft after Disengage
+	if has_cond(t, "horse_legs"):
+		s = maxi(s, 50)      # Horse Elixir: your speed becomes 50 ft
+	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
 	return s / 2 if has_cond(t, "slow") else s
 
 
@@ -453,6 +484,14 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 		if c.has(tc) and n in DamageTypes.TYPE_IMMUNE[tc]:
 			lines.append("   %s is immune to %s (%s)." % [t.name, n.capitalize(), cond_label(tc, 0)])
 			return lines
+	if has_cond(t, "immune_neg") and (MIND_CONDS.has(n) or PHYSICAL_CONDS.has(n)):
+		var left := cond_value(t, "immune_neg") - 1     # Immunity Elixir: the next 3 negative effects
+		if left <= 0:
+			c.erase("immune_neg")
+		else:
+			c.immune_neg.value = left
+		lines.append("   %s's Immunity Elixir negates %s." % [t.name, n.capitalize()])
+		return lines
 	if DamageTypes.TYPE_CONDS.has(n):
 		for other in DamageTypes.TYPE_CONDS:   # the "Type" keyword: one type at a time
 			if other != n and c.has(other):
@@ -525,7 +564,7 @@ func aura_bonus(t: Dictionary, stat: String) -> int:
 
 func evasion_of(t: Dictionary) -> int:
 	var p := profile(t)
-	var w := 2 if (t.get("injuries", []) as Array).has("Wound Injury") else 0
+	var w := 2 if injured(t, "Wound Injury") else 0
 	return int(p.evasion) - cond_value(t, "stagger") + cond_value(t, "evasion_up") + aura_bonus(t, "evasion") - w
 
 
@@ -545,7 +584,7 @@ func block_of(t: Dictionary) -> int:
 
 
 func max_ap_now(t: Dictionary) -> int:
-	var m := int(profile(t).max_ap) - (1 if (t.get("injuries", []) as Array).has("Head Injury") else 0)
+	var m := int(profile(t).max_ap) - (1 if injured(t, "Head Injury") else 0)
 	if has_cond(t, "stun"):
 		return 0
 	if has_cond(t, "weakened"):
@@ -557,6 +596,12 @@ func max_ap_now(t: Dictionary) -> int:
 
 
 ## Save: 2d10 + Toughness against a Potency (ties pass, as Checks.save).
+## Damage reduction against one damage type (Elemental Resistance / Immunity Elixir).
+func type_dr(t: Dictionary, dtype: String) -> int:
+	var main := DamageTypes.main_of(dtype)
+	return cond_value(t, "dr_" + main) if main != "" else 0
+
+
 ## Changes an attack roll's d20 (a reroll, a 1 made a 20...) and its accuracy with it.
 func set_attack_d20(roll: Dictionary, d20: int, rerolled := false) -> void:
 	roll.d20 = d20
@@ -712,6 +757,9 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	lines.append_array(_tick(int(t.id), "start"))
 	lines.append_array(expire_zones(int(t.id)))
 	lines.append_array(zone_trigger(t, "start"))
+	if has_cond(t, "regen") and alive(t):
+		lines.append("   %s regenerates." % t.name)      # Axolotl Elixir: Toughness HP each turn
+		lines.append_array(heal(t, cond_value(t, "regen")))
 	t.ap = max_ap_now(t)
 	if has_cond(t, "ap_less_next"):
 		t.ap = maxi(0, int(t.ap) - cond_value(t, "ap_less_next"))     # Shock & Awe: 1 less AP
@@ -1206,7 +1254,10 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		_:
 			acc_bonus = int(p.light.acc)
 			expr = str(p.light.dmg)
-	if (att.get("injuries", []) as Array).has("Eye Injury"):
+	if w.get("improvised", false) and base in ["heavy", "light", "precise"]:
+		# improvised weapons: Heavy 2d6+Power, Light 2d4 (no Power)
+		expr = ("2d6+%d" % int(p.power)) if base == "heavy" else "2d4"
+	if injured(att, "Eye Injury"):
 		acc_bonus -= 3
 	if mods.get("no_focus", false):
 		acc_bonus -= int(p.focus) * (2 if base == "precise" else 1)
@@ -1296,7 +1347,7 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var downed := flag(def, "downed")
 	var evasion := evasion_of(def) + int(cv.evasion)
 	var guard := guard_of(def) + int(cv.guard)
-	var wound := (def.get("injuries", []) as Array).has("Wound Injury")
+	var wound := injured(def, "Wound Injury")
 	var lock_on: bool = roll.get("lock_on", false) and not extra.get("no_lock_on", false)
 	if reaction == "dodge" and not lock_on:
 		evasion = dodge_of(def) + int(cv.evasion) + int(extra.get("dodge_bonus", 0))   # Lock On ignores the Dodge bonus
@@ -1346,7 +1397,7 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var tmult := type_mult(def, str(roll.get("dtype", "")))
 	if hit and dmg > 0 and tmult != 1.0:
 		dmg = int(floor(dmg * tmult))
-	var tdr := int((dti.get("dr", {}) as Dictionary).get(dmain, 0))
+	var tdr := int((dti.get("dr", {}) as Dictionary).get(dmain, 0)) + type_dr(def, str(roll.get("dtype", "")))
 	if hit and dmg > 0 and tdr > 0:
 		dmg = maxi(0, dmg - tdr)
 	if hit and dmg > 0 and wound:
@@ -1483,6 +1534,11 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.staff.shield_left = int(t.staff.shield_left) - soak
 		dmg -= soak
 		lines.append("   %s's staff shield takes %d (%d left)." % [t.name, soak, int(t.staff.shield_left)])
+		if dmg <= 0:
+			return lines
+	if has_cond(t, "crystal_stasis"):
+		dmg = maxi(0, dmg - 200)      # Diamondize Potion: all damage reduced by 200
+		lines.append("   %s's crystal stasis absorbs the blow." % t.name)
 		if dmg <= 0:
 			return lines
 	var r := Checks.take_damage(int(t.hp), int(t.get("temp_hp", 0)), dmg, true_damage)
@@ -2363,6 +2419,10 @@ func zone_trigger(t: Dictionary, trig: String) -> Array[String]:
 	if not alive(t):
 		return lines
 	for z in state.zones.duplicate():
+		if trig == "end" and z.has("end_effects") and in_zone(z, t):
+			# a second trigger on the same area (Web Flask: Slowed walking in, Rooted ending a turn there)
+			var ow := state.token(int(z.owner))
+			lines.append_array(Abilities.new(self).apply_effects(ow if not ow.is_empty() else t, t, z.end_effects, {}))
 		if str(z.get("trigger", "")) != trig or not in_zone(z, t):
 			continue
 		lines.append_array(_zone_apply(z, t))
@@ -2609,7 +2669,9 @@ func finish_conclusion() -> Array[String]:
 			t.hp = 1
 			t.erase("downed")
 			lines.append("[b]%s[/b] recovers from downed with 1 HP." % t.name)
-		if int(t.get("downed_count", 0)) > 0:
+		if int(t.get("downed_count", 0)) > 0 and has_cond(t, "no_injuries"):
+			lines.append("[b]%s[/b] suffers no injury (Wolverine Elixir)." % t.name)
+		elif int(t.get("downed_count", 0)) > 0:
 			var r := dice.roll(1, 10)
 			var inj: String = INJURIES[int(r.total) - 1]
 			var list: Array = t.get("injuries", [])

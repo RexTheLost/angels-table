@@ -1731,6 +1731,31 @@ func test_spell_modifiers() -> void:
 	eq(int(c.conds(ac).blinded.until.count), 2, "Persistent Spell: lasts 1 turn longer")
 
 
+func test_items() -> void:
+	var rd := RulesData.open()
+	var hp := Abilities.item_card(rd.find("items", "itemId", "healing-potion"))
+	eq([hp.ap, hp.mana, hp.id], [0, 2, "item:healing-potion"], "Healing Potion: 0 AP, 2 Mana")
+	var cf := Abilities.item_card(rd.find("items", "itemId", "corrosive-flask"))
+	eq([cf.ap, cf.range_ft], [1, 40], "Corrosive Flask: 1 AP, thrown 40 ft")
+	var missing := []
+	for id in Abilities.item_table():
+		if rd.find("items", "itemId", str(id)).is_empty():
+			missing.append(id)
+	eq(missing, [], "every item effect is a real item")
+	var a := ability_setup([])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	c.add_condition(pc, "dr_fire", 5)
+	eq(c.type_dr(pc, "fire"), 5, "Elemental Resistance: 5 less Fire damage")
+	c.add_condition(pc, "immune_neg", 1)
+	c.add_condition(pc, "blinded", 2)
+	check(not c.has_cond(pc, "blinded") and not c.has_cond(pc, "immune_neg"), "Immunity Elixir negates a negative effect")
+	pc.injuries = ["Head Injury"]
+	var ap0 := c.max_ap_now(pc)
+	c.add_condition(pc, "ignore_injury")
+	eq(c.max_ap_now(pc), ap0 + 1, "Demonblood Potion ignores the injury's penalty")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

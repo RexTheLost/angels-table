@@ -1,0 +1,604 @@
+{
+ "antidote-shot-potion": {
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "remove": [
+     "toxic",
+     "poisoned",
+     "wyvern_poison",
+     "mana_crash"
+    ]
+   }
+  ]
+ },
+ "bull-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "mana": "2"
+   }
+  ]
+ },
+ "cleansing-potion": {
+  "target": "self",
+  "cleanse": {
+   "count": 1,
+   "kind": "any"
+  }
+ },
+ "demonblood-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "ignore_injury",
+    "until": ""
+   }
+  ]
+ },
+ "diamondize-potion": {
+  "target": "self",
+  "downed_ok": true,
+  "effects": [
+   {
+    "cond": "crystal_stasis",
+    "until": ""
+   }
+  ]
+ },
+ "lesser-diamondize-potion": {
+  "target": "self",
+  "downed_ok": true,
+  "effects": [
+   {
+    "cond": "crystal_stasis",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "displacement-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "random_teleport": 40
+   }
+  ]
+ },
+ "eagle-potion": {
+  "target": "enemy",
+  "range": 999,
+  "effects": [
+   {
+    "reveal": true
+   }
+  ]
+ },
+ "healing-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "heal": "15"
+   }
+  ]
+ },
+ "greater-healing-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "heal": "30"
+   }
+  ]
+ },
+ "xl-healing-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "heal": "45"
+   }
+  ]
+ },
+ "shielding-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "temp_hp": "15"
+   }
+  ]
+ },
+ "greater-shielding-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "temp_hp": "30"
+   }
+  ]
+ },
+ "speed-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "speed_up",
+    "value": "20",
+    "until": "this_turn"
+   }
+  ]
+ },
+ "greater-speed-potion": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "speed_up",
+    "value": "50",
+    "until": "this_turn"
+   }
+  ]
+ },
+ "axolotl-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "toughness*5",
+    "true": true
+   },
+   {
+    "cond": "regen",
+    "value": "toughness",
+    "until": ""
+   }
+  ]
+ },
+ "bear-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "rp_max_up",
+    "value": "1",
+    "until": ""
+   },
+   {
+    "rp": "1"
+   }
+  ]
+ },
+ "blood-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "blood_elixir",
+    "until": ""
+   },
+   {
+    "max_hp_add": "-15"
+   },
+   {
+    "mana": "3"
+   }
+  ]
+ },
+ "cat-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "agility_up",
+    "value": "1",
+    "until": ""
+   }
+  ]
+ },
+ "reaper-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "power_up",
+    "value": "1",
+    "until": ""
+   }
+  ]
+ },
+ "tunnel-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "focus_up",
+    "value": "1",
+    "until": ""
+   }
+  ]
+ },
+ "turtle-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "toughness_up",
+    "value": "1",
+    "until": ""
+   }
+  ]
+ },
+ "rabbit-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "speed_up",
+    "value": "10",
+    "until": ""
+   }
+  ]
+ },
+ "horse-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "horse_legs",
+    "until": ""
+   }
+  ]
+ },
+ "falcon-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "flying": true
+   }
+  ]
+ },
+ "immunity-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "immune_neg",
+    "value": "3",
+    "until": ""
+   }
+  ]
+ },
+ "souleater-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "see_invisible",
+    "until": ""
+   }
+  ]
+ },
+ "wolverine-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "no_injuries",
+    "until": ""
+   }
+  ]
+ },
+ "ghost-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "phase_through",
+    "until": ""
+   }
+  ]
+ },
+ "elemental-resistance-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   }
+  ],
+  "element": {
+   "from": "any",
+   "dr": 5
+  }
+ },
+ "elemental-immunity-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   }
+  ],
+  "element": {
+   "from": "any",
+   "dr": 10
+  }
+ },
+ "corrosive-flask": {
+  "target": "any",
+  "range": 40,
+  "effects": [
+   {
+    "dmg": "1"
+   },
+   {
+    "cond": "sunder",
+    "value": "3",
+    "until": ""
+   }
+  ]
+ },
+ "inky-oil-flask": {
+  "target": "any",
+  "range": 40,
+  "effects": [
+   {
+    "dmg": "1"
+   },
+   {
+    "cond": "blinded",
+    "value": "2",
+    "until": ""
+   }
+  ]
+ },
+ "sticky-glue-flask": {
+  "target": "any",
+  "range": 40,
+  "effects": [
+   {
+    "dmg": "1"
+   },
+   {
+    "cond": "stagger",
+    "value": "3",
+    "until": ""
+   }
+  ]
+ },
+ "breaching-flask": {
+  "target": "any",
+  "range": 40,
+  "effects": [
+   {
+    "push": 30
+   }
+  ]
+ },
+ "flashbang-flask": {
+  "target": "multi",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "daze"
+   }
+  ]
+ },
+ "grapeshot-flask": {
+  "target": "multi",
+  "range": 40,
+  "effects": [
+   {
+    "dmg": "5"
+   }
+  ]
+ },
+ "ice-flask": {
+  "target": "multi",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "netting-flask": {
+  "target": "multi",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "root",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "water-balloon": {
+  "target": "multi",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "soaked",
+    "value": "5",
+    "until": ""
+   }
+  ]
+ },
+ "elemental-mixture-flask": {
+  "target": "multi",
+  "range": 40,
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "element": {
+   "from": "any"
+  }
+ },
+ "elemental-grease": {
+  "target": "self",
+  "element": {
+   "from": "any",
+   "imbue": ""
+  }
+ },
+ "flame-oil-flask": {
+  "target": "self",
+  "range": 40,
+  "zone": {
+   "area": "15x15",
+   "trigger": "end",
+   "who": "all",
+   "expire": "owner_start",
+   "effects": [
+    {
+     "dmg": "20",
+     "type": "fire"
+    }
+   ]
+  }
+ },
+ "web-flask": {
+  "target": "self",
+  "range": 40,
+  "zone": {
+   "area": "20x20",
+   "trigger": "enter",
+   "who": "all",
+   "expire": "owner_start",
+   "effects": [
+    {
+     "cond": "slow",
+     "until": "target_start"
+    }
+   ],
+   "end_effects": [
+    {
+     "cond": "root",
+     "until": "target_start"
+    }
+   ]
+  }
+ },
+ "smoke-flask": {
+  "target": "self",
+  "range": 20,
+  "terrain": {
+   "kind": "high_cover",
+   "area": "15x15"
+  }
+ },
+ "portable-wall": {
+  "target": "self",
+  "range": 40,
+  "terrain": {
+   "kind": "wall",
+   "cells": "1"
+  }
+ },
+ "isona-poison": {
+  "target": "self",
+  "weapon_poison": {
+   "hits": 99,
+   "fiend_only": true,
+   "on_damage": [
+    {
+     "cond": "silvered",
+     "until": "caster_start"
+    }
+   ]
+  }
+ },
+ "mage-s-blood": {
+  "target": "self",
+  "weapon_poison": {
+   "hits": 1,
+   "on_damage": [
+    {
+     "cond": "mana_crash",
+     "until": ""
+    }
+   ]
+  }
+ },
+ "marlone-jelly-poison": {
+  "target": "self",
+  "weapon_poison": {
+   "hits": 1,
+   "once": true,
+   "on_damage_grunt": [
+    {
+     "cond": "stun",
+     "until": "target_end_next"
+    }
+   ]
+  }
+ },
+ "stone-serpent-s-kiss": {
+  "target": "self",
+  "weapon_poison": {
+   "hits": 1,
+   "on_damage_grunt": [
+    {
+     "cond": "stun",
+     "until": ""
+    }
+   ],
+   "on_damage_heroic": [
+    {
+     "cond": "root",
+     "until": "target_start_6"
+    },
+    {
+     "cond": "unbalanced",
+     "until": "target_start_6"
+    }
+   ]
+  }
+ },
+ "weak-spider-poison": {
+  "target": "self",
+  "weapon_poison": {
+   "hits": 2,
+   "spider": true
+  }
+ },
+ "weak-wyvern-poison": {
+  "target": "self",
+  "weapon_poison": {
+   "hits": 1,
+   "on_damage": [
+    {
+     "cond": "wyvern_poison",
+     "until": ""
+    }
+   ]
+  }
+ }
+}

@@ -19,6 +19,8 @@ const R_WEAPON_RANGED := -3
 const R_SIGHT := 999
 
 static var _effects := {}
+const ITEMS_PATH := "res://data/item_effects.json"
+static var _items := {}
 
 var c: Combat
 
@@ -112,7 +114,42 @@ func has_kw(ab: Dictionary, k: String) -> bool:
 
 
 func spec(ab: Dictionary) -> Dictionary:
+	if ab.has("item_spec"):
+		return ab.item_spec
 	return effects_table().get(str(ab.id), {})
+
+
+## What each alchemy item does (data/item_effects.json, from the items' official text).
+static func item_table() -> Dictionary:
+	if _items.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string(ITEMS_PATH))
+		_items = d if typeof(d) == TYPE_DICTIONARY else {"_none": {}}
+	return _items
+
+
+## A usable card for an item ("0 AP, 2 Mana" activation): used like an ability on the table.
+static func item_card(it: Dictionary) -> Dictionary:
+	var id := str(it.get("itemId", ""))
+	var sp: Dictionary = item_table().get(id, {})
+	var act := str(it.get("activationCost", "")).to_lower()
+	var ap := 0
+	var mana := 0
+	var m := RegEx.create_from_string("(\\d+)\\s*ap").search(act)
+	if m:
+		ap = int(m.get_string(1))
+	elif act.strip_edges().is_valid_int():
+		ap = int(act)
+	m = RegEx.create_from_string("(\\d+)\\s*mana").search(act)
+	if m:
+		mana = int(m.get_string(1))
+	var kws := ["Item", str(it.get("subType", "")), "Rapid"]     # (items aren't once-per-round abilities)
+	if sp.get("downed_ok", false):
+		kws.append("Downed")
+	return {"id": "item:" + id, "item": id, "index": str(it.get("indexId", "")), "name": str(it.get("name", id)), "keywords": kws,
+		"range_text": "%d ft" % int(sp.get("range", 0)), "requirement": "", "text": str(it.get("description_text", "")).get_slice("Crafting:", 0).strip_edges(),
+		"monster_passive": false, "ap": ap, "rp": 0, "mana": mana, "has_ap": true, "has_rp": false, "has_mana": mana > 0,
+		"x_ap": false, "x_rp": false, "x_mana": false, "range_ft": int(sp.get("range", 0)), "kind": "action", "item_spec": sp,
+		"cost_clim": CharacterBuilder.leading_int(str(it.get("cost", "0"))), "sub": str(it.get("subType", ""))}
 
 
 ## The element's on-damage effect for Elemental Bolt (Focus-based), Strike / Sweep (Power-based),
@@ -299,7 +336,14 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		if has_kw(ab, "Miracle") and enc.has("miracle"):
 			r.why = "one Miracle per encounter"
 			return r
-		if (has_kw(ab, "Secret Art") or has_kw(ab, "Esoteric Art")) and enc.has("secret"):
+		if ab.has("talisman") and has_kw(ab, "Secret Art"):
+			if not list_for(t).any(func(cd): return str(cd.id) == "secret-talisman"):
+				r.why = "a Secret Art talisman needs Secret Talisman"
+				return r
+			if enc.has("secret_talisman"):
+				r.why = "one Secret Talisman per encounter"
+				return r
+		elif (has_kw(ab, "Secret Art") or has_kw(ab, "Esoteric Art")) and enc.has("secret"):
 			r.why = "one Secret / Esoteric Art per encounter"
 			return r
 	if r.mana > 0 and c.has_cond(t, "presence_concealment"):
@@ -363,6 +407,12 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		return lines
 	if not has_kw(ab, "Stealth"):
 		lines.append_array(c.reveal(t, ab.name))   # abilities without the Stealth keyword end Hiding
+	if int(r.mana) > 0 and c.has_cond(t, "mana_crash"):
+		# Mage's Blood: the next time they use mana, 4d6+8 damage
+		c.remove_condition(t, "mana_crash")
+		var mc := c.dice.roll(4, 6)
+		lines.append("   %s's circuits crash: 4d6 %s + 8 damage." % [t.name, str(mc.rolls)])
+		lines.append_array(c.apply_damage(t, int(mc.total) + 8))
 	if c.active():
 		t.ap = int(t.get("ap", 0)) - int(r.ap)
 		t.rp = int(t.get("rp", 0)) - int(r.rp)
@@ -675,6 +725,10 @@ func _until(code: String, user: Dictionary, target: Dictionary) -> Dictionary:
 			return c.until_end_of_this(int(target.id))
 		"this_turn":
 			return c.until_end_of_this(int(user.id))
+		"target_start_6":    # "for 1 minute (6 rounds)"
+			var u6 := c.until_start_of(int(target.id))
+			u6.count = 6
+			return u6
 		"caster_start_3":    # "lasts for 3 rounds"
 			var u3 := c.until_start_of(int(user.id))
 			u3.count = 3
@@ -711,6 +765,25 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				mv.then = str(gm.then)
 				mv.by = int(user.id)
 			lines.append_array(c.queue_act(target, 0, mv, str(vars.get("ab_name", "ability"))))
+		if ef.has("max_hp_add"):
+			# Blood Elixir: current and maximum HP change together
+			var mh := int(eval_expr(str(ef.max_hp_add), user, vars).value)
+			target.max_hp = maxi(1, int(target.get("max_hp", 1)) + mh)
+			target.hp = mini(int(target.max_hp), int(target.get("hp", 0)) + mh)
+			lines.append("   %s: max HP %+d (%d / %d)." % [target.name, mh, int(target.hp), int(target.max_hp)])
+		if ef.get("flying", false):
+			target.flying = true
+			lines.append("   %s can fly." % target.name)
+		if ef.has("random_teleport"):
+			# Displacement Potion: 40 ft in a random direction (1d8: 1 north, clockwise); blocked = wasted
+			var dirs := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
+			var d8 := int(c.dice.roll(1, 8).total)
+			var to: Vector2i = TableState.cell_of(target) + dirs[d8 - 1] * (int(ef.random_teleport) / BattleMap.FEET)
+			if c.state.map.in_bounds(to) and c.state.map.fits(to, BattleMap.size_cells(target.size)) and c.state.token_at(to).is_empty():
+				target.cell = [to.x, to.y]
+				lines.append("   %s teleports 40 ft (d8: %d)." % [target.name, d8])
+			else:
+				lines.append("   %s's teleport fails (d8: %d, blocked) — the potion is wasted." % [target.name, d8])
 		if ef.has("foretell"):
 			# Foretell: roll a d20 and keep it to replace a d20 roll later (one at a time)
 			target.foretell = c.dice.d20()
@@ -793,6 +866,9 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				if tm != 1.0:
 					dv = int(floor(dv * tm))
 					lines.append("   (%s damage x%s against %s)" % [dtp.capitalize(), str(tm), target.name])
+			if dtp != "" and c.type_dr(target, dtp) > 0:
+				dv = maxi(0, dv - c.type_dr(target, dtp))
+				lines.append("   (%s resists %d)" % [target.name, c.type_dr(target, dtp)])
 			vars.last_dmg = dv      # e.g. Dark Barrier: temporary HP = double the damage taken
 			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false)) or bool(vars.get("true_dmg", false))))
 		if ef.has("push"):

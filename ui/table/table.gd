@@ -1000,6 +1000,13 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	var stopped := "" if end == path[-1] else " — stopped short"
 	if mode == "move":
 		_log("[b]%s[/b] %s %d ft (%d Move action%s, %d AP)%s." % [t.name, what, ft, moves, "" if moves == 1 else "s", cost, stopped])
+		if cmb().has_cond(t, "wyvern_poison") and ft >= cmb().speed_of(t):
+			# Weak Wyvern Poison: moving the full distance of an action: 3d6 full pierce Poison damage
+			cmb().remove_condition(t, "wyvern_poison")
+			var wr := cmb().dice.roll(3, 6)
+			_log("   The wyvern poison burns through %s: 3d6 %s." % [t.name, str(wr.rolls)])
+			for l in cmb().apply_damage(t, int(wr.total)):
+				_log(l)
 	else:
 		_log("[b]%s[/b] %s %d ft (%d AP)%s." % [t.name, what, ft, cost, stopped])
 	if in_combat() or t.has("grabbing"):
@@ -2536,6 +2543,7 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	var res := cmb().resolve(att, def, roll, str(rr.reaction), str(chk.cover), rr.extra)
 	for l in res.lines:
 		_log(l)
+	_poison_hit(att, def, res)
 	await _miss_tricks(att, def, roll, res)
 	busy = false
 	_after_combat_change()
@@ -2580,6 +2588,7 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
 	var res := c.resolve(att, def, roll, str(rr.reaction), "none", rr.extra)
 	for l in res.lines:
 		_log(l)
+	_poison_hit(att, def, res)
 	await _miss_tricks(att, def, roll, res)
 	_after_combat_change()
 
@@ -2982,6 +2991,80 @@ func _show_card(ab: Dictionary) -> void:
 
 
 ## The Abilities section of a token's side panel.
+## The consumables on a character's sheet the table can use (potions, elixirs, flasks, poisons).
+func _item_cards(t: Dictionary) -> Array:
+	var out := []
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return out
+	for id in ch.items:
+		if int(ch.items[id]) > 0 and Abilities.item_table().has(str(id)):
+			var cd := Abilities.item_card(rd.find("items", "itemId", str(id)))
+			cd.count = int(ch.items[id])
+			out.append(cd)
+	return out
+
+
+## Talismans (Create Talisman): a Spell inscribed on paper, used later for its AP and mana, used up.
+func _talisman_list(t: Dictionary) -> void:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return
+	var can_make := abl().list_for(t).any(func(cd): return str(cd.id) == "create-talisman")
+	if ch.talismans.is_empty() and not can_make:
+		return
+	info_box.add_child(_heading("Talismans"))
+	for i in ch.talismans.size():
+		var e: Dictionary = rd.find("abilities", "trueAbilityId", str(ch.talismans[i]))
+		if e.is_empty():
+			continue
+		var cd := Abilities.card(e)
+		cd.talisman = i
+		var b := _button("Talisman: %s  (%s)" % [cd.name, _cost_text(cd) if _cost_text(cd) != "" else "free"], _use_ability.bind(int(t.id), cd))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var chk := abl().check(t, cd)
+		b.disabled = not chk.ok and not (abl().has_kw(cd, "Secret Art") and str(chk.why).begins_with("one Secret"))
+		b.tooltip_text = str(cd.text)
+		info_box.add_child(_fit(b))
+	if can_make and not in_combat():
+		info_box.add_child(_button("Inscribe a talisman (1 IP)…", func(): _inscribe_talisman(t)))
+
+
+func _inscribe_talisman(t: Dictionary) -> void:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null or ch.ip < 1:
+		_log("[color=#%s]Create Talisman needs 1 interlude point.[/color]" % C_BAD.to_html(false))
+		return
+	var spells := abl().list_for(t).filter(func(cd): return abl().has_kw(cd, "Spell"))
+	if spells.is_empty():
+		_log("[color=#%s]%s knows no Spell to inscribe.[/color]" % [C_BAD.to_html(false), t.name])
+		return
+	var id := await _ask_for(t, "Create Talisman", "Inscribe which Spell?", spells.map(func(o): return {"id": str(o.id), "label": str(o.name)}))
+	var sheet := sheet_of(t).duplicate(true)
+	var tl: Array = sheet.get("talismans", [])
+	tl.append(id)
+	sheet.talismans = tl
+	store_sheet(t, sheet)
+	adjust_character(t, 0, -1, 0, {})
+	_log("[b]%s[/b] inscribes a talisman: %s (1 IP)." % [t.name, rd.find("abilities", "trueAbilityId", id).get("name", id)])
+	_show_info()
+
+
+func _item_list(t: Dictionary) -> void:
+	_talisman_list(t)
+	var items := _item_cards(t)
+	if items.is_empty():
+		return
+	info_box.add_child(_heading("Items"))
+	for cd in items:
+		var chk := abl().check(t, cd)
+		var b := _button("%s ×%d  (%s)" % [cd.name, int(cd.count), _cost_text(cd) if _cost_text(cd) != "" else "free"], _use_ability.bind(int(t.id), cd))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = not chk.ok
+		b.tooltip_text = (str(chk.why) + "\n\n" if not chk.ok else "") + str(cd.text)
+		info_box.add_child(_fit(b))
+
+
 func _ability_list(t: Dictionary) -> void:
 	if not can_control(t):
 		return
@@ -2989,6 +3072,7 @@ func _ability_list(t: Dictionary) -> void:
 	var cards := a.list_for(t)
 	if cards.is_empty():
 		return
+	_item_list(t)
 	var usable := cards.filter(func(cd): return not (cd.kind in ["passive", "interlude"]) or a.spec(cd).has("as_action"))
 	var other := cards.filter(func(cd): return cd.kind in ["passive", "interlude"] and not a.spec(cd).has("as_action"))
 	info_box.add_child(_heading("Abilities"))
@@ -3131,6 +3215,9 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 			if sp.element.has("imbue"):
 				for l in c.add_condition(user, "imbue_" + el, 0, {} if str(sp.element.imbue) == "" else c.until_end_of_this(int(user.id)), int(user.id)):
 					_log(l)
+			if sp.element.has("dr"):
+				for l in c.add_condition(user, "dr_" + el, int(sp.element.dr), {}, int(user.id)):
+					_log(l)     # Elemental Resistance / Immunity Elixir
 			if sp.element.has("grant"):
 				var gu := str(sp.element.grant)
 				for l in c.add_condition(user, "mastery_" + el, 0, c.until_start_of(int(user.id)) if gu == "caster_start" else {}, int(user.id)):
@@ -3169,6 +3256,38 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	if c.has_cond(user, "potency_plus"):
 		vars.potency_plus = c.cond_value(user, "potency_plus")      # Dense Mana: this ability +2 Potency
 		c.remove_condition(user, "potency_plus")
+	if ab.has("talisman") and characters.has(int(user.id)):
+		# the talisman is used up (a Secret Art one: Secret Talisman, once per encounter, not your Secret Art use)
+		var sheet := sheet_of(user).duplicate(true)
+		var tl: Array = sheet.get("talismans", [])
+		tl.erase(str(ab.id))
+		sheet.talismans = tl
+		store_sheet(user, sheet)
+		if a.has_kw(ab, "Secret Art"):
+			var enc: Array = user.get("enc_used", [])
+			enc.erase("secret")
+			enc.append("secret_talisman")
+			user.enc_used = enc
+		_log("   (from a talisman)")
+	if ab.has("item") and not ab.get("no_consume", false) and characters.has(int(user.get("item_owner", user.id))):
+		var owner := state.token(int(user.get("item_owner", user.id)))
+		user.erase("item_owner")
+		adjust_character(owner if not owner.is_empty() else user, 0, 0, 0, {str(ab.item): -1})     # used up
+	if sp.has("weapon_poison"):
+		# a poison on the weapon: works on the next hits that deal damage
+		user.weapon_poison = (sp.weapon_poison as Dictionary).duplicate(true)
+		user.weapon_poison.name = str(ab.name)
+		for l in c.add_condition(user, "weapon_poison", int(sp.weapon_poison.get("hits", 1)), {}, int(user.id)):
+			_log(l)
+	if sp.has("add_weapon"):
+		await _add_weapon(user, str(sp.add_weapon))
+	if sp.has("swap_weapon"):
+		await _swap_weapon(user, str(ab.name))
+	if sp.has("use_item"):
+		await _use_item_ability(user, ab, sp.use_item, targets, x)
+		busy = false
+		_after_combat_change()
+		return
 	if sp.has("spellstrike"):
 		await _spellstrike(user, targets)
 		busy = false
@@ -3246,6 +3365,8 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				var res := c.resolve(user, tr.get("target", tgt), roll, str(rr.reaction), cover, rr.extra)
 				for l in res.lines:
 					_log(l)
+				if not mods.get("ranged", false) or str(atk.get("weapon", "")) != "none":
+					_poison_hit(user, tr.get("target", tgt), res)
 				await _miss_tricks(user, tgt, roll, res)
 				if res.hit and sp.has("on_hit"):
 					for l in a.apply_effects(user, tgt, sp.on_hit, vars):
@@ -3312,6 +3433,21 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	if spell:
 		user.last_spell = {"id": str(ab.id), "targets": targets.map(func(o): return int(o.id)), "x": x}
 		await _duplicate_offer(user, ab, targets, x)
+	if ab.has("talisman") and not ab.get("recursed", false) and abl().list_for(user).any(func(cd): return str(cd.id) == "talisman-recursion") and not a.has_kw(ab, "Secret Art"):
+		# Talisman Recursion: pay its cost again to repeat it on the same target
+		var rc: Dictionary = abl().list_for(user).filter(func(cd): return str(cd.id) == "talisman-recursion")[0]
+		var again: Dictionary = ab.duplicate(true)
+		again.erase("talisman")
+		again.recursed = true
+		var used: Dictionary = user.get("used", {})
+		used.erase(str(ab.id))
+		if a.check(user, rc).ok and a.check(user, again, {"x": x}).ok:
+			if _auto_for(user) or await _ask_for(user, "Talisman Recursion", "Repeat %s on the same target (%s, plus 1 mana)?" % [ab.name, _cost_text(ab)],
+					[{"id": "yes", "label": "Repeat it"}, {"id": "no", "label": "No"}]) == "yes":
+				for l in a.pay(user, rc, {}):
+					_log(l)
+				busy = false
+				await _execute_ability(user, again, targets, x)
 	busy = false
 	_after_combat_change()
 	if sp.has("terrain"):
@@ -3331,6 +3467,7 @@ func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) 
 	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "kw": (ab.get("keywords", []) as Array).duplicate(), "follow": bool(zs.get("follow", false)),
 		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
 		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
+		"end_effects": (zs.get("end_effects", []) as Array).duplicate(true),
 		"expire": str(zs.get("expire", "")), "once": bool(zs.get("once", false)), "wait": int(zs.get("wait", 0))}
 
 
@@ -3498,6 +3635,169 @@ func _cut_magic(user: Dictionary, ab: Dictionary, targets: Array) -> void:
 		if ok:
 			for l in c.remove_magic(tgt, m):
 				_log(l)
+
+
+# ---------------------------------------------------------------- weapons from abilities
+
+## Extra weapons on the token: "proficient" (Imaginary Weapon: one you're proficient in),
+## "improvised" (a chair: 2d6+Power Heavy / 2d4 Light), "wand_form" (Shooting Form: your melee weapon
+## as a wand channeling weapon; again to turn it back).
+func _add_weapon(user: Dictionary, kind: String) -> void:
+	var xs: Array = user.get("extra_weapons", [])
+	var w := {}
+	match kind:
+		"improvised":
+			w = {"name": "Improvised weapon", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false, "improvised": true, "dtype": "physical"}
+		"wand_form":
+			var cur := _weapon_of(user)
+			for o in xs:
+				if o.get("wand_form", false):
+					xs.erase(o)
+					user.extra_weapons = xs
+					weapon_choice[int(user.id)] = 0
+					_log("   %s's %s turns back into a melee weapon." % [user.name, str(o.base)])
+					return
+			if cur.get("ranged", false):
+				_log("   [color=#%s]Shooting Form needs a melee weapon in hand.[/color]" % C_BAD.to_html(false))
+				return
+			var wand := Combat.weapon_info(rd.find("items", "itemId", "wand--two-handed-" if cur.get("two_handed", false) else "wand--one-handed-"))
+			w = wand.duplicate()
+			w.name = "%s (wand form)" % str(cur.name)
+			w.wand_form = true
+			w.base = str(cur.name)
+		"proficient":
+			var opts := []
+			var ch: Character = characters.get(int(user.id))
+			for it in rd.get_list("items"):
+				var need := Proficiency.needed_for_item(rd, it)
+				if str(it.get("subType", "")) == "Weapon" and (ch == null or need == "" or ch.proficiencies.has(need)):
+					opts.append(it)
+			if opts.is_empty():
+				return
+			var pick: Dictionary = opts[0]
+			if not _auto_for(user):
+				var id := await _ask_for(user, "Imaginary weapon", "Which weapon do you draw?", opts.slice(0, 40).map(func(o): return {"id": str(o.itemId), "label": str(o.name)}))
+				for o in opts:
+					if str(o.itemId) == id:
+						pick = o
+			w = Combat.weapon_info(pick)
+			w.name = "Imaginary %s" % str(pick.name)
+	if w.is_empty():
+		return
+	xs = xs.filter(func(o): return str(o.name) != str(w.name))
+	xs.push_front(w)
+	user.extra_weapons = xs
+	weapon_choice[int(user.id)] = 0
+	_log("   %s now wields: %s." % [user.name, w.name])
+
+
+## Fast / Full Dimensional Equip: swap to another of your weapons.
+func _swap_weapon(user: Dictionary, title: String) -> void:
+	var ws: Array = cmb().profile(user).weapons
+	if ws.size() <= 1:
+		return
+	var i := 0
+	if not _auto_for(user):
+		i = int(await _ask_for(user, title, "Which weapon?", range(ws.size()).map(func(k): return {"id": str(k), "label": str(ws[k].name)})))
+	weapon_choice[int(user.id)] = i
+	_log("   %s takes up the %s." % [user.name, ws[i].name])
+
+
+# ---------------------------------------------------------------- items
+
+## A poisoned weapon's hit that dealt damage: the poison's effect, then one hit used up.
+func _poison_hit(att: Dictionary, def: Dictionary, res: Dictionary) -> void:
+	var c := cmb()
+	if not att.has("weapon_poison") or not res.get("hit", false) or int(res.get("damage", 0)) <= 0 or not c.alive(def) and not def.get("dead", false):
+		return
+	var wp: Dictionary = att.weapon_poison
+	var rank := str(c.profile(def).rank)
+	var fx: Array = []
+	if wp.get("fiend_only", false) and not ("fiend" in str(c._type_of(def)).to_lower()):
+		return
+	if wp.get("once", false) and c.has_cond(def, "poison_used"):
+		_log("   %s has already been poisoned this fight." % def.name)
+		return
+	if wp.get("spider", false):
+		fx = [{"dmg": "8", "type": "poison"}] if c.has_cond(def, "daze") else [{"cond": "daze"}]
+	fx.append_array(wp.get("on_damage", []))
+	fx.append_array(wp.get("on_damage_grunt" if rank == "grunt" else "on_damage_heroic", []))
+	if fx.is_empty():
+		_log("   (%s has no effect on %s.)" % [wp.name, def.name])
+	else:
+		_log("   %s's %s takes hold:" % [att.name, wp.name])
+		for l in abl().apply_effects(att, def, fx, {}):
+			_log(l)
+		if wp.get("once", false):
+			c.add_condition(def, "poison_used", 0, {}, int(att.id))
+	wp.hits = int(wp.get("hits", 1)) - 1
+	if int(wp.hits) <= 0:
+		att.erase("weapon_poison")
+		c.remove_condition(att, "weapon_poison")
+		_log("   The poison on %s's weapon is used up." % att.name)
+	elif c.has_cond(att, "weapon_poison"):
+		c.conds(att).weapon_poison.value = int(wp.hits)
+
+
+## Abilities that use items (spec "use_item"): Throw Potion, Doctor Jekyll, Counter-Potion,
+## Quickdraw Alchemy, Combat Chemistry, Imaginary Consumables, Store / Consume Item.
+##   kinds: item sub-types (Potion, Elixir, Flask, Poison; "Alchemy" = any); on: self | ally | ally_or_self;
+##   catalog: make one (any item of the kinds, up to max_cost / max_cost_per_x Clim; not used up);
+##   target_pays_mana: the drinker pays the item's mana; free: no item costs; ap_as_rp: its AP as RP.
+func _use_item_ability(user: Dictionary, ab: Dictionary, ui: Dictionary, targets: Array, x: int) -> void:
+	var kinds: Array = ui.get("kinds", ["Alchemy"])
+	var catalog: bool = ui.get("catalog", false) or not characters.has(int(user.id))
+	var max_cost := int(ui.get("max_cost", 0))
+	if ui.has("max_cost_per_x"):
+		max_cost = mini(max_cost if max_cost > 0 else 99999, int(ui.max_cost_per_x) * maxi(1, x))
+	var opts := []
+	var pool: Array = []
+	if catalog:
+		for id in Abilities.item_table():
+			var it := rd.find("items", "itemId", str(id))
+			if not it.is_empty():
+				pool.append(Abilities.item_card(it))
+	else:
+		pool = _item_cards(user)
+	for cd in pool:
+		if not (kinds.has("Alchemy") or kinds.has(str(cd.sub))):
+			continue
+		if max_cost > 0 and int(cd.cost_clim) > max_cost:
+			continue
+		opts.append(cd)
+	if opts.is_empty():
+		_log("   [color=#%s]%s: no %s to use.[/color]" % [C_BAD.to_html(false), ab.name, "/".join(kinds)])
+		return
+	var pick: Dictionary = opts[0]
+	if opts.size() > 1 and not _auto_for(user):
+		var id := await _ask_for(user, str(ab.name), "Which item?", opts.map(func(o): return {"id": str(o.id), "label": "%s%s (%s)" % [o.name, (" ×%d" % int(o.count)) if o.has("count") else "", _cost_text(o) if _cost_text(o) != "" else "free"]}))
+		for o in opts:
+			if str(o.id) == id:
+				pick = o
+	var cd: Dictionary = pick.duplicate(true)
+	cd.no_consume = catalog
+	cd.kind = "reaction"      # used as part of this ability, off-turn too
+	if ui.get("free", false):
+		cd.ap = 0
+		cd.mana = 0
+	elif ui.get("ap_as_rp", false):
+		cd.rp = int(cd.ap)
+		cd.ap = 0
+	elif ui.has("on") and str(ui.on) != "self":
+		cd.ap = 0             # the throw's AP is the ability's
+	var drinker: Dictionary = user
+	if str(ui.get("on", "self")) != "self" and not targets.is_empty():
+		drinker = targets[0]
+	var ik := abl().target_kind(cd)
+	_log("   %s: %s%s." % [ab.name, cd.name, (" for %s" % drinker.name) if int(drinker.id) != int(user.id) else ""])
+	busy = false
+	if ik in ["self", "none"]:
+		if int(drinker.id) != int(user.id):
+			drinker.item_owner = int(user.id)     # it comes out of the thrower's bag
+		await _execute_ability(drinker, cd, [drinker], 0)
+	else:
+		# a flask: pick its target(s) as usual
+		await _use_ability(int(user.id), cd)
 
 
 # ---------------------------------------------------------------- summons
@@ -4152,7 +4452,7 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			await attack(t, def, str(m.kind))
 		"ability":
 			var ab := {}
-			for cd in abl().list_for(t):
+			for cd in abl().list_for(t) + _item_cards(t):
 				if str(cd.id) == str(m.get("ab", "")):
 					ab = cd
 			var x := int(m.get("x", 0))

@@ -50,7 +50,8 @@ var animals: Array = []       # raised animals (rules/housing.gd new_animal): eg
 var staffs := {}              # Aerial Staff set-ups: item id -> {model, parts, mods}
 var attachments := {}         # weapon attachments: weapon name -> {item: attachment item id, element}
 var ryujin := ""              # Ryujin's Mastery: the element chosen
-const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin"]
+var talismans: Array = []     # Create Talisman: ability ids of the Spells inscribed (used up when used)
+const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans"]
 
 
 func stat(n: String) -> int:
@@ -167,7 +168,7 @@ func to_dict() -> Dictionary:
 		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
 		"size": size, "burden_limit": burden_limit, "extra": extra,
-		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin}
+		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin, "talismans": talismans}
 
 
 static func from_dict(d: Dictionary) -> Character:

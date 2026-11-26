@@ -835,13 +835,34 @@
   "note": "Start a second Idol song: 2 AP cheaper, past your song limit."
  },
  "throw-potion": {
-  "note": "Throw a potion to an ally within 30 ft; they pay its mana cost to get the effect (apply it with the heal / condition tools)."
+  "target": "ally",
+  "use_item": {
+   "kinds": [
+    "Potion"
+   ],
+   "on": "ally",
+   "target_pays_mana": true
+  }
  },
  "doctor-jekyll": {
-  "note": "Encounter Start: drink a potion or elixir, or throw one to an ally within 30 ft who drinks it."
+  "target": "ally_or_self",
+  "use_item": {
+   "kinds": [
+    "Potion",
+    "Elixir"
+   ],
+   "on": "ally_or_self",
+   "free": true
+  }
  },
  "quickdraw-alchemy": {
-  "note": "Draw an alchemy item from your combat inventory (0 RP)."
+  "target": "self",
+  "use_item": {
+   "kinds": [
+    "Alchemy"
+   ],
+   "on": "self"
+  }
  },
  "quick-artifice-reload": {
   "note": "Reload one shell into an artifice within 5 ft (a staff: Reload)."
@@ -861,10 +882,20 @@
   }
  },
  "imaginary-weapon": {
-  "note": "Draw an imaginary weapon or shield you're proficient with; it works as a real one, only you can use it."
+  "target": "self",
+  "add_weapon": "proficient"
  },
  "imaginary-consumables": {
-  "note": "Draw an imaginary basic consumable worth up to 100 Clim per mana (500 max); lasts the encounter."
+  "target": "self",
+  "use_item": {
+   "kinds": [
+    "Alchemy"
+   ],
+   "on": "self",
+   "catalog": true,
+   "max_cost": 500,
+   "max_cost_per_x": 100
+  }
  },
  "track": {
   "note": "Find tracks that aren't hidden and follow them at normal speed without checks."
@@ -1082,10 +1113,32 @@
   }
  },
  "combat-chemistry": {
-  "note": "Once per encounter: jury-rig a base elixir, poison, flask or potion worth up to 300 Clim (no burden); use it before your next turn."
+  "target": "self",
+  "use_item": {
+   "kinds": [
+    "Elixir",
+    "Poison",
+    "Flask",
+    "Potion"
+   ],
+   "on": "self",
+   "catalog": true,
+   "max_cost": 300
+  }
  },
  "counter-potion": {
-  "note": "Use a potion, elixir, salve, poison or flask in your hand right away (RP = its AP cost)."
+  "target": "self",
+  "use_item": {
+   "kinds": [
+    "Potion",
+    "Elixir",
+    "Salve",
+    "Poison",
+    "Flask"
+   ],
+   "on": "self",
+   "ap_as_rp": true
+  }
  },
  "detailed-finish": {
   "craft": {
@@ -1283,13 +1336,16 @@
   "note": "Teleport an unheld item you touch into your Dimensional Armory (if there's room)."
  },
  "fast-dimensional-equip": {
-  "note": "Summon an item from your Dimensional Armory into your hand, or swap a held weapon with one there (1 RP: cheaper)."
+  "target": "self",
+  "swap_weapon": true
  },
  "dimensional-armory-expansion": {
   "note": "Passive: +4 burden in your Dimensional Armory and one 'dimensional set' (armour, cloak, weapons)."
  },
  "full-dimensional-equip": {
-  "note": "Swap your armour and weapons with your dimensional set (change the sheet's gear)."
+  "note": "Armor and cloak swap: change them on the sheet.",
+  "target": "self",
+  "swap_weapon": true
  },
  "aurora-blade-style--winter-s-edge": {
   "target": "enemy",
@@ -1446,7 +1502,8 @@
   "note": "Your next spell this turn doesn't provoke opportunity attacks."
  },
  "shooting-form": {
-  "note": "Turn a held melee weapon into a wand (or back); it keeps its enchants and you're proficient. Pick it as a ranged weapon by hand."
+  "target": "self",
+  "add_weapon": "wand_form"
  },
  "circle-swing": {
   "target": "enemy",
@@ -8083,7 +8140,8 @@
   "note": "Reaction (1 RP): Guard 0, +3 Evasion, +6 Dodge, Tiny (share a square with an ally); only Light melee attacks. See the text for taking damage."
  },
  "chair_grab": {
-  "note": "Grab a nearby unattended object as an improvised weapon."
+  "target": "self",
+  "add_weapon": "improvised"
  },
  "channel-eidolon--distracting-swarm": {
   "target": "enemy",
@@ -9150,7 +9208,14 @@
   ]
  },
  "store/consume_item": {
-  "note": "Store a consumable inside you (still counts for burden); consume it without equipping."
+  "target": "self",
+  "use_item": {
+   "kinds": [
+    "Alchemy"
+   ],
+   "on": "self",
+   "free": true
+  }
  },
  "summon-animal": {
   "target": "self",
