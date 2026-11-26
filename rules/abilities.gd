@@ -555,6 +555,12 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 		"toughness": int(p.toughness), "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
 		"armor": int((c.characters.get(int(user.id)) as Character).armor_guard) if c.characters.get(int(user.id)) != null else 0,
 		"damage": int(vars.get("damage", 0)), "hp": int(user.get("hp", 0)), "max_hp": int(user.get("max_hp", 0))}
+	var chu: Character = c.characters.get(int(user.id))
+	names["armor_block"] = int(chu.armor_block) if chu != null else 0   # the armour's Block value
+	# target-dependent and running values from apply_effects / the table: t_missing, t_temp, hp0, last_dmg...
+	for k in vars:
+		if not names.has(k) and (vars[k] is int or vars[k] is float):
+			names[k] = int(vars[k])
 	for n in names:
 		s = RegEx.create_from_string("\\b%s\\b" % n).sub(s, str(names[n]), true)
 	var e := Expression.new()
@@ -582,9 +588,20 @@ func _until(code: String, user: Dictionary, target: Dictionary) -> Dictionary:
 
 
 ## Apply a list of effects from `user` onto `target`. vars: {x, damage}.
-func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars := {}) -> Array[String]:
+func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in := {}) -> Array[String]:
 	var lines: Array[String] = []
+	var vars := vars_in.duplicate()
+	vars.t_missing = maxi(0, int(target.get("max_hp", 0)) - int(target.get("hp", 0)))
+	vars.t_temp = int(target.get("temp_hp", 0))
+	if not vars.has("hp0"):
+		vars.hp0 = int(user.get("hp", 0))
 	for ef in effects:
+		if ef.has("initiative"):
+			lines.append_array(c.change_initiative(target, int(eval_expr(str(ef.initiative), user, vars).value)))
+		if ef.has("temp_hp_add"):
+			var ta := int(eval_expr(str(ef.temp_hp_add), user, vars).value)
+			target.temp_hp = int(target.get("temp_hp", 0)) + ta
+			lines.append("   %s gains %d more temporary HP (%d)." % [target.name, ta, int(target.temp_hp)])
 		if ef.has("heal"):
 			var v := eval_expr(str(ef.heal), user, vars)
 			lines.append_array(c.heal(target, int(v.value)))
@@ -636,6 +653,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 				if tm != 1.0:
 					dv = int(floor(dv * tm))
 					lines.append("   (%s damage x%s against %s)" % [dtp.capitalize(), str(tm), target.name])
+			vars.last_dmg = dv      # e.g. Dark Barrier: temporary HP = double the damage taken
 			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false))))
 		if ef.has("push"):
 			lines.append_array(_knockback(user, target, int(ef.push)))

@@ -1486,7 +1486,20 @@
   "note": "The ally gets 1 RP for a Block with +5 Guard, then heals half the damage blocked."
  },
  "secret-art--life-sacrifice": {
-  "note": "Drop yourself to 1 HP (can't be reduced); an ally within 40 ft heals that much (extra becomes temporary HP). Set both HP by hand."
+  "note": "You drop to 1 HP (can't be reduced); the ally heals that much (extra becomes temporary HP: add it).",
+  "target": "ally",
+  "range": 40,
+  "self": [
+   {
+    "dmg": "hp0-1",
+    "true": true
+   }
+  ],
+  "effects": [
+   {
+    "heal": "hp0-1"
+   }
+  ]
  },
  "shelter": {
   "note": "An attack on your VIP targets you instead, and you get the Block action against it."
@@ -1608,7 +1621,12 @@
   "attack": {
    "kind": "heavy"
   },
-  "note": "Afterwards +2 Initiative (Accelerating Strike); change your initiative by hand."
+  "note": "Afterwards +2 Initiative (Accelerating Strike); change your initiative by hand.",
+  "self": [
+   {
+    "initiative": "2"
+   }
+  ]
  },
  "delayed-hit": {
   "target": "enemy",
@@ -1639,7 +1657,14 @@
   "note": "The target may pay 1 RP to resist (remove it)."
  },
  "accelerando": {
-  "note": "Encounter Start: you or an ally within 120 ft gets +4 initiative."
+  "note": "Encounter Start.",
+  "target": "ally_or_self",
+  "range": 120,
+  "effects": [
+   {
+    "initiative": "4"
+   }
+  ]
  },
  "haste": {
   "target": "ally_or_self",
@@ -1794,7 +1819,18 @@
   ]
  },
  "dark-barrier": {
-  "note": "You and up to 4 willing allies take Light Dark damage, then gain double that as temporary HP until the encounter ends."
+  "note": "You and up to 4 willing allies (pick them): Light Dark damage, then double that as temporary HP until the encounter ends.",
+  "target": "allies_in_range",
+  "range": 40,
+  "effects": [
+   {
+    "dmg": "light",
+    "true": true
+   },
+   {
+    "temp_hp": "last_dmg*2"
+   }
+  ]
  },
  "stygian-screen": {
   "target": "self",
@@ -2931,7 +2967,13 @@
   "note": "You may use a die result from an earlier check this session instead (set it by hand)."
  },
  "armor-up": {
-  "note": "Temporary HP equal to your armour and shield Block, up to 40."
+  "note": "Temporary HP equal to your armour's Block value (add your shield's), up to 40.",
+  "target": "self",
+  "self": [
+   {
+    "temp_hp": "min(armor_block,40)"
+   }
+  ]
  },
  "expertise-study--armorsmithing-": {
   "note": "Passive: 5 Expertise Points in 2 armorsmithing crafts, Heavy Armor or Greatshield proficiency, expertise when making your own armour."
@@ -3097,7 +3139,17 @@
   "note": "The next time Regrowth heals that ally it also removes all stacks of one debuff (Persist: pay its mana then)."
  },
  "sudden-growth": {
-  "note": "Reaction (1 RP): trigger your Regrowth's healing now."
+  "note": "Reaction (1 RP): trigger Regrowth's healing now.",
+  "target": "ally_or_self",
+  "range": 60,
+  "requires": {
+   "cond": "regrowth"
+  },
+  "effects": [
+   {
+    "heal": "3+focus"
+   }
+  ]
  },
  "soulreap": {
   "target": "enemy",
@@ -3441,7 +3493,13 @@
   "note": "Repeat your last ability on the same target, paying its costs (use it again)."
  },
  "secret_art:_overcharge": {
-  "note": "Your next Spell this turn costs 3 mana less."
+  "note": "Your next Spell this turn costs 3 mana less.",
+  "target": "self",
+  "self": [
+   {
+    "mana_discount": 3
+   }
+  ]
  },
  "consecrating-bolt": {
   "target": "enemy",
@@ -3666,7 +3724,14 @@
   "note": "Reaction (1 RP): an ally within 40 ft triples its temporary HP for this attack (gains 2x more); afterwards it goes back to what it was if still higher."
  },
  "secret-art--lifesaver": {
-  "note": "A target within 40 ft gains temporary HP equal to its missing HP for the encounter."
+  "note": "Temporary HP equal to its missing HP, for the encounter.",
+  "target": "ally_or_self",
+  "range": 40,
+  "effects": [
+   {
+    "temp_hp": "t_missing"
+   }
+  ]
  },
  "true_death": {
   "note": "Passive: your melee weapon damage also lowers the target's max HP by as much until the encounter ends."
@@ -3942,7 +4007,14 @@
   "note": "A willing ally within 60 ft moves up to its speed toward you without provoking."
  },
  "stratagem--lightning": {
-  "note": "Encounter Start: all allies in sight (you too) +1 initiative and may move up to their speed."
+  "note": "Encounter Start: everyone may also move up to their speed (move the tokens).",
+  "target": "allies_in_range",
+  "range": 999,
+  "effects": [
+   {
+    "initiative": "1"
+   }
+  ]
  },
  "attack-in-detail": {
   "target": "enemy",
@@ -4142,7 +4214,15 @@
   "note": "Passive: your Poison effects gain Persist 1."
  },
  "crippling-poison": {
-  "note": "Reaction (0 RP, 1 mana): slow a target within 40 ft for its movement. Overcharge 1 mana: also halves fixed-distance moves."
+  "note": "Reaction (0 RP, 1 mana) during its move. Overcharge 1 mana: also halves fixed-distance moves.",
+  "target": "enemy",
+  "range": 40,
+  "effects": [
+   {
+    "cond": "slow",
+    "until": "target_end_this"
+   }
+  ]
  },
  "venom-strike": {
   "target": "enemy",
@@ -4241,7 +4321,14 @@
   "note": "Allies (not you) within 60 ft +20 ft speed."
  },
  "tailwind": {
-  "note": "Encounter Start: you and allies within 40 ft +1 initiative and double speed in round 1."
+  "note": "Encounter Start: also double speed in round 1.",
+  "target": "allies_in_range",
+  "range": 40,
+  "effects": [
+   {
+    "initiative": "1"
+   }
+  ]
  },
  "headwind": {
   "target": "self",
@@ -4429,7 +4516,13 @@
   "note": "Your Spore host is no longer Downed and can't be while it lasts (stand it up by hand)."
  },
  "clearcasting": {
-  "note": "Encounter Start: your next Spell this encounter costs 2 mana less."
+  "note": "Encounter Start: your next Spell this encounter costs 2 mana less.",
+  "target": "self",
+  "self": [
+   {
+    "mana_discount": 2
+   }
+  ]
  },
  "presence-of-mind": {
   "note": "Your next Spell this turn costs 2 AP less."
@@ -5787,7 +5880,13 @@
   "note": "Fill the Transmute Low Wall area with gas; next turn ignite it: Heavy Fire damage to everyone in it (Sure Hit)."
  },
  "ancestor's-blessing": {
-  "note": "Reaction at 25% HP or less: heal half its missing HP and gain 2 AP on its next turn."
+  "note": "Reaction at 25% HP or less: also 2 AP more on its next turn (add them then).",
+  "target": "self",
+  "self": [
+   {
+    "heal": "(max_hp-hp)/2"
+   }
+  ]
  },
  "arcane-fang": {
   "target": "enemy",
@@ -6053,7 +6152,18 @@
   "note": "Buried inside a creature: maximum Light damage, Full Pierce (set it by hand); double last turn's damage if used last turn."
  },
  "digestion": {
-  "note": "Everyone affected by Gluttony takes 20 damage (Sure Hit, Full Pierce)."
+  "note": "Everyone engulfed by Gluttony: 20 damage, Sure Hit, Full Pierce.",
+  "target": "enemies_in_range",
+  "range": 999,
+  "requires": {
+   "cond": "gluttony"
+  },
+  "effects": [
+   {
+    "dmg": "20",
+    "true": true
+   }
+  ]
  },
  "dire-claw": {
   "target": "enemy",
@@ -6253,7 +6363,12 @@
     "initiative": "+0"
    }
   },
-  "target": "self"
+  "target": "self",
+  "self": [
+   {
+    "initiative": "5"
+   }
+  ]
  },
  "full-petrify": {
   "target": "enemy",
@@ -7375,7 +7490,13 @@
   "note": "Reaction (1 RP)."
  },
  "empower-mana-shield": {
-  "note": "Spend X mana: +8X to your Mana Shield until the start of your next turn (raise the temporary HP)."
+  "note": "Until the start of your next turn (remove the extra then).",
+  "target": "self",
+  "self": [
+   {
+    "temp_hp_add": "8*x"
+   }
+  ]
  },
  "empty-body": {
   "note": "Reaction (0 RP, 2 mana): reroll a failed save; keep the new result."
@@ -7471,7 +7592,12 @@
  },
  "fiery-rebirth": {
   "target": "self",
-  "note": "Downed (0 RP, 5 mana): back to 1 HP, stand, Light full pierce Fire damage to enemies within 5 ft, all effects removed, no mortal wound. Once."
+  "note": "Downed (0 RP, 5 mana): back to 1 HP and stand; Light full pierce Fire damage to enemies within 5 ft (apply it), all effects removed, no mortal wound. Once.",
+  "self": [
+   {
+    "heal": "1-hp"
+   }
+  ]
  },
  "fight-or-flight": {
   "note": "Reaction (0 RP): Fight (+2 AP for basic abilities, -1 RP) or Flight (+1 RP, 2 less AP next turn). Once per encounter."
@@ -8174,7 +8300,20 @@
   "note": "No damage; Toxic: 1d6 full pierce Poison at its turn start until it spends 2 AP."
  },
  "transfusion": {
-  "note": "Lose up to Toughness x 2 HP (can't be reduced); an ally within 40 ft heals that much (set both by hand)."
+  "note": "You lose up to Toughness x 2 HP (here the full amount; can't be reduced) and the ally heals as much.",
+  "target": "ally",
+  "range": 40,
+  "self": [
+   {
+    "dmg": "toughness*2",
+    "true": true
+   }
+  ],
+  "effects": [
+   {
+    "heal": "toughness*2"
+   }
+  ]
  },
  "transmutation-basics": {
   "note": "Crafting co-craft options: Alchemic Catch (reroll a crafting die), Temperature Shock (see the text)."

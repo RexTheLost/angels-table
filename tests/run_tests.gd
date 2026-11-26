@@ -1507,6 +1507,24 @@ func test_more_automation_2() -> void:
 	eq(str(c.roll_attack(pc, "light", w).dtype), "fire", "Flame Weapon: melee attacks deal Fire")
 
 
+func test_more_automation_3() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var a := Abilities.new(c)
+	ac.hp = 10
+	a.apply_effects(pc, ac, [{"temp_hp": "t_missing"}])
+	eq(int(ac.temp_hp), int(ac.max_hp) - 10, "Lifesaver: temporary HP = its missing HP")
+	pc.temp_hp = 0
+	a.apply_effects(pc, pc, [{"dmg": "6", "true": true}, {"temp_hp": "last_dmg*2"}])
+	eq(int(pc.temp_hp), 12, "Dark Barrier: double the damage taken as temporary HP")
+	var i0 := int(pc.initiative)
+	a.apply_effects(pc, pc, [{"initiative": "4"}])
+	eq(int(pc.initiative), i0 + 4, "Accelerando: +4 initiative")
+	eq(int((c.state.combat.order as Array)[0]), int(pc.id), "and it moves up the order")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

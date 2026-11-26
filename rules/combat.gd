@@ -2065,6 +2065,27 @@ func add_to_order(t: Dictionary, init: int) -> Array[String]:
 	return ["   %s joins the fight at initiative %d." % [t.name, init]] as Array[String]
 
 
+## +/- initiative (Accelerando, Tailwind...): the token moves in the order (before it acts).
+func change_initiative(t: Dictionary, delta: int) -> Array[String]:
+	t.initiative = maxi(0, int(t.get("initiative", 0)) + delta)
+	if not active():
+		return ["   %s's initiative %+d." % [t.name, delta]] as Array[String]
+	var order: Array = state.combat.order
+	var cur := current_id()
+	order.erase(int(t.id))
+	var at := order.size()
+	for i in order.size():
+		var o := int(order[i])
+		var oi := int(event_by_order_id(o).get("initiative", 0)) if o <= EVENT_ID_BASE else int(state.token(o).get("initiative", 0))
+		if oi < int(t.initiative):
+			at = i
+			break
+	order.insert(at, int(t.id))
+	if cur >= 0:
+		state.combat.turn = order.find(cur)
+	return ["   %s's initiative %+d (now %d)." % [t.name, delta, int(t.initiative)]] as Array[String]
+
+
 ## Delay (Encounter Start): lower its initiative to any number from 0 to its current one.
 func delay(t: Dictionary, init: int) -> Array[String]:
 	if phase() != "start":
