@@ -786,7 +786,13 @@
   "target": "self"
  },
  "allow-me-to-clean-that-": {
-  "note": "Remove a terrain effect (up to 15x15) and step onto it, or remove 1 negative physical condition from an ally (condition tool)."
+  "note": "Or remove a terrain effect (up to 15x15) and step onto it (clear it in the token panel).",
+  "target": "ally_or_self",
+  "range": 5,
+  "cleanse": {
+   "count": 1,
+   "kind": "physical"
+  }
  },
  "phantom-step": {
   "note": "Teleport: swap places with your Manifestation (GM move both tokens)."
@@ -1502,7 +1508,13 @@
   ]
  },
  "shelter": {
-  "note": "An attack on your VIP targets you instead, and you get the Block action against it."
+  "note": "Your VIP: the attack targets you instead and you Block it.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "redirect": "1",
+   "then": "block"
+  }
  },
  "temporary_protection": {
   "note": "An ally within 30 ft is also your VIP until the encounter ends."
@@ -1943,7 +1955,14 @@
   "note": "Damage of a mastered element; on damage the element's effect (Arcane -1 mana, Fire Burning Focus x3, Water Soaked, ...): apply it with the condition tool."
  },
  "elemental-burst": {
-  "note": "Reaction (1 RP) when your attack hits: the target takes 2d4 + Focus extra damage of that element (roll it)."
+  "note": "Reaction (1 RP) when your attack hits: extra damage of that element.",
+  "target": "enemy",
+  "range": 120,
+  "effects": [
+   {
+    "dmg": "2d4+focus"
+   }
+  ]
  },
  "secret-art--surge-of-elements": {
   "target": "enemy",
@@ -2336,7 +2355,16 @@
   "note": "Fire II type: half damage from Fire and Frost (not true), +50% from Water. See the full text for the rest."
  },
  "flame-shield": {
-  "note": "Reaction (1 RP) when an ally within 30 ft is attacked: the attacker takes Light Fire damage at once (Sure Hit, Full Pierce)."
+  "note": "Reaction (1 RP) when an ally within 30 ft is attacked: the attacker takes Light Fire damage at once (Sure Hit, Full Pierce).",
+  "target": "enemy",
+  "range": 30,
+  "effects": [
+   {
+    "dmg": "light",
+    "true": true,
+    "type": "fire"
+   }
+  ]
  },
  "flame-weapon": {
   "note": "The weapon deals Fire damage and has a +1 Power enchantment until the encounter ends (add the +1).",
@@ -2427,7 +2455,14 @@
   "note": "Crafting ends right after this check; no artisan bonuses, alloys and the like."
  },
  "forged-knowledge-ii": {
-  "note": "Reaction (0 RP, 2 mana) when rolling damage: maximise all weapon dice for that attack."
+  "note": "Reaction (0 RP, 2 mana) as damage is rolled: maximise all weapon dice for that attack.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "next_max",
+    "until": "this_turn"
+   }
+  ]
  },
  "expertise-study--blacksmithing-": {
   "note": "Passive: 5 Expertise Points in 3 blacksmithing crafts, and proficiency with one smithing melee weapon."
@@ -2567,7 +2602,14 @@
   "note": "Put a willing adjacent ally on your mount; they ride along (no other actions) until either of you drops them (0 AP or 1 RP). One at a time."
  },
  "intercept": {
-  "note": "Reaction (1 RP, 1 mana): move to an ally, sidestep them 5 ft and take their square; the attack targets you and you Block it automatically."
+  "note": "Move to the ally first (sidestep them 5 ft and take their square); the attack targets you and you Block it.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "redirect": "1",
+   "then": "block",
+   "range": "speed"
+  }
  },
  "shared-defense": {
   "note": "Passive: your mount within 120 ft may use your defences, and you may spend RP for it while dismounted."
@@ -3033,7 +3075,11 @@
   "note": "Passive: 5% off with NPC vendors and sell for 10% more; 1 IP shares it with up to 9 others for an interlude."
  },
  "obvious-intent": {
-  "note": "Reaction (0 RP, 1 mana): when an enemy moves to melee you, move up to your speed away."
+  "note": "Reaction (0 RP, 1 mana): when an enemy moves to melee you, move up to your speed away.",
+  "target": "self",
+  "move": {
+   "feet": "speed"
+  }
  },
  "secret-art--shot-from-the-blue": {
   "note": "Flashback reaction: your hired sniper fires one Heavy shot with Sure Hit and Full Pierce (Sniper NPC stats: +6 accuracy...)."
@@ -3384,7 +3430,13 @@
   ]
  },
  "purify": {
-  "note": "Remove all stacks of one negative effect you can identify from a target within 40 ft (condition tool)."
+  "note": "Remove all stacks of one negative effect you can identify.",
+  "target": "ally_or_self",
+  "range": 40,
+  "cleanse": {
+   "count": 1,
+   "kind": "any"
+  }
  },
  "holy-light": {
   "target": "ally_or_self",
@@ -3532,7 +3584,20 @@
   "note": "Holy damage, Artillery."
  },
  "call-to-grace": {
-  "note": "Reaction (0 RP): trigger Sanctify: heal the attack's target by the Sanctify amount (and lower the stacks)."
+  "note": "Reaction (0 RP): Sanctify's healing (the stacks are spent).",
+  "target": "ally_or_self",
+  "range": 60,
+  "requires": {
+   "cond": "sanctify"
+  },
+  "effects": [
+   {
+    "heal": "c_sanctify"
+   },
+   {
+    "remove": "sanctify"
+   }
+  ]
  },
  "benediction": {
   "target": "enemy",
@@ -3906,7 +3971,13 @@
   "note": "+2 Guard, +8 Block, -4 evasion until your next turn. Combo after Steadfast Earth Stance: 1 mana less."
  },
  "earthen-guardian": {
-  "note": "Reaction (1 RP, 2 mana): jump next to an ally within 40 ft; the attack targets you and you Block it automatically."
+  "note": "Jump next to the ally first (within 40 ft); the attack targets you and you Block it.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "redirect": "1",
+   "then": "block"
+  }
  },
  "secret-art--jade-skin": {
   "reaction": {
@@ -3991,7 +4062,12 @@
   }
  },
  "paragon-of-virtue": {
-  "note": "Reaction (1 RP): remove one negative non-physical effect (fear, charm ...) from yourself (condition tool)."
+  "note": "Reaction (1 RP): remove one negative non-physical effect (fear, charm...) from yourself.",
+  "target": "self",
+  "cleanse": {
+   "count": 1,
+   "kind": "mind"
+  }
  },
  "divine-smite": {
   "target": "enemy",
@@ -4585,7 +4661,13 @@
   "note": "Up to 2 Light attacks at 1 AP + 1 mana each: use it again for the second (only 1 with a single two-handed weapon). Already Unbalanced: Prone instead."
  },
  "two-sword-crush": {
-  "note": "Reaction (1 RP): add your Light damage to the attack."
+  "note": "Reaction (1 RP): add your Light damage to the attack.",
+  "target": "self",
+  "self": [
+   {
+    "next_damage": "light"
+   }
+  ]
  },
  "secret-art--titan-blade": {
   "target": "multi",
@@ -4666,7 +4748,12 @@
   "note": "Dark damage. On hit, Large or smaller: pull it to you (move its token). Doesn't provoke."
  },
  "can-t-escape-death": {
-  "note": "Reaction (0 RP; 1 RP for double): after an enemy leaves your reach, sidestep up to your speed toward it."
+  "note": "Reaction after an enemy leaves your reach: sidestep toward it (1 RP: double speed).",
+  "target": "self",
+  "move": {
+   "feet": "speed",
+   "sidestep": true
+  }
  },
  "secret-art--unholy-strength": {
   "target": "self",
@@ -5001,7 +5088,14 @@
   }
  },
  "victory_or_death": {
-  "note": "Your melee weapon attacks this turn deal maximum damage, and so do weapon attacks on you until your next turn. Once per encounter."
+  "note": "Your melee weapon attacks this turn deal maximum damage; weapon attacks on you until your next turn do too (the GM maximises those). Once per encounter.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "max_melee",
+    "until": "this_turn"
+   }
+  ]
  },
  "slide---shoot": {
   "target": "enemy",
@@ -5052,7 +5146,13 @@
   ]
  },
  "purification-circle": {
-  "note": "Remove all stacks of one debuff from every ally within 20 ft of a point within 120 ft (condition tool)."
+  "note": "Every ally within 20 ft of a point within 120 ft (pick them): one debuff each.",
+  "target": "allies_in_range",
+  "range": 120,
+  "cleanse": {
+   "count": 1,
+   "kind": "any"
+  }
  },
  "radiant-halo": {
   "target": "allies_in_range",
@@ -5532,7 +5632,13 @@
   "note": "Until your next turn: one free Shelter for your Soulmate (Overcharge 4 AP: two)."
  },
  "quick-assist": {
-  "note": "Reaction (1 RP, 2 mana): teleport next to your Soulmate; the attack resolves against you with a Block; they may then make an opportunity attack."
+  "note": "Teleport next to your Soulmate first; the attack resolves against you with a Block; they may then make an opportunity attack.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "redirect": "1",
+   "then": "block"
+  }
  },
  "secret-art--dynamic-duo": {
   "target": "enemies_in_range",
@@ -5807,13 +5913,29 @@
   }
  },
  "shield-burst": {
-  "note": "Reaction (1 RP or 1 AP): a target within 40 ft heals half its temporary HP and loses it all; enemies within 5 ft save or are pushed 10 ft."
+  "note": "Its temporary HP is spent; enemies within 5 ft save or are pushed 10 ft (resolve them). AP or RP.",
+  "target": "ally_or_self",
+  "range": 40,
+  "effects": [
+   {
+    "heal": "t_temp/2"
+   },
+   {
+    "temp_hp_set": "0"
+   }
+  ]
  },
  "redistribute": {
   "note": "Move temporary HP you gave (Shieldwarden / Veilguard) from one ally to others within 80 ft; same total."
  },
  "purifying-shields": {
-  "note": "Remove all stacks of a debuff from every ally within 40 ft with temporary HP."
+  "note": "Only allies with temporary HP.",
+  "target": "allies_in_range",
+  "range": 40,
+  "cleanse": {
+   "count": 1,
+   "kind": "any"
+  }
  },
  "power-word--guardian-shield": {
   "target": "ally_or_self",
@@ -5847,7 +5969,13 @@
   "note": "Sidestep next to it first, flying. Combo: Strike of Still Water 1 AP less."
  },
  "ki-burst": {
-  "note": "Reaction (0 RP, X mana): +X damage, or +2X with a basic attack or Double Punch (max +10)."
+  "note": "Reaction (0 RP, X mana): +X damage (+2X with a basic attack or Double Punch, max +10: add the rest).",
+  "target": "self",
+  "self": [
+   {
+    "next_damage": "x"
+   }
+  ]
  },
  "redirected_force": {
   "note": "Counter (1 RP): turn the attack back on the attacker with the same roll."
@@ -6123,7 +6251,12 @@
   }
  },
  "desync": {
-  "note": "Reaction (0 RP) after a successful Dodge: teleport up to 20 ft."
+  "note": "Reaction (0 RP) after a successful Dodge.",
+  "target": "self",
+  "move": {
+   "feet": "20",
+   "teleport": true
+  }
  },
  "detonate-self": {
   "target": "enemies_in_range",
@@ -7078,7 +7211,12 @@
   "target": "self"
  },
  "ultimate-lifeform": {
-  "note": "Reaction (0 RP, 2 mana): remove all stacks of one status effect from itself."
+  "note": "Reaction (0 RP, 2 mana): remove all stacks of one status effect from itself.",
+  "target": "self",
+  "cleanse": {
+   "count": 1,
+   "kind": "any"
+  }
  },
  "vine-grab": {
   "target": "enemy",
@@ -7144,7 +7282,13 @@
   "note": "Switch the staff between Hover Mode (normal one-handed attacks, 10 ft) and Aerial Mode (staff tools on the table)."
  },
  "aftershock": {
-  "note": "Reaction (0 RP, 1 mana) when your attack misses: Half Pierce Physical damage equal to your Power to the target and every enemy within 5 ft (half if it Dodged)."
+  "note": "Reaction (0 RP, 1 mana) when your attack misses: Half Pierce Physical damage equal to your Power to it (half if it Dodged) and every enemy within 5 ft (apply theirs).",
+  "target": "enemy",
+  "effects": [
+   {
+    "dmg": "power"
+   }
+  ]
  },
  "alchemeister-core-crafting": {
   "note": "Crafting options: Masterful Dilution (40 points: +1 product), Distillation (see the text)."
@@ -7688,7 +7832,13 @@
   "note": "Reaction (0 RP, 1 mana) on the attacker: Dark (Curse)."
  },
  "guard-dog": {
-  "note": "Reaction (1 RP, 1 mana): an attack on an adjacent ally targets you instead and you Block it for 0 RP."
+  "note": "An adjacent ally: the attack targets you instead and you Block it for 0 RP.",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "redirect": "1",
+   "then": "block"
+  }
  },
  "haunting-bark": {
   "target": "enemy",
@@ -8335,7 +8485,13 @@
   "note": "Usable on yourself even while petrified."
  },
  "vip-protection": {
-  "note": "Reaction (0 RP): the attack on your VIP targets you instead and auto-hits (no Dodge or Block)."
+  "note": "Your VIP: the attack targets you instead and auto-hits (no Dodge or Block).",
+  "reaction": {
+   "for": "ally",
+   "trigger": "attacked",
+   "redirect": "1",
+   "no_defence": true
+  }
  },
  "vital-drive-ii": {
   "target": "self",

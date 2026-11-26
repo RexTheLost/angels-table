@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "next_max": "Next attack maximised", "max_melee": "Melee attacks maximised this turn", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -1171,7 +1171,13 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		remove_condition(att, "no_power")
 	if mods.has("expr"):
 		expr = str(mods.expr)
-	if mods.get("max_dmg", false):
+	var maxed: bool = mods.get("max_dmg", false)
+	if has_cond(att, "next_max") and not is_opportunity(kind):
+		maxed = true                      # Forged Knowledge II: this attack's weapon dice maximised
+		remove_condition(att, "next_max")
+	if has_cond(att, "max_melee") and not w.get("ranged", false) and not kind.begins_with("thrown"):
+		maxed = true                      # Victory or Death: melee weapon attacks this turn
+	if maxed:
 		expr = str(Dice.max_expr(expr))   # "the dice are maximised instead of rolling"
 	if not is_opportunity(kind) and not mods.get("free", false):
 		remove_condition(att, "unbalanced")
@@ -1232,6 +1238,8 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var hit: bool = blocked or sure or accuracy >= evasion
 	if extra.get("auto_miss", false):
 		hit = false
+	if extra.get("auto_hit", false):
+		hit = true      # VIP Protection: "this attack automatically hits you"
 	var crit_on := 20 - cond_value(def, "expose")
 	var crit: bool = hit and not blocked and int(roll.d20) >= crit_on and not roll.sure_hit and not has_flag(def, "headless")
 	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
@@ -1285,6 +1293,13 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 	if redirected:
 		reaction = "none"
 		extra = {}
+	var guard_in := {}
+	if not redirected and int(extra.get("redirect_to", -1)) >= 0:
+		# a guard's reaction (Intercept, Guard Dog, VIP Protection...): the attack hits the guard
+		var g := state.token(int(extra.redirect_to))
+		if not g.is_empty() and alive(g):
+			guard_in = def_in
+			def = g
 	def.attacked_recently = true     # no Hide until the end of its next turn
 	att.erase("stealth_attack")
 	if has_cond(att, "hiding"):
@@ -1329,6 +1344,8 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 	var lines: Array[String] = []
 	if redirected:
 		lines.append("   %s is grappled: the attack hits %s instead (no defence)." % [def_in.name, def.name])
+	if not guard_in.is_empty():
+		lines.append("   %s steps in: the attack on %s hits %s instead." % [def.name, guard_in.name, def.name])
 	var wname := ("" if str(roll.weapon) == "" or kind == "rock" else " (%s)" % roll.weapon)
 	var aname: String = ATTACK_NAMES.get(kind, kind)
 	if str(roll.get("name", "")) != "":
@@ -1749,6 +1766,17 @@ func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary) -> String:
 ## Rulebook 0.13.3 "Actions in combat" and "Stealth". Hiding is the "hiding" condition (hidden from
 ## the other side: they can't target it). Moving (except Sneak), attacking, or using an ability
 ## without the Stealth keyword ends it; moving next to an enemy keeps one melee attack in stealth.
+
+## Harmful conditions a cleanse can remove ("mind" = non-physical effects like fear and charm).
+const MIND_CONDS := ["fear", "charm", "shaken", "daze", "decree", "forbid", "dirge", "spirit_stigma", "doom", "anathema"]
+const PHYSICAL_CONDS := ["bleeding", "burning", "toxic", "slow", "root", "stagger", "sunder", "blinded", "unbalanced",
+	"weakened", "soaked", "static", "illumination", "expose", "calcification", "disarmed", "silenced", "circuit_crash", "anti_shield", "stun"]
+
+
+func harmful_conds(t: Dictionary, kind := "any") -> Array:
+	var pool: Array = MIND_CONDS if kind == "mind" else (PHYSICAL_CONDS if kind == "physical" else MIND_CONDS + PHYSICAL_CONDS)
+	return conds(t).keys().filter(func(n): return pool.has(str(n)))
+
 
 const OVERWATCH_FT := 90
 const GRAPPLE_ESCAPE := 8

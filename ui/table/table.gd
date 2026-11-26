@@ -2823,6 +2823,19 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		_log("   %s may now %s up to %d ft%s (pick a square)." % [user.name, "teleport" if sp.move.get("teleport", false) else "move", feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) and not sp.move.get("teleport", false) else ""])
 	if sp.has("summon"):
 		_summon(user, sp.summon, vars)
+	if sp.has("cleanse"):
+		# remove harmful effects the caster picks (Purify, Paragon of Virtue, Purification Circle...)
+		for tgt in targets:
+			for i in int(sp.cleanse.get("count", 1)):
+				var hc: Array = c.harmful_conds(tgt, str(sp.cleanse.get("kind", "any")))
+				if hc.is_empty():
+					break
+				var pick := str(hc[0])
+				if hc.size() > 1 and not _auto_for(user):
+					var opts := hc.map(func(n): return {"id": str(n), "label": Combat.cond_label(str(n), c.cond_value(tgt, str(n)))})
+					pick = await _ask_for(user, "%s on %s" % [ab.name, tgt.name], "Which effect is removed?", opts)
+				c.remove_condition(tgt, pick)
+				_log("   %s: %s removed." % [tgt.name, Combat.cond_label(pick, 0).get_slice(" (", 0)])
 	if sp.has("note"):
 		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), sp.note])
 	busy = false
@@ -2973,7 +2986,7 @@ func _ask_reaction_ability(def: Dictionary, ropts: Array) -> int:
 	for i in ropts.size():
 		var o: Dictionary = ropts[i]
 		var what: String = {"shield": "shield %s", "barrier": "barrier %s HP", "per_x": "-%s damage per mana",
-			"auto_miss": "the attack misses"}.get(o.kind, "")
+			"auto_miss": "the attack misses", "redirect": "takes the hit instead", "dodge_bonus": "Dodge +%s", "block_bonus": "Block +%s Guard"}.get(o.kind, "")
 		if "%s" in what:
 			what = what % str(abl().eval_expr(str(o.value), o.user).value)
 		buttons.append({"id": str(i), "label": "%s: %s (%s) — %s" % [o.user.name, o.ab.name, _cost_text(o.ab), what]})
@@ -3009,6 +3022,14 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 			if o.rs.get("free", true):
 				extra.free_reaction = "dodge"
 			_log("   %s Dodges with +%d%s." % [def.name, val, " (Lock On removed)" if o.rs.get("no_lock_on", false) else ""])
+		"redirect":
+			extra.redirect_to = int(o.user.id)
+			if str(o.rs.get("then", "")) == "block":
+				extra.free_reaction = "block"
+			elif o.rs.get("no_defence", false):
+				extra.auto_hit = true
+				extra.free_reaction = "none"
+			_log("   %s steps in to take the attack on %s%s." % [o.user.name, def.name, " (and Blocks it)" if str(o.rs.get("then", "")) == "block" else ""])
 		"block_bonus":
 			extra.guard_bonus = int(extra.get("guard_bonus", 0)) + val
 			if o.rs.get("free", true):

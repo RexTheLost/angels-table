@@ -595,9 +595,13 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 	vars.t_temp = int(target.get("temp_hp", 0))
 	if not vars.has("hp0"):
 		vars.hp0 = int(user.get("hp", 0))
+	for cn in c.conds(target):        # c_sanctify, c_burning ...: a condition's value on the target
+		vars["c_" + str(cn)] = c.cond_value(target, str(cn))
 	for ef in effects:
 		if ef.has("initiative"):
 			lines.append_array(c.change_initiative(target, int(eval_expr(str(ef.initiative), user, vars).value)))
+		if ef.has("temp_hp_set"):
+			target.temp_hp = int(eval_expr(str(ef.temp_hp_set), user, vars).value)
 		if ef.has("temp_hp_add"):
 			var ta := int(eval_expr(str(ef.temp_hp_add), user, vars).value)
 			target.temp_hp = int(target.get("temp_hp", 0)) + ta
@@ -898,11 +902,16 @@ func reaction_options(def: Dictionary, ranged: bool) -> Array:
 				continue
 			if str(rs.for) == "ally" and mine and not has_kw(ab, "Aid") and str(ab.id) == "angel-s-embrace":
 				continue   # "a creature other than you is attacked"
-			if not mine and c.distance_ft(u, def) > maxi(int(ab.range_ft), 5):
+			var rr := maxi(int(ab.range_ft), 5)
+			if rs.has("range"):
+				rr = int(eval_expr(str(rs.range), u).value)     # e.g. Intercept: your movement speed
+			if not mine and c.distance_ft(u, def) > rr:
 				continue
+			if rs.has("redirect") and mine:
+				continue     # guards step in for someone else
 			var kind := ""
 			var val := ""
-			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus"]:
+			for k in ["shield", "barrier", "per_x", "dodge_bonus", "block_bonus", "redirect"]:
 				if rs.has(k):
 					kind = k
 					val = str(rs[k])

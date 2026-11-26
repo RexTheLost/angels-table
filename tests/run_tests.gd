@@ -1546,6 +1546,33 @@ func test_escape_battle() -> void:
 	eq(c2.can_flee(p2).ok, false, "not from the middle of the map")
 
 
+func test_more_automation_4() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	var guard := c.state.add_token({"name": "Guard", "kind": "monster", "side": "party", "cell": [2, 3], "hp": 40, "max_hp": 40, "speed": 20, "monster": "acolyte"})
+	c.start()
+	var r := roll_of("light", 15, 5, "8", 8)
+	var hp_pc := int(pc.hp)
+	var hp_g := int(guard.hp)
+	var res := c.resolve(ac, pc, r, "none", "none", {"redirect_to": int(guard.id)})
+	check(int(pc.hp) == hp_pc and int(guard.hp) < hp_g, "a guard's redirect: the attack hits the guard instead")
+	check("
+".join(res.lines).contains("steps in"), "and the log says so")
+	var a := Abilities.new(c)
+	c.add_condition(pc, "sanctify", 4)
+	pc.hp = 20
+	a.apply_effects(pc, pc, [{"heal": "c_sanctify"}, {"remove": "sanctify"}])
+	check(int(pc.hp) == 24 and not c.has_cond(pc, "sanctify"), "Call to Grace heals by the Sanctify stacks")
+	c.add_condition(pc, "fear")
+	c.add_condition(pc, "burning", 5)
+	eq(c.harmful_conds(pc, "mind"), ["fear"], "cleanse: Paragon of Virtue only sees non-physical effects")
+	c.add_condition(pc, "next_max")
+	var w := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	var rr := c.roll_attack(pc, "light", w)
+	eq(int(rr.damage) - int(rr.get("dmg_bonus", 0)), Dice.max_expr(str(rr.expr)), "Forged Knowledge II: maximised weapon dice")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c
