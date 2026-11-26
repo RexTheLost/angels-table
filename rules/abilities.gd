@@ -413,6 +413,124 @@ func area_targets(t: Dictionary, ab: Dictionary, w: Dictionary) -> Array:
 	return out
 
 
+# ================================================================ area templates
+
+## The area an ability covers, read from its official text:
+##   {"shape": "square", "size": ft} ("15x15ft area", "25x25 square", "15ft cube")
+##   {"shape": "cone", "length": ft, "angle": deg} ("60 degree cone up to range", "30ft cone")
+##   {"shape": "line", "length": ft, "width": ft} ("10ft wide line up to the range", "60ft line")
+##   {"shape": "radius", "r": ft, "self": bool} ("5ft radius", "within 10ft of you")
+## plus "who": "enemies" | "all". {} if the text names no area (targets are picked by hand).
+func area_of(ab: Dictionary) -> Dictionary:
+	var t := str(ab.get("text", "")).to_lower().replace("’", "'")
+	var rng := maxi(5, int(ab.range_ft)) if int(ab.range_ft) > 0 else 30
+	var out := {}
+	var m: RegExMatch
+	m = RegEx.create_from_string("(\\d+)\\s*(?:ft)?\\s*(?:,\\s*(\\d+)\\s*ft)?\\s*(?:degree|°)\\s*cone").search(t)
+	if m:
+		var a := int(m.get_string(2)) if m.get_string(2) != "" else int(m.get_string(1))
+		var ln := int(m.get_string(1)) if m.get_string(2) != "" else rng
+		var lm := RegEx.create_from_string("cone up to (\\d+)\\s*ft").search(t)
+		if lm:
+			ln = int(lm.get_string(1))
+		out = {"shape": "cone", "length": ln, "angle": clampi(a, 15, 180)}
+	if out.is_empty():
+		m = RegEx.create_from_string("(\\d+)\\s*ft\\s*(?:wide,\\s*(\\d+)\\s*ft\\s*long\\s*)?cone").search(t)
+		if m:
+			out = {"shape": "cone", "length": int(m.get_string(2)) if m.get_string(2) != "" else int(m.get_string(1)), "angle": 90 if m.get_string(2) == "" else 60}
+	if out.is_empty():
+		m = RegEx.create_from_string("(\\d+)\\s*x\\s*(\\d+)\\s*(?:ft)?\\s*line").search(t)   # "a 15x15ft line"
+		if m:
+			out = {"shape": "line", "width": int(m.get_string(1)), "length": int(m.get_string(2))}
+	if out.is_empty():
+		m = RegEx.create_from_string("(\\d+)\\s*ft\\s*wide(?:,\\s*(\\d+)\\s*ft\\s*long)?\\s*(?:line|box)").search(t)
+		if m:
+			out = {"shape": "line", "width": int(m.get_string(1)), "length": int(m.get_string(2)) if m.get_string(2) != "" else rng}
+	if out.is_empty():
+		m = RegEx.create_from_string("(?:in a|a|straight)\\s*(?:straight )?line(?: up to (\\d+)\\s*ft)?").search(t)
+		var m2 := RegEx.create_from_string("(\\d+)\\s*ft\\s*(?:long\\s*)?line").search(t)
+		if m2:
+			out = {"shape": "line", "width": 5, "length": int(m2.get_string(1))}
+		elif m and "line" in t:
+			out = {"shape": "line", "width": 5, "length": int(m.get_string(1)) if m.get_string(1) != "" else rng}
+	if out.is_empty():
+		m = RegEx.create_from_string("(\\d+)\\s*x\\s*(\\d+)\\s*(?:ft)?").search(t)
+		if m:
+			out = {"shape": "square", "size": maxi(int(m.get_string(1)), int(m.get_string(2)))}
+	if out.is_empty():
+		m = RegEx.create_from_string("(\\d+)\\s*ft\\s*cube").search(t)
+		if m:
+			out = {"shape": "square", "size": int(m.get_string(1))}
+	if out.is_empty():
+		m = RegEx.create_from_string("(\\d+)\\s*ft\\s*radius").search(t)
+		if m:
+			out = {"shape": "radius", "r": int(m.get_string(1)), "self": "around you" in t or "around yourself" in t}
+	if out.is_empty():
+		return {}
+	out.who = "enemies" if RegEx.create_from_string("all (?:other )?enemies|every enemy|enemies (?:in|within|caught)").search(t) else "all"
+	return out
+
+
+## Squares inside the area, aimed at `aim` (a square's / radius's centre; a line's or cone's direction).
+func area_cells(user: Dictionary, area: Dictionary, aim: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var m := c.state.map
+	var n := BattleMap.size_cells(user.size)
+	var from := Vector2(TableState.cell_of(user)) + Vector2.ONE * n * 0.5
+	var to := Vector2(aim) + Vector2(0.5, 0.5)
+	var dir := (to - from).normalized() if (to - from).length() > 0.01 else Vector2.RIGHT
+	match str(area.get("shape", "")):
+		"square":
+			var k := maxi(1, int(area.size) / BattleMap.FEET)
+			var x0 := aim.x - (k - 1) / 2
+			var y0 := aim.y - (k - 1) / 2
+			for x in range(x0, x0 + k):
+				for y in range(y0, y0 + k):
+					out.append(Vector2i(x, y))
+		"radius":
+			var r := float(int(area.r)) / BattleMap.FEET
+			var ctr := from if bool(area.get("self", false)) else to
+			var ri := ceili(r) + n
+			for x in range(int(ctr.x) - ri, int(ctr.x) + ri + 1):
+				for y in range(int(ctr.y) - ri, int(ctr.y) + ri + 1):
+					if (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(ctr) <= r + 0.5 * (n if bool(area.get("self", false)) else 1):
+						out.append(Vector2i(x, y))
+		"line", "cone":
+			var ln := float(int(area.length)) / BattleMap.FEET
+			var half_w := maxf(0.5, float(int(area.get("width", 5))) / BattleMap.FEET * 0.5)
+			var half_a := deg_to_rad(float(int(area.get("angle", 90))) * 0.5)
+			var ri := ceili(ln) + n + 1
+			for x in range(int(from.x) - ri, int(from.x) + ri + 1):
+				for y in range(int(from.y) - ri, int(from.y) + ri + 1):
+					var v := Vector2(x, y) + Vector2(0.5, 0.5) - from
+					var along := v.dot(dir)
+					if along <= 0.0 or along > ln + 0.01:
+						continue
+					if str(area.shape) == "line":
+						if absf(v.cross(dir)) <= half_w + 0.01:
+							out.append(Vector2i(x, y))
+					elif absf(v.angle_to(dir)) <= half_a + 0.01:
+						out.append(Vector2i(x, y))
+	return out.filter(func(cc): return m.in_bounds(cc))
+
+
+## Tokens inside the area that the ability may affect (not the user; "enemies" areas skip allies;
+## nobody hidden from the user).
+func area_hits(user: Dictionary, ab: Dictionary, area: Dictionary, aim: Vector2i) -> Array:
+	var cells := area_cells(user, area, aim)
+	var out := []
+	for o in c.state.tokens:
+		if int(o.id) == int(user.id) or not c.alive(o) or c.is_hidden_from(o, user):
+			continue
+		if str(area.get("who", "all")) == "enemies" and not Combat.hostile(user, o):
+			continue
+		for oc in c.state.cells_of(o):
+			if cells.has(oc):
+				out.append(o)
+				break
+	return out
+
+
 # ================================================================ effects
 
 ## Evaluate "11+power*2", "focus*x", "2d6+focus" for `user`. Returns {value, rolls}.

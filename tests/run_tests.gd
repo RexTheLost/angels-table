@@ -1324,6 +1324,28 @@ func test_damage_types() -> void:
 	eq(str(sword.dtype), "physical", "weapons deal Physical damage")
 
 
+func test_area_templates() -> void:
+	var a := ability_setup(["fireball", "crowd-control", "incendiary-ray", "eclipse-breaker"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	var fb := a.area_of(card_of(a, pc, "fireball"))
+	eq([fb.shape, fb.size, fb.who], ["square", 15, "all"], "Fireball: a 15x15 ft area, everyone in it")
+	eq(a.area_cells(pc, fb, Vector2i(6, 4)).size(), 9, "a 15x15 area is 3x3 squares")
+	var cc := a.area_of(card_of(a, pc, "crowd-control"))
+	eq([cc.shape, cc.angle, cc.length, cc.who], ["cone", 60, 30, "enemies"], "Crowd Control: a 60 degree cone up to its 30 ft range, enemies only")
+	var ir := a.area_of(card_of(a, pc, "incendiary-ray"))
+	eq([ir.shape, ir.width, ir.length], ["line", 10, 40], "Incendiary Ray: a 10 ft wide line up to 40 ft")
+	var eb := a.area_of(card_of(a, pc, "eclipse-breaker"))
+	eq([eb.shape, eb.width, eb.length], ["line", 15, 15], "Eclipse Breaker: a 15x15 ft line")
+	# hits: pc at (2,2), acolyte at (3,2)
+	var hits := a.area_hits(pc, card_of(a, pc, "fireball"), fb, Vector2i(3, 2))
+	check(hits.size() == 1 and int(hits[0].id) == int(ac.id), "the area picks the token inside it (not the caster)")
+	var cone_hits := a.area_hits(pc, card_of(a, pc, "crowd-control"), cc, Vector2i(6, 2))
+	check(cone_hits.size() == 1, "a cone toward the enemy hits it")
+	eq(a.area_hits(pc, card_of(a, pc, "crowd-control"), cc, Vector2i(0, 2)).size(), 0, "a cone the other way misses it")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

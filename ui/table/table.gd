@@ -886,6 +886,8 @@ func _show_hover() -> void:
 		return
 	if target_mode != "":
 		status_label.text = _target_status()
+		if target_mode == "ab_multi" and not pending_area.is_empty():
+			_show_targets()
 		return
 	var t := state.token(selected)
 	if in_combat() and reach.is_empty():
@@ -1886,7 +1888,10 @@ func _combat_tools(t: Dictionary) -> void:
 	if t.has("injuries") and not (t.injuries as Array).is_empty():
 		info_box.add_child(_rich("[color=#%s]Injuries: %s[/color]" % [C_DIM.to_html(false), ", ".join(t.injuries)]))
 	if target_mode == "ab_multi":
-		info_box.add_child(_rich("[b]%s[/b]: click targets on the map (%d picked)." % [pending_ab.get("name", ""), multi_targets.size()]))
+		if pending_area.is_empty():
+			info_box.add_child(_rich("[b]%s[/b]: click targets on the map (%d picked)." % [pending_ab.get("name", ""), multi_targets.size()]))
+		else:
+			info_box.add_child(_rich("[b]%s[/b]: %s. Click the map to place it (orange); everyone inside is picked (%d)." % [pending_ab.get("name", ""), _area_text(pending_area), multi_targets.size()]))
 		var cb := _button("Confirm targets", _confirm_multi)
 		info_box.add_child(cb)
 		info_box.add_child(_button("Cancel", _cancel_target))
@@ -2157,13 +2162,22 @@ func _show_targets() -> void:
 	var cells := []
 	for t in ts:
 		cells.append_array(state.cells_of(t))
-	mm.instance_count = cells.size()
+	# an area ability: the template under the cursor (orange), then the picked targets (yellow)
+	var area_cells: Array[Vector2i] = []
+	if target_mode == "ab_multi" and not pending_area.is_empty() and state.map.in_bounds(hover_cell) and selected >= 0:
+		area_cells = abl().area_cells(state.token(selected), pending_area, hover_cell)
+	mm.instance_count = cells.size() + area_cells.size()
+	for j in area_cells.size():
+		var ac: Vector2i = area_cells[j]
+		mm.set_instance_transform(j, Transform3D(Basis(), Vector3(ac.x + 0.5, 0.012, ac.y + 0.5)))
+		mm.set_instance_color(j, C_AREA)
 	for i in cells.size():
 		var c: Vector2i = cells[i]
-		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, 0.015, c.y + 0.5)))
+		var k := i + area_cells.size()
+		mm.set_instance_transform(k, Transform3D(Basis(), Vector3(c.x + 0.5, 0.015, c.y + 0.5)))
 		var tk := state.token_at(c)
 		var picked := target_mode == "ab_multi" and multi_targets.has(int(tk.get("id", -1)))
-		mm.set_instance_color(i, Color(1.0, 0.8, 0.2, 0.7) if picked else C_TARGET)
+		mm.set_instance_color(k, Color(1.0, 0.8, 0.2, 0.7) if picked else C_TARGET)
 
 
 func _target_status() -> String:
@@ -2195,6 +2209,13 @@ func _target_status() -> String:
 func _target_click(c: Vector2i) -> void:
 	var t := state.token_at(c) if state.map.in_bounds(c) else {}
 	var att := state.token(selected)
+	if target_mode == "ab_multi" and not pending_area.is_empty() and not att.is_empty() and state.map.in_bounds(c):
+		# place the area: everyone inside is picked (click again elsewhere to move it)
+		multi_targets = abl().area_hits(att, pending_ab, pending_area, c).filter(
+			func(o): return abl().valid_target(att, o, pending_ab, _weapon_of(att)).ok or str(abl().target_kind(pending_ab)) == "multi").map(func(o): return int(o.id))
+		_recompute_reach()
+		_show_info()
+		return
 	if target_mode == "ab" or target_mode == "ab_multi":
 		if t.is_empty() or att.is_empty():
 			if target_mode == "ab":
@@ -2464,6 +2485,8 @@ var abil: Abilities
 var pending_ab := {}            # ability waiting for a target
 var pending_x := 0
 var multi_targets: Array = []   # ids picked for a multi-target ability
+var pending_area := {}          # the ability's area template (from its text), {} = pick by hand
+const C_AREA := Color(1.0, 0.45, 0.05, 0.55)
 var gm_move := false            # place tokens freely (no AP, no opportunity attacks)
 var show_passives := {}         # token id -> bool
 
@@ -2589,12 +2612,26 @@ func _use_ability(id: int, ab: Dictionary) -> void:
 			pending_ab = ab
 			pending_x = x
 			multi_targets = []
+			pending_area = a.area_of(ab)
 			_begin_target("ab_multi")
 			_show_info()
 		_:
 			pending_ab = ab
 			pending_x = x
 			_begin_target("ab")
+
+
+static func _area_text(a: Dictionary) -> String:
+	match str(a.get("shape", "")):
+		"square":
+			return "a %dx%d ft area" % [int(a.size), int(a.size)]
+		"cone":
+			return "a %d ft, %d degree cone" % [int(a.length), int(a.angle)]
+		"line":
+			return "a %d ft line, %d ft wide" % [int(a.length), int(a.width)]
+		"radius":
+			return "a %d ft radius%s" % [int(a.r), " around you" if bool(a.get("self", false)) else ""]
+	return "an area"
 
 
 func _confirm_multi() -> void:
