@@ -525,6 +525,14 @@ func max_ap_now(t: Dictionary) -> int:
 
 
 ## Save: 2d10 + Toughness against a Potency (ties pass, as Checks.save).
+## Changes an attack roll's d20 (a reroll, a 1 made a 20...) and its accuracy with it.
+func set_attack_d20(roll: Dictionary, d20: int, rerolled := false) -> void:
+	roll.d20 = d20
+	roll.accuracy = d20 + int(roll.acc_bonus)
+	if rerolled:
+		roll.rerolled = true
+
+
 func save_roll(t: Dictionary, potency: int) -> Dictionary:
 	var r := dice.roll(2, 10)
 	var bonus := int(profile(t).toughness)
@@ -657,6 +665,11 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 		lines.append("   %s burns for %d." % [t.name, b])
 		lines.append_array(apply_damage(t, b, true))
 	lines.append_array(_tick(int(t.id), "end"))
+	if t.has("foretell_turns"):
+		t.foretell_turns = int(t.foretell_turns) - 1     # Foretell: "until the end of your next turn"
+		if int(t.foretell_turns) <= 0:
+			t.erase("foretell")
+			t.erase("foretell_turns")
 	t.erase("attacked_recently")   # Hide: "since the end of your last turn"
 	t.erase("stealth_attack")
 	return lines
@@ -1264,7 +1277,7 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	if extra.get("auto_hit", false):
 		hit = true      # VIP Protection: "this attack automatically hits you"
 	var crit_on := 20 - cond_value(def, "expose")
-	var crit: bool = hit and not blocked and int(roll.d20) >= crit_on and not roll.sure_hit and not has_flag(def, "headless")
+	var crit: bool = hit and not blocked and ((int(roll.d20) >= crit_on and not roll.sure_hit) or roll.get("force_crit", false)) and not has_flag(def, "headless")
 	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
 	if has_flag(att, "last_rites") and "undead" in str(_type_of(def)).to_lower():
 		raw += 2 if str(roll.kind).ends_with("heavy") else 1

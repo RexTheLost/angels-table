@@ -1397,17 +1397,86 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 	match what:
 		"skill":
 			var r := Checks.skill_check(dice, ch, skill, dc)
+			# Discipline: take 10 instead of rolling
+			var pre: Array = abl().trick_options("check", t).filter(func(o): return str(o.do) == "take10" and int(ch.skills.get(skill, 0)) >= int(o.ts.get("min_points", 0)))
+			if not pre.is_empty() and not _auto_for(t):
+				var o: Dictionary = await _pick_trick(pre, "Skill check", "[b]%s[/b] makes a %s check (DC %d). Take 10 instead of rolling?" % [t.name, skill, dc])
+				if not o.is_empty():
+					_pay_trick(o)
+					_set_check_d20(r, 10)
+					_log("   %s: %s takes 10." % [o.ab.name, t.name])
 			_log("[b]%s[/b] %s check (DC %d %s): d20 [%d] %+d = [b]%d[/b] %s" % [t.name, skill, r.dc, r.rank, r.d20, r.bonus, r.total, _mark(r.success)])
+			await _check_tricks(t, r)
 			return r
 		"save":
 			var r := Checks.save(dice, ch, dc)
 			_log("[b]%s[/b] save vs Potency %d: 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [t.name, r.potency, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
+			var rerolled := false
+			while true:
+				var opts := []
+				for o in abl().trick_options("save", t):
+					if (str(o.do) == "reroll_fail" and not r.success) or (str(o.do) == "reroll" and not rerolled and not r.success and not Combat.hostile(o.user, t)):
+						opts.append(o)
+				if opts.is_empty():
+					break
+				var o: Dictionary = await _pick_trick(opts, "Save", "[b]%s[/b] fails the save (%d vs Potency %d). Reroll it?" % [t.name, int(r.total), dc])
+				if o.is_empty():
+					break
+				_pay_trick(o)
+				rerolled = true
+				r = Checks.save(dice, ch, dc)
+				_log("   %s (%s): rerolled — 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [o.ab.name, o.user.name, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
+				if str(o.do) == "reroll_fail":
+					break
 			return r
 		"init":
 			var r := Checks.initiative_roll(dice, ch)
 			_log("[b]%s[/b] initiative: 1d4 [%d] %+d = [b]%d[/b]" % [t.name, r.d4, r.bonus, r.total])
 			return r
 	return {}
+
+
+func _set_check_d20(r: Dictionary, d: int) -> void:
+	r.d20 = d
+	r.total = d + int(r.bonus)
+	r.success = int(r.total) >= int(r.dc)
+
+
+## After a skill check: Foretell, Luck Surge / Emergency Maneuvers rerolls (failed checks), Gate of
+## Fate (a 1 becomes a 20), Draw Luck (the roll becomes a 20).
+func _check_tricks(t: Dictionary, r: Dictionary) -> void:
+	var rerolled := false
+	while not r.success:
+		var opts := []
+		for o in abl().trick_options("check", t):
+			if Combat.hostile(o.user, t) or (o.ts.has("skills") and not (o.ts.skills as Array).has(str(r.skill))):
+				continue      # (Emergency Maneuvers: airship checks — Flight)
+			match str(o.do):
+				"reroll", "reroll_fail":
+					if not rerolled:
+						opts.append(o)
+				"nat1_to_20":
+					if int(r.d20) == 1:
+						opts.append(o)
+				"to20":
+					opts.append(o)
+		opts.append_array(_foretell_options(t, func(v): return v > int(r.d20)))
+		if opts.is_empty():
+			return
+		var o: Dictionary = await _pick_trick(opts, "Skill check", "[b]%s[/b] fails the %s check (%d vs DC %d). Change the roll?" % [t.name, r.skill, int(r.total), int(r.dc)])
+		if o.is_empty():
+			return
+		_pay_trick(o)
+		var nm := "Foretell" if o.has("foretold") else str(o.ab.name)
+		match str(o.do):
+			"reroll", "reroll_fail":
+				rerolled = true
+				_set_check_d20(r, dice.d20())
+			"nat1_to_20", "to20":
+				_set_check_d20(r, 20)
+			"foretell":
+				_set_check_d20(r, int(o.value))
+		_log("   %s (%s): d20 [%d] %+d = [b]%d[/b] %s" % [nm, o.user.name, r.d20, r.bonus, r.total, _mark(r.success)])
 
 
 func _mark(ok: bool) -> String:
@@ -2404,10 +2473,18 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 				_after_combat_change()
 				return
 	var roll := cmb().roll_attack(att, kind, w)
+	var tr := await _attack_tricks(att, def, roll, str(chk.cover))
+	if tr.get("negated", false):
+		busy = false
+		_after_combat_change()
+		return
+	def = tr.get("target", def)
 	var rr := await _choose_reaction(att, def, roll, str(chk.cover))
+	await _crit_tricks(att, def, roll, rr, str(chk.cover))
 	var res := cmb().resolve(att, def, roll, str(rr.reaction), str(chk.cover), rr.extra)
 	for l in res.lines:
 		_log(l)
+	await _miss_tricks(att, def, roll, res)
 	busy = false
 	_after_combat_change()
 
@@ -2442,11 +2519,213 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
 		_log("   %s lets %s go." % [att.name, def.name])
 		return
 	var roll := c.roll_attack(att, pick, {"two_handed": false})
+	var tr := await _attack_tricks(att, def, roll, "none")
+	if tr.get("negated", false):
+		return
+	def = tr.get("target", def)
 	var rr := await _choose_reaction(att, def, roll, "none")
+	await _crit_tricks(att, def, roll, rr, "none")
 	var res := c.resolve(att, def, roll, str(rr.reaction), "none", rr.extra)
 	for l in res.lines:
 		_log(l)
+	await _miss_tricks(att, def, roll, res)
 	_after_combat_change()
+
+
+# ---------------------------------------------------------------- dice tricks
+## Who decides a dice trick: automatic party members keep their resources (the player chooses);
+## automatic enemies use one when it helps their side.
+
+func _trick_label(o: Dictionary) -> String:
+	if o.has("foretold"):
+		return "%s: Foretell (use the stored %d)" % [o.user.name, int(o.value)]
+	return "%s: %s (%s)" % [o.user.name, o.ab.name, _cost_text(o.ab)]
+
+
+## Ask the trick's user (one prompt per user) which of their offered tricks to use, if any.
+func _pick_trick(opts: Array, title: String, body: String) -> Dictionary:
+	var by_user := {}
+	for o in opts:
+		var k := int(o.user.id)
+		if not by_user.has(k):
+			by_user[k] = []
+		by_user[k].append(o)
+	for k in by_user:
+		var mine: Array = by_user[k]
+		var u: Dictionary = mine[0].user
+		if _auto_for(u):
+			if str(u.get("side", "")) == "party":
+				continue
+			return mine[0]
+		var buttons := [{"id": "-1", "label": "No"}]
+		for i in mine.size():
+			buttons.append({"id": str(i), "label": _trick_label(mine[i])})
+		var pick := int(await _ask_for(u, title, body, buttons))
+		if pick >= 0:
+			return mine[pick]
+	return {}
+
+
+func _pay_trick(o: Dictionary) -> void:
+	if o.has("foretold"):
+		o.user.erase("foretell")
+		return
+	for l in abl().pay(o.user, o.ab, {}):
+		_log(l)
+
+
+## Foretell dice held by `roller` or an ally: offered as a replacement for a d20 roll.
+func _foretell_options(roller: Dictionary, better: Callable) -> Array:
+	var out := []
+	for u in state.tokens:
+		if u.has("foretell") and cmb().alive(u) and not Combat.hostile(u, roller) and better.call(int(u.foretell)):
+			out.append({"user": u, "foretold": true, "value": int(u.foretell), "do": "foretell", "subj": roller})
+	return out
+
+
+## Tricks on an attack roll before the defender reacts: Luck Surge (reroll), Gate of Fate (a 1
+## becomes a 20), Draw Luck (your roll a 20 / an attack on you a 1), Foretell, Countershot (shoot the
+## shot down), Redirected Force (turn it back on the attacker). Returns {negated} / {target}.
+func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: String) -> Dictionary:
+	var c := cmb()
+	var a := abl()
+	var out := {}
+	if not c.active():
+		return out
+	var hits: bool = c.preview(att, def, roll, "none", cover).hit
+	var ranged: bool = c.distance_ft(att, def) > 5
+	var opts := []
+	for o in a.trick_options("attack", att, def):
+		var friend := not Combat.hostile(o.user, att)
+		match o.do:
+			"reroll":
+				if not roll.get("rerolled", false) and ((friend and not hits) or (not friend and hits)):
+					opts.append(o)
+			"nat1_to_20":
+				if int(roll.d20) == 1:
+					opts.append(o)
+			"to20":
+				if int(o.user.id) == int(att.id) and int(roll.d20) < 20:
+					opts.append(o)
+			"to1":
+				if int(o.user.id) == int(def.id) and hits:
+					opts.append(o)
+			"countershot":
+				if int(o.user.id) == int(def.id) and hits and ranged:
+					opts.append(o)
+	if not hits:
+		opts.append_array(_foretell_options(att, func(v): return v > int(roll.d20)))
+	if opts.is_empty():
+		return out
+	var o: Dictionary = await _pick_trick(opts, "Dice trick", "[b]%s[/b] attacks [b]%s[/b]: d20 [%d] %+d = [b]%d[/b] (%s). Use a reaction on the roll?" % [
+		att.name, def.name, roll.d20, roll.acc_bonus, roll.accuracy, "hits" if hits else "misses"])
+	if o.is_empty():
+		return out
+	_pay_trick(o)
+	var nm := "Foretell" if o.has("foretold") else str(o.ab.name)
+	match str(o.do):
+		"reroll":
+			var old := int(roll.d20)
+			c.set_attack_d20(roll, c.dice.d20(), true)
+			_log("   %s (%s): %s rerolls d20 [%d] → [b]%d[/b], accuracy %d." % [nm, o.user.name, att.name, old, roll.d20, roll.accuracy])
+		"nat1_to_20", "to20":
+			c.set_attack_d20(roll, 20)
+			_log("   %s (%s): the roll becomes a natural 20 (accuracy %d)." % [nm, o.user.name, roll.accuracy])
+		"to1":
+			c.set_attack_d20(roll, 1)
+			_log("   %s (%s): the attack's roll becomes a 1 (accuracy %d)." % [nm, o.user.name, roll.accuracy])
+		"foretell":
+			c.set_attack_d20(roll, int(o.value))
+			_log("   Foretell (%s): %s's d20 becomes the foretold [b]%d[/b] (accuracy %d)." % [o.user.name, att.name, roll.d20, roll.accuracy])
+		"countershot":
+			var r2 := c.roll_attack(o.user, "precise", _weapon_of(o.user))
+			var ok := int(r2.accuracy) >= int(roll.accuracy)
+			_log("   %s: %s shoots at the incoming attack — d20 [%d] %+d = [b]%d[/b] vs %d: %s" % [nm, o.user.name, r2.d20, r2.acc_bonus, r2.accuracy, roll.accuracy,
+				"[color=#7fcf8a]shot down, the attack is negated[/color]" if ok else "[color=#ee7a6e]missed[/color]"])
+			if ok:
+				out.negated = true
+	return out
+
+
+## Redirected Force: a melee attack missed you in the Serene Water stance — send it back at the
+## attacker with the same roll (they may react as normal).
+func _miss_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, res: Dictionary) -> void:
+	var c := cmb()
+	if not c.active() or res.hit or c.distance_ft(att, def) > 5 or int(att.id) == int(def.id) or not c.alive(att):
+		return
+	var opts: Array = abl().trick_options("miss", def).filter(func(o): return str(o.do) == "counter")
+	if opts.is_empty():
+		return
+	var o: Dictionary = await _pick_trick(opts, "Counter", "[b]%s[/b]'s attack missed [b]%s[/b]. Redirect it back with the same roll?" % [att.name, def.name])
+	if o.is_empty():
+		return
+	_pay_trick(o)
+	_log("   %s: %s turns the attack back on %s (same roll)." % [o.ab.name, def.name, att.name])
+	var rr := await _choose_reaction(def, att, roll, "none")
+	var res2 := c.resolve(def, att, roll, str(rr.reaction), "none", rr.extra)
+	for l in res2.lines:
+		_log(l)
+
+
+## Artery Cut and the like: after the defender reacts, the attacker may turn a hit into a critical.
+func _crit_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictionary, cover: String) -> void:
+	var c := cmb()
+	if not c.active():
+		return
+	var pv: Dictionary = c.preview(att, def, roll, str(rr.reaction), cover, rr.extra)
+	if not pv.hit or pv.crit or str(rr.reaction) == "block":
+		return
+	var opts: Array = abl().trick_options("hit", att, def).filter(func(o): return str(o.do) == "crit" \
+		and (not o.ts.get("light_only", false) or (str(roll.kind).ends_with("light") and str(rr.reaction) == "none" and not _weapon_of(att).get("two_handed", false))))
+	if opts.is_empty():
+		return
+	var o: Dictionary = await _pick_trick(opts, "Dice trick", "[b]%s[/b] hits [b]%s[/b] (%d damage). Make it a critical hit?" % [att.name, def.name, pv.damage])
+	if o.is_empty():
+		return
+	_pay_trick(o)
+	roll.force_crit = true
+	_log("   %s: %s goes for a vital spot — a critical hit." % [o.ab.name, att.name])
+
+
+## A save with the tricks around it: Cut Away (a Precise attack against the Potency instead), then
+## the 2d10 save, then Empty Body / Luck Surge rerolls of the result.
+func _save_with_tricks(src: Dictionary, tgt: Dictionary, pot: int) -> Dictionary:
+	var c := cmb()
+	var a := abl()
+	var pre: Array = a.trick_options("save", tgt).filter(func(o): return str(o.do) == "precise_vs_potency")
+	if not pre.is_empty():
+		var o: Dictionary = await _pick_trick(pre, "Save", "[b]%s[/b] must save vs Potency %d. Make a Precise attack against it instead?" % [tgt.name, pot])
+		if not o.is_empty():
+			_pay_trick(o)
+			var r := c.roll_attack(tgt, "precise", _weapon_of(tgt))
+			var ok := int(r.accuracy) > pot
+			_log("   %s: %s's Precise attack d20 [%d] %+d = [b]%d[/b] vs Potency %d — %s" % [o.ab.name, tgt.name, r.d20, r.acc_bonus, r.accuracy, pot,
+				"[color=#7fcf8a]passes[/color]" if ok else "[color=#ee7a6e]fails[/color]"])
+			return {"success": ok, "potency": pot, "total": int(r.accuracy)}
+	var s := c.save_roll(tgt, pot)
+	_log(s.text)
+	var rerolled := false
+	while true:
+		var opts := []
+		for o in a.trick_options("save", tgt):
+			var friend := not Combat.hostile(o.user, tgt)
+			if str(o.do) == "reroll_fail" and not s.success:
+				opts.append(o)
+			elif str(o.do) == "reroll" and not rerolled and ((friend and not s.success) or (not friend and s.success)):
+				opts.append(o)
+		if opts.is_empty():
+			break
+		var o: Dictionary = await _pick_trick(opts, "Save", "[b]%s[/b] %s the save (%d vs Potency %d). Reroll it?" % [tgt.name, "passes" if s.success else "fails", int(s.total), pot])
+		if o.is_empty():
+			break
+		_pay_trick(o)
+		rerolled = true
+		s = c.save_roll(tgt, pot)
+		_log("   %s (%s): rerolled —" % [o.ab.name, o.user.name])
+		_log(s.text)
+		if str(o.do) == "reroll_fail":
+			break
+	return s
 
 
 func _auto_for(t: Dictionary) -> bool:
@@ -2670,6 +2949,10 @@ func _ability_list(t: Dictionary) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = not chk.ok
 		b.tooltip_text = (str(chk.why) + "\n\n" if not chk.ok else "") + str(ab.text)
+		var rsp := a.spec(ab)
+		if rsp.has("trick"):
+			b.disabled = true      # reactions on rolls / attacks: the table offers them when they apply
+			b.tooltip_text = "Offered automatically when it applies.\n\n" + str(ab.text)
 		row.add_child(_fit(b))
 		var q := _button("?", _show_card.bind(ab))
 		q.tooltip_text = "Show the card"
@@ -2852,10 +3135,15 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				if cover == "full":
 					_log("   %s has full cover." % tgt.name)
 					break
-				var rr := await _choose_reaction(user, tgt, roll, cover)
-				var res := c.resolve(user, tgt, roll, str(rr.reaction), cover, rr.extra)
+				var tr := await _attack_tricks(user, tgt, roll, cover)
+				if tr.get("negated", false):
+					continue
+				var rr := await _choose_reaction(user, tr.get("target", tgt), roll, cover)
+				await _crit_tricks(user, tr.get("target", tgt), roll, rr, cover)
+				var res := c.resolve(user, tr.get("target", tgt), roll, str(rr.reaction), cover, rr.extra)
 				for l in res.lines:
 					_log(l)
+				await _miss_tricks(user, tgt, roll, res)
 				if res.hit and sp.has("on_hit"):
 					for l in a.apply_effects(user, tgt, sp.on_hit, vars):
 						_log(l)
@@ -2873,8 +3161,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	if sp.has("save"):
 		var pot := c.potency_of(user)
 		for tgt in targets:
-			var s := c.save_roll(tgt, pot)
-			_log(s.text)
+			var s := await _save_with_tricks(user, tgt, pot)
 			if not s.success:
 				for l in a.apply_effects(user, tgt, sp.save.get("on_fail", []), vars):
 					_log(l)
@@ -2882,6 +3169,13 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		for tgt in targets:
 			for l in a.apply_effects(user, tgt, sp.effects, vars):
 				_log(l)
+		if (sp.effects as Array).any(func(e): return e.has("foretell")) and user.has("foretell") and int(user.get("mana", 0)) >= 1 and not _auto_for(user):
+			# Foretell: "you may spend 1 mana to reroll the dice once"
+			if await _ask_for(user, str(ab.name), "Foretold [b]%d[/b]. Spend 1 mana to reroll it once?" % int(user.foretell),
+					[{"id": "keep", "label": "Keep %d" % int(user.foretell)}, {"id": "reroll", "label": "Reroll (1 mana)"}]) == "reroll":
+				user.mana = int(user.mana) - 1
+				user.foretell = dice.d20()
+				_log("   %s rerolls the Foretell die: [b]%d[/b]." % [user.name, int(user.foretell)])
 	if sp.has("move") and not sp.has("reaction"):
 		var feet := int(a.eval_expr(str(sp.move.feet), user, vars).value)
 		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false)) or bool(sp.move.get("teleport", false)), "teleport": bool(sp.move.get("teleport", false))}

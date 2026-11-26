@@ -1881,7 +1881,13 @@
   }
  },
  "artery-cut": {
-  "note": "Reaction (1 RP): turn your hit into a critical hit."
+  "target": "self",
+  "trick": {
+   "on": "hit",
+   "who": "self",
+   "do": "crit",
+   "light_only": true
+  }
  },
  "gloom-infusion": {
   "target": "ally_or_self",
@@ -3466,7 +3472,12 @@
   "note": "A ward at a point you see within 5000 ft: focus to see and hear within 30 ft of it. One at a time."
  },
  "foretell": {
-  "note": "Roll a d20 and store it: you or an ally may use it in place of a d20 roll later (one at a time)."
+  "target": "self",
+  "effects": [
+   {
+    "foretell": true
+   }
+  ]
  },
  "prediction": {
   "note": "Reaction (1 RP): remove Sure Hit and Lock On from an attack on an ally within 60 ft; it gets +2 to its next Dodge.",
@@ -3479,7 +3490,16 @@
   }
  },
  "secret-art--gate-of-fate": {
-  "note": "Reaction (0 RP, 1 mana): an ally within 120 ft rolls a 1: make it a 20."
+  "target": "ally",
+  "trick": {
+   "on": [
+    "attack",
+    "check"
+   ],
+   "who": "ally",
+   "range": 120,
+   "do": "nat1_to_20"
+  }
  },
  "long-toss": {
   "target": "enemy",
@@ -5003,7 +5023,14 @@
   "note": "If it beat its passive evasion: Disarmed until your next turn (it may pay 1 RP to avoid)."
  },
  "countershot": {
-  "note": "Reaction (1 RP): a Precise attack at an incoming shot; match or beat its accuracy to negate it."
+  "target": "ally_or_self",
+  "trick": {
+   "on": "attack",
+   "side": "target",
+   "who": "ally",
+   "range": 60,
+   "do": "countershot"
+  }
  },
  "aimed-shot": {
   "target": "enemy",
@@ -6265,7 +6292,12 @@
   "note": "Allies within 40 ft sidestep up to their speed, you sidestep the enemies; then everyone gets 2 AP to attack others."
  },
  "cut-away": {
-  "note": "Reaction (1 RP): a Precise attack against the save's Potency instead of saving."
+  "target": "self",
+  "trick": {
+   "on": "save",
+   "who": "self",
+   "do": "precise_vs_potency"
+  }
  },
  "point-of-death-ii": {
   "target": "enemy",
@@ -6365,7 +6397,13 @@
   ]
  },
  "redirected_force": {
-  "note": "Counter (1 RP): turn the attack back on the attacker with the same roll."
+  "target": "self",
+  "trick": {
+   "on": "miss",
+   "who": "self",
+   "do": "counter",
+   "in_effect": "serene-water-stance"
+  }
  },
  "secret-art--true-serenity": {
   "target": "self",
@@ -7192,7 +7230,17 @@
   "note": "Slowed either way until the end of its next turn."
  },
  "luck-surge": {
-  "note": "Reaction (0 RP, 1 mana): a target within 40 ft rerolls a roll (not one already rerolled)."
+  "target": "any",
+  "trick": {
+   "on": [
+    "attack",
+    "save",
+    "check"
+   ],
+   "who": "any",
+   "range": 40,
+   "do": "reroll"
+  }
  },
  "lucky-dodge": {
   "reaction": {
@@ -7877,7 +7925,23 @@
   "note": "It loses Concentration and has -5 Perception unless it pays 1 RP to sidestep out; staying, it can't use Concentration abilities (see the text)."
  },
  "channel-eidolon--draw-luck": {
-  "note": "Reaction (0 RP): an attack on you becomes a 1, or your roll becomes a 20."
+  "target": "self",
+  "trick": [
+   {
+    "on": [
+     "attack",
+     "check"
+    ],
+    "who": "self",
+    "do": "to20"
+   },
+   {
+    "on": "attack",
+    "side": "target",
+    "who": "self",
+    "do": "to1"
+   }
+  ]
  },
  "channel-eidolon--vine-wall-cover": {
   "target": "self",
@@ -8000,7 +8064,13 @@
   "note": "Learn one target's resistances for the encounter (ask the GM)."
  },
  "discipline": {
-  "note": "Take 10 instead of rolling a skill check."
+  "target": "self",
+  "trick": {
+   "on": "check",
+   "who": "self",
+   "do": "take10",
+   "min_points": 5
+  }
  },
  "divine-providence": {
   "note": "Reaction (0 RP): Divine Protection (DR 100 against the next damage) or Fortune (see the text).",
@@ -8130,7 +8200,15 @@
   ]
  },
  "emergency-maneuvers": {
-  "note": "Reaction (0 RP, 1 mana): reroll a failed airship check; keep the new result."
+  "target": "self",
+  "trick": {
+   "on": "check",
+   "who": "self",
+   "do": "reroll_fail",
+   "skills": [
+    "Flight"
+   ]
+  }
  },
  "emergency-shield": {
   "target": "ally_or_self",
@@ -8152,7 +8230,12 @@
   ]
  },
  "empty-body": {
-  "note": "Reaction (0 RP, 2 mana): reroll a failed save; keep the new result."
+  "target": "self",
+  "trick": {
+   "on": "save",
+   "who": "self",
+   "do": "reroll_fail"
+  }
  },
  "enduring-warmth": {
   "note": "Passive: comforting heat within 30 ft against cold weather."

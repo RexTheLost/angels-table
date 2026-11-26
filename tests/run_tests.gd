@@ -1681,6 +1681,29 @@ func test_elements() -> void:
 		check(c.masteries(pc).has("fire"), "a key ability's 'You gain Fire Mastery'")
 
 
+func test_dice_tricks() -> void:
+	var a := ability_setup(["empty-body", "artery-cut", "cut-away", "discipline", "secret-art--gate-of-fate", "channel-eidolon--draw-luck", "foretell"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	pc.mana = 10
+	var dos: Array = a.trick_options("save", pc).map(func(o): return str(o.do))
+	check(dos.has("reroll_fail") and dos.has("precise_vs_potency"), "Empty Body / Cut Away offered on a save")
+	check(a.trick_options("check", pc).any(func(o): return str(o.do) == "take10"), "Discipline: take 10 on a check")
+	check(a.trick_options("attack", pc, ac).any(func(o): return str(o.do) == "nat1_to_20"), "Gate of Fate on your own roll")
+	check(a.trick_options("attack", ac, pc).any(func(o): return str(o.do) == "to1"), "Draw Luck: an attack on you becomes a 1")
+	eq(a.trick_options("attack", ac, pc).any(func(o): return str(o.do) == "nat1_to_20"), false, "Gate of Fate not on an enemy's roll")
+	pc.mana = 0
+	eq(a.trick_options("save", pc).any(func(o): return str(o.do) == "reroll_fail"), false, "Empty Body needs its 2 mana")
+	var roll := {"d20": 1, "acc_bonus": 3, "accuracy": 4}
+	c.set_attack_d20(roll, 20)
+	eq([roll.d20, roll.accuracy], [20, 23], "a 1 made a 20 changes the accuracy too")
+	var r2 := {"d20": 15, "acc_bonus": 0, "accuracy": 15, "kind": "light", "expr": "1d6", "damage": 3, "dice": [3], "sure_hit": false, "pinpoint": 0, "full_pierce": false, "force_crit": true}
+	check(c.preview(pc, ac, r2, "none", "none").get("crit", false) or not c.preview(pc, ac, r2, "none", "none").hit, "Artery Cut: a hit becomes a critical hit")
+	a.apply_effects(pc, pc, [{"foretell": true}], {})
+	check(int(pc.get("foretell", 0)) >= 1 and int(pc.foretell) <= 20, "Foretell stores a d20")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

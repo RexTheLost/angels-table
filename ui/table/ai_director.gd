@@ -279,7 +279,7 @@ func roll_pending(pid: String) -> void:
 			if t.is_empty():
 				p.done = true
 				continue
-			var r: Dictionary = tb.do_check(t, "skill" if str(p.kind) == "check" else "save", str(p.skill), int(p.dc))
+			var r: Dictionary = await tb.do_check(t, "skill" if str(p.kind) == "check" else "save", str(p.skill), int(p.dc))
 			p.done = true
 			if not r.is_empty():
 				(a.results as Array).append("%s %s: %d vs DC %d, %s" % [t.name, str(p.skill) if str(p.kind) == "check" else "save",

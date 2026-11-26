@@ -299,6 +299,49 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 
 
 ## Pay for an ability and record its use. Call after check() said ok.
+## Dice tricks (spec "trick"): reactions that change a roll after it's made — rerolls, a 1 made a
+## 20, an attack on you made a 1, a hit made a critical, take 10, a Precise attack instead of a save.
+##   on: "attack" | "save" | "check" | "hit" (a list is fine); side: "roller" (default) or "target"
+##   (the one attacked); who: "self" | "ally" (you or an ally) | "any"; range (ft, default 5).
+## Only cards the user could pay for right now are offered.
+func trick_options(on: String, roller: Dictionary, target := {}) -> Array:
+	var out := []
+	for u in c.state.tokens:
+		if not c.alive(u) or c.flag(u, "downed"):
+			continue
+		for ab in list_for(u):
+			var tl = spec(ab).get("trick", [])
+			for ts in (tl if tl is Array else [tl]):
+				var o := _trick_option(on, u, ab, ts, roller, target)
+				if not o.is_empty():
+					out.append(o)
+	return out
+
+
+func _trick_option(on: String, u: Dictionary, ab: Dictionary, ts: Dictionary, roller: Dictionary, target: Dictionary) -> Dictionary:
+	var ons = ts.get("on", ["attack"])
+	if ons is String:
+		ons = [ons]
+	if not (ons as Array).has(on):
+		return {}
+	var subj: Dictionary = roller if str(ts.get("side", "roller")) == "roller" else target
+	if subj.is_empty():
+		return {}
+	var who := str(ts.get("who", "self"))
+	var mine := int(u.id) == int(subj.id)
+	if who == "self" and not mine:
+		return {}
+	if who == "ally" and not mine and Combat.hostile(u, subj):
+		return {}
+	if not mine and c.distance_ft(u, subj) > int(ts.get("range", 5)):
+		return {}
+	if ts.has("in_effect") and not (u.get("effects", []) as Array).any(func(e): return str(e.get("id", "")) == str(ts.in_effect)):
+		return {}      # e.g. Redirected Force: only in the Serene Water stance
+	if not check(u, ab).ok:
+		return {}
+	return {"ab": ab, "user": u, "do": str(ts.get("do", "reroll")), "ts": ts, "subj": subj}
+
+
 func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 	var r := check(t, ab, ctx)
 	var lines: Array[String] = []
@@ -623,6 +666,12 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 	for cn in c.conds(target):        # c_sanctify, c_burning ...: a condition's value on the target
 		vars["c_" + str(cn)] = c.cond_value(target, str(cn))
 	for ef in effects:
+		if ef.has("foretell"):
+			# Foretell: roll a d20 and keep it to replace a d20 roll later (one at a time)
+			target.foretell = c.dice.d20()
+			if c.active():
+				target.foretell_turns = 2 if c.is_current(target) else 1
+			lines.append("   %s foretells a [b]%d[/b] (can replace a d20 roll by them or an ally)." % [target.name, int(target.foretell)])
 		if ef.has("initiative"):
 			lines.append_array(c.change_initiative(target, int(eval_expr(str(ef.initiative), user, vars).value)))
 		if ef.has("temp_hp_set"):

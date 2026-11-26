@@ -42,7 +42,7 @@ func _run() -> void:
 	ids.sort()
 	for id in ids:
 		var sp = table[id]
-		if not (sp is Dictionary) or not t.abl().automated({"id": id}) or sp.has("reaction"):
+		if not (sp is Dictionary) or not t.abl().automated({"id": id}) or sp.has("reaction") or sp.has("trick"):
 			skipped += 1
 			continue
 		var e: Dictionary = t.rd.find("abilities", "trueAbilityId", str(id))
