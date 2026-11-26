@@ -1349,8 +1349,9 @@ func _stat_text(t: Dictionary) -> String:
 			m = rd.find("monsters", "monsterId", str(t.get("monster", "")))
 		if not m.is_empty():
 			return "[color=#%s]%s · danger %s[/color]\nAP [b]%s[/b]  RP [b]%s[/b]  Mana [b]%s[/b]\nEvasion / Dodge [b]%s[/b]\nGuard / Block [b]%s[/b]\nInitiative [b]%s[/b]  Speed [b]%s[/b]\nLight: %s\nHeavy: %s" % [
-				C_DIM.to_html(false), m.type, m.dangerLevel, m.ap, m.rp, m.mana, m.evasion, m.guard,
-				m.initiative, m.movementSpeed, m.lightAttack, m.heavyAttack]
+				C_DIM.to_html(false), m.get("type", "?"), m.get("dangerLevel", "-"), m.get("ap", "-"), m.get("rp", "-"), m.get("mana", "-"),
+				m.get("evasion", "-"), m.get("guard", "-"), m.get("initiative", "-"), m.get("movementSpeed", "-"),
+				m.get("lightAttack", "-"), m.get("heavyAttack", "-")]
 	return "Speed [b]%d ft[/b]" % _token_speed(t)
 
 

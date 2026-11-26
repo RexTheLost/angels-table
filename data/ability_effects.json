@@ -3983,7 +3983,10 @@
   ]
  },
  "true_death": {
-  "note": "Passive: your melee weapon damage also lowers the target's max HP by as much until the encounter ends."
+  "note": "Passive: your melee weapon damage also lowers the target's max HP by as much until the encounter ends.",
+  "flags": [
+   "true_death"
+  ]
  },
  "line-of-death": {
   "target": "enemy",
@@ -8625,7 +8628,10 @@
   "note": "Disengage and move up to twice your speed toward the nearest escape."
  },
  "scurry-away": {
-  "note": "Passive: after Disengage or Feint, +10 ft speed this turn."
+  "note": "Passive: after Disengage or Feint, +10 ft speed this turn.",
+  "flags": [
+   "scurry"
+  ]
  },
  "seal-cloak": {
   "target": "self",
@@ -8688,7 +8694,10 @@
   "note": "You and your mount jump 60 ft up and 5 ft sideways; you land at your turn's end (no fall damage)."
  },
  "spirited-bravado": {
-  "note": "Passive: while Tipsy, +1 Power."
+  "note": "Passive: while Tipsy, +1 Power.",
+  "flags": [
+   "bravado"
+  ]
  },
  "spiritual-sync": {
   "target": "self",

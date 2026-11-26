@@ -358,6 +358,8 @@ func speed_of(t: Dictionary) -> int:
 		s = Airships.HOVER_SPEED if str(t.staff.get("mode", "aerial")) == "hover" else int(t.staff.get("speed", 20))
 	if t.has("grabbing"):
 		s /= 2      # Grab Ally: half speed while holding a downed ally
+	if (flag(t, "disengage") or has_cond(t, "feinted_by_me")) and has_flag(t, "scurry"):
+		s += 10     # Scurry Away: +10 ft after Disengage
 	return s / 2 if has_cond(t, "slow") else s
 
 
@@ -1171,6 +1173,8 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		acc_bonus += buster
 		remove_condition(att, "buster")
 	var dmg_bonus := int(mods.get("dmg_bonus", 0)) + aura_bonus(att, "damage") * (2 if base == "heavy" else 1) + buster
+	if has_flag(att, "bravado") and has_cond(att, "tipsy"):
+		dmg_bonus += 2 if base == "heavy" else 1      # Spirited Bravado: +1 Power while Tipsy
 	if has_cond(att, "next_damage") and not is_opportunity(kind):
 		dmg_bonus += cond_value(att, "next_damage")    # "+X damage on your next attack"
 		remove_condition(att, "next_damage")
@@ -1400,6 +1404,9 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 			notes += ", %s damage x%s" % [str(res.dtype).capitalize(), str(res.type_mult)]
 		lines.append("   Hit%s: %d damage after Guard %d%s." % [crit_txt, res.damage, res.guard, notes])
 		lines.append_array(apply_damage(def, res.damage))
+		if has_flag(att, "true_death") and int(res.damage) > 0 and not bool(roll.get("ranged", false)) and str(roll.get("weapon", "")) != "":
+			def.max_hp = maxi(1, int(def.get("max_hp", 1)) - int(res.damage))   # True Death: max HP lowered too
+			lines.append("   %s's max HP drops to %d (True Death)." % [def.name, int(def.max_hp)])
 	res.lines = lines
 	res.roll = roll
 	return res
