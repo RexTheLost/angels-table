@@ -989,10 +989,12 @@ func _throw(side: String, dice: Array, toss := false) -> void:
 	keys.reverse()
 	var expr := "+".join(keys.map(func(k): return "%dd%d" % [int(counts[k]), int(k)]))
 	if table.is_client():
+		# the host rolls: the dice tumble blank until its results arrive, then take those values
 		for d in dice:
 			d.set_meta("blank", true)
 			table.dice3d.set_value(d, 0)
 			table.dice3d._draw_labels(d)
+		table.dice3d.claims.append_array(dice)
 		table._roll_expr(expr)
 	else:
 		table.dice3d.claims = dice.duplicate()

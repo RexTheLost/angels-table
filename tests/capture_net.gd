@@ -119,6 +119,8 @@ func _run() -> void:
 	var ap0 := int(host.state.token(pid).ap)
 	client.attack(client.state.token(pid), client.state.token(int(ac.id)), "light")
 	ok(await until(func(): return int(host.state.token(pid).ap) == ap0 - 1), "GM: the player's attack resolved (1 AP)")
+	# the host rolled the attack: the same dice (with their values) land on the player's table
+	ok(await until(func(): return client.dice3d.live_dice().any(func(d): return int(d.get_meta("sides")) == 20 and int(d.get_meta("value", 0)) > 0), 10.0), "player sees the host's dice land (d20 with its value)")
 
 	# the acolyte attacks the player: the Dodge / Block question goes to the player's PC
 	client._end_turn()

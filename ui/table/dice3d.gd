@@ -84,6 +84,9 @@ func show_roll(sides: int, value: int) -> void:
 		var cd: RigidBody3D = claims[i]
 		if is_instance_valid(cd) and int(cd.get_meta("sides")) == sides:
 			claims.remove_at(i)
+			if cd.get_meta("blank", false):
+				cd.remove_meta("blank")      # an online player's thrown die gets the host's result
+				_draw_labels(cd)
 			set_value(cd, value)
 			return
 	var d := make_die(sides)

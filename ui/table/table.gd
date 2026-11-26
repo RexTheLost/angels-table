@@ -161,7 +161,10 @@ func _build_world() -> void:
 
 	dice3d = Dice3D.new()
 	add_child(dice3d)
-	dice.rolled.connect(func(sides, value): dice3d.show_roll(sides, value))
+	dice.rolled.connect(func(sides, value):
+		dice3d.show_roll(sides, value)
+		if net != null:
+			net.dice_rolled(sides, value))   # online: every player sees the dice land too
 
 
 func _flat_multimesh(size: float, color: Color, per_instance_color: bool) -> MultiMeshInstance3D:

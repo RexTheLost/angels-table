@@ -23,6 +23,7 @@ var _last_hash := 0
 var _timer := 0.0
 var _next_pid := 1
 var _waiting := {}                # host: pid -> {"peer", "default"}
+var _dice_out: Array = []         # host: [sides, value] rolled since the last send (every player sees them)
 
 
 func _init(table: Node3D) -> void:
@@ -180,9 +181,20 @@ func _on_msg(from: int, m: Dictionary) -> void:
 				toast(from, "That player isn't here any more.")
 
 
+## Host: every die the rules roll is shown on every player's table too (landing on that value).
+func dice_rolled(sides: int, value: int) -> void:
+	if role == "host" and link != null and link.open and not peers.is_empty():
+		_dice_out.append([sides, value])
+
+
 func _process(delta: float) -> void:
 	if role != "host" or not link.open:
 		return
+	if not _dice_out.is_empty():
+		var batch := _dice_out.duplicate()
+		_dice_out.clear()
+		for pid in peers:
+			link.send(int(pid), {"k": "dice", "rolls": batch})
 	_timer += delta
 	if _timer < SNAPSHOT_EVERY:
 		return
@@ -255,6 +267,12 @@ func _client_msg(m: Dictionary) -> void:
 			link.send(1, {"k": "answer", "pid": int(m.get("pid", 0)), "id": r})
 		"toast":
 			tb._log("[color=#ee7a6e]%s[/color]" % str(m.get("text", "")))
+		"dice":
+			# the host's dice: our own thrown (still blank) dice take these values, else new dice fall
+			if tb.dice3d:
+				for r in m.get("rolls", []):
+					if r is Array and r.size() == 2:
+						tb.dice3d.show_roll(int(r[0]), int(r[1]))
 		"camp":
 			if typeof(m.get("view")) == TYPE_DICTIONARY:
 				tb.camp_ui.got_view(m.view)
