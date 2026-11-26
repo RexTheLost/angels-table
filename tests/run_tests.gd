@@ -1463,6 +1463,33 @@ func test_more_automation() -> void:
 	check(tr.has(Vector2i(6, 2)) and not tr.has(Vector2i(3, 2)) and not tr.has(Vector2i(7, 2)), "teleport: free squares within 20 ft (not occupied, not beyond range)")
 
 
+func test_passive_abilities() -> void:
+	var a0 := ability_setup([])
+	var base: Dictionary = a0.c.profile(a0.c.state.tokens[0])
+	var a := ability_setup(["stoneskin", "fast_runner", "loyalty", "headless", "demonblood-regeneration"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var p := c.profile(pc)
+	eq([int(p.guard) - int(base.guard), int(p.block) - int(base.block), int(p.evasion) - int(base.evasion)], [1, 4, -2], "Stoneskin: +1 Guard, +4 Block, -2 Evasion")
+	eq(c.speed_of(pc) - a0.c.speed_of(a0.c.state.tokens[0]), 5, "Fast Runner: +5 ft speed")
+	var ally := c.state.add_token({"name": "Pal", "kind": "pc", "side": "party", "cell": [2, 3], "hp": 30, "max_hp": 30, "speed": 20})
+	eq(int(c.profile(pc).guard) - int(p.guard), 1, "Loyalty: +1 Guard next to a heroic ally")
+	ally.cell = [8, 6]
+	check(c.has_flag(pc, "headless") and c.has_flag(pc, "demonblood"), "rule flags from passives")
+	c.start()
+	make_current(c, pc)
+	pc.hp = -2
+	pc.downed = true
+	pc.ap = 4
+	c.do_action(pc, "grit")
+	eq(int(pc.hp), 4, "Demonblood Regeneration: Grit heals 6")
+	pc.erase("downed")
+	pc.hp = 40
+	var r := roll_of("light", 20, 10, "2d4+3", 7)
+	var pv := c.preview(c.state.tokens[1], pc, r, "none", "none")
+	check(not bool(pv.crit), "Headless: a natural 20 isn't a critical hit against it")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

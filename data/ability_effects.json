@@ -7178,10 +7178,16 @@
   "note": "See the rough HP of every living unit in sight until combat ends (ask the GM)."
  },
  "demonblood-regeneration": {
-  "note": "Passive: Grit heals 6 instead of 4, Second Wind heals 3 more."
+  "note": "Passive: Grit heals 6 instead of 4, Second Wind heals 3 more.",
+  "flags": [
+   "demonblood"
+  ]
  },
  "dense-frame": {
-  "note": "Passive: pushes move you 5 ft less."
+  "note": "Passive: pushes move you 5 ft less.",
+  "flags": [
+   "dense_frame"
+  ]
  },
  "dense-mana": {
   "note": "Reaction (0 RP, 1 mana): your next ability gets +2 Potency."
@@ -7378,7 +7384,10 @@
   "note": "Farming: Spiritual Ground (1 IP: 10 plots) and more (see the text)."
  },
  "fast_runner": {
-  "note": "Passive: base speed 25 ft."
+  "note": "Passive: base speed 25 ft.",
+  "stats": {
+   "speed": 5
+  }
  },
  "feign-death": {
   "note": "Passive: the first time you're downed each encounter, Play Dead for 0 RP; +10 to playing dead."
@@ -7492,7 +7501,10 @@
   "note": "The third time on the same target in a fight, a fail also deals Light full pierce Lightning damage."
  },
  "headless": {
-  "note": "Passive: crits against you don't gain Half Pierce or maximum damage."
+  "note": "Passive: crits against you don't gain Half Pierce or maximum damage.",
+  "flags": [
+   "headless"
+  ]
  },
  "hearthlight": {
   "note": "Passive: glow (30 ft light) on and off at will."
@@ -7585,7 +7597,10 @@
   "note": "Light 1 AP, Precise / Heavy 2 AP."
  },
  "last-rites": {
-  "note": "Passive: +1 damage against undead (+2 on Heavy attacks)."
+  "note": "Passive: +1 damage against undead (+2 on Heavy attacks).",
+  "flags": [
+   "last_rites"
+  ]
  },
  "lightning-rod": {
   "note": "Reaction (1 RP): DR 100 against this Lightning attack; from an enemy, your next Lightning attack gets its Power as a bonus.",
@@ -7600,7 +7615,11 @@
   "note": "Passive: you start with Flash Star Blade Style unlocked at level 1."
  },
  "loyalty": {
-  "note": "Passive: within 5 ft of a heroic ally, +1 Guard and +2 Block."
+  "note": "Passive: within 5 ft of a heroic ally, +1 Guard and +2 Block.",
+  "near_ally": {
+   "guard": 1,
+   "block": 2
+  }
  },
  "lucid_sleep": {
   "note": "Passive: aware while asleep; never Surprised from sleeping."
@@ -7941,7 +7960,13 @@
   "note": "Name a skill: on a fail you take its skill points in it for the encounter or a minute."
  },
  "stoneskin": {
-  "note": "Passive: +1 Guard, +4 Block, -2 Evasion and Dodge; immune to Petrification."
+  "note": "Passive: +1 Guard, +4 Block, -2 Evasion and Dodge; immune to Petrification.",
+  "stats": {
+   "guard": 1,
+   "block": 4,
+   "evasion": -2,
+   "dodge": -2
+  }
  },
  "store-time": {
   "note": "+1 AP at the start of your next turn (add it then)."

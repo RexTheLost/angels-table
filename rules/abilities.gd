@@ -666,6 +666,8 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 ## Knockback straight away from `user`, square by square; stops at walls and creatures.
 func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String]:
 	var lines: Array[String] = []
+	if c.has_flag(target, "dense_frame"):
+		feet = maxi(0, feet - 5)      # Dense Frame: pushed 5 ft less
 	var ac := Vector2(TableState.cell_of(user)) + Vector2.ONE * BattleMap.size_cells(user.size) * 0.5
 	var dc := Vector2(TableState.cell_of(target)) + Vector2.ONE * BattleMap.size_cells(target.size) * 0.5
 	var dir := dc - ac

@@ -108,6 +108,9 @@ func profile(t: Dictionary) -> Dictionary:
 	if ch != null:
 		var p := character_profile(ch, rd)
 		_apply_attachments(t, ch, p)
+		if not (p.near_ally as Dictionary).is_empty() and _heroic_ally_near(t):
+			for k in p.near_ally:      # Loyalty: within 5 ft of a heroic ally
+				p[k] = int(p.get(k, 0)) + int(p.near_ally[k])
 		return p
 	if t.has("custom"):
 		return monster_profile(t.custom)
@@ -129,7 +132,30 @@ static func character_profile(ch: Character, data: RulesData) -> Dictionary:
 	p.heavy_2h_dmg = Checks.basic_damage_expr(ch, Checks.HEAVY, true)
 	p.weapons = weapons_for(ch, data)
 	_set_reach(p)
+	_apply_passives(ch, data, p)
 	return p
+
+
+## Passive abilities with numbers (spec "stats": {guard, block, evasion, dodge, speed}) or rule
+## flags (spec "flags": ["headless", "demonblood", "dense_frame", "last_rites", ...]).
+static func _apply_passives(ch: Character, data: RulesData, p: Dictionary) -> void:
+	p.flags = []
+	p.near_ally = {}
+	if data == null:
+		return
+	var table := Abilities.effects_table()
+	for idx in ch.abilities:
+		var e := data.by_index(str(idx))
+		if e.has("associatedAbility"):
+			e = data.by_index(str(e.associatedAbility))
+		var sp: Dictionary = table.get(str(e.get("trueAbilityId", "")), {})
+		for k in (sp.get("stats", {}) as Dictionary):
+			p[k] = int(p.get(k, 0)) + int(sp.stats[k])
+			if k == "speed":
+				p.speed_bonus = int(p.get("speed_bonus", 0)) + int(sp.stats[k])
+		(p.flags as Array).append_array(sp.get("flags", []))
+		for k in (sp.get("near_ally", {}) as Dictionary):
+			p.near_ally[k] = int(p.near_ally.get(k, 0)) + int(sp.near_ally[k])
 
 
 static func monster_profile(m: Dictionary) -> Dictionary:
@@ -252,6 +278,27 @@ static func weapon_info(it: Dictionary) -> Dictionary:
 
 # ================================================================ state helpers
 
+func _heroic_ally_near(t: Dictionary) -> bool:
+	for o in state.tokens:
+		if int(o.id) != int(t.id) and str(o.get("side", "")) == str(t.get("side", "")) and alive(o) \
+				and distance_ft(t, o) <= 5 and (o.get("kind", "") == "pc" or str(profile_rank(o)) in ["heroic", "boss"]):
+			return true
+	return false
+
+
+func profile_rank(t: Dictionary) -> String:
+	if characters.has(int(t.id)):
+		return "pc"
+	var m: Dictionary = t.get("custom", {}) if t.has("custom") else (rd.find("monsters", "monsterId", str(t.get("monster", ""))) if rd else {})
+	var ty := str(m.get("type", "")).to_lower()
+	return "boss" if "boss" in ty else ("grunt" if "grunt" in ty else "heroic")
+
+
+func has_flag(t: Dictionary, f: String) -> bool:
+	var ch: Character = characters.get(int(t.id))
+	return ch != null and (profile(t).get("flags", []) as Array).has(f)
+
+
 func active() -> bool:
 	return bool(state.combat.get("active", false))
 
@@ -302,6 +349,8 @@ static func hostile(a: Dictionary, b: Dictionary) -> bool:
 
 func speed_of(t: Dictionary) -> int:
 	var s := int(t.get("speed", profile(t).get("speed", 20)))
+	if t.has("speed") and characters.has(int(t.id)):
+		s += int(profile(t).get("speed_bonus", 0))    # passive speed (Fast Runner)
 	var m := state.mount_of(t)
 	if not m.is_empty():
 		s = Mounts.speed_of(m)      # riding: the mount's speed, with your AP
@@ -1183,8 +1232,10 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	if extra.get("auto_miss", false):
 		hit = false
 	var crit_on := 20 - cond_value(def, "expose")
-	var crit: bool = hit and not blocked and int(roll.d20) >= crit_on and not roll.sure_hit
+	var crit: bool = hit and not blocked and int(roll.d20) >= crit_on and not roll.sure_hit and not has_flag(def, "headless")
 	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
+	if has_flag(att, "last_rites") and "undead" in str(_type_of(def)).to_lower():
+		raw += 2 if str(roll.kind).ends_with("heavy") else 1
 	var dti := _monster_type_info(def)
 	var dmain := DamageTypes.main_of(str(roll.get("dtype", "")))
 	var opts := {"blocked": blocked, "dodged": reaction == "dodge", "pinpoint": int(roll.pinpoint),
@@ -1489,7 +1540,7 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 			lines.append("[b]%s[/b] Retreats (1 AP): can't be targeted by attacks of opportunity this turn." % t.name)
 		"grit":
 			lines.append("[b]%s[/b] uses Grit (2 AP)." % t.name)
-			lines.append_array(heal(t, 4))
+			lines.append_array(heal(t, 6 if has_flag(t, "demonblood") else 4))
 		"play_dead":
 			t.play_dead = true
 			lines.append("[b]%s[/b] plays dead (4 AP). The GM may call for a Deception check." % t.name)
@@ -1643,6 +1694,12 @@ func use_attachment(t: Dictionary, id: String, weapon: String) -> Array[String]:
 # ================================================================ damage types
 
 var _monster_types := {}
+
+
+func _type_of(t: Dictionary) -> String:
+	if t.has("custom"):
+		return str(t.custom.get("type", ""))
+	return str(rd.find("monsters", "monsterId", str(t.get("monster", ""))).get("type", "")) if rd else ""
 
 
 func _monster_type_info(t: Dictionary) -> Dictionary:
@@ -2048,8 +2105,9 @@ func conclusion_action(t: Dictionary, id: String) -> Array[String]:
 	match id:
 		"second_wind":
 			var r := dice.roll(4, 4)
-			lines.append("[b]%s[/b] Second Wind: 4d4 %s = %d." % [t.name, str(r.rolls), r.total])
-			lines.append_array(heal(t, int(r.total)))
+			var dbr := 3 if has_flag(t, "demonblood") else 0    # Demonblood Regeneration
+			lines.append("[b]%s[/b] Second Wind: 4d4 %s%s = %d." % [t.name, str(r.rolls), " +3" if dbr > 0 else "", int(r.total) + dbr])
+			lines.append_array(heal(t, int(r.total) + dbr))
 		"draw_mana":
 			var mx := int(profile(t).max_mana)
 			t.mana = mini(mx, int(t.get("mana", mx)) + 1)
