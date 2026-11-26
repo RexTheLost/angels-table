@@ -15,7 +15,9 @@ extends RefCounted
 
 const AP_COST := {"light": 1, "heavy": 2, "precise": 2, "thrown_light": 1, "thrown_heavy": 2,
 	"rock": 2, "push": 2, "stand": 1, "defend": 3, "disengage": 2, "hunker": 2, "grit": 2,
-	"play_dead": 4, "interact": 1, "extinguish": 1, "retreat": 1, "crawl": 2, "stride": 1}
+	"play_dead": 4, "interact": 1, "extinguish": 1, "retreat": 1, "crawl": 2, "stride": 1,
+	"hide": 3, "search": 2, "overwatch": 2, "grapple": 4, "grab_ally": 1, "aurasense": 0, "escape": 1,
+	"sneak": 2, "let_go": 0, "release": 0, "prepare": 0}
 const ATTACK_NAMES := {"light": "Light Attack", "heavy": "Heavy Attack", "precise": "Precise Attack",
 	"thrown_light": "Thrown Attack (light)", "thrown_heavy": "Thrown Attack (heavy)",
 	"rock": "Throw Rock", "opp_light": "Opportunity Attack (light)",
@@ -40,7 +42,8 @@ const INJURY_TEXT := {
 const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "surprised", "defend",
 	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
-	"effects", "free_move", "mana_discount", "daze_next"]
+	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
+	"overwatch", "prepared", "grappling", "grappled_by", "grabbing"]
 
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
@@ -253,6 +256,8 @@ func phase() -> String:
 func current_id() -> int:
 	if not active() or phase() != "turns":
 		return -1
+	if int(state.combat.get("interrupt", -1)) >= 0:
+		return int(state.combat.interrupt)       # a prepared action acting out of turn
 	var order: Array = state.combat.order
 	var i := int(state.combat.turn)
 	return int(order[i]) if i >= 0 and i < order.size() else -1
@@ -295,6 +300,8 @@ func speed_of(t: Dictionary) -> int:
 		s = Mounts.speed_of(m)      # riding: the mount's speed, with your AP
 	elif t.has("staff"):
 		s = Airships.HOVER_SPEED if str(t.staff.get("mode", "aerial")) == "hover" else int(t.staff.get("speed", 20))
+	if t.has("grabbing"):
+		s /= 2      # Grab Ally: half speed while holding a downed ally
 	return s / 2 if has_cond(t, "slow") else s
 
 
@@ -582,6 +589,8 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 		lines.append("   %s burns for %d." % [t.name, b])
 		lines.append_array(apply_damage(t, b, true))
 	lines.append_array(_tick(int(t.id), "end"))
+	t.erase("attacked_recently")   # Hide: "since the end of your last turn"
+	t.erase("stealth_attack")
 	return lines
 
 
@@ -594,7 +603,7 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		t.erase("daze_next")
 	# effects that last "until the start of your next turn"
 	for k in ["defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used",
-			"quick_used", "acted", "free_move"]:
+			"quick_used", "acted", "free_move", "overwatch", "prepared"]:
 		t.erase(k)
 	if alive(t):
 		if has_cond(t, "bleeding"):
@@ -621,6 +630,8 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 
 
 func end_turn() -> Array[String]:
+	if interrupting() >= 0:
+		return end_interrupt()
 	if current_id() == -1:
 		return []
 	return next_turn()
@@ -826,6 +837,8 @@ func move_budget(t: Dictionary, mode := "move") -> int:
 	match mode:
 		"crawl":
 			return BattleMap.FEET if ap >= AP_COST.crawl and (flag(t, "prone") or flag(t, "downed")) else 0
+		"sneak":
+			return speed_of(t) if has_cond(t, "hiding") and ap >= AP_COST.sneak and not flag(t, "prone") and not flag(t, "downed") else 0
 		"stride":
 			return speed_of(t) * 2 if profile(t).rank == "grunt" and not flag(t, "stride_used") and ap >= 1 and not flag(t, "prone") and not flag(t, "downed") else 0
 		_:
@@ -842,6 +855,8 @@ func move_cost_ap(t: Dictionary, feet: int, mode := "move") -> int:
 			return AP_COST.crawl
 		"stride":
 			return AP_COST.stride
+		"sneak":
+			return AP_COST.sneak
 		_:
 			return BattleMap.move_actions(feet, speed_of(t))
 
@@ -970,6 +985,12 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 	if int(att.id) == int(def.id):
 		r.why = "can't attack itself"
 		return r
+	if att.has("grappled_by"):
+		r.why = "grappled: can't attack"
+		return r
+	if is_hidden_from(def, att):
+		r.why = "%s is hidden" % def.name
+		return r
 	if not alive(def):
 		r.why = "%s is already dead" % def.name
 		return r
@@ -1089,7 +1110,8 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		"full_pierce": kind == "rock" or mods.get("full_pierce", false),
 		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false),
 		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
-		"trick": mods.get("trick", false), "free": mods.get("free", false),
+		"trick": mods.get("trick", false) or attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock"),
+		"free": mods.get("free", false),
 		"prone_ok": mods.get("prone_ok", false),
 		"pinpoint": int(p.focus) if base == "precise" and not mods.get("no_pinpoint", false) else 0}
 
@@ -1163,8 +1185,18 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 
 ## Resolve an attack once the defender has chosen. Pays the attacker's AP / RP and the
 ## defender's RP, applies the damage, and returns the result plus log lines.
-func resolve(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: String, cover: String, extra := {}) -> Dictionary:
+func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: String, cover: String, extra := {}) -> Dictionary:
 	var kind := str(roll.kind)
+	# Grapple: attacks directed at the grappled target hit the grappler, who can't defend
+	var def := grapple_redirect(def_in)
+	var redirected := int(def.id) != int(def_in.id)
+	if redirected:
+		reaction = "none"
+		extra = {}
+	def.attacked_recently = true     # no Hide until the end of its next turn
+	att.erase("stealth_attack")
+	if has_cond(att, "hiding"):
+		remove_condition(att, "hiding")  # attacking ends Hiding (the attack itself was from stealth)
 	if active():
 		var prone_extra := 1 if flag(att, "prone") and kind != "rock" and not roll.get("prone_ok", false) else 0
 		if is_opportunity(kind):
@@ -1200,6 +1232,8 @@ func resolve(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	def.erase("surprised")   # "until they take their first turn or are attacked once"
 	def.erase("play_dead")
 	var lines: Array[String] = []
+	if redirected:
+		lines.append("   %s is grappled: the attack hits %s instead (no defence)." % [def_in.name, def.name])
 	var wname := ("" if str(roll.weapon) == "" or kind == "rock" else " (%s)" % roll.weapon)
 	var aname: String = ATTACK_NAMES.get(kind, kind)
 	if str(roll.get("name", "")) != "":
@@ -1321,7 +1355,7 @@ func actions_for(t: Dictionary) -> Array:
 	var downed := flag(t, "downed")
 	var mine := active() and is_current(t) and can_act(t)
 	var add := func(id: String, nm: String, ok: bool, why: String, target := false):
-		var cost := int(AP_COST.get(id, 0))
+		var cost := hide_cost(t) if id == "hide" else int(AP_COST.get(id, 0))
 		if ok and mine and int(t.get("ap", 0)) < cost:
 			ok = false
 			why = "needs %d AP" % cost
@@ -1336,6 +1370,22 @@ func actions_for(t: Dictionary) -> Array:
 	add.call("hunker", "Hunker Down", has_low_cover_nearby(t) and not flag(t, "hunker"), "no low cover next to it")
 	add.call("push", "Push 5 ft", not flag(t, "prone"), "prone", true)
 	add.call("interact", "Interact (1 AP)", true, "")
+	var hc := can_hide(t)
+	add.call("hide", "Hide (%d AP)" % hide_cost(t), hc.ok and (not mine or int(t.get("ap", 0)) >= hide_cost(t)), hc.why if not hc.ok else "needs %d AP" % hide_cost(t))
+	add.call("search", "Search (%d ft)" % search_range(t), true, "")
+	add.call("overwatch", "Overwatch", not t.has("overwatch"), "already watching", true)
+	add.call("aurasense", "Aurasense (0 AP)", true, "", true)
+	if t.has("grappling"):
+		add.call("release", "Let go of the grapple (0 AP)", true, "")
+	else:
+		add.call("grapple", "Grapple", not t.has("grappled_by"), "grappled", true)
+	if t.has("grappled_by"):
+		add.call("escape", "Escape the grapple (1 AP)", true, "")
+	if t.has("grabbing"):
+		add.call("let_go", "Let go of the ally (0 AP)", true, "")
+	else:
+		add.call("grab_ally", "Grab a downed ally", true, "", true)
+	add.call("prepare", "Prepare an action…", int(t.get("ap", 0)) >= 1, "needs 1 AP")
 	if has_cond(t, "burning"):
 		add.call("extinguish", "Put out Burning", true, "")
 	if p.rank == "grunt":
@@ -1351,9 +1401,26 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 			act = a
 	if act.is_empty() or not act.ok or act.target:
 		return {"ok": false, "lines": [], "why": act.get("why", "not available")}
+	if id == "escape":
+		return escape_grapple(t, false)
 	spend_ap(t, int(act.cost))
 	var lines: Array[String] = []
 	match id:
+		"hide":
+			add_condition(t, "hiding")
+			lines.append("[b]%s[/b] hides (%d AP): enemies can't see or target them until they move, attack or use an ability without the Stealth keyword." % [t.name, int(act.cost)])
+		"search":
+			lines.append("[b]%s[/b] searches (2 AP, %d ft):" % [t.name, search_range(t)])
+			lines.append_array(search(t))
+		"release":
+			for ef in (t.get("effects", []) as Array).duplicate():
+				if str(ef.get("id", "")) == "grapple":
+					(t.effects as Array).erase(ef)
+			lines.append_array(release_grapple(t, "let go"))
+		"let_go":
+			var a := state.token(int(t.get("grabbing", -1)))
+			t.erase("grabbing")
+			lines.append("[b]%s[/b] lets go of %s." % [t.name, a.get("name", "the ally")])
 		"stand":
 			t.erase("prone")
 			lines.append("[b]%s[/b] stands up (1 AP)." % t.name)
@@ -1382,6 +1449,23 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 			t.play_dead = true
 			lines.append("[b]%s[/b] plays dead (4 AP). The GM may call for a Deception check." % t.name)
 	return {"ok": true, "lines": lines}
+
+
+## Fall damage (rulebook "Jumping & Falling"): 1d6 true damage per 10 ft fallen; 30 ft or more of
+## fall damage also knocks prone. Jumping down on purpose counts the fall as 30 ft lower. A knockback
+## that can't move the full distance deals fall damage for the distance it couldn't move.
+func fall_damage(t: Dictionary, feet: int, jumped := false) -> Array[String]:
+	var lines: Array[String] = []
+	var ft := maxi(0, feet - (30 if jumped else 0))
+	var n := ft / 10
+	if n <= 0 or not alive(t):
+		return lines
+	var r := dice.roll(n, 6)
+	lines.append("   %s takes fall damage for %d ft: %s = %d true damage." % [t.name, ft, str(r.rolls), int(r.total)])
+	lines.append_array(apply_damage(t, int(r.total), true))
+	if ft >= 30 and alive(t) and not flag(t, "prone"):
+		lines.append_array(add_condition(t, "prone"))
+	return lines
 
 
 ## Push: 2 AP, 5 ft, a target the same size or smaller, straight away from the pusher.
@@ -1423,6 +1507,327 @@ func push(att: Dictionary, def: Dictionary, resist: bool) -> Dictionary:
 		lines.append("[b]%s[/b] pushes [b]%s[/b] (2 AP), but there's no room behind them." % [att.name, def.name])
 	out.lines = lines
 	return out
+
+
+# ================================================================ stealth, grapple, prepare...
+## Rulebook 0.13.3 "Actions in combat" and "Stealth". Hiding is the "hiding" condition (hidden from
+## the other side: they can't target it). Moving (except Sneak), attacking, or using an ability
+## without the Stealth keyword ends it; moving next to an enemy keeps one melee attack in stealth.
+
+const OVERWATCH_FT := 90
+const GRAPPLE_ESCAPE := 8
+
+
+func is_hidden_from(t: Dictionary, viewer: Dictionary) -> bool:
+	return has_cond(t, "hiding") and hostile(t, viewer)
+
+
+func reveal(t: Dictionary, why: String) -> Array[String]:
+	if not has_cond(t, "hiding"):
+		return []
+	remove_condition(t, "hiding")
+	return ["   %s is no longer hidden (%s)." % [t.name, why]] as Array[String]
+
+
+func hide_cost(t: Dictionary) -> int:
+	return 2 if skill_bonus(t, "Stealth") >= 10 else 3
+
+
+## Hide needs cover from the enemies and no attack on it since the end of its last turn.
+func can_hide(t: Dictionary) -> Dictionary:
+	if has_cond(t, "hiding"):
+		return {"ok": false, "why": "already hidden"}
+	if flag(t, "attacked_recently"):
+		return {"ok": false, "why": "attacked since its last turn"}
+	var foes := 0
+	for e in state.tokens:
+		if hostile(e, t) and alive(e) and not flag(e, "downed"):
+			foes += 1
+			if cover_between(e, t) == "none":
+				return {"ok": false, "why": "no cover from %s" % e.name}
+	return {"ok": true, "why": ""}
+
+
+func search_range(t: Dictionary) -> int:
+	return 30 + 10 * (maxi(0, skill_bonus(t, "Perception")) / 5)
+
+
+## Search (2 AP): reveals hidden enemies in a 20x20 ft area within range (here: around the searcher,
+## out to the range plus the area's 10 ft half-width).
+func search(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var rng := search_range(t)
+	for e in state.tokens:
+		if is_hidden_from(e, t) and distance_ft(t, e) <= rng + 10:
+			lines.append_array(reveal(e, "found by %s's Search" % t.name))
+	if lines.is_empty():
+		lines.append("   Nothing hidden found within %d ft." % rng)
+	return lines
+
+
+## Overwatch (2 AP): a 90 degree, 90 ft cone toward a point until the start of its next turn.
+func watches(w: Dictionary, cell: Vector2i) -> bool:
+	if not w.has("overwatch") or not alive(w) or flag(w, "downed"):
+		return false
+	var dir := Vector2(w.overwatch[0], w.overwatch[1])
+	var from := Vector2(TableState.cell_of(w)) + Vector2.ONE * BattleMap.size_cells(w.size) * 0.5
+	var v := (Vector2(cell) + Vector2(0.5, 0.5)) - from
+	if v.length() * BattleMap.FEET > OVERWATCH_FT or dir.length() < 0.01:
+		return false
+	return v.length() < 0.01 or absf(rad_to_deg(v.angle_to(dir))) <= 45.0
+
+
+func watched_by(t: Dictionary) -> Dictionary:
+	for w in state.tokens:
+		if hostile(w, t) and watches(w, TableState.cell_of(t)):
+			return w
+	return {}
+
+
+## Call after a token moves: a hidden mover crossing an enemy's Overwatch is revealed.
+func check_overwatch(mover: Dictionary) -> Array[String]:
+	if not has_cond(mover, "hiding"):
+		return []
+	var w := watched_by(mover)
+	if w.is_empty():
+		return []
+	return reveal(mover, "spotted by %s's Overwatch" % w.name)
+
+
+## Is this attack made from stealth (Trick Attack)? Hidden, or the one melee attack after moving
+## next to the target, and not inside an enemy Overwatch.
+func attacks_from_stealth(att: Dictionary, melee: bool) -> bool:
+	if not (has_cond(att, "hiding") or (melee and flag(att, "stealth_attack"))):
+		return false
+	return watched_by(att).is_empty()
+
+
+## After a normal move: hiding ends, but ending next to an enemy keeps one melee stealth attack.
+func after_move(t: Dictionary, mode: String) -> Array[String]:
+	var lines: Array[String] = []
+	if mode == "sneak":
+		for e in state.tokens:
+			if hostile(e, t) and alive(e) and cover_between(e, t) == "none":
+				lines.append_array(reveal(t, "no cover from %s after sneaking" % e.name))
+				break
+	elif has_cond(t, "hiding") and mode != "gm":
+		var adj := false
+		for e in state.tokens:
+			if hostile(e, t) and alive(e) and distance_ft(t, e) <= 5:
+				adj = true
+		lines.append_array(reveal(t, "moved"))
+		if adj:
+			t.stealth_attack = true
+			lines.append("   (its next melee attack this turn still counts as from stealth)")
+	lines.append_array(check_overwatch(t))
+	return lines
+
+
+## Targeted basic actions: grapple, grab_ally, aurasense, overwatch, escape is untargeted.
+func target_action_check(t: Dictionary, tg: Dictionary, id: String) -> Dictionary:
+	if tg.is_empty() or int(tg.id) == int(t.id):
+		return {"ok": false, "why": "pick someone else"}
+	match id:
+		"grapple":
+			if not hostile(t, tg) or not alive(tg):
+				return {"ok": false, "why": "needs an enemy"}
+			if distance_ft(t, tg) > 5:
+				return {"ok": false, "why": "not next to it"}
+			if SIZE_ORDER.find(str(tg.size)) > SIZE_ORDER.find(str(t.size)):
+				return {"ok": false, "why": "larger than %s" % t.name}
+			if profile(tg).rank == "boss":
+				return {"ok": false, "why": "doesn't work on bosses"}
+			if t.has("grappling"):
+				return {"ok": false, "why": "already grappling"}
+		"grab_ally":
+			if hostile(t, tg) or not flag(tg, "downed") or not alive(tg):
+				return {"ok": false, "why": "only a downed ally"}
+			if distance_ft(t, tg) > 5:
+				return {"ok": false, "why": "not next to it"}
+			if t.has("grabbing"):
+				return {"ok": false, "why": "already holding someone"}
+		"aurasense":
+			if distance_ft(t, tg) > 120:
+				return {"ok": false, "why": "farther than 120 ft"}
+		"overwatch":
+			pass
+	return {"ok": true, "why": ""}
+
+
+func do_target_action(t: Dictionary, tg: Dictionary, id: String) -> Dictionary:
+	var chk := target_action_check(t, tg, id)
+	if not chk.ok:
+		return {"ok": false, "why": chk.why, "lines": []}
+	var cost := int(AP_COST.get(id, 0))
+	if active() and (not is_current(t) or int(t.get("ap", 0)) < cost):
+		return {"ok": false, "why": "needs %d AP on its turn" % cost, "lines": []}
+	spend_ap(t, cost)
+	var lines: Array[String] = []
+	match id:
+		"grapple":
+			tg.grappled_by = int(t.id)
+			t.grappling = int(tg.id)
+			for x in [t, tg]:
+				add_condition(x, "root", 0, {}, int(t.id))
+			add_condition(tg, "grappled", 0, {}, int(t.id))
+			# ends at the start of the grappler's next turn unless it pays the 4 AP upkeep
+			var effs: Array = t.get("effects", [])
+			effs.append({"id": "grapple", "name": "Grapple", "kind": "upkeep", "upkeep": {"ap": 4}})
+			t.effects = effs
+			lines.append("[b]%s[/b] grapples [b]%s[/b] (4 AP): both are rooted, %s can't attack, and attacks on %s hit %s instead (no defence). Escape: 1 AP or 1 RP adds its Power; 8 frees it. Upkeep 4 AP at %s's turn." % [t.name, tg.name, tg.name, tg.name, t.name, t.name])
+		"grab_ally":
+			t.grabbing = int(tg.id)
+			lines.append("[b]%s[/b] grabs [b]%s[/b] (1 AP) and drags them along at half speed. Letting go is free." % [t.name, tg.name])
+		"aurasense":
+			var rank := str(profile(tg).rank)
+			var what := "a Boss" if rank == "boss" else ("a Grunt (non-heroic)" if rank == "grunt" else "a Heroic unit")
+			if has_cond(tg, "presence_concealment"):
+				what = "non-heroic"
+			lines.append("[b]%s[/b] senses %s's aura (0 AP): %s." % [t.name, tg.name, what])
+		"overwatch":
+			var a := Vector2(TableState.cell_of(t))
+			var b := Vector2(TableState.cell_of(tg))
+			t.overwatch = [b.x - a.x, b.y - a.y]
+			lines.append("[b]%s[/b] keeps Overwatch toward %s (2 AP): a 90 ft cone until their next turn; hidden enemies moving through it are spotted, and stealth attacks from it get no Trick Attack." % [t.name, tg.name])
+			for e in state.tokens:
+				if is_hidden_from(e, t) and watches(t, TableState.cell_of(e)):
+					lines.append_array(reveal(e, "spotted by %s's Overwatch" % t.name))
+	return {"ok": true, "lines": lines}
+
+
+## Grapple ends: by the grappler (0 RP, unpaid upkeep, downed) or an escape.
+func release_grapple(t: Dictionary, why: String) -> Array[String]:
+	var lines: Array[String] = []
+	if not t.has("grappling"):
+		return lines
+	var tg := state.token(int(t.grappling))
+	t.erase("grappling")
+	remove_condition(t, "root")
+	if not tg.is_empty():
+		tg.erase("grappled_by")
+		remove_condition(tg, "root")
+		remove_condition(tg, "grappled")
+		lines.append("   %s's grapple on %s ends (%s)." % [t.name, tg.name, why])
+	return lines
+
+
+## Escape attempt: 1 AP (its turn) or 1 RP; escape power += Power; at 8 it's free.
+func escape_grapple(t: Dictionary, use_rp: bool) -> Dictionary:
+	if not t.has("grappled_by"):
+		return {"ok": false, "why": "not grappled", "lines": []}
+	if use_rp:
+		if rp_now(t) < 1:
+			return {"ok": false, "why": "no RP", "lines": []}
+		t.rp = int(t.rp) - 1
+	else:
+		if active() and (not is_current(t) or int(t.get("ap", 0)) < 1):
+			return {"ok": false, "why": "needs 1 AP on its turn", "lines": []}
+		spend_ap(t, 1)
+	var c: Dictionary = conds(t).get("grappled", {})
+	var power := int(c.get("value", 0)) + maxi(1, int(profile(t).power))
+	c.value = power
+	var lines: Array[String] = ["[b]%s[/b] struggles (%s): escape power %d / %d." % [t.name, "1 RP" if use_rp else "1 AP", power, GRAPPLE_ESCAPE]] as Array[String]
+	if power >= GRAPPLE_ESCAPE:
+		var g := state.token(int(t.grappled_by))
+		if g.is_empty():
+			t.erase("grappled_by")
+			remove_condition(t, "grappled")
+			remove_condition(t, "root")
+		else:
+			lines.append_array(release_grapple(g, "%s broke free" % t.name))
+	return {"ok": true, "lines": lines}
+
+
+## Who an attack on `def` really hits: a grappled target's attacks go to its grappler.
+func grapple_redirect(def: Dictionary) -> Dictionary:
+	if not def.has("grappled_by"):
+		return def
+	var g := state.token(int(def.grappled_by))
+	return g if not g.is_empty() and alive(g) else def
+
+
+## Grab Ally: after the holder moves, the held ally is put next to it (on the square it left, or
+## the nearest free one).
+func drag_ally(t: Dictionary, from: Vector2i) -> Array[String]:
+	if not t.has("grabbing"):
+		return []
+	var a := state.token(int(t.grabbing))
+	if a.is_empty() or not flag(a, "downed"):
+		t.erase("grabbing")
+		return []
+	var n := BattleMap.size_cells(a.size)
+	var cands: Array[Vector2i] = [from]
+	var here := TableState.cell_of(t)
+	for dx in range(-n, BattleMap.size_cells(t.size) + 1):
+		for dy in range(-n, BattleMap.size_cells(t.size) + 1):
+			cands.append(here + Vector2i(dx, dy))
+	for cell in cands:
+		if distance_ft(a, t, cell) <= 5 and state.can_place(int(a.id), cell, n):
+			a.cell = [cell.x, cell.y]
+			return ["   %s drags %s along." % [t.name, a.name]] as Array[String]
+	return ["   %s couldn't bring %s along (no room)." % [t.name, a.name]] as Array[String]
+
+
+## Prepare (X AP, 1-2): consume the AP, state the trigger and action, end the turn. When it
+## triggers before its next turn the GM lets it act right then with X AP.
+func prepare(t: Dictionary, ap: int, text: String) -> Dictionary:
+	if not active() or not is_current(t):
+		return {"ok": false, "why": "only on its turn", "lines": []}
+	ap = clampi(ap, 1, 2)
+	if int(t.get("ap", 0)) < ap:
+		return {"ok": false, "why": "needs %d AP" % ap, "lines": []}
+	t.ap = 0
+	t.prepared = {"ap": ap, "text": text}
+	var lines: Array[String] = ["[b]%s[/b] prepares (%d AP): %s" % [t.name, ap, text]] as Array[String]
+	lines.append_array(next_turn())
+	return {"ok": true, "lines": lines}
+
+
+## The prepared trigger happened: it acts now, out of turn, with the prepared AP.
+func trigger_prepared(t: Dictionary) -> Array[String]:
+	if not t.has("prepared") or not active() or phase() != "turns":
+		return []
+	var ap := int(t.prepared.ap)
+	var txt := str(t.prepared.text)
+	t.erase("prepared")
+	state.combat.interrupt = int(t.id)
+	t.ap = ap
+	return ["[b]%s[/b]'s prepared action triggers (%d AP): %s" % [t.name, ap, txt]] as Array[String]
+
+
+func interrupting() -> int:
+	return int(state.combat.get("interrupt", -1))
+
+
+func end_interrupt() -> Array[String]:
+	var id := interrupting()
+	if id < 0:
+		return []
+	state.combat.erase("interrupt")
+	var t := state.token(id)
+	if not t.is_empty():
+		t.ap = 0
+		return ["   %s's prepared action is done." % t.name] as Array[String]
+	return []
+
+
+## Delay (Encounter Start): lower its initiative to any number from 0 to its current one.
+func delay(t: Dictionary, init: int) -> Array[String]:
+	if phase() != "start":
+		return []
+	init = clampi(init, 0, int(t.get("initiative", 0)))
+	t.initiative = init
+	var order: Array = state.combat.order
+	order.erase(int(t.id))
+	var at := order.size()
+	for i in order.size():
+		var o := int(order[i])
+		var oi := int(event_by_order_id(o).get("initiative", 0)) if o <= EVENT_ID_BASE else int(state.token(o).get("initiative", 0))
+		if oi < init:
+			at = i
+			break
+	order.insert(at, int(t.id))
+	return ["[b]%s[/b] delays to initiative %d. Order: %s" % [t.name, init, ", ".join(order.map(func(id): return order_name(int(id))))]] as Array[String]
 
 
 # ================================================================ encounter conclusion

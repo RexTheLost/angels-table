@@ -1171,6 +1171,122 @@ func test_encounter_start_phase() -> void:
 	check(c.phase() == "turns" and c.current_id() >= 0, "round 1 begins")
 
 
+func test_combat_actions_rulebook() -> void:
+	# falling
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	c.begin_turns()
+	var hp0 := int(pc.hp)
+	c.fall_damage(pc, 30)
+	check(int(pc.hp) < hp0 and int(pc.hp) >= hp0 - 18 and bool(pc.get("prone", false)), "falling 30 ft: 3d6 true damage and prone")
+	pc.erase("prone")
+	eq(c.fall_damage(pc, 30, true).size(), 0, "jumping down 30 ft on purpose: no damage")
+	hp0 = int(pc.hp)
+	c.fall_damage(pc, 20)
+	check(int(pc.hp) < hp0 and not bool(pc.get("prone", false)), "falling 20 ft: damage, no prone")
+	# knockback into a wall: fall damage for the distance it couldn't move
+	var a := Abilities.new(c)
+	make_current(c, pc)
+	ac.cell = [11, 2]
+	pc.cell = [10, 2]
+	var hpa := int(ac.hp)
+	var kl := a._knockback(pc, ac, 20)
+	check(int(ac.hp) < hpa and "\n".join(kl).contains("fall damage"), "knocked into the map edge: fall damage")
+	# hide / search / overwatch
+	c = combat_setup()
+	pc = c.state.tokens[0]
+	ac = c.state.tokens[1]
+	c.start()
+	c.begin_turns()
+	make_current(c, pc)
+	eq(c.can_hide(pc).ok, false, "can't hide without cover from the enemy")
+	ac.cell = [6, 2]
+	c.state.map.set_terrain(Vector2i(4, 2), BattleMap.T.WALL)
+	check(c.can_hide(pc).ok, "behind a wall it can hide")
+	pc.attacked_recently = true
+	eq(c.can_hide(pc).ok, false, "can't hide after being attacked since its last turn")
+	pc.erase("attacked_recently")
+	c.add_condition(pc, "hiding")
+	check(c.is_hidden_from(pc, ac) and not c.attack_check(ac, pc, "light", {"reach": 60, "reach_min": 0}).ok, "hidden: enemies can't target it")
+	c.search(ac)
+	check(not c.has_cond(pc, "hiding"), "Search reveals it within range")
+	c.add_condition(pc, "hiding")
+	ac.overwatch = [-1, 0]
+	check(c.watches(ac, TableState.cell_of(pc)), "Overwatch cone covers the square in front")
+	c.check_overwatch(pc)
+	check(not c.has_cond(pc, "hiding"), "a hidden mover in the cone is spotted")
+	ac.erase("overwatch")
+	c.add_condition(pc, "hiding")
+	check(c.attacks_from_stealth(pc, true), "attacking from hiding = Trick Attack")
+	c.after_move(pc, "move")
+	check(not c.has_cond(pc, "hiding"), "a normal move ends hiding")
+	# grapple
+	c = combat_setup()
+	pc = c.state.tokens[0]
+	ac = c.state.tokens[1]
+	c.start()
+	c.begin_turns()
+	make_current(c, pc)
+	pc.ap = 4
+	var g := c.do_target_action(pc, ac, "grapple")
+	check(g.ok and ac.has("grappled_by") and c.has_cond(ac, "root") and c.has_cond(pc, "root"), "Grapple (4 AP): both rooted")
+	eq(c.attack_check(ac, pc, "light", {"reach": 5, "reach_min": 0}).why, "grappled: can't attack", "the grappled target can't attack")
+	eq(int(c.grapple_redirect(ac).id), int(pc.id), "attacks on the grappled target hit the grappler")
+	ac.rp = 1
+	var e1 := c.escape_grapple(ac, true)
+	check(e1.ok and ac.has("grappled_by"), "one escape attempt adds its Power")
+	c.conds(ac).grappled.value = 7
+	ac.rp = 1
+	c.escape_grapple(ac, true)
+	check(not ac.has("grappled_by") and not pc.has("grappling") and not c.has_cond(ac, "root"), "escape power 8: free")
+	# grab ally + drag
+	c = combat_setup()
+	pc = c.state.tokens[0]
+	var al := c.state.add_token({"name": "Friend", "kind": "pc", "side": "party", "cell": [1, 2], "hp": -3, "max_hp": 30, "speed": 20, "downed": true, "prone": true})
+	c.start()
+	c.begin_turns()
+	al.downed = true
+	al.prone = true
+	make_current(c, pc)
+	var sp0 := c.speed_of(pc)
+	var gr := c.do_target_action(pc, al, "grab_ally")
+	check(gr.ok and c.speed_of(pc) == sp0 / 2, "Grab Ally: half speed %s %d %d" % [gr.get("why", ""), sp0, c.speed_of(pc)])
+	var from := TableState.cell_of(pc)
+	pc.cell = [2, 5]
+	c.drag_ally(pc, from)
+	check(c.distance_ft(pc, al) <= 5, "the held ally comes along")
+	# prepare + interrupt
+	c = combat_setup()
+	pc = c.state.tokens[0]
+	ac = c.state.tokens[1]
+	c.start()
+	c.begin_turns()
+	make_current(c, pc)
+	var pr := c.prepare(pc, 2, "attack whoever opens the door")
+	check(pr.ok and pc.has("prepared") and c.current_id() != int(pc.id), "Prepare spends the AP and ends the turn")
+	c.trigger_prepared(pc)
+	check(c.current_id() == int(pc.id) and int(pc.ap) == 2, "the trigger lets it act out of turn with the prepared AP")
+	c.end_turn()
+	check(c.current_id() != int(pc.id) and int(pc.ap) == 0, "ending it returns to the turn order")
+	# delay
+	c = combat_setup()
+	pc = c.state.tokens[0]
+	ac = c.state.tokens[1]
+	c.start([], -1, true)
+	pc.initiative = 5
+	ac.initiative = 3
+	c.state.combat.order = [int(pc.id), int(ac.id)]
+	c.delay(pc, 1)
+	eq(c.state.combat.order, [int(ac.id), int(pc.id)], "Delay: lower initiative moves it later in the order")
+	# aurasense (0 AP, on its turn)
+	c.begin_turns()
+	make_current(c, ac)
+	var au := c.do_target_action(ac, pc, "aurasense")
+	check("\n".join(au.lines).contains("Heroic"), "Aurasense tells a heroic unit")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

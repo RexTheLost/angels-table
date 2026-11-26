@@ -243,6 +243,9 @@ func set_fog(c: Vector2i, on: bool) -> void:
 func hidden_from_players(t: Dictionary) -> bool:
 	if bool(t.get("hidden", false)):
 		return true
+	# an enemy in the Hiding state (rulebook Stealth: enemies cannot see it)
+	if str(t.get("side", "")) == "enemy" and (t.get("conditions", {}) as Dictionary).has("hiding"):
+		return true
 	for c in cells_of(t):
 		if not fogged(c):
 			return false

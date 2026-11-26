@@ -258,6 +258,8 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 	var lines: Array[String] = []
 	if not r.ok:
 		return lines
+	if not has_kw(ab, "Stealth"):
+		lines.append_array(c.reveal(t, ab.name))   # abilities without the Stealth keyword end Hiding
 	if c.active():
 		t.ap = int(t.get("ap", 0)) - int(r.ap)
 		t.rp = int(t.get("rp", 0)) - int(r.rp)
@@ -348,6 +350,8 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		"ally_or_self", "allies_in_range":
 			if Combat.hostile(t, target):
 				return {"ok": false, "why": "needs an ally"}
+	if not same and c.is_hidden_from(target, t):
+		return {"ok": false, "why": "%s is hidden" % target.name}
 	if not same:
 		var rng := range_for(t, ab, w)
 		var d := c.distance_ft(t, target)
@@ -525,6 +529,9 @@ func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String
 		target.cell = [nxt.x, nxt.y]
 		moved += BattleMap.FEET
 	lines.append("   %s is knocked back %d ft%s." % [target.name, moved, "" if moved == feet else " (blocked)"])
+	if moved < feet:
+		# rulebook: unable to move back the full distance = fall damage for the distance it couldn't move
+		lines.append_array(c.fall_damage(target, feet - moved))
 	return lines
 
 
@@ -608,7 +615,10 @@ func drop_effect(t: Dictionary, ef: Dictionary) -> Array[String]:
 	var effects: Array = t.get("effects", [])
 	effects.erase(ef)
 	t.effects = effects
-	return ["[b]%s[/b]'s %s ends." % [t.name, ef.name]]
+	var out: Array[String] = ["[b]%s[/b]'s %s ends." % [t.name, ef.name]]
+	if str(ef.get("id", "")) == "grapple":
+		out.append_array(c.release_grapple(t, "let go"))
+	return out
 
 
 ## Concentration ends when its owner is downed.

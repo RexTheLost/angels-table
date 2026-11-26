@@ -951,12 +951,17 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	var end := await _walk_path(t, path, sidestep)
 	_staff_moved(t, from_cell, end)
 	moving = false
-	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
+	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "sneak": "sneaks", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
 	if mode == "move":
 		_log("[b]%s[/b] %s %d ft (%d Move action%s, %d AP)%s." % [t.name, what, ft, moves, "" if moves == 1 else "s", cost, stopped])
 	else:
 		_log("[b]%s[/b] %s %d ft (%d AP)%s." % [t.name, what, ft, cost, stopped])
+	if in_combat() or t.has("grabbing"):
+		for l in cmb().drag_ally(t, from_cell):
+			_log(l)
+		for l in cmb().after_move(t, mode):
+			_log(l)
 	if mode != "move" and mode != "gm":
 		move_mode = "move"
 	_after_combat_change()
@@ -1888,6 +1893,23 @@ func _combat_tools(t: Dictionary) -> void:
 	if not c.active() or c.phase() != "turns":
 		if c.active() and c.phase() == "start":
 			info_box.add_child(_rich("[color=#%s]Encounter Start: this character may use one Encounter Start ability.[/color]" % C_DIM.to_html(false)))
+			if can_control(t) and int(t.get("initiative", 0)) > 0:
+				# Delay (Encounter Start action): lower its initiative to 0..current
+				var drow := HBoxContainer.new()
+				info_box.add_child(drow)
+				var ds := SpinBox.new()
+				ds.min_value = 0
+				ds.max_value = int(t.get("initiative", 0))
+				ds.value = maxi(0, int(t.get("initiative", 0)) - 1)
+				ds.prefix = "initiative"
+				drow.add_child(ds)
+				drow.add_child(_button("Delay", func():
+					if is_client():
+						net.intent({"what": "delay", "id": int(t.id), "init": int(ds.value)})
+						return
+					for l in c.delay(t, int(ds.value)):
+						_log(l)
+					_after_combat_change()))
 		_ability_list(t)
 		return
 	var p := c.profile(t)
@@ -1896,9 +1918,28 @@ func _combat_tools(t: Dictionary) -> void:
 		c.rp_now(t), int(p.max_rp), int(t.get("mana", p.max_mana)), int(p.max_mana)]))
 	if not c.is_current(t) or not can_control(t):
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up." if can_control(t) else "Not yours to control."]))
+		if can_control(t) and t.has("prepared") and c.interrupting() < 0:
+			info_box.add_child(_rich("Prepared (%d AP): %s" % [int(t.prepared.ap), str(t.prepared.text)]))
+			info_box.add_child(_button("Trigger prepared action", func():
+				if is_client():
+					net.intent({"what": "trigger_prepared", "id": int(t.id)})
+					return
+				for l in c.trigger_prepared(t):
+					_log(l)
+				_after_combat_change()))
+		if can_control(t) and t.has("grappled_by") and c.rp_now(t) >= 1:
+			info_box.add_child(_button("Escape the grapple (1 RP)", func():
+				if is_client():
+					net.intent({"what": "escape_rp", "id": int(t.id)})
+					return
+				for l in c.escape_grapple(t, true).lines:
+					_log(l)
+				_after_combat_change()))
 		if can_control(t):
 			_ability_list(t)
 		return
+	if c.interrupting() == int(t.id):
+		info_box.add_child(_rich("[color=#e2b55a]Prepared action: act now with your %d AP, then press Done.[/color]" % int(t.get("ap", 0))))
 	if bool(t.get("mortal", false)):
 		info_box.add_child(_rich("Mortally wounded: no actions."))
 		info_box.add_child(_button("End turn", _end_turn))
@@ -1956,6 +1997,8 @@ func _combat_tools(t: Dictionary) -> void:
 		move_mode = "crawl"
 	if p.rank == "grunt" and not downed:
 		modes.append(["stride", "Stride ×2 (1 AP)"])
+	if c.has_cond(t, "hiding") and not downed:
+		modes.append(["sneak", "Sneak (2 AP, stay hidden)"])
 	if t.has("free_move"):
 		modes.append(["free", "Ability move %d ft (free)" % int(t.free_move.get("feet", 0))])
 	var mo := OptionButton.new()
@@ -1998,7 +2041,53 @@ func _basic_action(id: String) -> void:
 	_basic_action_for(state.token(selected), id)
 
 
+## Targeted basic actions (rulebook "Actions in combat") and their labels.
+const TARGET_ACTIONS := {"grapple": "Grapple", "grab_ally": "Grab Ally", "aurasense": "Aurasense", "overwatch": "Overwatch toward"}
+
+
+func _target_action(t: Dictionary, tg: Dictionary, id: String) -> void:
+	var r := cmb().do_target_action(t, tg, id)
+	for l in r.get("lines", []):
+		_log(l)
+	if not r.ok:
+		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.get("why", "")])
+	_after_combat_change()
+
+
+## Prepare: state the trigger and the action, consume 1-2 AP, end the turn.
+func _prepare_dialog(t: Dictionary) -> void:
+	var v := _open_modal("Prepare an action")
+	v.add_child(_rich("State the trigger and the action (base cost 1-2 AP). The AP is spent now and the turn ends; if the trigger happens before your next turn, use [b]Trigger prepared action[/b] on your token."))
+	var le := LineEdit.new()
+	le.placeholder_text = "e.g. When an enemy comes through the door, I make a Heavy attack on it"
+	le.custom_minimum_size.x = 520
+	v.add_child(le)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	row.add_child(_rich("AP:"))
+	var sp := SpinBox.new()
+	sp.min_value = 1
+	sp.max_value = 2
+	sp.value = 2 if int(t.get("ap", 0)) >= 2 else 1
+	row.add_child(sp)
+	v.add_child(_button("Prepare and end turn", func():
+		_close_modal()
+		if is_client():
+			net.intent({"what": "prepare", "id": int(t.id), "ap": int(sp.value), "text": le.text})
+			return
+		var r := cmb().prepare(t, int(sp.value), le.text.left(200))
+		for l in r.lines:
+			_log(l)
+		if not r.ok:
+			_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.get("why", "")])
+		_after_combat_change()))
+	v.add_child(_button("Cancel", _close_modal))
+
+
 func _basic_action_for(t: Dictionary, id: String) -> void:
+	if id == "prepare":
+		_prepare_dialog(t)
+		return
 	if is_client():
 		net.intent({"what": "action", "id": int(t.id), "act": id})
 		return
@@ -2050,6 +2139,10 @@ func _valid_targets() -> Array:
 	for t in state.tokens:
 		if int(t.id) == int(att.id) or not cmb().alive(t):
 			continue
+		if TARGET_ACTIONS.has(target_mode):
+			if cmb().target_action_check(att, t, target_mode).ok and not cmb().is_hidden_from(t, att):
+				out.append(t)
+			continue
 		if target_mode == "push":
 			if cmb().distance_ft(att, t) <= 5:
 				out.append(t)
@@ -2089,6 +2182,9 @@ func _target_status() -> String:
 		return base
 	if target_mode == "push":
 		return "Push %s" % t.name if cmb().distance_ft(att, t) <= 5 else "%s is not next to %s" % [t.name, att.name]
+	if TARGET_ACTIONS.has(target_mode):
+		var tc := cmb().target_action_check(att, t, target_mode)
+		return "%s → %s%s" % [TARGET_ACTIONS[target_mode], t.name, "" if tc.ok else ": " + str(tc.why)]
 	var chk := cmb().attack_check(att, t, target_mode, _weapon_of(att))
 	if not chk.ok:
 		return "%s: %s" % [t.name, chk.why]
@@ -2121,6 +2217,15 @@ func _target_click(c: Vector2i) -> void:
 		_cancel_target()
 		return
 	var kind := target_mode
+	if TARGET_ACTIONS.has(kind):
+		if not cmb().target_action_check(att, t, kind).ok:
+			return
+		target_mode = ""
+		if is_client():
+			net.intent({"what": "taction", "id": int(att.id), "target": int(t.id), "act": kind})
+			return
+		_target_action(att, t, kind)
+		return
 	if kind == "push":
 		if cmb().distance_ft(att, t) > 5:
 			return
@@ -2218,8 +2323,8 @@ func _auto_for(t: Dictionary) -> bool:
 ## The defender's choice after seeing the accuracy and damage rolls.
 func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover: String) -> Dictionary:
 	var c := cmb()
-	if bool(def.get("downed", false)):
-		return {"reaction": "none", "extra": {}}
+	if bool(def.get("downed", false)) or def.has("grappled_by"):
+		return {"reaction": "none", "extra": {}}   # (an attack on a grappled target hits the grappler: no defence)
 	var extra := await _reaction_abilities(att, def)
 	if extra.get("auto_miss", false):
 		return {"reaction": "none", "extra": extra}
@@ -2749,6 +2854,30 @@ func _condition_tools(t: Dictionary) -> void:
 		for ln in c.add_condition(t, n, int(val.value), until, c.current_id()):
 			_log("[b]GM[/b]:" + ln)
 		_after_combat_change()))
+	# falling (rulebook: 1d6 true damage per 10 ft, prone at 30 ft+; jumping down counts 30 ft less)
+	var fall := HBoxContainer.new()
+	info_box.add_child(fall)
+	fall.add_child(_rich("Fall"))
+	var fft := SpinBox.new()
+	fft.min_value = 10
+	fft.max_value = 1000
+	fft.step = 10
+	fft.value = 20
+	fft.suffix = "ft"
+	fft.custom_minimum_size.x = 90
+	fall.add_child(fft)
+	var jumped := CheckBox.new()
+	jumped.text = "jumped"
+	jumped.tooltip_text = "Jumping down on purpose counts the fall as 30 ft lower."
+	fall.add_child(jumped)
+	fall.add_child(_button("Take fall damage", func():
+		var fl := c.fall_damage(t, int(fft.value), jumped.button_pressed)
+		_log("[b]%s[/b] falls %d ft%s." % [t.name, int(fft.value), " (jumped)" if jumped.button_pressed else ""])
+		for ln in fl:
+			_log(ln)
+		if fl.is_empty():
+			_log("   No damage.")
+		_after_combat_change()))
 	var gm := CheckButton.new()
 	gm.text = "GM move: place tokens freely"
 	gm.button_pressed = gm_move
@@ -2978,6 +3107,28 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			await _execute_ability(t, ab, targets, x)
 		"action":
 			_basic_action_for(t, str(m.get("act", "")))
+		"taction":
+			var tg2 := state.token(int(m.get("target", -1)))
+			if not tg2.is_empty():
+				_target_action(t, tg2, str(m.get("act", "")))
+		"prepare":
+			if cmb().current_id() == int(t.id):
+				for l in cmb().prepare(t, int(m.get("ap", 1)), str(m.get("text", "")).left(200)).lines:
+					_log(l)
+				_after_combat_change()
+		"trigger_prepared":
+			for l in cmb().trigger_prepared(t):
+				_log(l)
+			_after_combat_change()
+		"escape_rp":
+			var er := cmb().escape_grapple(t, true)
+			for l in er.lines:
+				_log(l)
+			_after_combat_change()
+		"delay":
+			for l in cmb().delay(t, int(m.get("init", 0))):
+				_log(l)
+			_after_combat_change()
 		"push":
 			var def2 := state.token(int(m.get("target", -1)))
 			if not def2.is_empty():
