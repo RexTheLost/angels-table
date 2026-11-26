@@ -1171,7 +1171,13 @@
   "note": "Your summon takes basic actions with 2 AP. With Independent Action: Bestial Command for the encounter (+2 max AP / recovery for it; see the full text for your side)."
  },
  "dispel-magic": {
-  "note": "Dispel the temporary Spell / Enchantment effects in range (remove their conditions / effects by hand). Not timeless or permanent ones, Bounded Fields or Secret Arts."
+  "target": "any",
+  "effects": [
+   {
+    "dispel": "magic",
+    "radius": 10
+   }
+  ]
  },
  "anti-shield": {
   "target": "enemy",
@@ -1193,7 +1199,8 @@
   "note": "Also grants the ally 1 RP that must go to a basic Dodge or Block against this attack."
  },
  "counterspell": {
-  "note": "Counter a spell: RP equal to half its AP (rounded up) or its RP; non-grunts also cost mana (see text). The spell is cancelled, its AP is not refunded."
+  "target": "self",
+  "counter_spell": true
  },
  "arcane-buster": {
   "target": "enemy",
@@ -3074,7 +3081,16 @@
   "note": "A mounted target's mount heals the same (heal it too)."
  },
  "mounted-casting": {
-  "note": "Reaction (1 RP): cast a Spell with AP cost 2 or less without paying the AP."
+  "target": "self",
+  "requires": {
+   "mounted": true
+  },
+  "effects": [
+   {
+    "cond": "spell_free_ap2",
+    "until": "caster_end"
+   }
+  ]
  },
  "rescue": {
   "note": "Teleport a willing ally (and its mount: move it too) to an empty square next to you.",
@@ -3109,7 +3125,13 @@
   "note": "Passive: 5 Expertise Points in 3 Artificing crafts, and one weapon proficiency."
  },
  "secret-art--entropic-magic-pulse": {
-  "note": "Reaction: cancel every temporary Spell / Enchantment effect within 200 ft (remove those conditions and effects by hand)."
+  "target": "self",
+  "effects": [
+   {
+    "dispel_all": 200,
+    "lock_artifice": true
+   }
+  ]
  },
  "blast-away": {
   "target": "enemy",
@@ -3728,13 +3750,26 @@
   }
  },
  "lengthened-incantation": {
-  "note": "Your next Spell costs 2 AP more and deals extra Light damage (Setup if you can't pay it this turn)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "spell_lengthen",
+    "until": ""
+   }
+  ]
  },
  "selective-casting": {
-  "note": "Reaction (0 RP, 1 mana): your next instant Spell skips up to Focus targets you see."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "selective",
+    "until": ""
+   }
+  ]
  },
  "dualcast": {
-  "note": "Repeat your last ability on the same target, paying its costs (use it again)."
+  "target": "self",
+  "dualcast": true
  },
  "secret_art:_overcharge": {
   "note": "Your next Spell this turn costs 3 mana less.",
@@ -4139,7 +4174,9 @@
   }
  },
  "spellstrike": {
-  "note": "Deliver a Spell you know as a melee attack for its AP and mana; it isn't casting (works in Rage, doesn't provoke)."
+  "target": "enemy",
+  "as_action": true,
+  "spellstrike": true
  },
  "greater-imbue-weapon": {
   "note": "As Imbue Weapon, plus a +1 Power bonus (add it).",
@@ -4915,10 +4952,23 @@
   ]
  },
  "presence-of-mind": {
-  "note": "Your next Spell this turn costs 2 AP less."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "spell_ap_minus",
+    "value": "2",
+    "until": "caster_end"
+   }
+  ]
  },
  "secret-art--ultimate-spell": {
-  "note": "Your next Spell this turn (under 5 AP) deals true damage."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "spell_true",
+    "until": "caster_end"
+   }
+  ]
  },
  "death-mark": {
   "target": "enemy",
@@ -5816,7 +5866,8 @@
   "note": "Arcane, using the target's Power for damage (adjust); doesn't provoke."
  },
  "duplicate": {
-  "note": "Reaction (1 RP, 1 mana): after a spell resolves, cast a copy of it (pay its extra costs)."
+  "target": "self",
+  "duplicate_spell": true
  },
  "grand-theft-horse": {
   "target": "enemy",
@@ -6311,7 +6362,8 @@
   }
  },
  "cut-magic": {
-  "note": "A Heavy attack on a temporary magic effect: at or above its Potency it's removed. Overcharge 1 AP: Precise."
+  "target": "any",
+  "cut_magic": true
  },
  "secret-art--7-points-of-death": {
   "target": "enemy",
@@ -8055,7 +8107,14 @@
   ]
  },
  "dense-mana": {
-  "note": "Reaction (0 RP, 1 mana): your next ability gets +2 Potency."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "potency_plus",
+    "value": "2",
+    "until": ""
+   }
+  ]
  },
  "destroy-ground": {
   "note": "A 10x10x10 ft hole in natural earth within 5 ft: those in it may pay 1 RP to sidestep out, else fall 10 ft (falling damage)."
@@ -8390,7 +8449,12 @@
   "note": "Passive: no difficult terrain penalty in forests, cities or ruins."
  },
  "genjutsu-kai": {
-  "note": "Dispel illusions on you or an ally within 5 ft."
+  "target": "ally_or_self",
+  "effects": [
+   {
+    "dispel": "illusion"
+   }
+  ]
  },
  "glide": {
   "note": "Reaction (1 RP): fall 15 ft per round and move sideways; no falling damage on landing."
@@ -8528,7 +8592,13 @@
   "note": "Passive: you start with the Hydromancer class unlocked at level 2."
  },
  "increased-reach": {
-  "note": "Reaction (0 RP, 1 mana): your next Spell's range (in ft) is doubled."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "spell_reach2",
+    "until": ""
+   }
+  ]
  },
  "instinct": {
   "note": "Passive: the first stealth attack on you each encounter gets no Trick Attack; you may react while surprised.",
@@ -8686,7 +8756,13 @@
   "note": "Dark (Curse). Light 1 AP, Heavy / Precise 2 AP."
  },
  "persistent-spell": {
-  "note": "Your next Spell's buff or debuff lasts 1 turn longer (a save may resist the extension)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "persistent",
+    "until": ""
+   }
+  ]
  },
  "phoenix-tears": {
   "target": "ally",

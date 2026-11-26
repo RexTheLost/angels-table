@@ -48,6 +48,11 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"spell_ap_minus": "Presence of Mind (next Spell -X AP)", "spell_lengthen": "Lengthened Incantation (next Spell +2 AP, +Light damage)",
+	"spell_true": "Ultimate Spell (next Spell under 5 AP: true damage)", "spell_reach2": "Increased Reach (next Spell range x2)",
+	"selective": "Selective Casting (next Spell skips allies)", "persistent": "Persistent Spell (next Spell's effect +1 turn)",
+	"potency_plus": "Dense Mana (next ability +X Potency)", "spell_free_ap2": "Mounted Casting (next Spell of 2 AP or less: no AP)",
+	"no_artifice": "Entropic Pulse (no artifices)",
 	"stagger": "Stagger X (Evasion -X)", "sunder": "Sunder X (Guard -X)",
 	"blinded": "Blinded X (accuracy -X)", "slow": "Slow (speed halved)",
 	"root": "Root (can't move; Dodge = 13 + Agility)",
@@ -1671,6 +1676,63 @@ func push(att: Dictionary, def: Dictionary, resist: bool) -> Dictionary:
 		lines.append("[b]%s[/b] pushes [b]%s[/b] (2 AP), but there's no room behind them." % [att.name, def.name])
 	out.lines = lines
 	return out
+
+
+# ================================================================ dispelling magic
+## Conditions and active effects carry the keywords of the ability that made them ("kw"). A
+## temporary magic effect: made by a Spell or Enchantment, with a duration (not permanent), not a
+## Secret Art or Bounded Field. Illusions: made by an Illusion ability.
+
+static func _magic_kw(kw: Array, kind: String) -> bool:
+	if kind == "illusion":
+		return kw.has("Illusion")
+	return (kw.has("Spell") or kw.has("Enchantment")) and not kw.has("Secret Art") and not kw.has("Bounded Field")
+
+
+## The dispellable effects on `t`: [{"cond": name} | {"effect": ef}] (kind "magic" or "illusion").
+func magic_effects(t: Dictionary, kind := "magic") -> Array:
+	var out := []
+	for n in conds(t):
+		var e: Dictionary = conds(t)[n]
+		if _magic_kw(e.get("kw", []), kind) and (kind == "illusion" or not (e.get("until", {}) as Dictionary).is_empty()):
+			out.append({"cond": n, "src": int(e.get("source", -1)), "label": cond_label(n, int(e.get("value", 0))).get_slice(" (", 0)})
+	for ef in t.get("effects", []):
+		if _magic_kw(ef.get("kw", []), kind):
+			out.append({"effect": ef, "src": int(t.id), "label": str(ef.name)})
+	return out
+
+
+func remove_magic(t: Dictionary, m: Dictionary) -> Array[String]:
+	if m.has("cond"):
+		remove_condition(t, str(m.cond))
+	else:
+		(t.effects as Array).erase(m.effect)
+	return ["   %s: %s is dispelled." % [t.name, m.label]] as Array[String]
+
+
+func dispel(t: Dictionary, kind := "magic") -> Array[String]:
+	var lines: Array[String] = []
+	for m in magic_effects(t, kind):
+		lines.append_array(remove_magic(t, m))
+	return lines
+
+
+## Spell / Enchantment zones touching `t`'s square (Dispel Magic on an area).
+func dispel_zones_at(t: Dictionary, radius := 0) -> Array[String]:
+	var lines: Array[String] = []
+	for z in state.zones.duplicate():
+		if not _magic_kw(z.get("kw", []), "magic"):
+			continue
+		var near := in_zone(z, t)
+		if not near and radius > 0:
+			for cl in zone_cells(z):
+				if distance_ft(t, {"cell": [cl.x, cl.y], "size": "Medium"}) <= radius:
+					near = true
+					break
+		if near:
+			state.zones.erase(z)
+			lines.append("   %s is dispelled." % z.name)
+	return lines
 
 
 # ================================================================ elemental masteries

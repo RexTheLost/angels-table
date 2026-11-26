@@ -2937,8 +2937,8 @@ func _ability_list(t: Dictionary) -> void:
 	var cards := a.list_for(t)
 	if cards.is_empty():
 		return
-	var usable := cards.filter(func(cd): return not (cd.kind in ["passive", "interlude"]))
-	var other := cards.filter(func(cd): return cd.kind in ["passive", "interlude"])
+	var usable := cards.filter(func(cd): return not (cd.kind in ["passive", "interlude"]) or a.spec(cd).has("as_action"))
+	var other := cards.filter(func(cd): return cd.kind in ["passive", "interlude"] and not a.spec(cd).has("as_action"))
 	info_box.add_child(_heading("Abilities"))
 	for ab in usable:
 		var row := HBoxContainer.new()
@@ -3084,9 +3084,53 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				for l in c.add_condition(user, "mastery_" + el, 0, c.until_start_of(int(user.id)) if gu == "caster_start" else {}, int(user.id)):
 					_log(l)
 			_log("   %s: %s." % [ab.name, el.capitalize()])
+	vars.src_kw = (ab.get("keywords", []) as Array).duplicate()
+	var spell := a.has_kw(ab, "Spell")
+	if spell and c.has_cond(user, "selective") and targets.size() > 1:
+		# Selective Casting: the Spell skips up to Focus targets the caster chooses (their allies)
+		var skip := targets.filter(func(o): return int(o.id) != int(user.id) and not Combat.hostile(user, o)).slice(0, int(c.profile(user).focus))
+		if not skip.is_empty():
+			targets = targets.filter(func(o): return not skip.has(o))
+			_log("   Selective Casting: %s skips %s." % [ab.name, ", ".join(skip.map(func(o): return str(o.name)))])
+		c.remove_condition(user, "selective")
 	var names := targets.filter(func(o): return int(o.id) != int(user.id)).map(func(o): return str(o.name))
 	for l in a.pay(user, ab, {"x": x}):
 		_log(l + ((" → " + ", ".join(names)) if not names.is_empty() else ""))
+	if spell:
+		for cn in ["spell_ap_minus", "spell_free_ap2", "spell_reach2"]:
+			c.remove_condition(user, cn)      # applied to this Spell's cost / range
+		if c.has_cond(user, "spell_lengthen"):
+			c.remove_condition(user, "spell_lengthen")
+			vars.extra_light = true
+		if c.has_cond(user, "spell_true"):
+			c.remove_condition(user, "spell_true")
+			if int(ab.ap) < 5:
+				vars.true_dmg = true
+		if c.has_cond(user, "persistent"):
+			c.remove_condition(user, "persistent")
+			vars.persistent = true
+		if not await _counterspell(user, ab, x):
+			busy = false
+			_after_combat_change()
+			return
+	if c.has_cond(user, "potency_plus"):
+		vars.potency_plus = c.cond_value(user, "potency_plus")      # Dense Mana: this ability +2 Potency
+		c.remove_condition(user, "potency_plus")
+	if sp.has("spellstrike"):
+		await _spellstrike(user, targets)
+		busy = false
+		_after_combat_change()
+		return
+	if sp.has("dualcast"):
+		await _dualcast(user)
+		busy = false
+		_after_combat_change()
+		return
+	if sp.has("cut_magic"):
+		await _cut_magic(user, ab, targets)
+		busy = false
+		_after_combat_change()
+		return
 	if sp.is_empty():
 		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), _short_text(str(ab.text), 300)])
 		_log("   [color=#%s](Not automated — resolve it with the condition tool / GM move.)[/color]" % C_DIM.to_html(false))
@@ -3135,6 +3179,12 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				if cover == "full":
 					_log("   %s has full cover." % tgt.name)
 					break
+				if vars.get("extra_light", false) and not roll.has("lengthened"):
+					var lr := a.eval_expr("light", user)
+					roll.damage = int(roll.damage) + int(lr.value)      # Lengthened Incantation: + Light damage
+					roll.lengthened = true
+				if vars.get("true_dmg", false):
+					roll.full_pierce = true       # Ultimate Spell: true damage
 				var tr := await _attack_tricks(user, tgt, roll, cover)
 				if tr.get("negated", false):
 					continue
@@ -3159,7 +3209,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 			uo["%s:%d" % [ab.id, int(tgt.id)]] = int(state.combat.get("round", 0))
 			user.used_on = uo
 	if sp.has("save"):
-		var pot := c.potency_of(user)
+		var pot := c.potency_of(user) + int(vars.get("potency_plus", 0))
 		for tgt in targets:
 			var s := await _save_with_tricks(user, tgt, pot)
 			if not s.success:
@@ -3198,6 +3248,9 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				_log("   %s: %s removed." % [tgt.name, Combat.cond_label(pick, 0).get_slice(" (", 0)])
 	if sp.has("note"):
 		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), sp.note])
+	if spell:
+		user.last_spell = {"id": str(ab.id), "targets": targets.map(func(o): return int(o.id)), "x": x}
+		await _duplicate_offer(user, ab, targets, x)
 	busy = false
 	_after_combat_change()
 	if sp.has("terrain"):
@@ -3214,10 +3267,176 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 
 
 func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) -> Dictionary:
-	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "follow": bool(zs.get("follow", false)),
+	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "kw": (ab.get("keywords", []) as Array).duplicate(), "follow": bool(zs.get("follow", false)),
 		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
 		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
 		"expire": str(zs.get("expire", "")), "once": bool(zs.get("once", false)), "wait": int(zs.get("wait", 0))}
+
+
+# ---------------------------------------------------------------- spells against spells
+
+## Counterspell: an enemy within 60 ft may cancel the Spell (it's paid, AP not refunded). Cost: RP =
+## half its AP (rounded up) or its RP; against a non-grunt, 1 mana per Focus the caster has over
+## yours. Not Spells with no AP and no RP. Returns false if the Spell was countered.
+func _counterspell(user: Dictionary, ab: Dictionary, x: int) -> bool:
+	var c := cmb()
+	if not c.active():
+		return true
+	var sap := x if ab.x_ap else int(ab.ap)
+	var srp := x if ab.x_rp else int(ab.rp)
+	if sap <= 0 and srp <= 0:
+		return true
+	for u in state.tokens:
+		if not Combat.hostile(u, user) or not c.alive(u) or c.flag(u, "downed") or c.distance_ft(u, user) > 60:
+			continue
+		for cd in abl().list_for(u):
+			if not abl().spec(cd).has("counter_spell"):
+				continue
+			var rp := int(ceil(sap / 2.0)) if sap > 0 else srp
+			var mana := 0
+			if c.profile(user).rank != "grunt":
+				mana = maxi(0, int(c.profile(user).focus) - int(c.profile(u).focus))
+			if c.rp_now(u) < rp or int(u.get("mana", 0)) < mana or not abl().check(u, cd).ok:
+				continue
+			var use := false
+			if _auto_for(u):
+				use = str(u.get("side", "")) != "party"
+			else:
+				use = await _ask_for(u, "Counterspell", "[b]%s[/b] casts [b]%s[/b]. Counter it for %d RP%s?" % [user.name, ab.name, rp, (" and %d mana" % mana) if mana > 0 else ""],
+					[{"id": "yes", "label": "Counterspell"}, {"id": "no", "label": "Let it happen"}]) == "yes"
+			if not use:
+				continue
+			for l in abl().pay(u, cd, {}):
+				_log(l)
+			u.rp = int(u.get("rp", 0)) - maxi(0, rp - int(cd.rp))     # (the card's own 1 RP is part of it)
+			u.mana = int(u.get("mana", 0)) - mana
+			_log("   [b]%s[/b] counters %s's %s — it's cancelled." % [u.name, user.name, ab.name])
+			return false
+	return true
+
+
+## Duplicate: after an enemy's Spell resolves, cast a copy with your stats (1 RP for a 0-2 AP Spell,
+## 2 RP for 3-4 AP; pay its mana). Not Secret / Esoteric Arts.
+func _duplicate_offer(caster: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
+	var c := cmb()
+	var a := abl()
+	if not c.active() or a.has_kw(ab, "Secret Art") or a.has_kw(ab, "Esoteric Art") or str(ab.get("copied", "")) != "":
+		return
+	var sap := x if ab.x_ap else int(ab.ap)
+	if sap > 4:
+		return
+	var rp := 1 if sap <= 2 else 2
+	var mana := x if ab.x_mana else int(ab.mana)
+	for u in state.tokens:
+		if not Combat.hostile(u, caster) or not c.alive(u) or c.flag(u, "downed"):
+			continue
+		for cd in a.list_for(u):
+			if not a.spec(cd).has("duplicate_spell") or not a.check(u, cd).ok:
+				continue
+			if c.rp_now(u) < rp or int(u.get("mana", 0)) < mana + int(cd.mana):
+				continue
+			var use := str(u.get("side", "")) != "party"
+			if not _auto_for(u):
+				use = await _ask_for(u, "Duplicate", "[b]%s[/b] cast [b]%s[/b]. Copy it (%d RP, %d mana)?" % [caster.name, ab.name, rp, mana + int(cd.mana)],
+					[{"id": "yes", "label": "Duplicate"}, {"id": "no", "label": "No"}]) == "yes"
+			if not use:
+				continue
+			for l in a.pay(u, cd, {}):
+				_log(l)
+			u.rp = int(u.get("rp", 0)) - (rp - int(cd.rp))
+			u.mana = int(u.get("mana", 0)) - mana
+			var copy: Dictionary = ab.duplicate(true)
+			copy.copied = "dup"
+			copy.ap = 0
+			copy.rp = 0
+			copy.mana = 0
+			copy.x_ap = false
+			copy.x_rp = false
+			copy.x_mana = false
+			# its targets: the original caster for a hostile Spell, the copier for one on yourself / allies
+			var tk := a.target_kind(ab)
+			var tg: Array = [caster] if tk in ["enemy", "any", "multi", "enemies_in_range"] else [u]
+			if tk == "enemies_in_range":
+				tg = a.area_targets(u, copy, _weapon_of(u))
+			_log("   [b]%s[/b] duplicates %s." % [u.name, ab.name])
+			await _execute_ability(u, copy, tg, x)
+			return
+
+
+## Dualcast: repeat the Spell you just used on the same targets, paying its costs again.
+func _dualcast(user: Dictionary) -> void:
+	var ls: Dictionary = user.get("last_spell", {})
+	var e: Dictionary = rd.find("abilities", "trueAbilityId", str(ls.get("id", "")))
+	if e.is_empty():
+		e = rd.find("monster_actions", "monsterActiveActionsId", str(ls.get("id", "")))
+	if e.is_empty():
+		_log("   [color=#%s]Dualcast: no Spell to repeat.[/color]" % C_BAD.to_html(false))
+		return
+	var cd := Abilities.card(e)
+	var tg: Array = (ls.get("targets", []) as Array).map(func(i): return state.token(int(i))).filter(func(o): return not o.is_empty() and cmb().alive(o))
+	var u: Dictionary = user.get("used", {})
+	u.erase(str(cd.id))      # Dualcast repeats it in the same round
+	var chk := abl().check(user, cd, {"x": int(ls.get("x", 0))})
+	if not chk.ok or tg.is_empty():
+		_log("   [color=#%s]Dualcast: can't repeat %s (%s).[/color]" % [C_BAD.to_html(false), cd.name, chk.why if not chk.ok else "no target"])
+		return
+	_log("   Dualcast: %s again." % cd.name)
+	busy = false
+	await _execute_ability(user, cd, tg, int(ls.get("x", 0)))
+
+
+## Spellstrike: a Spell attack you know delivered as a melee attack (its AP and mana; no opportunity
+## attacks; not casting).
+func _spellstrike(user: Dictionary, targets: Array) -> void:
+	var a := abl()
+	var opts := []
+	for cd in a.list_for(user):
+		if a.has_kw(cd, "Spell") and not a.spec(cd).get("attack", {}).is_empty() and a.check(user, cd).ok:
+			opts.append(cd)
+	if opts.is_empty() or targets.is_empty():
+		_log("   [color=#%s]Spellstrike: no Spell attack you can pay for.[/color]" % C_BAD.to_html(false))
+		return
+	var pick: Dictionary = opts[0]
+	if opts.size() > 1 and not _auto_for(user):
+		var id := await _ask_for(user, "Spellstrike", "Which Spell do you strike with?", opts.map(func(o): return {"id": str(o.id), "label": "%s (%s)" % [o.name, _cost_text(o)]}))
+		for o in opts:
+			if str(o.id) == id:
+				pick = o
+	var copy: Dictionary = pick.duplicate(true)
+	copy.range_ft = Abilities.R_WEAPON_MELEE
+	copy.keywords = (copy.keywords as Array).filter(func(k): return k != "Spell")    # not treated as casting
+	copy.spellstrike = true
+	_log("   Spellstrike: %s delivered in melee." % pick.name)
+	busy = false
+	await _execute_ability(user, copy, targets, 0)
+
+
+## Cut Magic: a Heavy attack (Overcharge 1 AP: Precise) against a temporary magic effect on the
+## target; at or above the effect's Potency it's removed.
+func _cut_magic(user: Dictionary, ab: Dictionary, targets: Array) -> void:
+	var c := cmb()
+	for tgt in targets:
+		var ms: Array = c.magic_effects(tgt)
+		if ms.is_empty():
+			_log("   %s has no temporary magic effect to cut." % tgt.name)
+			continue
+		var m: Dictionary = ms[0]
+		if ms.size() > 1 and not _auto_for(user):
+			var i := int(await _ask_for(user, str(ab.name), "Which effect on %s?" % tgt.name, range(ms.size()).map(func(k): return {"id": str(k), "label": ms[k].label})))
+			m = ms[i]
+		var kind := "heavy"
+		if int(user.get("ap", 0)) >= 1 and c.active() and not _auto_for(user):
+			if await _ask_for(user, str(ab.name), "Overcharge: spend 1 more AP for a Precise attack?", [{"id": "no", "label": "Heavy"}, {"id": "yes", "label": "Precise (+1 AP)"}]) == "yes":
+				user.ap = int(user.ap) - 1
+				kind = "precise"
+		var src := state.token(int(m.src))
+		var pot := c.potency_of(src if not src.is_empty() else tgt)
+		var r := c.roll_attack(user, kind, _weapon_of(user))
+		var ok := int(r.accuracy) >= pot
+		_log("   %s cuts at %s: d20 [%d] %+d = [b]%d[/b] vs Potency %d — %s" % [user.name, m.label, r.d20, r.acc_bonus, r.accuracy, pot, "removed" if ok else "it holds"])
+		if ok:
+			for l in c.remove_magic(tgt, m):
+				_log(l)
 
 
 ## Pick an element. from: "mastered" (yours), "mastered_or_arcane", "any", or a list; exclude one.

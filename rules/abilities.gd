@@ -211,7 +211,7 @@ func list_for(t: Dictionary) -> Array:
 func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 	var r := {"ok": false, "why": "", "ap": 0, "rp": 0, "mana": 0}
 	var x := int(ctx.get("x", 0))
-	var kind := str(ab.kind)
+	var kind := "action" if spec(ab).has("as_action") else str(ab.kind)     # (Spellstrike: costs come from the Spell)
 	if kind in ["passive", "interlude"]:
 		r.why = "passive" if kind == "passive" else "interlude / errand only"
 		return r
@@ -227,6 +227,20 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		r.mana = maxi(0, r.mana - int(t.mana_discount))
 	if has_kw(ab, "Quick") and c.flag(t, "quick_used") and ab.has_ap:
 		r.ap += 1
+	if has_kw(ab, "Spell") and ab.has_ap:
+		# next-Spell modifiers: Lengthened Incantation (+2), Presence of Mind (-2), Mounted Casting (free)
+		if c.has_cond(t, "spell_lengthen"):
+			r.ap += 2
+		if c.has_cond(t, "spell_ap_minus"):
+			r.ap = maxi(0, r.ap - c.cond_value(t, "spell_ap_minus"))
+		if c.has_cond(t, "spell_free_ap2") and int(ab.ap) <= 2:
+			r.ap = 0
+	if sp.get("requires", {}).get("mounted", false) and not t.has("mount"):
+		r.why = "must be mounted"
+		return r
+	if has_kw(ab, "Artifice") and c.has_cond(t, "no_artifice"):
+		r.why = "artifices can't be used (Entropic Magic Pulse)"
+		return r
 	if not sp.get("attack", {}).is_empty() and c.flag(t, "prone") and not has_kw(ab, "Prone") and ab.has_ap:
 		r.ap += 1
 	if (ab.x_ap or ab.x_mana or ab.x_rp) and x <= 0:
@@ -403,6 +417,13 @@ func target_kind(ab: Dictionary) -> String:
 
 ## Range in feet for this user (weapon-based ranges use the chosen weapon).
 func range_for(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
+	var r := _range_base(t, ab, w)
+	if r > 5 and has_kw(ab, "Spell") and c.has_cond(t, "spell_reach2"):
+		r *= 2      # Increased Reach: the next Spell's range is doubled
+	return r
+
+
+func _range_base(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
 	var sp := spec(ab)
 	if sp.has("range"):
 		return int(sp.range)
@@ -690,7 +711,24 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			lines.append("   %s has %d temporary HP." % [target.name, int(target.temp_hp)])
 		if ef.has("cond"):
 			var val := int(eval_expr(str(ef.get("value", "0")), user, vars).value)
-			lines.append_array(c.add_condition(target, str(ef.cond), val, _until(str(ef.get("until", "")), user, target), int(user.id)))
+			var und := _until(str(ef.get("until", "")), user, target)
+			if vars.get("persistent", false) and not und.is_empty():
+				und.count = int(und.get("count", 1)) + 1      # Persistent Spell: lasts 1 turn longer
+			lines.append_array(c.add_condition(target, str(ef.cond), val, und, int(user.id)))
+			if vars.has("src_kw") and c.conds(target).has(str(ef.cond)):
+				c.conds(target)[str(ef.cond)].kw = vars.src_kw      # what made it (Dispel Magic, Genjutsu Kai)
+		if ef.has("dispel"):
+			lines.append_array(c.dispel(target, str(ef.dispel)))
+			if str(ef.dispel) == "magic":
+				lines.append_array(c.dispel_zones_at(target, int(ef.get("radius", 0))))
+		if ef.has("dispel_all"):
+			# Entropic Magic Pulse: every temporary magic effect within range
+			for o in c.state.tokens:
+				if c.distance_ft(target, o) <= int(ef.dispel_all):
+					lines.append_array(c.dispel(o))
+					if int(o.id) != int(user.id) and ef.get("lock_artifice", false):
+						c.add_condition(o, "no_artifice", 0, c.until_end_of_next(int(user.id)), int(user.id))
+			lines.append_array(c.dispel_zones_at(target, int(ef.dispel_all)))
 		if ef.has("remove"):
 			for n in (ef.remove if ef.remove is Array else [ef.remove]):
 				if c.has_cond(target, str(n)):
@@ -732,7 +770,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 					dv = int(floor(dv * tm))
 					lines.append("   (%s damage x%s against %s)" % [dtp.capitalize(), str(tm), target.name])
 			vars.last_dmg = dv      # e.g. Dark Barrier: temporary HP = double the damage taken
-			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false))))
+			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false)) or bool(vars.get("true_dmg", false))))
 		if ef.has("push"):
 			lines.append_array(_knockback(user, target, int(ef.push)))
 		if ef.has("pull"):
@@ -861,6 +899,7 @@ func start_effect(user: Dictionary, ab: Dictionary, vars := {}) -> Array[String]
 	ef.id = ab.id
 	ef.name = ab.name
 	ef.kind = kind
+	ef.kw = (ab.get("keywords", []) as Array).duplicate()
 	if not ef.has("upkeep") and has_kw(ab, "Upkeep"):
 		ef.upkeep = parse_upkeep(str(ab.text))
 	effects.append(ef)

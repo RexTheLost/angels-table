@@ -1704,6 +1704,33 @@ func test_dice_tricks() -> void:
 	check(int(pc.get("foretell", 0)) >= 1 and int(pc.foretell) <= 20, "Foretell stores a d20")
 
 
+func test_spell_modifiers() -> void:
+	var a := ability_setup(["magic-missile", "presence-of-mind", "increased-reach", "dispel-magic"])
+	var c := a.c
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var w := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	var mm := card_of(a, pc, "magic-missile")
+	var base_ap := int(a.check(pc, mm).ap)
+	c.add_condition(pc, "spell_lengthen")
+	eq(int(a.check(pc, mm).ap), base_ap + 2, "Lengthened Incantation: the next Spell costs 2 AP more")
+	c.remove_condition(pc, "spell_lengthen")
+	c.add_condition(pc, "spell_ap_minus", 2)
+	eq(int(a.check(pc, mm).ap), maxi(0, base_ap - 2), "Presence of Mind: 2 AP less")
+	c.remove_condition(pc, "spell_ap_minus")
+	var r0 := a.range_for(pc, mm, w)
+	c.add_condition(pc, "spell_reach2")
+	eq(a.range_for(pc, mm, w), r0 * 2, "Increased Reach doubles a Spell's range")
+	a.apply_effects(pc, ac, [{"cond": "stagger", "value": "2", "until": "caster_start"}], {"src_kw": ["Spell"]})
+	a.apply_effects(pc, ac, [{"cond": "sunder", "value": "2", "until": "caster_start"}], {"src_kw": ["Secret Art", "Spell"]})
+	eq(c.magic_effects(ac).size(), 1, "a Spell's temporary condition is a magic effect (not a Secret Art's)")
+	a.apply_effects(pc, ac, [{"dispel": "magic"}], {})
+	check(not c.has_cond(ac, "stagger") and c.has_cond(ac, "sunder"), "Dispel Magic removes it, not the Secret Art's")
+	a.apply_effects(pc, ac, [{"cond": "blinded", "value": "2", "until": "caster_start"}], {"persistent": true})
+	eq(int(c.conds(ac).blinded.until.count), 2, "Persistent Spell: lasts 1 turn longer")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c
