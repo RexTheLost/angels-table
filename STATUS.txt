@@ -1,6 +1,6 @@
 ANGEL'S TABLE - FEATURES AND STATE OF DEVELOPMENT
 =================================================
-As of 2026-11-25, version 0.15.0 (early test version)
+As of 2026-11-25, version 0.15.0 released; the gap fixes below are built but not released yet
 Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
 Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
 Download page: https://rexthelost.github.io/angels-table-builds/
@@ -22,22 +22,34 @@ Character creator
 - Level-up mode for spending EXP and IP later in a campaign.
 
 3D table
-- Grid maps you paint yourself: walls, cover, difficult terrain, fog of war.
-- Tokens for characters, monsters and mounts; 3D dice that land on the result the rules rolled.
+- Grid maps you paint yourself: walls, cover, difficult terrain, fog of war; or a picture of your
+  own battle map under the grid (players get it too).
+- Tokens for characters, monsters and mounts; 3D dice that land on the result the rules rolled,
+  on every player's table.
 - Dice roller with skill checks and saves; a roll log.
 
 Combat with the rules handled
 - Initiative, AP and RP, Light / Heavy / Precise / thrown attacks.
 - Dodge and Block with a preview of the result, cover, opportunity attacks, crits.
 - Conditions with exact durations, pushes, being downed and dying.
+- Every basic action in the rulebook: Hide, Sneak, Search, Overwatch, Prepare, Grapple, Grab Ally,
+  Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be
+  seen or targeted; attacks from hiding are Trick Attacks.
+- Falling damage (1d6 per 10 ft, prone at 30 ft) and knockbacks into walls.
+- Damage types and resistances from the official texts: Fire II / Dark II / Earth II / Wind II /
+  Water II types, and every monster's resistances, weaknesses, immunities and damage reduction.
+- Weapon attachments (Blaster, Buster, Elemental Weapon Artifice, Anti-Air Sight).
 
 Abilities
-- Every class ability from tier 1 to tier 3 (749 abilities) has an entry.
+- Every official ability has an entry: all 973 (class tiers 1-3, race and key abilities, crafting
+  cores) plus all 163 monster actions.
 - Costs, timing, requirements and once-per-turn limits are checked for every one.
-- About 470 resolve by themselves: attacks (including double and maximised damage), healing,
-  temporary HP, conditions, saves, knockback, songs, stances, upkeep and reaction abilities
-  (shields, barriers, auto-miss).
-- The rest (summons, walls, traps, story and downtime abilities) show a short note telling the GM
+- About 650 resolve by themselves: attacks (including double and maximised damage), healing,
+  temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
+  (shields, barriers, auto-miss), summons (real tokens) and walls / nets / ice (painted on the map).
+- Area abilities show their template (15x15 square, cone, line, radius) on the map; a click picks
+  everyone inside.
+- The rest (story, downtime and very situational abilities) show a short note telling the GM
   what to do.
 - Checked side by side against the official text on 2026-11-25 and corrected.
 
@@ -52,6 +64,7 @@ Campaigns
   Learn Class, Research and more), run automatically, approved by the GM, or just tracked.
 - Injuries that last until healed; spending EXP and IP (quick panel or the creator).
 - Players bring their own sheet; the campaign keeps a copy and the GM picks when they differ.
+- New languages later through the Language Training breakthrough (level-up mode).
 - Crafting and gathering with crafting dice, strike dice and outcrops; crafting and gathering
   abilities work inside those sessions.
 
@@ -70,12 +83,14 @@ Airships
 Housing
 - Buy a plot, build a house with crafting points and materials (or hire builders), upgrade it.
 - Facilities (workshops, sauna, shrine, infirmary, shop, stable, dojo, appraiser) with uses per
-  interlude; workshop bonuses, Sauna / Shrine rest, Infirmary and Shop work in interludes.
+  interlude; workshop bonuses, Sauna / Shrine rest, Infirmary, Shop, Dojo (extra students) and
+  Appraiser's Workshop (+10/+20/+30, one-item errand) all work in interludes.
 
 AI GM
 - Runs the whole game, or helps as a co-GM (you approve each move: Do it / Change / Skip).
 - Narrates, voices NPCs, asks for checks, brings in monsters, plays the enemies' turns, keeps the
-  quests and story log. The rules engine checks everything it does.
+  quests and story log. The rules engine checks everything it does. Its enemies use their own
+  abilities (areas aimed at foes only, heals when hurt) and reaction abilities.
 - Story from the GM's outline or invented; tone set per campaign.
 - Whoever hosts brings their own model: Ollama on their own PC, or any OpenAI-compatible or
   Anthropic API with their own key. Nobody connects to anyone else's AI.
@@ -117,10 +132,10 @@ Build plan (from DESIGN.txt)
 12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
 
 Testing
-- 1823 automatic rule checks, all passing.
-- 19 scripted play-throughs on the real game screens (creator, table, combat, abilities, GM
-  tools, campaign, housing, mounts, airships, dice, online, phone, controller, VR, AI GM), all
-  passing.
+- 1880 automatic rule checks, all passing.
+- 21 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
+  templates / walls / summons, GM tools, campaign, housing, mounts, airships, dice, online, phone,
+  controller, VR, AI GM), all passing.
 - One real AI GM round was played with a local model (gemma4:e2b, about 55 seconds cold).
 
 Not tested yet
@@ -130,18 +145,10 @@ Not tested yet
 - No full session with 4+ real players yet.
 
 Known gaps
-- An online player's thrown 3D die shows blank faces (the result is correct in the log), and
-  other players don't see your dice.
-- Enemies don't use reaction abilities on their own, and the AI GM's enemies only use basic
-  attacks and moves (no enemy abilities yet).
-- Area shapes (lines, cones, cubes) are not drawn on the map: you pick the targets by hand.
-- Damage types and resistances are not calculated (elemental types like Fire II are shown as
-  conditions).
-- Summons, clones and walls from abilities are not created as tokens automatically.
-- About 280 abilities are GM notes rather than automatic (summons, walls, traps, story effects).
-- Housing: Dojo and Appraiser bonuses are shown but only partly applied.
-- Not built: map image backgrounds, Grapple / Overwatch / Delay actions, falling damage,
-  languages learned in interludes, weapon attachments, voice chat (use Discord), spectators.
+- About 470 abilities are GM notes rather than automatic (story, downtime, very situational).
+- A summon's or clone's own special rules (shared HP, acting only on your AP) are the GM's call.
+- Ability terrain is cleared by the GM when the effect ends (it's listed on the token panel).
+- Not built: voice chat (by choice: use Discord) and a spectator mode.
 
 Before a public release
 - Licence: find a written Open Game Licence notice or ask Angel's Sword Studios, and keep

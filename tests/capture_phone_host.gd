@@ -84,7 +84,7 @@ func _run() -> void:
 	for c in bar.get_children():
 		if c is MenuButton:
 			more = c
-	ok(more != null and more.get_popup().item_count == 7, "phone bar has the folded Menu (7 items)")
+	ok(more != null and more.get_popup().item_count == 8, "phone bar has the folded Menu (8 items, with Map image)")
 	await tap_layout(more.get_global_rect().get_center())
 	await frames(4)
 	var pm := more.get_popup()

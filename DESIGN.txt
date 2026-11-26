@@ -651,6 +651,28 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   and has no straight-line rule (its item text). Housing: the Stable has slots, hatching doesn't use
   it up. Abilities with only a target / range are no longer marked automated.
 
+GAP FILL (2026-11-25, after 0.15.0; not released yet)
+-----------------------------------------------------
+- Falling damage (Combat.fall_damage; knockbacks into walls; GM Fall button).
+- Basic actions: Hide / Sneak (move mode) / Search / Overwatch (90 ft cone) / Prepare (acts out of
+  turn via state.combat.interrupt) / Grapple (roots, redirect, escape power 8, 4 AP upkeep effect)
+  / Grab Ally (half speed, drag) / Delay (Encounter Start) / Aurasense. Hidden enemies are hidden
+  from players (hidden_from_players) and untargetable; attacks from hiding are Trick Attacks.
+- Damage types: rules/damage_types.gd. Attacks carry dtype (ability text, wand, monster passive,
+  weapon); type conditions and monster passives parsed from text give multipliers, flat DR, Full
+  Pierce vs a type; applied after Guard, not to true damage. One type at a time.
+- Area templates: Abilities.area_of/area_cells/area_hits from the ability text; orange template in
+  ab_multi mode; a click picks everyone inside.
+- Online dice: the host sends {k: dice, rolls} to players; their dice land on those values.
+- Monster actions: all 163 have entries; AI GM enemy options include abilities; automatic enemies
+  use reaction abilities. Every one of the 973 abilities has an entry now (race / key / crafting).
+- Summons (spec summon: monster ids or custom block) become tokens at initiative 0
+  (Combat.add_to_order); ability terrain (spec terrain) is painted and listed in state.placed.
+- Housing: Appraiser's Workshop bonus + one-item errand (appraise_ws); Dojo extra students.
+- Map image: state.bg (base64 JPEG, sent to players apart from snapshots); grid.gdshader bg_tex.
+- Weapon attachments: Character.attachments; Combat._apply_attachments / attachment_actions.
+- Languages after creation: the Language Training breakthrough in level-up mode (tested).
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
