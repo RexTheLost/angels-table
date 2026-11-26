@@ -1525,6 +1525,27 @@ func test_more_automation_3() -> void:
 	eq(int((c.state.combat.order as Array)[0]), int(pc.id), "and it moves up the order")
 
 
+func test_escape_battle() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	pc.cell = [0, 4]
+	ac.cell = [8, 4]
+	c.start()
+	make_current(c, pc)
+	c._begin_turn(pc)
+	check(c.can_flee(pc).ok, "on the map edge at the start of the turn: it may escape")
+	var r := c.flee(pc)
+	check(r.ok and pc.get("escaped", false) and not (c.state.combat.order as Array).has(int(pc.id)), "escaping spends all AP and leaves the turn order")
+	check(not c.can_conclude(pc), "no Encounter Conclusion action after escaping")
+	var c2 := combat_setup()
+	var p2: Dictionary = c2.state.tokens[0]
+	c2.start()
+	make_current(c2, p2)
+	c2._begin_turn(p2)
+	eq(c2.can_flee(p2).ok, false, "not from the middle of the map")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

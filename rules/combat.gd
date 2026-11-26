@@ -43,7 +43,7 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
-	"overwatch", "prepared", "grappling", "grappled_by", "grabbing"]
+	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped"]
 
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
@@ -663,6 +663,7 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	lines.append_array(_tick(int(t.id), "start"))
 	t.ap = max_ap_now(t)
+	t.turn_start_edge = on_map_edge(t)
 	if flag(t, "daze_next"):
 		t.ap = maxi(0, int(t.ap) - 1)
 		t.erase("daze_next")
@@ -1482,6 +1483,9 @@ func actions_for(t: Dictionary) -> Array:
 	else:
 		add.call("grab_ally", "Grab a downed ally", true, "", true)
 	add.call("prepare", "Prepare an action…", int(t.get("ap", 0)) >= 1, "needs 1 AP")
+	var fc := can_flee(t)
+	if fc.ok or fc.why == "spend all AP as the first action of the turn":
+		add.call("flee", "Escape the battle (all AP)", fc.ok, fc.why)
 	if has_cond(t, "burning"):
 		add.call("extinguish", "Put out Burning", true, "")
 	if p.rank == "grunt":
@@ -1499,6 +1503,8 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 		return {"ok": false, "lines": [], "why": act.get("why", "not available")}
 	if id == "escape":
 		return escape_grapple(t, false)
+	if id == "flee":
+		return flee(t)
 	spend_ap(t, int(act.cost))
 	var lines: Array[String] = []
 	match id:
@@ -2041,6 +2047,73 @@ func end_interrupt() -> Array[String]:
 	return []
 
 
+# ---------------------------------------------------------------- escaping the battle
+## Rulebook "Escaping the battle": start your turn on an edge of the map, then spend all your AP
+## to escape as your first action (standing, not rooted). Leaving enemies' reach still allows
+## opportunity attacks, unless you are faster than that enemy. A grabbed ally leaves with you.
+## Escaped characters take no Encounter Conclusion action.
+
+func on_map_edge(t: Dictionary) -> bool:
+	for c in state.cells_of(t):
+		if c.x == 0 or c.y == 0 or c.x == state.map.width - 1 or c.y == state.map.height - 1:
+			return true
+	return false
+
+
+func can_flee(t: Dictionary) -> Dictionary:
+	if not active() or not is_current(t):
+		return {"ok": false, "why": "only on its turn"}
+	if not t.get("turn_start_edge", false):
+		return {"ok": false, "why": "must start the turn on the map's edge"}
+	if flag(t, "acted") or int(t.get("ap", 0)) < max_ap_now(t) or int(t.get("ap", 0)) <= 0:
+		return {"ok": false, "why": "spend all AP as the first action of the turn"}
+	if flag(t, "prone") or flag(t, "downed") or has_cond(t, "root") or t.has("grappled_by"):
+		return {"ok": false, "why": "must be standing and able to move"}
+	return {"ok": true, "why": ""}
+
+
+## Who may take an opportunity attack on the escape: enemies whose reach it is in, unless it is faster.
+func flee_attackers(t: Dictionary) -> Array:
+	var out := []
+	for e in state.tokens:
+		if not hostile(e, t) or not can_act(e) or flag(e, "downed"):
+			continue
+		var p := profile(e)
+		var d := distance_ft(t, e)
+		if d >= int(p.reach_min) and d <= int(p.reach) and speed_of(t) <= speed_of(e):
+			out.append(e)
+	return out
+
+
+func flee(t: Dictionary) -> Dictionary:
+	var chk := can_flee(t)
+	if not chk.ok:
+		return {"ok": false, "why": chk.why, "lines": []}
+	var lines: Array[String] = ["[b]%s[/b] escapes the battle (all %d AP)." % [t.name, int(t.ap)]] as Array[String]
+	var atk := flee_attackers(t)
+	if not atk.is_empty():
+		lines.append("   %s may make an opportunity attack first (not faster than %s): resolve it before removing the token." % [", ".join(atk.map(func(e): return str(e.name))), t.name])
+	t.ap = 0
+	var gone := [t]
+	if t.has("grabbing"):
+		var a := state.token(int(t.grabbing))
+		if not a.is_empty():
+			gone.append(a)
+			lines.append("   %s is carried out too." % a.name)
+	var order: Array = state.combat.order
+	var cur_i := int(state.combat.turn)
+	for g in gone:
+		g.escaped = true
+		var i := order.find(int(g.id))
+		if i >= 0:
+			order.erase(int(g.id))
+			if i <= cur_i:
+				cur_i -= 1
+	state.combat.turn = cur_i
+	lines.append_array(next_turn())
+	return {"ok": true, "lines": lines}
+
+
 ## A token joining a fight in progress (a summon): placed in the order by its initiative
 ## (summons act at initiative 0, after everyone else).
 func add_to_order(t: Dictionary, init: int) -> Array[String]:
@@ -2118,6 +2191,8 @@ func begin_conclusion() -> Array[String]:
 
 
 func can_conclude(t: Dictionary) -> bool:
+	if flag(t, "escaped"):
+		return false     # "After escaping a battle, you cannot take encounter conclusion actions."
 	return phase() == "conclusion" and profile(t).rank == "pc" and alive(t) and not flag(t, "downed") \
 		and not flag(t, "mortal") and not (state.combat.concluded as Array).has(int(t.id))
 

@@ -36,6 +36,7 @@ Combat with the rules handled
   Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be
   seen or targeted; attacks from hiding are Trick Attacks.
 - Falling damage (1d6 per 10 ft, prone at 30 ft) and knockbacks into walls.
+- Escaping the battle from the map edge (all AP, opportunity attacks unless faster).
 - Damage types and resistances from the official texts: Fire II / Dark II / Earth II / Wind II /
   Water II types, and every monster's resistances, weaknesses, immunities and damage reduction.
 - Weapon attachments (Blaster, Buster, Elemental Weapon Artifice, Anti-Air Sight).
@@ -44,7 +45,7 @@ Abilities
 - Every official ability has an entry: all 973 (class tiers 1-3, race and key abilities, crafting
   cores) plus all 163 monster actions.
 - Costs, timing, requirements and once-per-turn limits are checked for every one.
-- About 700 resolve by themselves: attacks (including double and maximised damage), healing,
+- About 720 resolve by themselves: attacks (including double and maximised damage), healing,
   temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
   (shields, barriers, auto-miss), summons (real tokens) and walls / nets / ice (painted on the map).
 - Area abilities show their template (15x15 square, cone, line, radius) on the map; a click picks
@@ -132,7 +133,7 @@ Build plan (from DESIGN.txt)
 12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
 
 Testing
-- 1896 automatic rule checks, all passing.
+- 1904 automatic rule checks, all passing.
 - 21 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
   templates / walls / summons, GM tools, campaign, housing, mounts, airships, dice, online, phone,
   controller, VR, AI GM), all passing.
@@ -145,7 +146,7 @@ Not tested yet
 - No full session with 4+ real players yet.
 
 Known gaps
-- About 415 abilities are GM notes rather than automatic (story, downtime, very situational).
+- About 400 abilities are GM notes rather than automatic (story, downtime, very situational).
 - A summon's or clone's own special rules (shared HP, acting only on your AP) are the GM's call.
 - Ability terrain is cleared by the GM when the effect ends (it's listed on the token panel).
 - Not built: voice chat (by choice: use Discord) and a spectator mode.
