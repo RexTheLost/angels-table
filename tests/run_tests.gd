@@ -1573,6 +1573,33 @@ func test_more_automation_4() -> void:
 	eq(int(rr.damage) - int(rr.get("dmg_bonus", 0)), Dice.max_expr(str(rr.expr)), "Forged Knowledge II: maximised weapon dice")
 
 
+func test_zones() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	# a placed zone (Ixith Swarm): damage to whoever ends a turn inside
+	c.add_zone({"name": "Swarm", "owner": int(pc.id), "cells": [[3, 2], [4, 2]], "trigger": "end", "who": "all", "effects": [{"dmg": "5", "true": true}]})
+	var hp0 := int(ac.hp)
+	c._end_of_turn(ac)
+	eq(int(ac.hp), hp0 - 5, "a zone hurts someone ending its turn inside")
+	# a following zone (Static Field): around its owner, enemies only
+	c.add_zone({"name": "Static Field", "owner": int(pc.id), "follow": true, "radius": 5, "trigger": "end", "who": "enemies", "effects": [{"cond": "static", "value": "4"}]})
+	c._end_of_turn(ac)
+	check(c.has_cond(ac, "static"), "a following zone reaches the adjacent enemy")
+	c._end_of_turn(pc)
+	check(not c.has_cond(pc, "static"), "not its owner")
+	# entering (Oil Slick): only when it wasn't inside before
+	c.add_zone({"name": "Oil", "owner": int(pc.id), "cells": [[6, 2]], "trigger": "enter", "who": "all", "effects": [{"prone": true}], "expire": "owner_start"})
+	ac.cell = [6, 2]
+	c.zone_enter(ac, Vector2i(5, 2))
+	check(bool(ac.get("prone", false)), "entering the slick knocks it prone")
+	var n0 := c.state.zones.size()
+	c._begin_turn(pc)
+	eq(c.state.zones.size(), n0 - 1, "a zone lasting until the owner's next turn ends then")
+	check(TableState.from_dict(JSON.parse_string(JSON.stringify(c.state.to_dict()))).zones.size() == c.state.zones.size(), "zones are saved with the table")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

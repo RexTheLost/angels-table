@@ -49,7 +49,7 @@ func _run() -> void:
 	await frames(3)
 	var pc: Dictionary = t.add_character_file(ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json"))
 	var ch: Character = t.characters[int(pc.id)]
-	for a in ["fireball", "crowd-control", "mud-wall", "secret-art--skeletal-champion"]:
+	for a in ["fireball", "crowd-control", "mud-wall", "secret-art--skeletal-champion", "flame-wall"]:
 		ch.abilities.append(idx(t.rd, a))
 	var a1: Dictionary = t.add_monster("acolyte")
 	var a2: Dictionary = t.add_monster("acolyte")
@@ -111,6 +111,20 @@ func _run() -> void:
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.state.to_dict()))
 	ok(TableState.from_dict(saved).bg == t.state.bg, "it's kept in the table save")
 	await shot("6_map_image")
+	# a lasting zone: Flame Wall, 6 squares in a line
+	t.state.bg = ""
+	t._rebuild_map()
+	pc.ap = 4
+	pc.mana = 12
+	t._use_ability(int(pc.id), card(t, pc, "flame-wall"))
+	await frames(3)
+	ok(t.target_mode == "terrain" and t.pending_terrain.has("zone"), "Flame Wall asks for its squares")
+	for x in [8, 9, 10, 11, 12, 13]:
+		t._target_click(Vector2i(x, 9))
+		await frames(1)
+	ok(t.state.zones.size() == 1 and (t.state.zones[0].cells as Array).size() == 6, "a 6-square fire zone on the map")
+	t._select(-1)
+	await shot("7_flame_wall")
 	if fails == 0:
 		print("areas capture: 0 failed")
 	else:

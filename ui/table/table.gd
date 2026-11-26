@@ -257,6 +257,31 @@ func _rebuild_map() -> void:
 		block_meshes.append(mmi)
 	cam_pivot.position = Vector3(m.width * 0.5, 0, m.height * 0.5)
 	_rebuild_fog()
+	_draw_zones()
+
+
+var zone_overlay: MultiMeshInstance3D
+
+
+## Lasting ability zones, tinted on the map (green for the party's, red for enemies').
+func _draw_zones() -> void:
+	if zone_overlay == null:
+		zone_overlay = _flat_multimesh(0.96, Color.WHITE, true)
+	var mm := zone_overlay.multimesh
+	var cells := []
+	var cols := []
+	for z in state.zones:
+		var o := state.token(int(z.owner))
+		var col := Color(1.0, 0.55, 0.1, 0.45) if str(o.get("side", "party")) == "party" else Color(0.95, 0.2, 0.2, 0.45)
+		for c in cmb().zone_cells(z):
+			if state.map.in_bounds(c):
+				cells.append(c)
+				cols.append(col)
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, 0.008, c.y + 0.5)))
+		mm.set_instance_color(i, cols[i])
 
 
 ## Fog of war: shaded for the GM, solid black in player view.
@@ -974,6 +999,9 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 			_log(l)
 		for l in cmb().after_move(t, mode):
 			_log(l)
+		for l in cmb().zone_enter(t, from_cell):
+			_log(l)
+		_draw_zones()
 	if mode != "move" and mode != "gm":
 		move_mode = "move"
 	_after_combat_change()
@@ -1882,6 +1910,7 @@ func _focus_token(id: int) -> void:
 func _after_combat_change() -> void:
 	for t in state.tokens:
 		_update_token_label(t)
+	_draw_zones()   # following zones move with their owner
 	_refresh_token_list()
 	_refresh_combat_panel()
 	_recompute_reach()
@@ -2842,6 +2871,22 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	_after_combat_change()
 	if sp.has("terrain"):
 		_begin_terrain(user, ab, sp.terrain, vars)
+	elif sp.has("zone"):
+		var zs: Dictionary = sp.zone
+		if bool(zs.get("follow", false)):
+			for l in cmb().add_zone(_zone_from(user, ab, zs, [])):
+				_log(l)
+			_draw_zones()
+		else:
+			_begin_terrain(user, ab, zs, vars)
+			pending_terrain.zone = zs
+
+
+func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) -> Dictionary:
+	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "follow": bool(zs.get("follow", false)),
+		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
+		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
+		"expire": str(zs.get("expire", ""))}
 
 
 ## Summon (spec "summon": {monster: id or [ids] (random pick), count, custom: {name, hp, guard...}}):
@@ -2907,7 +2952,12 @@ func _terrain_click(c: Vector2i) -> void:
 	else:
 		cells = [c]
 	for cc in cells:
-		if not state.map.in_bounds(cc) or not state.token_at(cc).is_empty() and int(pt.kind) in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER]:
+		if not state.map.in_bounds(cc):
+			continue
+		if pt.has("zone"):
+			(pt.placed as Array).append([cc.x, cc.y, -1])     # a zone: no terrain painted
+			continue
+		if not state.token_at(cc).is_empty() and int(pt.kind) in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER]:
 			continue
 		(pt.placed as Array).append([cc.x, cc.y, state.map.terrain(cc)])
 		state.map.set_terrain(cc, int(pt.kind))
@@ -2922,6 +2972,17 @@ func _terrain_click(c: Vector2i) -> void:
 
 func _end_terrain() -> void:
 	var pt := pending_terrain
+	if pt.has("zone") and not (pt.get("placed", []) as Array).is_empty():
+		var u := state.token(int(pt.user))
+		var zc: Array = (pt.placed as Array).map(func(p): return [int(p[0]), int(p[1])])
+		for l in cmb().add_zone(_zone_from(u, {"name": pt.name}, pt.zone, zc)):
+			_log(l)
+		pending_terrain = {}
+		target_mode = ""
+		_draw_zones()
+		_recompute_reach()
+		_show_info()
+		return
 	if not (pt.get("placed", []) as Array).is_empty():
 		state.placed.append({"name": str(pt.name), "cells": pt.placed})
 		_log("   %s: %d squares on the map (GM tools can clear it when it ends)." % [pt.name, (pt.placed as Array).size()])
@@ -3137,6 +3198,14 @@ func _condition_tools(t: Dictionary) -> void:
 		for ln in c.add_condition(t, n, int(val.value), until, c.current_id()):
 			_log("[b]GM[/b]:" + ln)
 		_after_combat_change()))
+	# lasting zones (Flame Wall, Spike Field, swarms...)
+	for zi in state.zones.size():
+		var zrow := HBoxContainer.new()
+		info_box.add_child(zrow)
+		var z: Dictionary = state.zones[zi]
+		zrow.add_child(_rich("Zone: [b]%s[/b] (%s)" % [z.name, state.token(int(z.owner)).get("name", "?")]))
+		var zidx := zi
+		zrow.add_child(_button("Clear", func(): cmb().remove_zone(zidx); _draw_zones(); _show_info()))
 	# ability terrain still on the map (walls, nets, ice...): clear it when the effect ends
 	for pi in state.placed.size():
 		var prow := HBoxContainer.new()
@@ -3334,6 +3403,7 @@ func apply_snapshot(m: Dictionary) -> void:
 	if not busy and modal == null:
 		_recompute_reach()
 		_show_info()
+	_draw_zones()
 	_update_net_label()
 	_refresh_chat_to()
 

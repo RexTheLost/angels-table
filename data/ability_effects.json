@@ -775,7 +775,19 @@
   "note": "An ally uses your armour's Guard / Block until the end of their turn (raise their Guard with the condition tool)."
  },
  "oil-slick": {
-  "note": "Mark a 15x15 area: anyone moving more than 5 ft through it falls prone (use Prone). Lasts until your next turn."
+  "note": "A 15x15 ft slick within 30 ft until your next turn: anyone moving into it falls prone (more than 5 ft per move by the text).",
+  "target": "self",
+  "zone": {
+   "area": "15x15",
+   "trigger": "enter",
+   "who": "all",
+   "effects": [
+    {
+     "prone": true
+    }
+   ],
+   "expire": "owner_start"
+  }
  },
  "invisible-wall": {
   "note": "Low cover (counts as High cover against the first ranged attack).",
@@ -1014,7 +1026,20 @@
     "mana": 1
    }
   },
-  "note": "60 ft radius: allies may pay 2 Mana at the start of their turn to heal 15 HP; enemies starting there save or are Slowed."
+  "note": "60 ft radius: enemies starting their turn in it save or are Slowed; allies may pay 2 mana at their turn start to heal 15 HP (heal tool). End it early with a 0 AP Heavy Scythe attack on a slowed enemy.",
+  "zone": {
+   "follow": true,
+   "radius": 60,
+   "trigger": "start",
+   "who": "enemies",
+   "save": true,
+   "effects": [
+    {
+     "cond": "slow",
+     "until": "target_end_next"
+    }
+   ]
+  }
  },
  "combat-chemistry": {
   "note": "Once per encounter: jury-rig a base elixir, poison, flask or potion worth up to 300 Clim (no burden); use it before your next turn."
@@ -2382,7 +2407,18 @@
   "effect": {
    "kind": "concentration"
   },
-  "note": "A straight 30 ft x 5 ft x 30 ft wall of fire within 60 ft for 10 minutes: Heavy Fire damage to anyone passing through or starting a turn in it. Mark it on the map."
+  "note": "A straight 30 ft wall of fire (click 6 squares in a line) for 10 minutes: Heavy Fire damage to anyone starting their turn in it (passing through too: apply it). Once per round per person; those inside when cast may pay 1 RP to sidestep out.",
+  "zone": {
+   "cells": "6",
+   "trigger": "start",
+   "who": "all",
+   "effects": [
+    {
+     "dmg": "heavy",
+     "type": "fire"
+    }
+   ]
+  }
  },
  "flash-star-style--photon-line": {
   "target": "multi",
@@ -3130,7 +3166,20 @@
   "effect": {
    "kind": "concentration"
   },
-  "note": "2 AP or 1 RP: a 5 ft spore area around you or your host; units ending a turn in it take Power + 2 full pierce Poison damage (you and the host are immune)."
+  "note": "2 AP or 1 RP: spores 5 ft around you (or move it to your Spore host by hand): Power + 2 full pierce Poison to anyone ending a turn in it. Until the encounter ends; one at a time.",
+  "zone": {
+   "follow": true,
+   "radius": 5,
+   "trigger": "end",
+   "who": "enemies",
+   "effects": [
+    {
+     "dmg": "power+2",
+     "true": true,
+     "type": "poison"
+    }
+   ]
+  }
  },
  "amoxicillin": {
   "target": "self",
@@ -3663,7 +3712,21 @@
   "note": "Opportunity attack (1 RP). Your next basic opportunity attack on it before your next turn costs 0 RP."
  },
  "molten-domain": {
-  "note": "Until your next turn: enemies leaving or moving through the 5 ft around you become Burning Focus x 3 (condition tool)."
+  "note": "Until your next turn: enemies leaving or moving through the 5 ft around you become Burning Focus x 3 (here: ending a turn in it; apply leaving by hand).",
+  "target": "self",
+  "zone": {
+   "follow": true,
+   "radius": 5,
+   "trigger": "end",
+   "who": "enemies",
+   "effects": [
+    {
+     "cond": "burning",
+     "value": "focus*3"
+    }
+   ],
+   "expire": "owner_start"
+  }
  },
  "infernal-bastion": {
   "reaction": {
@@ -4415,7 +4478,19 @@
     "ap": 1
    }
   },
-  "note": "Enemies starting a move within 30 ft are Slowed (condition tool)."
+  "note": "Enemies starting their movement within 30 ft are Slowed.",
+  "zone": {
+   "follow": true,
+   "radius": 30,
+   "trigger": "start",
+   "who": "enemies",
+   "effects": [
+    {
+     "cond": "slow",
+     "until": "target_end_next"
+    }
+   ]
+  }
  },
  "fly": {
   "target": "ally_or_self",
@@ -4517,7 +4592,20 @@
     "true": true
    }
   ],
-  "note": "A 15x15 ft, 50 ft tall hurricane: everyone inside takes Light Wind damage (Full Pierce) and is pushed out. Entering it: Light damage and a save (see the text). Mark it on the map."
+  "note": "A 15x15 ft, 50 ft tall hurricane: everyone inside takes Light Wind damage (Full Pierce) and is pushed out. Entering it: Light damage and a save (see the text). Mark it on the map.",
+  "zone": {
+   "area": "15x15",
+   "trigger": "enter",
+   "who": "all",
+   "save": true,
+   "effects": [
+    {
+     "dmg": "light",
+     "true": true,
+     "type": "wind"
+    }
+   ]
+  }
  },
  "ruin-formula": {
   "target": "enemy",
@@ -4985,10 +5073,18 @@
     "mana": 1
    }
   },
-  "note": "A 20x20 ft field within 30 ft: Focus full pierce damage per 5 ft moved across it (beyond 5 ft per move; forced movement once).",
-  "terrain": {
-   "kind": "difficult",
-   "area": "20x20"
+  "note": "A 20x20 ft spike field within 30 ft until the start of your next turn (upkeep 1 mana: another turn; place it again). Focus full pierce damage per 5 ft moved across it (applied once on entering; add the rest).",
+  "zone": {
+   "area": "20x20",
+   "trigger": "enter",
+   "who": "all",
+   "effects": [
+    {
+     "dmg": "focus",
+     "true": true
+    }
+   ],
+   "expire": "owner_start"
   }
  },
  "second-tremor": {
@@ -6081,7 +6177,20 @@
   }
  },
  "blizzard": {
-  "note": "Encounter Start: a 160 ft blizzard around it: everyone not immune to Frost is Slowed and sees 15 ft (a heat source removes the Slow)."
+  "note": "Encounter Start: a 160 ft blizzard: everyone not immune to Frost is Slowed (removed near a heat source) and sees only 15 ft.",
+  "target": "self",
+  "zone": {
+   "follow": true,
+   "radius": 160,
+   "trigger": "start",
+   "who": "all",
+   "effects": [
+    {
+     "cond": "slow",
+     "until": "target_end_next"
+    }
+   ]
+  }
  },
  "blizzard-walker": {
   "target": "self",
@@ -6705,7 +6814,19 @@
   "note": "Move one of its Swarms up to 20 ft, or sidestep an ally up to 20 ft (1 AP or 1 RP)."
  },
  "ixith-swarm": {
-  "note": "A 15x15 ft insect swarm within 40 ft: anyone else ending a turn inside takes full pierce Light damage. Up to two. Mark it on the map."
+  "note": "A 15x15 ft swarm within 40 ft: anyone else ending a turn inside takes full pierce Light damage (the summoner's own creatures excepted: clear them by hand). Up to two.",
+  "target": "self",
+  "zone": {
+   "area": "15x15",
+   "trigger": "end",
+   "who": "all",
+   "effects": [
+    {
+     "dmg": "light",
+     "true": true
+    }
+   ]
+  }
  },
  "jumping-bite": {
   "target": "enemy",
@@ -7076,7 +7197,20 @@
   "note": "A target it grabbed. Block Crush."
  },
  "static-field": {
-  "note": "Encounter Start: anyone ending a turn within 5 ft (10 ft in a storm) gains Static Power x 2."
+  "note": "Encounter Start: anyone ending a turn within 5 ft gains Static Power x 2 (10 ft in a storm: raise the radius by hand).",
+  "target": "self",
+  "zone": {
+   "follow": true,
+   "radius": 5,
+   "trigger": "end",
+   "who": "enemies",
+   "effects": [
+    {
+     "cond": "static",
+     "value": "power*2"
+    }
+   ]
+  }
  },
  "stone-form": {
   "note": "Reaction (1 RP): +10 Guard but no actions; attacks auto-hit but can't crit; ends at its turn start if it likes.",

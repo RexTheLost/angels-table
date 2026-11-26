@@ -45,9 +45,10 @@ Abilities
 - Every official ability has an entry: all 973 (class tiers 1-3, race and key abilities, crafting
   cores) plus all 163 monster actions.
 - Costs, timing, requirements and once-per-turn limits are checked for every one.
-- About 740 resolve by themselves: attacks (including double and maximised damage), healing,
+- About 750 resolve by themselves: attacks (including double and maximised damage), healing,
   temporary HP, conditions, saves, knockback, songs, stances, upkeep, reaction abilities
-  (shields, barriers, auto-miss), summons (real tokens) and walls / nets / ice (painted on the map).
+  (shields, barriers, auto-miss), summons (real tokens), walls / nets / ice (painted on the map) and lasting zones (Flame Wall,
+  swarms, spike fields, static fields, blizzards) that trigger on whoever is inside.
 - Area abilities show their template (15x15 square, cone, line, radius) on the map; a click picks
   everyone inside.
 - The rest (story, downtime and very situational abilities) show a short note telling the GM
@@ -133,7 +134,7 @@ Build plan (from DESIGN.txt)
 12. More content: tier 2-3 abilities, mounts, airships, housing ...... done (0.13 - 0.15)
 
 Testing
-- 1909 automatic rule checks, all passing.
+- 1915 automatic rule checks, all passing.
 - 21 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
   templates / walls / summons, GM tools, campaign, housing, mounts, airships, dice, online, phone,
   controller, VR, AI GM), all passing.
@@ -146,7 +147,7 @@ Not tested yet
 - No full session with 4+ real players yet.
 
 Known gaps
-- About 380 abilities are GM notes rather than automatic (story, downtime, very situational).
+- About 370 abilities are GM notes rather than automatic (story, downtime, very situational).
 - A summon's or clone's own special rules (shared HP, acting only on your AP) are the GM's call.
 - Ability terrain is cleared by the GM when the effect ends (it's listed on the token panel).
 - Not built: voice chat (by choice: use Discord) and a spectator mode.

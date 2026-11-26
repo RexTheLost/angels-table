@@ -649,6 +649,7 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	if t.is_empty():
 		return lines
+	lines.append_array(zone_trigger(t, "end"))
 	if has_cond(t, "burning") and alive(t):
 		var b := cond_value(t, "burning")
 		lines.append("   %s burns for %d." % [t.name, b])
@@ -662,6 +663,8 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 func _begin_turn(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	lines.append_array(_tick(int(t.id), "start"))
+	lines.append_array(expire_zones(int(t.id)))
+	lines.append_array(zone_trigger(t, "start"))
 	t.ap = max_ap_now(t)
 	t.turn_start_edge = on_map_edge(t)
 	if flag(t, "daze_next"):
@@ -1874,7 +1877,7 @@ func after_move(t: Dictionary, mode: String) -> Array[String]:
 			if hostile(e, t) and alive(e) and cover_between(e, t) == "none":
 				lines.append_array(reveal(t, "no cover from %s after sneaking" % e.name))
 				break
-	elif has_cond(t, "hiding") and mode != "gm":
+	elif has_cond(t, "hiding") and mode != "gm" and mode != "sneak":
 		var adj := false
 		for e in state.tokens:
 			if hostile(e, t) and alive(e) and distance_ft(t, e) <= 5:
@@ -2073,6 +2076,105 @@ func end_interrupt() -> Array[String]:
 		t.ap = 0
 		return ["   %s's prepared action is done." % t.name] as Array[String]
 	return []
+
+
+# ---------------------------------------------------------------- zones
+## Lasting areas from abilities (Flame Wall, Spike Field, Ixith Swarm, Oil Slick, Static Field...):
+## state.zones = [{id, name, owner, cells: [[x, y]] or follow + radius (around the owner),
+##   trigger: "start" | "end" | "enter", who: "enemies" | "allies" | "all", effects: [...],
+##   save: bool (effects only on a failed save), expire: "owner_start" | ""}].
+
+func zone_cells(z: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if bool(z.get("follow", false)):
+		var o := state.token(int(z.owner))
+		if o.is_empty():
+			return out
+		var k := int(z.get("radius", 5)) / BattleMap.FEET
+		var n := BattleMap.size_cells(o.size)
+		var c0 := TableState.cell_of(o)
+		for x in range(c0.x - k, c0.x + n + k):
+			for y in range(c0.y - k, c0.y + n + k):
+				out.append(Vector2i(x, y))
+		return out
+	for c in z.get("cells", []):
+		out.append(Vector2i(int(c[0]), int(c[1])))
+	return out
+
+
+func in_zone(z: Dictionary, t: Dictionary, at = null) -> bool:
+	var owner := state.token(int(z.owner))
+	var who := str(z.get("who", "all"))
+	if not owner.is_empty():
+		if int(owner.id) == int(t.id) and bool(z.get("follow", false)):
+			return false
+		if who == "enemies" and not hostile(owner, t):
+			return false
+		if who == "allies" and hostile(owner, t):
+			return false
+	var zc := zone_cells(z)
+	var cells: Array[Vector2i] = state.cells_of(t)
+	if at != null:
+		cells = [at] as Array[Vector2i]
+	for c in cells:
+		if zc.has(c):
+			return true
+	return false
+
+
+func zone_trigger(t: Dictionary, trig: String) -> Array[String]:
+	var lines: Array[String] = []
+	if not alive(t):
+		return lines
+	for z in state.zones.duplicate():
+		if str(z.get("trigger", "")) != trig or not in_zone(z, t):
+			continue
+		lines.append_array(_zone_apply(z, t))
+	return lines
+
+
+## A token ending a move: zones it entered (it wasn't in them where it started).
+func zone_enter(t: Dictionary, from_cell: Vector2i) -> Array[String]:
+	var lines: Array[String] = []
+	for z in state.zones.duplicate():
+		if str(z.get("trigger", "")) == "enter" and in_zone(z, t) and not in_zone(z, t, from_cell):
+			lines.append_array(_zone_apply(z, t))
+	return lines
+
+
+func _zone_apply(z: Dictionary, t: Dictionary) -> Array[String]:
+	var owner := state.token(int(z.owner))
+	var src := owner if not owner.is_empty() else t
+	var lines: Array[String] = ["   %s is in %s:" % [t.name, z.name]] as Array[String]
+	if bool(z.get("save", false)):
+		var s := save_roll(t, potency_of(src))
+		lines.append(s.text)
+		if s.success:
+			return lines
+	lines.append_array(Abilities.new(self).apply_effects(src, t, z.get("effects", []), {}))
+	return lines
+
+
+func add_zone(z: Dictionary) -> Array[String]:
+	z.id = int(state.combat.get("next_zone", 1)) if active() else state.zones.size() + 1
+	if active():
+		state.combat.next_zone = int(z.id) + 1
+	state.zones.append(z)
+	return ["   %s now covers %s." % [z.name, ("the area around %s" % state.token(int(z.owner)).get("name", "?")) if z.get("follow", false) else "%d squares" % (z.cells as Array).size()]] as Array[String]
+
+
+func expire_zones(owner_id: int) -> Array[String]:
+	var lines: Array[String] = []
+	for z in state.zones.duplicate():
+		if int(z.owner) == owner_id and str(z.get("expire", "")) == "owner_start":
+			state.zones.erase(z)
+			lines.append("   %s ends." % z.name)
+	return lines
+
+
+func remove_zone(i: int) -> void:
+	if i >= 0 and i < state.zones.size():
+		state.zones.remove_at(i)
 
 
 # ---------------------------------------------------------------- escaping the battle
