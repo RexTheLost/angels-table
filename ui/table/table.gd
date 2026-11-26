@@ -190,10 +190,13 @@ func _rebuild_map() -> void:
 	var m := state.map
 	if dice3d and vr == null:
 		dice3d.set_area(Rect2(0, 0, m.width, m.height), 0.0, 1.0, 2.5)
-	var img := Image.create(m.width, m.height, false, Image.FORMAT_RGB8)
+	var img := Image.create(m.width, m.height, false, Image.FORMAT_RGBA8)
 	for y in m.height:
 		for x in m.width:
-			img.set_pixel(x, y, TERRAIN_COLORS[m.terrain(Vector2i(x, y))])
+			var tt := m.terrain(Vector2i(x, y))
+			var tc: Color = TERRAIN_COLORS[tt]
+			tc.a = 0.0 if tt == BattleMap.T.FLOOR else 1.0   # the map image shows through plain floor
+			img.set_pixel(x, y, tc)
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(m.width, m.height)
 	floor_mesh.mesh = pm
@@ -202,6 +205,10 @@ func _rebuild_map() -> void:
 	mat.shader = load("res://ui/table/grid.gdshader")
 	mat.set_shader_parameter("terrain_tex", ImageTexture.create_from_image(img))
 	mat.set_shader_parameter("map_size", Vector2(m.width, m.height))
+	var bgt := _map_bg_texture()
+	mat.set_shader_parameter("has_bg", bgt != null)
+	if bgt != null:
+		mat.set_shader_parameter("bg_tex", bgt)
 	floor_mesh.material_override = mat
 
 	for n in block_meshes:
@@ -1025,6 +1032,7 @@ func _build_ui() -> void:
 	bar_button.call("Save table", _save_table)
 	bar_button.call("Load table", _load_table_dialog)
 	bar_button.call("New map", _new_map_dialog)
+	bar_button.call("Map image", _map_image_dialog)
 	var gmb := _button("GM tools", func(): camp_ui.close(); gm.toggle())
 	gmb.name = "GmButton"
 	bar.add_child(gmb)
@@ -1532,6 +1540,69 @@ func save_table(path := "") -> String:
 	f.store_string(JSON.stringify(state.to_dict(), "\t"))
 	f.close()
 	return path
+
+
+# ---------------------------------------------------------------- map image background
+
+var net_bg := ""                 # a player: the GM's map image (sent apart from the snapshots)
+var _bg_cache := {"key": -1, "tex": null}
+
+
+## The map image as a texture ({} = none). Host: state.bg; player: what the GM sent.
+func _map_bg_texture() -> Texture2D:
+	var b64: String = state.bg if state.bg != "" else net_bg
+	if b64 == "":
+		return null
+	var key := b64.hash()
+	if int(_bg_cache.key) != key:
+		var img := Image.new()
+		var raw := Marshalls.base64_to_raw(b64)
+		if img.load_jpg_from_buffer(raw) != OK and img.load_png_from_buffer(raw) != OK:
+			return null
+		_bg_cache = {"key": key, "tex": ImageTexture.create_from_image(img)}
+	return _bg_cache.tex
+
+
+## Set the map image from a file (PNG / JPG / WebP): scaled to at most 1536 px, kept as JPEG.
+func set_map_image(path: String) -> bool:
+	var img := Image.load_from_file(path)
+	if img == null or img.is_empty():
+		_log("[color=#%s]That image couldn't be read.[/color]" % C_BAD.to_html(false))
+		return false
+	var s := 1536.0 / maxf(img.get_width(), img.get_height())
+	if s < 1.0:
+		img.resize(int(img.get_width() * s), int(img.get_height() * s), Image.INTERPOLATE_LANCZOS)
+	img.convert(Image.FORMAT_RGB8)
+	state.bg = Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.85))
+	_rebuild_map()
+	_log("Map image set (%dx%d px, stretched over the %dx%d squares)." % [img.get_width(), img.get_height(), state.map.width, state.map.height])
+	return true
+
+
+func _map_image_dialog() -> void:
+	if is_client():
+		return
+	var v := _open_modal("Map image")
+	v.add_child(_rich("Put a picture under the grid (a battle map you drew or downloaded). It's stretched over the whole map; painted walls and cover still count for the rules. Players get it too."))
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(_button("Choose a picture…", func():
+		_close_modal()
+		var fd := FileDialog.new()
+		fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		fd.access = FileDialog.ACCESS_FILESYSTEM
+		fd.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
+		fd.size = Vector2i(800, 500)
+		fd.file_selected.connect(func(p): set_map_image(p); fd.queue_free())
+		fd.canceled.connect(fd.queue_free)
+		add_child(fd)
+		fd.popup_centered()))
+	if state.bg != "":
+		r.add_child(_button("Remove the picture", func():
+			_close_modal()
+			state.bg = ""
+			_rebuild_map()))
+	r.add_child(_button("Cancel", _close_modal))
 
 
 func _save_table() -> void:

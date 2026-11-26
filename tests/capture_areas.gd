@@ -100,6 +100,17 @@ func _run() -> void:
 	var champ: Dictionary = t.state.tokens.back() if t.state.tokens.size() > n0 else {}
 	ok(not champ.is_empty() and str(champ.get("monster", "")) == "skeletal-champion" and str(champ.side) == "party" and (t.state.combat.order as Array).has(int(champ.id)), "Skeletal Champion summoned on the party's side, in the turn order")
 	await shot("5_summon")
+	# a map image under the grid (a generated test picture)
+	var img := Image.create(400, 300, false, Image.FORMAT_RGB8)
+	for y in 300:
+		for x in 400:
+			img.set_pixel(x, y, Color(0.25 + 0.5 * x / 400.0, 0.45, 0.25 + 0.5 * y / 300.0))
+	var ip := "D:/AI/scratch/tmp/test_map_image.png"
+	img.save_png(ip)
+	ok(t.set_map_image(ip) and t.state.bg != "" and t._map_bg_texture() != null, "a map image goes under the grid")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.state.to_dict()))
+	ok(TableState.from_dict(saved).bg == t.state.bg, "it's kept in the table save")
+	await shot("6_map_image")
 	if fails == 0:
 		print("areas capture: 0 failed")
 	else:

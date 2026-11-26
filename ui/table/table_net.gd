@@ -24,6 +24,7 @@ var _timer := 0.0
 var _next_pid := 1
 var _waiting := {}                # host: pid -> {"peer", "default"}
 var _dice_out: Array = []         # host: [sides, value] rolled since the last send (every player sees them)
+var _bg_sent := {}                # host: peer -> hash of the map image it has
 
 
 func _init(table: Node3D) -> void:
@@ -198,6 +199,12 @@ func _process(delta: float) -> void:
 	_timer += delta
 	if _timer < SNAPSHOT_EVERY:
 		return
+	# the map image goes once per change, apart from the snapshots (it's big)
+	var bgh: int = tb.state.bg.hash()
+	for pid in peers:
+		if int(_bg_sent.get(pid, 0)) != bgh:
+			_bg_sent[pid] = bgh
+			link.send(int(pid), {"k": "bg", "data": tb.state.bg})
 	_timer = 0.0
 	var h := JSON.stringify(tb.state.to_dict()).hash()
 	if h == _last_hash:
@@ -210,6 +217,7 @@ func _process(delta: float) -> void:
 ## What one player sees: the table in player view, plus which tokens are theirs.
 func snapshot_for(peer: int) -> Dictionary:
 	var d: Dictionary = tb.state.to_dict().duplicate(true)
+	d.erase("bg")      # sent on its own (see _process)
 	d.tokens = (d.tokens as Array).filter(func(t): return not tb.state.hidden_from_players(t))
 	var lg: Array = d.get("log", [])
 	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES))
@@ -267,6 +275,9 @@ func _client_msg(m: Dictionary) -> void:
 			link.send(1, {"k": "answer", "pid": int(m.get("pid", 0)), "id": r})
 		"toast":
 			tb._log("[color=#ee7a6e]%s[/color]" % str(m.get("text", "")))
+		"bg":
+			tb.net_bg = str(m.get("data", ""))
+			tb._rebuild_map()
 		"dice":
 			# the host's dice: our own thrown (still blank) dice take these values, else new dice fall
 			if tb.dice3d:

@@ -83,6 +83,9 @@ func _run() -> void:
 	var hp_tok: Dictionary = host.state.token(pid)
 	ok(not hp_tok.is_empty() and hp_tok.kind == "pc" and host.characters.has(pid), "GM: the player's character is on the table")
 	ok(client.state.tokens.size() == host.state.tokens.size(), "player sees the same tokens")
+	host.state.bg = Marshalls.raw_to_base64(Image.create(8, 8, false, Image.FORMAT_RGB8).save_jpg_to_buffer(0.8))
+	ok(await until(func(): return client.net_bg == host.state.bg, 10.0), "player gets the GM's map image")
+	ok(not client.state.to_dict().has("bg") or client.state.bg == "", "(sent apart from the snapshots)")
 	await shot("1_player_joined", client)
 	await shot("2_gm_view", host)
 

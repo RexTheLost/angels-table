@@ -21,6 +21,7 @@ var seats := {}
 ## Open trades between characters (rules/trade.gd).
 var trades: Array = []
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
+var bg := ""                     # map image under the grid (base64 JPEG), "" = none
 var next_trade_id := 1
 var rng_seed := 0
 
@@ -182,7 +183,7 @@ func add_log(text: String) -> void:
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
-		"trades": trades, "next_trade_id": next_trade_id, "placed": placed}
+		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -209,6 +210,7 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.seats = d.get("seats", {})
 	s.trades = d.get("trades", [])
 	s.placed = d.get("placed", [])
+	s.bg = str(d.get("bg", ""))
 	for tr in s.trades:
 		tr.id = int(tr.id)
 		tr.a = int(tr.a)
