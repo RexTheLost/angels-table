@@ -45,6 +45,8 @@ static func card(e: Dictionary) -> Dictionary:
 		if kk != "" and kk != "-" and kk != "–":
 			kws.append(kk)
 	var text := str(e.get("description_text", e.get("descriptions_text", "")))
+	if text == "" and e.has("description"):
+		text = RegEx.create_from_string("<[^>]+>").sub(str(e.description), " ", true).strip_edges()
 	var req := str(e.get("requirement_text", e.get("requirements_text", e.get("requirements", "")))).strip_edges()
 	var cd := {"id": id, "index": str(e.get("indexId", "")), "name": str(e.get("name", id)),
 		"keywords": kws, "range_text": str(e.get("range", "")).strip_edges(), "requirement": req, "text": text,
@@ -111,6 +113,25 @@ func has_kw(ab: Dictionary, k: String) -> bool:
 
 func spec(ab: Dictionary) -> Dictionary:
 	return effects_table().get(str(ab.id), {})
+
+
+## The ability's damage type: the spec's attack.type, else the first type its official text names
+## ("deals Fire Damage", "Holy(Light) damage"), else an element keyword; "" = the weapon's type.
+func damage_type(ab: Dictionary) -> String:
+	var sp := spec(ab)
+	var t := str(sp.get("attack", {}).get("type", ""))
+	if t != "":
+		return DamageTypes.main_of(t)
+	t = DamageTypes.of_text(str(ab.get("text", "")))
+	if t != "":
+		return t
+	for k in ab.get("keywords", []):
+		var kt := DamageTypes.main_of(str(k))
+		if kt != "" and kt != "physical":
+			return kt
+	if has_kw(ab, "Divine"):
+		return "holy"
+	return ""
 
 
 ## Does the app do this ability's effect itself (not just check its costs)? Notes alone don't count;
@@ -483,7 +504,14 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 			var expr := str(c.profile(user).get(what, {}).get("dmg", "")) if what in ["light", "heavy"] else what
 			var r := eval_expr(expr, user, vars)
 			lines.append("   %s takes %s damage %s = %d." % [target.name, what, str(r.rolls), int(r.value)])
-			lines.append_array(c.apply_damage(target, int(r.value), bool(ef.get("true", false))))
+			var dv := int(r.value)
+			var dtp := str(ef.get("type", vars.get("dtype", "")))
+			if not bool(ef.get("true", false)) and dtp != "":
+				var tm := c.type_mult(target, dtp)
+				if tm != 1.0:
+					dv = int(floor(dv * tm))
+					lines.append("   (%s damage x%s against %s)" % [dtp.capitalize(), str(tm), target.name])
+			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false))))
 		if ef.has("push"):
 			lines.append_array(_knockback(user, target, int(ef.push)))
 		if ef.get("kill", false):
@@ -655,6 +683,9 @@ func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 		m.expr = ex
 	if atk.get("max", false):
 		m.max_dmg = true
+	var dt := damage_type(ab)
+	if dt != "":
+		m.dtype = dt
 	var rng := range_for(user, ab, w)
 	if rng > 0:
 		m.range_ft = rng

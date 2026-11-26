@@ -2617,7 +2617,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	var c := cmb()
 	var sp := a.spec(ab)
 	var w := _weapon_of(user)
-	var vars := {"x": x}
+	var vars := {"x": x, "dtype": a.damage_type(ab)}
 	busy = true
 	var names := targets.filter(func(o): return int(o.id) != int(user.id)).map(func(o): return str(o.name))
 	for l in a.pay(user, ab, {"x": x}):

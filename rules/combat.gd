@@ -74,7 +74,7 @@ const CONDITIONS := {
 	"disarmed": "Disarmed", "rage": "Rage (melee +2 AP; only opportunity / Rage reactions)",
 	"static": "Static", "haste": "Haste (+2 AP this turn)", "gloom": "Gloom (Dark II type)",
 	"silenced": "Silenced (no Spells)", "spirit_stigma": "Spirit Stigma", "thread_defiance": "Thread of Defiance (+2 saves)", "thread_deliverance": "Thread of Deliverance (+2 Dodge, +4 Block)", "thread_triumph": "Thread of Triumph (crit range +1)",
-	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -240,6 +240,8 @@ static func weapon_info(it: Dictionary) -> Dictionary:
 				or RegEx.create_from_string("(?i)threatened range becomes (5-)?10\\s*ft").search(txt):
 			w.reach = 10
 			w.reach_min = 5
+	# damage type: weapons are Physical; a wand fires an element (Arcane unless changed)
+	w.dtype = "arcane" if "wand" in nm.to_lower() else "physical"
 	return w
 
 
@@ -360,6 +362,15 @@ func until_text(u: Dictionary) -> String:
 func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := -1) -> Array[String]:
 	var lines: Array[String] = []
 	var c: Dictionary = t.get("conditions", {})
+	for tc in DamageTypes.TYPE_IMMUNE:
+		if c.has(tc) and n in DamageTypes.TYPE_IMMUNE[tc]:
+			lines.append("   %s is immune to %s (%s)." % [t.name, n.capitalize(), cond_label(tc, 0)])
+			return lines
+	if DamageTypes.TYPE_CONDS.has(n):
+		for other in DamageTypes.TYPE_CONDS:   # the "Type" keyword: one type at a time
+			if other != n and c.has(other):
+				c.erase(other)
+				lines.append("   %s's %s is replaced." % [t.name, cond_label(other, 0)])
 	if n == "daze":
 		if c.has("daze"):
 			lines.append("   %s is immune to Daze right now." % t.name)
@@ -1110,6 +1121,7 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		"full_pierce": kind == "rock" or mods.get("full_pierce", false),
 		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false),
 		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
+		"dtype": _attack_type(att, w, mods),
 		"trick": mods.get("trick", false) or attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock"),
 		"free": mods.get("free", false),
 		"prone_ok": mods.get("prone_ok", false),
@@ -1157,8 +1169,11 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var crit_on := 20 - cond_value(def, "expose")
 	var crit: bool = hit and not blocked and int(roll.d20) >= crit_on and not roll.sure_hit
 	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
+	var dti := _monster_type_info(def)
+	var dmain := DamageTypes.main_of(str(roll.get("dtype", "")))
 	var opts := {"blocked": blocked, "dodged": reaction == "dodge", "pinpoint": int(roll.pinpoint),
-		"half_pierce": crit or roll.get("half_pierce", false), "full_pierce": roll.full_pierce or downed}
+		"half_pierce": crit or roll.get("half_pierce", false),
+		"full_pierce": roll.full_pierce or downed or (dmain != "" and (dti.get("pierce", []) as Array).has(dmain))}
 	var dmg := 0
 	var absorbed := 0
 	if hit:
@@ -1175,12 +1190,19 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var shield := int(extra.get("shield", 0))
 	if hit and shield > 0:
 		dmg = maxi(0, dmg - shield)
+	# damage resistance / weakness by type (after Guard; rulebook "Damage Types")
+	var tmult := type_mult(def, str(roll.get("dtype", "")))
+	if hit and dmg > 0 and tmult != 1.0:
+		dmg = int(floor(dmg * tmult))
+	var tdr := int((dti.get("dr", {}) as Dictionary).get(dmain, 0))
+	if hit and dmg > 0 and tdr > 0:
+		dmg = maxi(0, dmg - tdr)
 	if hit and dmg > 0 and wound:
 		dmg += 1
 	return {"hit": hit, "crit": crit, "nat20": int(roll.d20) == 20, "evasion": evasion,
 		"guard": guard, "raw": raw, "damage": dmg, "reaction": reaction, "cover": cover,
 		"sure_hit": sure, "downed_target": downed, "absorbed": absorbed, "shield": shield,
-		"accuracy": accuracy}
+		"accuracy": accuracy, "dtype": str(roll.get("dtype", "")), "type_mult": tmult}
 
 
 ## Resolve an attack once the defender has chosen. Pays the attacker's AP / RP and the
@@ -1259,6 +1281,8 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 			notes += ", barrier absorbs %d" % res.absorbed
 		if int(res.shield) > 0:
 			notes += ", shield blocks up to %d" % res.shield
+		if float(res.get("type_mult", 1.0)) != 1.0:
+			notes += ", %s damage x%s" % [str(res.dtype).capitalize(), str(res.type_mult)]
 		lines.append("   Hit%s: %d damage after Guard %d%s." % [crit_txt, res.damage, res.guard, notes])
 		lines.append_array(apply_damage(def, res.damage))
 	res.lines = lines
@@ -1507,6 +1531,44 @@ func push(att: Dictionary, def: Dictionary, resist: bool) -> Dictionary:
 		lines.append("[b]%s[/b] pushes [b]%s[/b] (2 AP), but there's no room behind them." % [att.name, def.name])
 	out.lines = lines
 	return out
+
+
+# ================================================================ damage types
+
+var _monster_types := {}
+
+
+func _monster_type_info(t: Dictionary) -> Dictionary:
+	var mid := str(t.get("monster", ""))
+	if mid == "" or rd == null:
+		return {"mods": {}, "attack_type": "", "dr": {}, "pierce": []}
+	if not _monster_types.has(mid):
+		_monster_types[mid] = DamageTypes.monster_info(rd, mid)
+	return _monster_types[mid]
+
+
+## Damage multiplier for `t` taking `dtype` damage: its type condition and its passives.
+func type_mult(t: Dictionary, dtype: String) -> float:
+	var main := DamageTypes.main_of(dtype)
+	if main == "":
+		return 1.0
+	var mult := 1.0
+	for cn in DamageTypes.TYPE_CONDS:
+		if has_cond(t, cn):
+			mult *= float(DamageTypes.TYPE_CONDS[cn].get(main, 1.0))
+	var mi := _monster_type_info(t)
+	mult *= float((mi.mods as Dictionary).get(main, 1.0))
+	return mult
+
+
+## The type of a basic / ability attack: the ability's type, a monster's own attack type, the weapon's.
+func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary) -> String:
+	if str(mods.get("dtype", "")) != "":
+		return str(mods.dtype)
+	var mt := str(_monster_type_info(att).get("attack_type", ""))
+	if mt != "":
+		return mt
+	return str(w.get("dtype", "physical"))
 
 
 # ================================================================ stealth, grapple, prepare...

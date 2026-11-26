@@ -1287,6 +1287,43 @@ func test_combat_actions_rulebook() -> void:
 	check("\n".join(au.lines).contains("Heroic"), "Aurasense tells a heroic unit")
 
 
+func test_damage_types() -> void:
+	eq(DamageTypes.of_text("You hurl a Fireball, making a Light Attack that deals Fire Damage against all units."), "fire", "type from an ability's text")
+	eq(DamageTypes.of_text("dealing Holy(Light) damage"), "holy", "Holy(Light) is Holy")
+	eq(DamageTypes.main_of("Earth(Acid)"), "earth", "a subtype belongs to its main type")
+	var em := DamageTypes.mods_from_text("You take half damage from Earth and Lightning attacks or damage, but you take 50% more from Wind type attacks and damage. You also take half damage from physical attacks")
+	eq([em.get("earth"), em.get("lightning"), em.get("wind"), em.get("physical")], [0.5, 0.5, 1.5, 0.5], "Earth Type II parsed from its text")
+	eq(DamageTypes.mods_from_text("You take double damage from Holy damage.").get("holy"), 2.0, "double damage (weakness)")
+	var rd := RulesData.open()
+	var fs := DamageTypes.monster_info(rd, "fire-slime")
+	check(float(fs.mods.get("fire", 1.0)) == 0.5 and float(fs.mods.get("water", 1.0)) == 1.5 and int(fs.dr.get("physical", 0)) == 10, "Fire Slime: Fire II and Slime Type 10 DR vs physical")
+	check((DamageTypes.monster_info(rd, "ghoul").pierce as Array).has("holy"), "Ghoul: Holy damage is Full Pierce")
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	c.add_condition(ac, "fire_type")
+	eq(c.type_mult(ac, "fire"), 0.5, "Flame Infusion: half Fire damage")
+	eq(c.type_mult(ac, "water"), 1.5, "...and 50% more from Water")
+	c.add_condition(ac, "burning", 4)
+	check(not c.has_cond(ac, "burning"), "Fire II is immune to Burning")
+	c.add_condition(ac, "gloom")
+	check(c.has_cond(ac, "gloom") and not c.has_cond(ac, "fire_type"), "only one type at a time")
+	var r := roll_of("light", 15, 0, "10", 20)
+	r.dtype = "holy"
+	var pv := c.preview(pc, ac, r, "none", "none")
+	var r2 := roll_of("light", 15, 0, "10", 20)
+	r2.dtype = "physical"
+	var pv2 := c.preview(pc, ac, r2, "none", "none")
+	eq(int(pv.damage), int(floor(int(pv2.damage) * 1.5)), "Dark II takes 50% more Holy damage in an attack")
+	var a := ability_setup(["fireball", "magic-missile"])
+	var p2: Dictionary = a.c.state.tokens[0]
+	eq(a.damage_type(card_of(a, p2, "fireball")), "fire", "Fireball deals Fire damage")
+	eq(a.damage_type(card_of(a, p2, "magic-missile")), "arcane", "Magic Missile deals Arcane damage")
+	var sword := Combat.weapon_info(rd.find("items", "name", "Light Sword (One-Handed)"))
+	eq(str(sword.dtype), "physical", "weapons deal Physical damage")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c
