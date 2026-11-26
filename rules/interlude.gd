@@ -36,6 +36,8 @@ const ACTIONS := {
 		"text": "Use a class ability that costs an interlude point."},
 	"mentor_errand": {"name": "Learn from a Mentor", "ip": 0, "judgment": false, "errand": true,
 		"text": "A mentor who mastered a class teaches you: learn it without IP (you still pay the EXP)."},
+	"appraise_ws": {"name": "Appraise in the Workshop", "ip": 0, "judgment": true, "errand": true,
+		"text": "Appraiser's Workshop: appraise one item as an errand (uses the workshop; its bonus applies)."},
 	"infirmary": {"name": "Infirmary", "ip": 0, "judgment": false, "errand": true,
 		"text": "Treat one of your own injuries in an Infirmary (an errand; uses the facility)."},
 	"hatch": {"name": "Hatch an egg", "ip": 1, "judgment": false,
@@ -48,7 +50,7 @@ const ACTIONS := {
 
 ## Order shown to players.
 const ORDER := ["job", "train", "rest", "recover", "heal", "learn", "gather", "craft", "investigate",
-	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand", "infirmary", "hatch", "grow", "train_animal"]
+	"research", "appraise", "shop", "mentor", "class_action", "mentor_errand", "appraise_ws", "infirmary", "hatch", "grow", "train_animal"]
 
 const GATHER_MATERIALS := ["Iron", "Pine", "Alchemy units", "Hunter (leather)", "Magical Fuel", "Food", "Junk"]
 
@@ -127,6 +129,9 @@ static func can(c: Campaign, key: String, action: String, sheet: Dictionary, rd:
 		"mentor":
 			if not has_mastery(sheet):
 				return {"ok": false, "why": "needs a mastered class"}
+		"appraise_ws":
+			if Housing.find_facility(c.houses, "Appraiser's Workshop").is_empty():
+				return {"ok": false, "why": "needs an Appraiser's Workshop with a use left"}
 		"heal":
 			var ch := Character.from_dict(sheet)
 			var has_kit := (sheet.get("items", {}) as Dictionary).keys().any(func(k): return "surgery-kit" in str(k)) if typeof(sheet.get("items")) == TYPE_DICTIONARY else false
@@ -164,6 +169,24 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 	var out := {"sheet": {}, "target_sheet": {}, "text": "", "request": false}
 	var entry := {"action": action, "name": a.name, "detail": detail, "result": ""}
 	spend(c, key, action)
+	# facilities: the Appraiser's Workshop bonus, the Dojo's extra students (rulebook "Housing")
+	if action in ["appraise", "appraise_ws"]:
+		var ws := Housing.find_facility(c.houses, "Appraiser's Workshop")
+		if not ws.is_empty():
+			detail = detail.duplicate()
+			detail.workshop_bonus = int(Housing.EFFECTS["Appraiser's Workshop"].appraise[int(ws.level) - 1])
+			Housing.use_facility(ws)
+	if action == "mentor":
+		var studs: Array = Array(str(detail.get("student", "")).split(",", false)).map(func(x): return str(x).strip_edges()).filter(func(x): return x != "")
+		var allowed := 1
+		var dojo := Housing.find_facility(c.houses, "Dojo")
+		if studs.size() > 1 and not dojo.is_empty():
+			allowed += [1, 2, 4][int(dojo.level) - 1]
+			Housing.use_facility(dojo)
+		detail = detail.duplicate()
+		detail.student = ", ".join(studs.slice(0, allowed)) if not studs.is_empty() else "a student"
+		if studs.size() > allowed:
+			detail.student += " (only %d at once%s)" % [allowed, "" if not dojo.is_empty() else "; a Dojo teaches more"]
 	if mode == "tracking":
 		out.text = "%s: %s%s (the GM applies it)." % [who, a.name, _detail_text(detail)]
 	elif bool(a.judgment) and mode == "approve":
@@ -319,9 +342,10 @@ static func _judgment_roll(action: String, sheet: Dictionary, detail: Dictionary
 			var sk := str(detail.get("skill", "History"))
 			if RulesConst.SKILLS.has(sk):
 				return "%s counts as a natural 20: %d" % [sk, 20 + ch.skill_total(sk)]
-		"appraise":
+		"appraise", "appraise_ws":
 			var r := dice.d20()
-			return "Appraise %d (d20 %d + %d)" % [r + ch.skill_total("Appraise"), r, ch.skill_total("Appraise")]
+			var wb := int(detail.get("workshop_bonus", 0))
+			return "Appraise %d (d20 %d + %d%s)" % [r + ch.skill_total("Appraise") + wb, r, ch.skill_total("Appraise"), (" + %d workshop" % wb) if wb > 0 else ""]
 		"shop":
 			var best := "Negotiation"
 			for sk2 in ["Intimidation", "Deception"]:

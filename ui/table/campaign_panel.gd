@@ -631,7 +631,9 @@ func _action_details(key: String, id: String) -> void:
 		"shop":
 			_detail_text(v, detail, "items", "What you sell")
 		"mentor":
-			_detail_text(v, detail, "student", "Who you teach")
+			_detail_text(v, detail, "student", "Who you teach (with a Dojo, several names separated by commas)")
+		"appraise_ws":
+			_detail_text(v, detail, "items", "Which item")
 		"class_action":
 			_detail_text(v, detail, "note", "Which ability, and what you do")
 	var r2 := HBoxContainer.new()

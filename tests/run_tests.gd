@@ -1346,6 +1346,31 @@ func test_area_templates() -> void:
 	eq(a.area_hits(pc, card_of(a, pc, "crowd-control"), cc, Vector2i(0, 2)).size(), 0, "a cone the other way misses it")
 
 
+func test_facility_effects() -> void:
+	var rd := RulesData.open()
+	var root := ProjectSettings.globalize_path("res://saves/test-campaigns")
+	DirAccess.make_dir_recursive_absolute(root)
+	var c := Campaign.create("Facility Test", root)
+	var b := CharacterBuilder.new(rd)
+	var sheet := b.build().to_dict()
+	sheet.creation = b.to_dict()
+	sheet.name = "Rhea"
+	var h := Housing.new_house("1", "Home", "k:Rhea", "Rhea", "Middle of Nowhere", "Medium")
+	h.finished = true
+	(h.facilities as Array).append({"name": "Appraiser's Workshop", "level": 2, "building": false, "need": {}, "done": {}})
+	(h.facilities as Array).append({"name": "Dojo", "level": 1, "building": false, "need": {}, "done": {}})
+	c.houses = [h]
+	var dice := Dice.new(3)
+	Interlude.start(c, 3, [{"key": "k:Rhea", "name": "Rhea"}])
+	var r := Interlude.resolve(rd, c, "k:Rhea", "appraise", sheet, {"items": "a ring"}, dice, "approve")
+	var req: Dictionary = (c.interlude.requests as Array).back()
+	check(str(req.roll).contains("+ 20 workshop"), "Appraiser's Workshop level 2: +20 to Appraise (%s)" % req.roll)
+	check(Interlude.can(c, "k:Rhea", "appraise_ws", sheet, rd).ok, "the workshop's errand: appraise one item")
+	sheet.mastered = ["fighter"] if not sheet.has("mastered") else sheet.mastered
+	var m := Interlude.resolve(rd, c, "k:Rhea", "mentor", sheet, {"student": "Ana, Bo, Cy"}, dice, "auto")
+	check(str(m.text).contains("Ana, Bo") and str(m.text).contains("only 2 at once"), "Dojo level 1: one extra student (%s)" % m.text)
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c
