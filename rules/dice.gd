@@ -76,6 +76,14 @@ func roll_expr(expr) -> Dictionary:
 
 
 ## Highest possible result (critical hits deal maximum damage).
+static func min_expr(expr) -> int:
+	var p: Dictionary = parse(expr) if expr is String else expr
+	var total: int = p.flat
+	for t in p.terms:
+		total += t.count
+	return total
+
+
 static func max_expr(expr) -> int:
 	var p: Dictionary = parse(expr) if expr is String else expr
 	var total: int = p.flat

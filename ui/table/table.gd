@@ -1038,6 +1038,20 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	var end := await _walk_path(t, path, sidestep)
 	_staff_moved(t, from_cell, end)
 	t.moved_ft = int(t.get("moved_ft", 0)) + ft
+	if in_combat() and cmb().has_flag(t, "plume") and cost > 0:
+		# Plume Treading Art: 1 Windflow per AP spent moving (max 6)
+		cmb().add_condition(t, "windflow", mini(6, cmb().cond_value(t, "windflow") + cost), {}, int(t.id))
+	if in_combat() and cmb().has_cond(t, "living_lightning"):
+		# Living Lightning: Light Lightning damage to everything passed through (Sure Hit, Full Pierce)
+		cmb().remove_condition(t, "living_lightning")
+		var hitl := {}
+		for pc_ in path:
+			var o := state.token_at(pc_)
+			if not o.is_empty() and int(o.id) != int(t.id) and cmb().alive(o) and not hitl.has(int(o.id)):
+				hitl[int(o.id)] = true
+				var lr := cmb().roll_attack(t, "light", {"two_handed": false}, {"dtype": "lightning", "sure_hit": true, "full_pierce": true})
+				for l in cmb().resolve(t, o, lr, "none", "none", {}).lines:
+					_log(l)
 	if trampling:
 		var rr_ := state.rider_of(t) if not state.rider_of(t).is_empty() else t
 		cmb().remove_condition(rr_, "trample")      # "until you stop moving"
@@ -1609,7 +1623,19 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 		return {}
 	match what:
 		"skill":
-			var r := Checks.skill_check(dice, ch, skill, dc)
+			var cb := 0
+			if cmb().has_cond(t, "check_bonus"):
+				cb += cmb().cond_value(t, "check_bonus")      # Effective Implement, a glove...
+				cmb().remove_condition(t, "check_bonus")
+			if cmb().has_cond(t, "reason_bonus") and str(RulesConst.SKILLS.get(skill, "")) == "reason":
+				cb += cmb().cond_value(t, "reason_bonus")     # Whisper of the Streets
+				cmb().remove_condition(t, "reason_bonus")
+			for sb in _situational_bonuses(t, skill):
+				if _auto_for(t) or await _ask_for(t, "Skill check", "Does [b]%s[/b] apply (+%d)?" % [sb.label, int(sb.value)], [{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}]) == "yes":
+					cb += int(sb.value)
+			var r := Checks.skill_check(dice, ch, skill, dc, "", cb)
+			if cb != 0:
+				_log("   (+%d from abilities)" % cb)
 			# Discipline: take 10 instead of rolling
 			var pre: Array = abl().trick_options("check", t).filter(func(o): return str(o.do) == "take10" and int(ch.skills.get(skill, 0)) >= int(o.ts.get("min_points", 0)))
 			if not pre.is_empty() and not _auto_for(t):
@@ -1647,6 +1673,17 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 			_log("[b]%s[/b] initiative: 1d4 [%d] %+d = [b]%d[/b]" % [t.name, r.d4, r.bonus, r.total])
 			return r
 	return {}
+
+
+## Passive skill bonuses that only count sometimes (spec "situational": {skill, value, label}):
+## Antennae, Scent, Bear Shock, Draconic Presence, Weighing the Heart.
+func _situational_bonuses(t: Dictionary, skill: String) -> Array:
+	var out := []
+	for cd in abl().list_for(t):
+		var s = abl().spec(cd).get("situational", null)
+		if s is Dictionary and str(s.get("skill", "")) in [skill, "any"]:
+			out.append({"label": str(s.get("label", cd.name)), "value": int(s.get("value", 0))})
+	return out
 
 
 func _set_check_d20(r: Dictionary, d: int) -> void:
@@ -2258,8 +2295,18 @@ func _end_turn() -> void:
 		return
 	_cancel_target()
 	move_mode = "move"
+	var ender := cmb().current_id()
+	var was_interrupt := cmb().interrupting() >= 0
 	for l in cmb().end_turn():
 		_log(l)
+	if not was_interrupt:
+		# Shatter Time: act right after another creature's turn with the AP you kept
+		for st in state.tokens:
+			if cmb().has_cond(st, "shatter_time") and int(st.id) != ender and int(st.get("ap", 0)) > 0 and cmb().alive(st) and not _auto_for(st):
+				if await _ask_for(st, "Shatter Time", "[b]%s[/b] has %d AP left. Act now?" % [st.name, int(st.ap)], [{"id": "yes", "label": "Act now"}, {"id": "no", "label": "Wait"}]) == "yes":
+					for l in cmb().queue_act(st, int(st.ap), {}, "Shatter Time"):
+						_log(l)
+					break
 	_after_combat_change()
 	_focus_token(cmb().current_id())
 	_upkeep_prompts()
@@ -2706,6 +2753,8 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	for l in res.lines:
 		_log(l)
 	_poison_hit(att, def, res)
+	await _after_attack_hooks(att, def, res)
+	res = await _fix_miss(att, def, roll, rr, res, str(chk.cover))
 	await _miss_tricks(att, def, roll, res)
 	busy = false
 	_after_combat_change()
@@ -2751,6 +2800,7 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
 	for l in res.lines:
 		_log(l)
 	_poison_hit(att, def, res)
+	res = await _fix_miss(att, def, roll, rr, res, "none")
 	await _miss_tricks(att, def, roll, res)
 	_after_combat_change()
 
@@ -2836,6 +2886,12 @@ func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: S
 			"countershot":
 				if int(o.user.id) == int(def.id) and hits and ranged:
 					opts.append(o)
+			"curse":
+				if int(o.user.id) == int(def.id) and int(roll.d20) == 1:
+					opts.append(o)      # Devil's Curse: the attacker rolled a 1
+			"redirect_ally":
+				if int(o.user.id) == int(def.id):
+					opts.append(o)      # Schadenfreude
 	if not hits:
 		opts.append_array(_foretell_options(att, func(v): return v > int(roll.d20)))
 	if opts.is_empty():
@@ -2860,6 +2916,20 @@ func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: S
 		"foretell":
 			c.set_attack_d20(roll, int(o.value))
 			_log("   Foretell (%s): %s's d20 becomes the foretold [b]%d[/b] (accuracy %d)." % [o.user.name, att.name, roll.d20, roll.accuracy])
+		"curse":
+			_log("   Devil's Curse: %s takes their own attack's damage (%d), no defence." % [att.name, int(roll.damage)])
+			for l in c.apply_damage(att, int(roll.damage)):
+				_log(l)
+		"redirect_ally":
+			var reach_ := maxi(5, int(c.profile(att).reach)) if not bool(roll.get("ranged", false)) else 999
+			var cands: Array = state.tokens.filter(func(x): return int(x.id) != int(def.id) and not Combat.hostile(x, def) and c.alive(x) and c.distance_ft(att, x) <= reach_)
+			if not cands.is_empty():
+				var nt: Dictionary = cands[0]
+				if cands.size() > 1 and not _auto_for(def):
+					var nid := int(await _ask_for(def, "Schadenfreude", "Redirect the attack to:", cands.map(func(x): return {"id": str(x.id), "label": str(x.name)})))
+					nt = state.token(nid)
+				out.target = nt
+				_log("   Schadenfreude: %s sends the attack at %s." % [def.name, nt.name])
 		"countershot":
 			var r2 := c.roll_attack(o.user, "precise", _weapon_of(o.user))
 			var ok := int(r2.accuracy) >= int(roll.accuracy)
@@ -2868,6 +2938,44 @@ func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: S
 			if ok:
 				out.negated = true
 	return out
+
+
+## After a miss: Rapid Correction (your ranged Light attack becomes Precise: + Focus accuracy) and
+## Offbeat Recovery (an ally's missed basic attack gains Lock On, minimum damage; a Dodge becomes a
+## free Block). The attack is resolved again; returns the new result.
+func _fix_miss(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictionary, res: Dictionary, cover: String) -> Dictionary:
+	var c := cmb()
+	if res.get("hit", true) or not c.active() or not c.alive(def):
+		return res
+	var opts := []
+	for o in abl().trick_options("miss", att, def):
+		if str(o.do) == "precise" and int(o.user.id) == int(att.id) and bool(roll.get("ranged", false)) and str(roll.kind).ends_with("light"):
+			opts.append(o)
+		elif str(o.do) == "offbeat" and int(o.user.id) != int(att.id) and not Combat.hostile(o.user, att) and str(roll.get("name", "")) == "":
+			opts.append(o)
+	if opts.is_empty():
+		return res
+	var o: Dictionary = await _pick_trick(opts, "Missed", "[b]%s[/b]'s attack missed [b]%s[/b]. Save it?" % [att.name, def.name])
+	if o.is_empty():
+		return res
+	_pay_trick(o)
+	var reaction := str(rr.reaction)
+	if str(o.do) == "precise":
+		roll.accuracy = int(roll.accuracy) + int(c.profile(att).focus)
+		roll.kind = "precise"
+		_log("   Rapid Correction: %s's shot becomes Precise (accuracy %d)." % [att.name, roll.accuracy])
+	else:
+		roll.lock_on = true
+		roll.full_pierce = false
+		roll.block_crush = false
+		roll.damage = Dice.min_expr(str(roll.expr)) + int(roll.get("dmg_bonus", 0))
+		if reaction == "dodge":
+			reaction = "block"
+		_log("   Offbeat Recovery (%s): %s's attack gains Lock On (minimum damage)." % [o.user.name, att.name])
+	var res2 := c.resolve(att, def, roll, reaction, cover, rr.extra)
+	for l in res2.lines:
+		_log(l)
+	return res2
 
 
 ## Redirected Force: a melee attack missed you in the Serene Water stance — send it back at the
@@ -3441,6 +3549,16 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		user.weapon_poison.name = str(ab.name)
 		for l in c.add_condition(user, "weapon_poison", int(sp.weapon_poison.get("hits", 1)), {}, int(user.id)):
 			_log(l)
+	if sp.has("choose"):
+		await _choose_effects(user, ab, sp.choose, targets, vars)
+	if sp.has("clim"):
+		adjust_character(user, 0, 0, -int(sp.clim), {})      # (Shot From the Blue: 500 Clim)
+	if sp.has("steal_cond"):
+		await _steal_cond(user, targets)
+	if sp.has("adapt"):
+		await _adapt(user)
+	if sp.has("redistribute"):
+		_redistribute(targets)
 	if sp.has("summon_piece"):
 		await _summon_piece(user)
 	if sp.has("move_piece"):
@@ -3543,6 +3661,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 					_log(l)
 				if not mods.get("ranged", false) or str(atk.get("weapon", "")) != "none":
 					_poison_hit(user, tr.get("target", tgt), res)
+				res = await _fix_miss(user, tr.get("target", tgt), roll, rr, res, cover)
 				await _miss_tricks(user, tgt, roll, res)
 				if res.hit and sp.has("on_hit"):
 					for l in a.apply_effects(user, tgt, sp.on_hit, vars):
@@ -3818,6 +3937,99 @@ func _cut_magic(user: Dictionary, ab: Dictionary, targets: Array) -> void:
 		if ok:
 			for l in c.remove_magic(tgt, m):
 				_log(l)
+
+
+## After an attack: Blood Frenzy (heal half the unarmed damage dealt), Vital Flurry (the defender
+## strikes its marked target when attacked).
+func _after_attack_hooks(att: Dictionary, def: Dictionary, res: Dictionary) -> void:
+	var c := cmb()
+	if c.has_cond(att, "blood_frenzy") and res.get("hit", false) and int(res.get("damage", 0)) > 0 and str(_weapon_of(att).get("name", "")) == "Unarmed":
+		for l in c.heal(att, int(res.damage) / 2):
+			_log(l)
+	if c.has_cond(def, "vital_flurry") and c.alive(def):
+		var mk := state.token(int(c.cond_value(def, "vital_flurry")))
+		if not mk.is_empty() and c.alive(mk):
+			_log("   Vital Flurry: %s slashes at %s." % [def.name, mk.name])
+			var roll := c.roll_attack(def, "light", _weapon_of(def))
+			var rr := await _choose_reaction(def, mk, roll, "none")
+			var r2 := c.resolve(def, mk, roll, str(rr.reaction), "none", rr.extra)
+			for l in r2.lines:
+				_log(l)
+			if r2.hit and int(r2.damage) > 0:
+				for l in c.heal(def, 4):
+					_log(l)
+
+
+# ---------------------------------------------------------------- choices and odd effects
+
+## A choice of effects (spec "choose": [{label, effects, need_cond?, to: "self"|"target"}]): Fight or
+## Flight, Atropos' threads...
+func _choose_effects(user: Dictionary, ab: Dictionary, opts: Array, targets: Array, vars: Dictionary) -> void:
+	var tgt: Dictionary = targets[0] if not targets.is_empty() else user
+	var ok := opts.filter(func(o): return not o.has("need_cond") or cmb().has_cond(tgt, str(o.need_cond)))
+	if ok.is_empty():
+		_log("   [color=#%s]%s: nothing to choose.[/color]" % [C_BAD.to_html(false), ab.name])
+		return
+	var pick: Dictionary = ok[0]
+	if ok.size() > 1 and not _auto_for(user):
+		var i := int(await _ask_for(user, str(ab.name), "Choose:", range(ok.size()).map(func(k): return {"id": str(k), "label": str(ok[k].label)})))
+		pick = ok[i]
+	if pick.has("need_cond") and pick.get("remove_need", true):
+		cmb().remove_condition(tgt, str(pick.need_cond))
+	_log("   %s: %s." % [ab.name, pick.label])
+	for l in abl().apply_effects(user, user if str(pick.get("to", "target")) == "self" else tgt, pick.get("effects", []), vars):
+		_log(l)
+
+
+## Spellsteal: take one effect (a condition) off the target onto yourself for the same duration.
+func _steal_cond(user: Dictionary, targets: Array) -> void:
+	var c := cmb()
+	for tgt in targets:
+		var cs: Array = c.conds(tgt).keys().filter(func(n): return not (Combat.MIND_CONDS + Combat.PHYSICAL_CONDS).has(str(n)))
+		if cs.is_empty():
+			_log("   %s has no effect to steal." % tgt.name)
+			continue
+		var n := str(cs[0])
+		if cs.size() > 1 and not _auto_for(user):
+			n = await _ask_for(user, "Spellsteal", "Steal which effect?", cs.map(func(k): return {"id": str(k), "label": Combat.cond_label(str(k), c.cond_value(tgt, str(k)))}))
+		var e: Dictionary = (c.conds(tgt)[n] as Dictionary).duplicate(true)
+		c.remove_condition(tgt, n)
+		var u: Dictionary = e.get("until", {})
+		if not u.is_empty():
+			u.who = int(user.id) if int(u.get("who", -1)) == int(tgt.id) else u.who
+		c.add_condition(user, n, int(e.get("value", 0)), u, int(user.id))
+		_log("   %s steals %s from %s." % [user.name, Combat.cond_label(n, int(e.get("value", 0))).get_slice(" (", 0), tgt.name])
+
+
+## Adapt: shift up to 2 stat points (not Toughness), each stat staying 3-9.
+func _adapt(user: Dictionary) -> void:
+	if _auto_for(user):
+		return
+	var c := cmb()
+	var stats := ["power", "focus", "agility"]
+	var from := await _ask_for(user, "Adapt", "Take points from:", stats.map(func(s): return {"id": s, "label": "%s (%d)" % [s.capitalize(), int(c.profile(user)[s])]}))
+	var to := await _ask_for(user, "Adapt", "Give them to:", stats.filter(func(s): return s != from).map(func(s): return {"id": s, "label": "%s (%d)" % [s.capitalize(), int(c.profile(user)[s])]}))
+	var n := mini(2, mini(int(c.profile(user)[from]) - 3, 9 - int(c.profile(user)[to])))
+	if n <= 0:
+		_log("   Adapt: no room to shift (stats stay 3-9).")
+		return
+	c.add_condition(user, from + "_up", c.cond_value(user, from + "_up") - n, {}, int(user.id))
+	c.add_condition(user, to + "_up", c.cond_value(user, to + "_up") + n, {}, int(user.id))
+	_log("   %s adapts: %d %s -> %s." % [user.name, n, from.capitalize(), to.capitalize()])
+
+
+## Redistribute: the first target's temporary HP is shared out evenly among the others.
+func _redistribute(targets: Array) -> void:
+	if targets.size() < 2:
+		return
+	var src: Dictionary = targets[0]
+	var pool := int(src.get("temp_hp", 0))
+	var rest := targets.slice(1)
+	src.temp_hp = 0
+	for i in rest.size():
+		var share := pool / rest.size() + (1 if i < pool % rest.size() else 0)
+		rest[i].temp_hp = int(rest[i].get("temp_hp", 0)) + share
+	_log("   %d temporary HP moves from %s to %s." % [pool, src.name, ", ".join(rest.map(func(o): return str(o.name)))])
 
 
 # ---------------------------------------------------------------- ground and gravity
@@ -4527,6 +4739,9 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 	for l in abl().pay(o.user, o.ab, {"x": x}):
 		_log(l)
 	var val := int(abl().eval_expr(str(o.value), o.user, {"x": x}).value)
+	if str(o.value) == "windflow":
+		val = c.cond_value(o.user, "windflow")      # Driftwind Evasion: Dodge + Windflow, then the stacks go
+		c.remove_condition(o.user, "windflow")
 	if o.rs.get("no_lock_on", false):
 		extra.no_lock_on = true
 	if str(o.rs.get("only_type", "")) != "":

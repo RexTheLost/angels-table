@@ -48,6 +48,14 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
 const CONDITIONS := {
+	"check_bonus": "+X to the next skill check", "reason_bonus": "+X to the next Reason check", "armor_shared": "Wearing an ally's armour",
+	"max_one_die": "Next attack: one damage die maximised", "wotm": "Weight of the Mountain (next 2H attack: Focus to damage)",
+	"windflow": "Windflow X (+5 ft speed each)", "all_out": "All Out (Guard / Block 0, +2 AP)", "pack_mark": "Pack Tactics target",
+	"vital_flurry": "Vital Flurry (strikes back when attacked)", "in_pot": "In the pitcher (Heavy damage each turn)",
+	"next_sure_pierce": "Next shot: Sure Hit, Full Pierce", "spear_charge": "Spear Charge (+1 damage per 10 ft)",
+	"living_lightning": "Living Lightning (damages what it passes)", "blood_frenzy": "Blood Frenzy (unarmed, heals half)",
+	"shatter_time": "Shatter Time (acts between turns)", "mashup": "Mashup (next Idol song -2 AP, past the limit)",
+	"ninjutsu_ap_minus": "Next Ninjutsu -1 AP", "assessed": "Assessed (HP shown)", "save_bonus_next": "+X to the next save",
 	"trample": "Trample (ride into smaller enemies)", "cavalry": "Cavalry Charge (+1 trample damage per 10 ft)", "glide": "Glide (no fall damage)", "graceful": "Graceful Landing (falls 50 ft shorter)",
 	"burrowed": "Burrowed (+10 Evasion, +20 Dodge)", "climbing": "Climbing (walls, cliffs)", "burdened": "+X Burden", "jumping": "Jumping (lands at the end of the turn)",
 	"rescued": "Rescued (on a mount)", "darting_mirage": "Darting Mirage (attacks miss unless crit / Sure Hit)",
@@ -425,6 +433,7 @@ func speed_of(t: Dictionary) -> int:
 	if has_cond(t, "horse_legs"):
 		s = maxi(s, 50)      # Horse Elixir: your speed becomes 50 ft
 	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
+	s += 5 * cond_value(t, "windflow")  # Plume Treading Art
 	return s / 2 if has_cond(t, "slow") else s
 
 
@@ -500,6 +509,13 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 			if other != n and c.has(other):
 				c.erase(other)
 				lines.append("   %s's %s is replaced." % [t.name, cond_label(other, 0)])
+	if n == "daze" and has_flag(t, "thick_skull") and source >= 0 and int(source) != int(t.id):
+		var src := state.token(int(source))
+		var sv := save_roll(t, potency_of(src if not src.is_empty() else t))
+		lines.append(sv.text)
+		if sv.success:
+			lines.append("   %s's thick skull shrugs off the Daze." % t.name)
+			return lines
 	if n == "daze":
 		if c.has("daze"):
 			lines.append("   %s is immune to Daze right now." % t.name)
@@ -595,13 +611,27 @@ func _shared_defender(t: Dictionary) -> Dictionary:
 
 
 func guard_of(t: Dictionary) -> int:
+	if has_cond(t, "all_out"):
+		return 0          # Esoteric Art: All Out
+	var lender := state.token(int(conds(t).get("armor_shared", {}).get("source", -1)))
+	if not lender.is_empty() and int(lender.id) != int(t.id):
+		return maxi(guard_of_base(t), guard_of(lender))      # Share Armor: your ally's armour
 	var sd := _shared_defender(t)
 	if not sd.is_empty():
 		return guard_of(sd)
 	return maxi(0, int(profile(t).guard) - cond_value(t, "sunder") + cond_value(t, "guard_up"))
 
 
+func guard_of_base(t: Dictionary) -> int:
+	return maxi(0, int(profile(t).guard) - cond_value(t, "sunder") + cond_value(t, "guard_up"))
+
+
 func block_of(t: Dictionary) -> int:
+	if has_cond(t, "all_out"):
+		return 0
+	var lender := state.token(int(conds(t).get("armor_shared", {}).get("source", -1)))
+	if not lender.is_empty() and int(lender.id) != int(t.id):
+		return maxi(int(profile(t).block), block_of(lender))
 	var sd := _shared_defender(t)
 	if not sd.is_empty():
 		return block_of(sd)
@@ -617,6 +647,8 @@ func max_ap_now(t: Dictionary) -> int:
 	if has_cond(t, "shaken"):
 		m -= 1
 	m += cond_value(t, "empowered")       # Empower Beast: +2 max AP and AP recovery
+	if has_cond(t, "all_out"):
+		m += 2
 	return maxi(0, m)
 
 
@@ -638,6 +670,9 @@ func set_attack_d20(roll: Dictionary, d20: int, rerolled := false) -> void:
 func save_roll(t: Dictionary, potency: int) -> Dictionary:
 	var r := dice.roll(2, 10)
 	var bonus := int(profile(t).toughness)
+	if has_cond(t, "save_bonus_next"):
+		bonus += cond_value(t, "save_bonus_next")      # Thread of Defiance cut (Atropos)
+		remove_condition(t, "save_bonus_next")
 	var total: int = int(r.total) + bonus
 	var ok := total >= potency
 	return {"rolls": r.rolls, "bonus": bonus, "total": total, "potency": potency, "success": ok,
@@ -773,6 +808,8 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 			t.erase("foretell")
 			t.erase("foretell_turns")
 	t.erase("attacked_recently")   # Hide: "since the end of your last turn"
+	if has_cond(t, "windflow") and int(t.get("moved_ft", 0)) <= 0:
+		remove_condition(t, "windflow")      # Windflow ends if you end a turn without moving
 	if has_cond(t, "jumping"):
 		remove_condition(t, "jumping")      # Spirit Jump: lands straight down, no fall damage
 		t.erase("elev")
@@ -789,6 +826,23 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	lines.append_array(_tick(int(t.id), "start"))
 	lines.append_array(expire_zones(int(t.id)))
 	lines.append_array(zone_trigger(t, "start"))
+	if has_cond(t, "in_pot") and alive(t):
+		# Drop in Pot: Heavy full-pierce damage at the start of its turn
+		var src := state.token(int(conds(t).in_pot.get("source", -1)))
+		if not src.is_empty() and alive(src):
+			var hr := dice.roll_expr(str(profile(src).heavy.dmg))
+			lines.append("   %s is digested: %d." % [t.name, int(hr.total)])
+			lines.append_array(apply_damage(t, int(hr.total), true))
+		else:
+			remove_condition(t, "in_pot")
+			remove_condition(t, "stun")
+	if has_cond(t, "blood_frenzy"):
+		t.mana = int(t.get("mana", 0)) - 2      # Blood Frenzy: 2 mana each turn; it ends when mana runs out
+		if int(t.mana) <= 0:
+			t.mana = maxi(0, int(t.mana))
+			remove_condition(t, "blood_frenzy")
+			lines.append("   %s's Blood Frenzy ends (no mana)." % t.name)
+	t.turn_start_cell = [TableState.cell_of(t).x, TableState.cell_of(t).y]
 	if has_cond(t, "regen") and alive(t):
 		lines.append("   %s regenerates." % t.name)      # Axolotl Elixir: Toughness HP each turn
 		lines.append_array(heal(t, cond_value(t, "regen")))
@@ -1347,8 +1401,35 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		if has_cond(att, "next_trick"):
 			next_trick = true                # Warning Shot: the next attack gains Trick Attack
 			remove_condition(att, "next_trick")
+	if has_cond(att, "wotm") and w.get("two_handed", false) and not w.get("ranged", false):
+		# Weight of the Mountain: no Focus to accuracy, no Lock On / Sure Hit; the lost accuracy is damage
+		remove_condition(att, "wotm")
+		var lost := int(p.focus) * (2 if base == "precise" else 1)
+		acc_bonus -= lost
+		dmg_bonus += lost * (2 if base in ["heavy", "precise"] else 1)
+		mods = mods.duplicate()
+		mods.lock_on = false
+		mods.sure_hit = false
+		next_lock = false
+	if has_cond(att, "spear_charge"):
+		dmg_bonus += mini(10, int(att.get("moved_ft", 0)) / 10)      # Spear Charge: +1 per 10 ft moved
+		remove_condition(att, "spear_charge")
+	var sure_pierce := has_cond(att, "next_sure_pierce")
+	if sure_pierce:
+		remove_condition(att, "next_sure_pierce")      # Heaven's Fall Dive
 	var d20 := dice.d20()
 	var dmg := dice.roll_expr(expr)
+	if has_cond(att, "max_one_die") and not (dmg.rolls as Array).is_empty():
+		# Forged Knowledge: one damage die maximised
+		remove_condition(att, "max_one_die")
+		var dm := RegEx.create_from_string("d(\\d+)").search(expr)
+		if dm:
+			var lo: int = (dmg.rolls as Array).min()
+			dmg_bonus += int(dm.get_string(1)) - lo
+	if sure_pierce:
+		mods = mods.duplicate()
+		mods.sure_hit = true
+		mods.full_pierce = true
 	return {"kind": kind, "weapon": str(w.get("name", "")), "d20": d20, "acc_bonus": acc_bonus,
 		"accuracy": d20 + acc_bonus, "expr": expr, "damage": maxi(0, int(dmg.total) + dmg_bonus), "dice": dmg.rolls,
 		"dmg_bonus": dmg_bonus, "name": str(mods.get("name", "")),
@@ -1406,6 +1487,11 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var hit: bool = blocked or sure or accuracy >= evasion
 	if extra.get("auto_miss", false):
 		hit = false
+	if has_cond(def, "pack_mark") and int(conds(def).pack_mark.get("source", -1)) == int(att.id) and not bool(roll.get("ranged", false)):
+		for o in state.tokens:
+			if int(o.id) != int(att.id) and not hostile(o, att) and alive(o) and distance_ft(o, def) <= 5:
+				accuracy += 2      # Pack Tactics: an ally next to the target
+				break
 	if has_cond(def, "darting_mirage") and not roll.sure_hit and int(roll.d20) < 20 - cond_value(def, "expose"):
 		hit = false     # Darting Mirage: only critical hits and Sure Hit attacks land
 	if extra.get("auto_hit", false):
@@ -2079,6 +2165,8 @@ const PHYSICAL_CONDS := ["bleeding", "burning", "toxic", "slow", "root", "stagge
 
 
 func harmful_conds(t: Dictionary, kind := "any") -> Array:
+	if kind == "buff":      # Secret Art: Void: a buff, not a harmful effect
+		return conds(t).keys().filter(func(n): return not (MIND_CONDS + PHYSICAL_CONDS).has(str(n)) and not str(n) in ["prone", "hiding"])
 	var pool: Array = MIND_CONDS if kind == "mind" else (PHYSICAL_CONDS if kind == "physical" else MIND_CONDS + PHYSICAL_CONDS)
 	return conds(t).keys().filter(func(n): return pool.has(str(n)))
 
@@ -2420,9 +2508,11 @@ func end_interrupt() -> Array[String]:
 	if not t.is_empty():
 		if t.has("acting_out"):
 			lines.append("   %s is done (%s)." % [t.name, str(t.acting_out)])
+			var keep_spent := str(t.acting_out) == "Shatter Time"     # those AP were really spent
 			t.erase("acting_out")
 			t.erase("free_move")
-			t.ap = int(t.get("interrupt_ap0", 0))
+			if not keep_spent:
+				t.ap = int(t.get("interrupt_ap0", 0))
 			t.erase("interrupt_ap0")
 		else:
 			t.ap = 0

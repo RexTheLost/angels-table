@@ -607,7 +607,13 @@
  },
  "blood-frenzy": {
   "target": "self",
-  "note": "Attack the nearest enemy with unarmed attacks each turn; heal half the damage dealt; lose 2 mana at the start of each turn."
+  "note": "You must attack the nearest enemy with unarmed attacks (no Vampire Bite) while it lasts.",
+  "effects": [
+   {
+    "cond": "blood_frenzy",
+    "until": ""
+   }
+  ]
  },
  "hammer-and-nail": {
   "target": "enemy",
@@ -791,13 +797,31 @@
   ]
  },
  "forged-knowledge": {
-  "note": "Rage: with a weapon you crafted, maximise one damage die of the attack (set it by hand in the roll)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "max_one_die",
+    "until": "this_turn"
+   }
+  ]
  },
  "whisper-of-the-streets": {
-  "note": "Flashback: +5 to one Reason check (add it with the check's bonus)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "reason_bonus",
+    "value": "5",
+    "until": ""
+   }
+  ]
  },
  "share-armor": {
-  "note": "An ally uses your armour's Guard / Block until the end of their turn (raise their Guard with the condition tool)."
+  "target": "ally",
+  "effects": [
+   {
+    "share_armor": true
+   }
+  ]
  },
  "oil-slick": {
   "note": "A 15x15 ft slick within 30 ft until your next turn: anyone moving into it falls prone (more than 5 ft per move by the text).",
@@ -842,7 +866,13 @@
   ]
  },
  "mashup": {
-  "note": "Start a second Idol song: 2 AP cheaper, past your song limit."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "mashup",
+    "until": "this_turn"
+   }
+  ]
  },
  "throw-potion": {
   "target": "ally",
@@ -1014,7 +1044,13 @@
   }
  },
  "secret-art--arlan-heaven-s-fall-dive": {
-  "note": "Your next airship shot has Sure Hit and Full Pierce."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "next_sure_pierce",
+    "until": ""
+   }
+  ]
  },
  "wind-blast": {
   "target": "enemy",
@@ -1177,7 +1213,15 @@
   }
  },
  "transmute-effective-implement": {
-  "note": "Make a tool from the surroundings: +5 to one skill check (explain how it helps; the GM decides)."
+  "note": "The GM decides if the implement makes sense for the check; Overcharge (1 more mana): +10.",
+  "target": "self",
+  "effects": [
+   {
+    "cond": "check_bonus",
+    "value": "5",
+    "until": ""
+   }
+  ]
  },
  "alchemical-detonation": {
   "note": "Destroy a 5x5 ft wall segment, door or container of common materials within 5 ft (click it).",
@@ -1650,7 +1694,9 @@
   "note": "Setup: charge it; if that enemy provokes an opportunity attack meanwhile, release it at once. Extra damage = half your missing HP."
  },
  "crimson-enmity": {
-  "note": "Passive: at or below half HP in an encounter, your Bloodbinder heals are x1.5."
+  "flags": [
+   "crimson"
+  ]
  },
  "blood-drain": {
   "target": "enemy",
@@ -1940,7 +1986,13 @@
   "note": "Full Pierce. You take true damage equal to half the damage dealt (apply it by hand)."
  },
  "devil-s-curse": {
-  "note": "Reaction (0 RP, 2 mana) when hit: the attacker takes damage equal to the attack's damage roll; it can't Dodge or Block. Not against Secret / Climax Arts."
+  "target": "self",
+  "trick": {
+   "on": "attack",
+   "side": "target",
+   "who": "self",
+   "do": "curse"
+  }
  },
  "devil-s-blow": {
   "target": "enemy",
@@ -2054,7 +2106,13 @@
   "note": "Half Pierce. The target's evasion (not Dodge) is doubled for this attack."
  },
  "weight-of-the-mountain": {
-  "note": "Your next two-handed melee attack this turn loses Lock On / Sure Hit and Focus accuracy; see the full text for the power it gains."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "wotm",
+    "until": "this_turn"
+   }
+  ]
  },
  "measured-collapse": {
   "target": "enemy",
@@ -2237,7 +2295,14 @@
   "note": "Full pierce Dark damage that ignores Dark resistance. You gain Haste: +2 AP this turn."
  },
  "schadenfreude": {
-  "note": "Reaction (1 RP): redirect an attack to another ally in its range. If they don't react, your next Malevolent Phantasm ignores its requirement and costs no mana."
+  "note": "If they don't react, your next Malevolent Phantasm ignores its requirement and costs no mana.",
+  "target": "self",
+  "trick": {
+   "on": "attack",
+   "side": "target",
+   "who": "self",
+   "do": "redirect_ally"
+  }
  },
  "secret-art--spirit-stigma": {
   "target": "enemy",
@@ -2487,7 +2552,46 @@
   "note": "Crit range +1 until it scores a crit; then you may spend 1 RP to give it Haste."
  },
  "atropos---sever-the-thread": {
-  "note": "Reaction (1 RP, 2 mana): remove one of your threads from an ally for its effect (Reprieve: heal 6 + 2 x Focus; Defiance: +Focus to the next save; ...)."
+  "target": "ally",
+  "choose": [
+   {
+    "label": "Reprieve: heal 6 + 2 x Focus",
+    "need_cond": "thread_reprieve",
+    "effects": [
+     {
+      "heal": "6+focus*2"
+     }
+    ]
+   },
+   {
+    "label": "Defiance: + Focus to the next save",
+    "need_cond": "thread_defiance",
+    "effects": [
+     {
+      "save_bonus_next": "focus"
+     }
+    ]
+   },
+   {
+    "label": "Deliverance: +1 RP",
+    "need_cond": "thread_deliverance",
+    "effects": [
+     {
+      "rp": "1"
+     }
+    ]
+   },
+   {
+    "label": "Triumph: Haste",
+    "need_cond": "thread_triumph",
+    "effects": [
+     {
+      "cond": "haste",
+      "until": "target_end_next"
+     }
+    ]
+   }
+  ]
  },
  "parry": {
   "reaction": {
@@ -2650,7 +2754,9 @@
   "note": "Teleport to it, knock it 25 ft, teleport again and Heavy attack. If it responds with any RP action, repeat."
  },
  "plume-treading-art": {
-  "note": "Passive: each AP spent moving gives 1 Windflow (max 6); +5 speed per stack. Lost at encounter end or when you end a turn without moving."
+  "flags": [
+   "plume"
+  ]
  },
  "flowing-wind-strike": {
   "target": "enemy",
@@ -2664,7 +2770,11 @@
   "note": "+2 damage per Windflow stack, then lose all stacks (add by hand)."
  },
  "driftwind-evasion": {
-  "note": "Reaction (1 RP): Dodge with a bonus equal to your Windflow stacks, then lose all stacks."
+  "target": "self",
+  "reaction": {
+   "for": "self",
+   "dodge_bonus": "windflow"
+  }
  },
  "secret-art--vanishing-thousand-steps": {
   "target": "enemy",
@@ -2995,7 +3105,12 @@
   "note": "On damage with a wall or object right behind it: pinned, Rooted until it spends 2 AP (condition tool)."
  },
  "rapid-correction": {
-  "note": "Reaction (1 RP): turn your Light attack into a Precise attack."
+  "target": "self",
+  "trick": {
+   "on": "miss",
+   "who": "self",
+   "do": "precise"
+  }
  },
  "flushing-shot": {
   "target": "enemy",
@@ -3167,10 +3282,18 @@
   "note": "Once per round per ally within 30 ft: when it misses the base evasion, spend 2 mana to add its Focus to that attack."
  },
  "until-my-voice-breaks": {
-  "note": "Passive: pay Idol mana costs with 8 current and max HP per mana instead (max HP returns at the encounter's end)."
+  "flags": [
+   "voice_breaks"
+  ]
  },
  "offbeat-recovery": {
-  "note": "Reaction (1 RP): give an ally's attack Lock On, but its damage is minimised and loses Full Pierce, Block Crush and on-hit / on-damage effects."
+  "target": "ally",
+  "trick": {
+   "on": "miss",
+   "who": "ally",
+   "range": 60,
+   "do": "offbeat"
+  }
  },
  "secret-art--full-combo": {
   "target": "self",
@@ -3396,7 +3519,18 @@
   }
  },
  "secret-art--shot-from-the-blue": {
-  "note": "Flashback reaction: your hired sniper fires one Heavy shot with Sure Hit and Full Pierce (Sniper NPC stats: +6 accuracy...)."
+  "target": "enemy",
+  "range": 999,
+  "clim": 500,
+  "effects": [
+   {
+    "kill_if": "grunt"
+   },
+   {
+    "dmg": "4d6+10",
+    "true": true
+   }
+  ]
  },
  "ki-blast": {
   "target": "enemy",
@@ -4606,7 +4740,8 @@
   "note": "Combo after Feint or Disengage: 2 AP less."
  },
  "spellsteal": {
-  "note": "Steal an effect from a target within 5 ft for its remaining duration, paying its mana cost (not stances, transformations or permanent effects)."
+  "target": "any",
+  "steal_cond": true
  },
  "stable-foundation": {
   "craft": {
@@ -4662,7 +4797,13 @@
   "note": "Its initiative -1, yours +1 (stacks; adjust the order)."
  },
  "shatter-time": {
-  "note": "Encounter Start: ending a turn with AP left, you may act right after other creatures' turns with it (no new AP / RP)."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "shatter_time",
+    "until": ""
+   }
+  ]
  },
  "secret-art--rewind": {
   "note": "Reaction: rewind your last action; HP, mana, AP and RP go back and that ability is unused (restore by hand)."
@@ -5214,7 +5355,13 @@
   "note": "Place a talisman on a surface or target within 5 ft (its normal cost; unwilling: accuracy roll). Removing it costs its AP."
  },
  "spiritual-reading": {
-  "note": "Read the aura of a creature or object within 120 ft: how strong it is compared with you, concealment. The GM tells you."
+  "note": "The GM may also tell its Spirit Core.",
+  "target": "any",
+  "effects": [
+   {
+    "assess": true
+   }
+  ]
  },
  "talisman-recursion": {
   "note": "Reaction (0 RP, 1 mana): after a talisman, pay its cost again to repeat it on the same target (not Secret Talismans)."
@@ -5825,7 +5972,13 @@
   ]
  },
  "kage-bunshin--kyomei": {
-  "note": "Your clone helps: your next Ninjutsu costs 1 AP less."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "ninjutsu_ap_minus",
+    "until": ""
+   }
+  ]
  },
  "ougi--taju-bunshin-no-jutsu": {
   "note": "3 illusionary copies (1 HP; they vanish on any damage) act with 2 AP from your next turn.",
@@ -5920,7 +6073,11 @@
   "note": "The next non-true damage it takes is +Light damage (add it then)."
  },
  "secret-art--void": {
-  "note": "Remove one buff or passive you can identify from a target within 60 ft for the rest of the encounter."
+  "target": "any",
+  "cleanse": {
+   "count": 1,
+   "kind": "buff"
+  }
  },
  "charm": {
   "target": "enemy",
@@ -6313,7 +6470,16 @@
   "note": "Every enemy in a 15 ft wide, 10 ft long box; until your next turn opportunity attacks on anyone crossing it (no others)."
  },
  "spear-charge": {
-  "note": "Spend 2 or 4 AP moving, then half of it on one Light or Heavy attack: +1 damage per 10 ft (max +10). See the text for the 4 AP bonus."
+  "target": "self",
+  "move": {
+   "feet": "speed*x"
+  },
+  "effects": [
+   {
+    "cond": "spear_charge",
+    "until": "this_turn"
+   }
+  ]
  },
  "secret-art--gae-bolg": {
   "target": "enemy",
@@ -6481,7 +6647,12 @@
   "note": "After the first miss the rest gain Lock On; after the second, Sure Hit."
  },
  "position-rewind": {
-  "note": "Reaction (0 RP, 1 mana): teleport back to where you started your last turn (mark it)."
+  "target": "self",
+  "effects": [
+   {
+    "rewind_pos": true
+   }
+  ]
  },
  "stasis": {
   "target": "any",
@@ -6495,7 +6666,12 @@
   "note": "A grunt or willing ally: nothing can affect it and it can't act."
  },
  "delay-time": {
-  "note": "Reaction (0 RP, 1 mana): one or more start / end of turn negative effects on a target trigger a turn later."
+  "target": "any",
+  "effects": [
+   {
+    "delay_conds": true
+   }
+  ]
  },
  "secret-art--double-accel": {
   "note": "+4 AP now; AP recovery -3 until the end of your next turn (adjust by hand).",
@@ -6525,7 +6701,13 @@
   "note": "A straight line; over 60 ft moved: Trick Attack. Overcharge X mana: +2X speed."
  },
  "living-lightning": {
-  "note": "Reaction (1 RP) on a move: Light Lightning damage (Sure Hit, Full Pierce) to everyone you pass through."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "living_lightning",
+    "until": "this_turn"
+   }
+  ]
  },
  "secret-art--lightning-release": {
   "target": "self",
@@ -6570,7 +6752,19 @@
   }
  },
  "secret-art--the-grand-theater": {
-  "note": "Allies within 40 ft sidestep up to their speed, you sidestep the enemies; then everyone gets 2 AP to attack others."
+  "note": "You may also sidestep the enemies in range (GM move).",
+  "target": "multi",
+  "effects": [
+   {
+    "grant_move": {
+     "feet": "speed",
+     "sidestep": true
+    }
+   },
+   {
+    "act_now": "2"
+   }
+  ]
  },
  "cut-away": {
   "target": "self",
@@ -6620,7 +6814,8 @@
   ]
  },
  "redistribute": {
-  "note": "Move temporary HP you gave (Shieldwarden / Veilguard) from one ally to others within 80 ft; same total."
+  "target": "multi",
+  "redistribute": true
  },
  "purifying-shields": {
   "note": "Only allies with temporary HP.",
@@ -6717,7 +6912,8 @@
   "note": "Reaction: enter Serene Water Stance with +17 more evasion until your next turn."
  },
  "adapt": {
-  "note": "Shift up to 2 stat points (not Toughness); each stat stays 3-9."
+  "target": "self",
+  "adapt": true
  },
  "alchemic-barrage--backpack-": {
   "target": "multi",
@@ -7116,7 +7312,18 @@
   "note": "Encounter Start: everyone in sight."
  },
  "drop-in-pot": {
-  "note": "First action: drop a creature rooted by Vine Grab into the pitcher: Stunned, Heavy full pierce damage at the start of each of its turns until the plant dies."
+  "target": "enemy",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "stun",
+    "until": ""
+   },
+   {
+    "cond": "in_pot",
+    "until": ""
+   }
+  ]
  },
  "empower-beast": {
   "target": "ally",
@@ -7129,7 +7336,13 @@
   ]
  },
  "esoteric-art--all-out": {
-  "note": "Its mount is dead: Guard and Block become 0, +2 AP per turn."
+  "target": "self",
+  "effects": [
+   {
+    "cond": "all_out",
+    "until": ""
+   }
+  ]
  },
  "evasive-maneuver-ii": {
   "target": "self",
@@ -7215,7 +7428,13 @@
   "note": "Its grunts must attack this target if they can without moving, +1 Power against it."
  },
  "focused-gaze": {
-  "note": "A target slowed by Petrifying Gaze: -1 Agility (stacks)."
+  "target": "enemy",
+  "effects": [
+   {
+    "cond_add": "agility_up",
+    "value": "-1"
+   }
+  ]
  },
  "frost-creation--tower": {
   "note": "At initiative 0 it makes a Light attack (Frost, Half Pierce, the caster's stats) on every enemy within 20 ft; 45 HP, Guard 4, no reactions, always hit.",
@@ -8063,7 +8282,12 @@
   "note": "Reaction (0 RP) after melee damage. The vine has 14 HP, double damage from Fire and Slashing, Guard 0."
  },
  "vital-flurry": {
-  "note": "Once, at low HP: mark an enemy; each time anyone attacks it, a Light attack on the mark (heals 4 on damage). Lasts until it loses The Blur."
+  "target": "enemy",
+  "effects": [
+   {
+    "mark_self": "vital_flurry"
+   }
+  ]
  },
  "web-spray": {
   "target": "enemy",
@@ -8151,7 +8375,11 @@
   "note": "The next damage it takes is increased by your Heavy attack damage (add it then)."
  },
  "antennae": {
-  "note": "Passive: +10 Perception (Vibration Sense) out to 40 ft, creatures only."
+  "situational": {
+   "skill": "Perception",
+   "value": 10,
+   "label": "Vibration Sense (creatures within 40 ft)"
+  }
  },
  "aquatic-fae": {
   "note": "Passive: 30 ft swim speed; Aqua Drill costs 0 mana as an RP ability in natural water."
@@ -8183,7 +8411,11 @@
   "note": "Maximum damage; misses automatically if the target Dodges."
  },
  "bear-shock": {
-  "note": "Passive: +20 Deception when disguised as something other than a bearfolk."
+  "situational": {
+   "skill": "Deception",
+   "value": 20,
+   "label": "Bear Shock (disguised as not-a-bearfolk)"
+  }
  },
  "begin-the-final-calculation": {
   "note": "Start the Final Theorem: you can't hide, and your first Thaumaturge spell each turn raises a Theorem level."
@@ -8375,7 +8607,12 @@
   "note": "Passive: 60 ft darkvision."
  },
  "death-perception": {
-  "note": "See the rough HP of every living unit in sight until combat ends (ask the GM)."
+  "target": "enemies_in_range",
+  "effects": [
+   {
+    "assess": true
+   }
+  ]
  },
  "demonblood-regeneration": {
   "note": "Passive: Grit heals 6 instead of 4, Second Wind heals 3 more.",
@@ -8408,7 +8645,13 @@
   }
  },
  "discern-immunities": {
-  "note": "Learn one target's resistances for the encounter (ask the GM)."
+  "target": "any",
+  "range": 999,
+  "effects": [
+   {
+    "weak_info": true
+   }
+  ]
  },
  "discipline": {
   "target": "self",
@@ -8448,7 +8691,11 @@
   "note": "Reaction (1 RP): a Medium dog: -2 Guard, -4 Block, +1 Evasion and Dodge; only melee unarmed attacks (proficient). See the text for taking damage."
  },
  "draconic-presence": {
-  "note": "Passive: +10 Negotiation and Intimidation against grunts and heroics with a lower Spirit Core."
+  "situational": {
+   "skill": "Intimidation",
+   "value": 10,
+   "label": "Draconic Presence (vs grunts / weaker heroics)"
+  }
  },
  "dragon-s-breath": {
   "target": "multi",
@@ -8697,7 +8944,35 @@
   ]
  },
  "fight-or-flight": {
-  "note": "Reaction (0 RP): Fight (+2 AP for basic abilities, -1 RP) or Flight (+1 RP, 2 less AP next turn). Once per encounter."
+  "target": "self",
+  "choose": [
+   {
+    "label": "Fight: +2 AP (basic abilities), -1 RP",
+    "to": "self",
+    "effects": [
+     {
+      "ap": "2"
+     },
+     {
+      "rp": "-1"
+     }
+    ]
+   },
+   {
+    "label": "Flight: +1 RP, 2 less AP next turn",
+    "to": "self",
+    "effects": [
+     {
+      "rp": "1"
+     },
+     {
+      "cond": "ap_less_next",
+      "value": "2",
+      "until": ""
+     }
+    ]
+   }
+  ]
  },
  "final-warning": {
   "target": "enemy",
@@ -8990,7 +9265,13 @@
   "note": "Passive: eat Magical Fuel instead of food; no need to breathe."
  },
  "mana-sight": {
-  "note": "See a unit's rough mana until combat ends (ask the GM)."
+  "target": "any",
+  "range": 999,
+  "effects": [
+   {
+    "assess": true
+   }
+  ]
  },
  "mercantile": {
   "note": "Passive: you start with the Merchant class unlocked at level 1."
@@ -9039,7 +9320,13 @@
   ]
  },
  "pack-tactics": {
-  "note": "Pick a target: until your turn ends, +2 melee accuracy against it while an ally is next to it."
+  "target": "enemy",
+  "effects": [
+   {
+    "cond": "pack_mark",
+    "until": "this_turn"
+   }
+  ]
  },
  "panda-roll": {
   "note": "Your next Dodge before your next turn costs 0 RP; avoiding the attack lets you sidestep 5 ft.",
@@ -9184,10 +9471,19 @@
   "mastery": []
  },
  "scent": {
-  "note": "Passive: +5 Perception (Smell)."
+  "situational": {
+   "skill": "Perception",
+   "value": 5,
+   "label": "Smell"
+  }
  },
  "scent-of-blood": {
-  "note": "Sense everyone within 120 ft below half HP (ask the GM)."
+  "target": "enemies_in_range",
+  "effects": [
+   {
+    "assess": true
+   }
+  ]
  },
  "scout-s-retreat": {
   "target": "self",
@@ -9226,7 +9522,11 @@
   "note": "Detect unhidden magical effects within 60 ft (ask the GM)."
  },
  "shield-the-fallen": {
-  "note": "Reaction (0 RP): an ally within 30 ft gains temporary HP equal to the attack's damage."
+  "target": "ally",
+  "reaction": {
+   "for": "ally",
+   "shield": "999"
+  }
  },
  "slime-body": {
   "note": "Reaction (1 RP): DR 100 against physical damage from the next attack.",
@@ -9318,13 +9618,37 @@
   "note": "+5 Guard, only Block; leave for 0 AP."
  },
  "status-assessment": {
-  "note": "See a unit's rough HP and breakable parts until combat ends (ask the GM)."
+  "target": "any",
+  "range": 999,
+  "effects": [
+   {
+    "assess": true
+   }
+  ]
  },
  "status-assessment-ii": {
-  "note": "As Status Assessment, plus its current damage-type weaknesses and strengths."
+  "target": "any",
+  "range": 999,
+  "effects": [
+   {
+    "assess": true
+   },
+   {
+    "weak_info": true
+   }
+  ]
  },
  "status-assessment-iii": {
-  "note": "As Status Assessment II, plus its rough RP."
+  "target": "any",
+  "range": 999,
+  "effects": [
+   {
+    "assess": true
+   },
+   {
+    "weak_info": true
+   }
+  ]
  },
  "stolen-skill": {
   "target": "enemy",
@@ -9425,7 +9749,9 @@
   "note": "Passive: see heat sources within 120 ft, even stealthed (not magic)."
  },
  "thick-skull": {
-  "note": "Passive: a save against Daze even when none is allowed."
+  "flags": [
+   "thick_skull"
+  ]
  },
  "thread-of-reprieve": {
   "target": "ally",
@@ -9535,6 +9861,10 @@
   "note": "Passive: with Just A Hug active, you and the target resist environmental cold."
  },
  "weighing-the-heart": {
-  "note": "Passive: +5 Insight to tell if someone lies to you."
+  "situational": {
+   "skill": "Insight",
+   "value": 5,
+   "label": "Weighing the Heart (spotting lies)"
+  }
  }
 }

@@ -278,6 +278,13 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 	if sp.get("requires", {}).get("mounted", false) and not t.has("mount") and not c.has_flag(t, "own_mount"):
 		r.why = "must be mounted"
 		return r
+	if has_kw(ab, "Ninjutsu") and c.has_cond(t, "ninjutsu_ap_minus") and ab.has_ap:
+		r.ap = maxi(0, r.ap - 1)       # Kage Bunshin: Kyomei
+	if has_kw(ab, "Idol") and c.has_cond(t, "mashup") and ab.has_ap:
+		r.ap = maxi(0, r.ap - 2)       # Mashup
+	if int(r.mana) > int(t.get("mana", 0)) and has_kw(ab, "Idol") and c.has_flag(t, "voice_breaks"):
+		r.hp_for_mana = int(r.mana) - int(t.get("mana", 0))     # Until My Voice Breaks: 8 HP (and max HP) per mana
+		r.mana = int(t.get("mana", 0))
 	if has_kw(ab, "Artifice") and c.has_cond(t, "no_artifice"):
 		r.why = "artifices can't be used (Entropic Magic Pulse)"
 		return r
@@ -413,6 +420,16 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 	if c.has_cond(t, "burrowed") and str(ab.id) != "gnome-claws":
 		c.remove_condition(t, "burrowed")      # Gnome Claws: any action but moving / defending ends it
 		lines.append("   %s comes up out of the ground." % t.name)
+	if int(r.get("hp_for_mana", 0)) > 0:
+		var hpm := 8 * int(r.hp_for_mana)
+		t.max_hp = maxi(1, int(t.get("max_hp", 1)) - hpm)
+		t.hp = mini(int(t.max_hp), int(t.get("hp", 0)) - hpm)
+		lines.append("   %s pays %d HP and max HP instead of %d mana." % [t.name, hpm, int(r.hp_for_mana)])
+	if has_kw(ab, "Ninjutsu") and c.has_cond(t, "ninjutsu_ap_minus"):
+		c.remove_condition(t, "ninjutsu_ap_minus")
+	if has_kw(ab, "Idol") and c.has_cond(t, "mashup") and str(spec(ab).get("effect", {}).get("kind", "")) == "song":
+		t.mashup_now = true
+		c.remove_condition(t, "mashup")
 	if int(r.mana) > 0 and c.has_cond(t, "mana_crash"):
 		# Mage's Blood: the next time they use mana, 4d6+8 damage
 		c.remove_condition(t, "mana_crash")
@@ -831,6 +848,38 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				user.rescuing = int(target.id)
 				lines.append_array(c.add_condition(target, "rescued", 0, {}, int(user.id)))
 				lines.append("   %s pulls %s up onto the mount." % [user.name, target.name])
+		if ef.has("mark_self"):
+			# Vital Flurry: the user remembers this target
+			lines.append_array(c.add_condition(user, str(ef.mark_self), int(target.id), {}, int(user.id)))
+		if ef.has("cond_add"):
+			# a stacking modifier (Focused Gaze: -1 Agility each time)
+			var add := int(eval_expr(str(ef.get("value", "1")), user, vars).value)
+			lines.append_array(c.add_condition(target, str(ef.cond_add), c.cond_value(target, str(ef.cond_add)) + add, {}, int(user.id)))
+		if ef.get("share_armor", false):
+			lines.append_array(c.add_condition(target, "armor_shared", 0, c.until_end_of_next(int(target.id)), int(user.id)))
+		if ef.get("rewind_pos", false) and user.has("turn_start_cell"):
+			var rc := Vector2i(int(user.turn_start_cell[0]), int(user.turn_start_cell[1]))
+			if c.state.can_place(int(user.id), rc, BattleMap.size_cells(user.size)):
+				user.cell = [rc.x, rc.y]
+				lines.append("   %s snaps back to where they started their last turn." % user.name)
+		if ef.get("delay_conds", false):
+			# Delay Time: negative effects with a duration trigger a turn later
+			for n in c.harmful_conds(target):
+				var u: Dictionary = c.conds(target)[n].get("until", {})
+				if not u.is_empty() and not c.conds(target)[n].get("delayed", false):
+					u.count = int(u.get("count", 1)) + 1
+					c.conds(target)[n].delayed = true
+			lines.append("   %s's afflictions are delayed a turn." % target.name)
+		if ef.get("assess", false):
+			lines.append_array(c.add_condition(target, "assessed", 0, {}, int(user.id)))
+			var pr := c.profile(target)
+			lines.append("   %s: %d%% HP, %d / %d RP%s." % [target.name, int(100.0 * int(target.get("hp", 0)) / maxf(1.0, int(target.get("max_hp", 1)))),
+				c.rp_now(target), int(pr.max_rp), ("; mana %d%%" % int(100.0 * int(target.get("mana", 0)) / maxf(1.0, int(pr.max_mana)))) if int(pr.max_mana) > 0 else ""])
+		if ef.get("weak_info", false):
+			var ti := c._monster_type_info(target)
+			lines.append("   %s's damage types: %s." % [target.name, str(ti.get("mods", {})) if not (ti.get("mods", {}) as Dictionary).is_empty() else "nothing special"])
+		if ef.has("save_bonus_next"):
+			lines.append_array(c.add_condition(target, "save_bonus_next", int(eval_expr(str(ef.save_bonus_next), user, vars).value), {}, int(user.id)))
 		if ef.has("foretell"):
 			# Foretell: roll a d20 and keep it to replace a d20 roll later (one at a time)
 			target.foretell = c.dice.d20()
@@ -847,7 +896,10 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			lines.append("   %s gains %d more temporary HP (%d)." % [target.name, ta, int(target.temp_hp)])
 		if ef.has("heal"):
 			var v := eval_expr(str(ef.heal), user, vars)
-			lines.append_array(c.heal(target, int(v.value)))
+			var hv := int(v.value)
+			if c.has_flag(user, "crimson") and int(user.get("hp", 0)) * 2 <= int(user.get("max_hp", 0)):
+				hv = int(hv * 1.5)       # Crimson Enmity: at half HP or less, heals x1.5
+			lines.append_array(c.heal(target, hv))
 		if ef.has("temp_hp"):
 			var v := eval_expr(str(ef.temp_hp), user, vars)
 			# temporary HP doesn't stack: the higher number counts
@@ -956,7 +1008,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				lines.append_array(c.release_grapple(g, "%s slipped free" % target.name))
 		if ef.has("rp"):
 			var rpv := int(eval_expr(str(ef.rp), user, vars).value)
-			target.rp = mini(int(c.profile(target).max_rp), int(target.get("rp", 0)) + rpv)
+			target.rp = clampi(int(target.get("rp", 0)) + rpv, 0, int(c.profile(target).max_rp))
 			lines.append("   %s gains %d RP (now %d)." % [target.name, rpv, int(target.rp)])
 		if ef.get("kill", false):
 			target.hp = mini(0, int(target.get("hp", 0)))
@@ -1039,7 +1091,11 @@ func start_effect(user: Dictionary, ab: Dictionary, vars := {}) -> Array[String]
 	if kind == "" and not has_kw(ab, "Upkeep"):
 		return lines
 	var effects: Array = user.get("effects", [])
+	var mash := bool(user.get("mashup_now", false)) and kind == "song"
+	user.erase("mashup_now")
 	for old in effects.duplicate():
+		if mash:
+			break         # Mashup: past the song limit
 		if kind != "" and str(old.kind) == kind:
 			effects.erase(old)
 			lines.append("   %s's %s ends (one %s at a time)." % [user.name, old.name, kind])
