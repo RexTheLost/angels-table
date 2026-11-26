@@ -639,6 +639,12 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false))))
 		if ef.has("push"):
 			lines.append_array(_knockback(user, target, int(ef.push)))
+		if ef.has("pull"):
+			lines.append_array(_pull(user, target, int(ef.pull)))
+		if ef.has("rp"):
+			var rpv := int(eval_expr(str(ef.rp), user, vars).value)
+			target.rp = mini(int(c.profile(target).max_rp), int(target.get("rp", 0)) + rpv)
+			lines.append("   %s gains %d RP (now %d)." % [target.name, rpv, int(target.rp)])
 		if ef.get("kill", false):
 			target.hp = mini(0, int(target.get("hp", 0)))
 			target.dead = true
@@ -664,6 +670,23 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars :=
 
 
 ## Knockback straight away from `user`, square by square; stops at walls and creatures.
+## Pull the target up to `feet` toward the user, stopping next to it (no opportunity attacks).
+func _pull(user: Dictionary, target: Dictionary, feet: int) -> Array[String]:
+	var moved := 0
+	for i in feet / BattleMap.FEET:
+		if c.distance_ft(user, target) <= 5:
+			break
+		var a := TableState.cell_of(target)
+		var b := TableState.cell_of(user)
+		var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
+		var nxt := a + step
+		if not c.state.can_place(int(target.id), nxt, BattleMap.size_cells(target.size)):
+			break
+		target.cell = [nxt.x, nxt.y]
+		moved += BattleMap.FEET
+	return ["   %s is pulled %d ft toward %s." % [target.name, moved, user.name]] as Array[String]
+
+
 func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String]:
 	var lines: Array[String] = []
 	if c.has_flag(target, "dense_frame"):

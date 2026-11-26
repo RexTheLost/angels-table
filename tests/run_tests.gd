@@ -1490,6 +1490,23 @@ func test_passive_abilities() -> void:
 	check(not bool(pv.crit), "Headless: a natural 20 isn't a critical hit against it")
 
 
+func test_more_automation_2() -> void:
+	var c := combat_setup()
+	var pc: Dictionary = c.state.tokens[0]
+	var ac: Dictionary = c.state.tokens[1]
+	c.start()
+	var a := Abilities.new(c)
+	ac.cell = [8, 2]
+	a.apply_effects(pc, ac, [{"pull": 120}])
+	eq(c.distance_ft(pc, ac), 5, "Arcane Pull: pulled next to the caster")
+	pc.rp = 0
+	a.apply_effects(pc, pc, [{"rp": "1"}])
+	eq(int(pc.rp), 1, "Refreshing Stream: +1 RP")
+	c.add_condition(pc, "imbue_fire")
+	var w := {"name": "Sword", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false, "dtype": "physical"}
+	eq(str(c.roll_attack(pc, "light", w).dtype), "fire", "Flame Weapon: melee attacks deal Fire")
+
+
 func test_ability_audit_fixes() -> void:
 	var a := ability_setup(["point-of-death", "petrify", "consistent-shot", "full-power-swing", "brilliance", "dark-healing"])
 	var c := a.c

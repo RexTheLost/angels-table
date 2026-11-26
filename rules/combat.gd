@@ -77,7 +77,7 @@ const CONDITIONS := {
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
 	"anathema": "Anathema (next damage + Heavy damage)", "disengaged": "Disengaged (no opportunity attacks)",
 	"envenomed": "Envenomed weapon (+1 Poison)", "holy_order": "Holy Order", "horse_step": "Horse Step (+30 ft, straight lines)",
-	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
+	"skill_stolen": "Skill stolen", "spore_symbiote": "Spore Symbiote host", "thread_reprieve": "Thread of Reprieve", "tipsy": "Tipsy X", "buster": "Buster primed (+X accuracy / damage)", "next_damage": "Next attack +X damage", "imbue_fire": "Fire weapon (+1 Power)", "imbue_holy": "Holy weapon (+1 Power)", "anti_air": "Anti-air sight (+X vs flyers)", "spiked": "Spiked Armor (melee hits take 4)", "sanctify": "Sanctify X",
 	"holy_shield": "Holy Shield (+X Guard on next Block)", "steadfast": "Steadfast Earth (+2 Guard, +6 Block)", "hardening": "Hardening Fist (+2 Guard, +8 Block, -4 evasion)",
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
@@ -1729,6 +1729,10 @@ func type_mult(t: Dictionary, dtype: String) -> float:
 func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary) -> String:
 	if str(mods.get("dtype", "")) != "":
 		return str(mods.dtype)
+	if not w.get("ranged", false):
+		for el in DamageTypes.MAIN:
+			if has_cond(att, "imbue_" + el):
+				return el      # Flame Weapon / Sacrament: the weapon deals that element
 	var mt := str(_monster_type_info(att).get("attack_type", ""))
 	if mt != "":
 		return mt

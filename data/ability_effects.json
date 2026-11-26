@@ -892,7 +892,13 @@
   "note": "The barrier has your Guard; it lasts until the start of your next turn."
  },
  "arcane-pull": {
-  "note": "Pull the target to an empty square next to you (move its token; no opportunity attacks). Your next Block or Dodge against it before your next turn costs 0 RP."
+  "note": "Pulled to an empty square next to you (no opportunity attacks). Your next Block or Dodge against it before your next turn costs 0 RP.",
+  "target": "enemy",
+  "effects": [
+   {
+    "pull": 120
+   }
+  ]
  },
  "take-off": {
   "note": "Encounter Start: mount your staff and fly up to double your speed (Fly the staff, then move)."
@@ -1650,7 +1656,18 @@
   "note": "+2 AP for the rest of this turn; once per target per turn."
  },
  "secret-art--galaxy-stop": {
-  "note": "2000 ft radius: every non-heroic unit can take no actions until the end of its next turn (stun them with the condition tool)."
+  "note": "Every non-heroic unit within 2000 ft can take no actions until the end of its next turn.",
+  "target": "enemies_in_range",
+  "range": 2000,
+  "requires": {
+   "grunt": true
+  },
+  "effects": [
+   {
+    "cond": "stun",
+    "until": "target_end_next"
+   }
+  ]
  },
  "icicle-nail": {
   "target": "enemy",
@@ -2286,7 +2303,15 @@
   "note": "Reaction (1 RP) when an ally within 30 ft is attacked: the attacker takes Light Fire damage at once (Sure Hit, Full Pierce)."
  },
  "flame-weapon": {
-  "note": "Touch a weapon: it deals Fire damage and has a +1 Power enchantment until the encounter ends."
+  "note": "The weapon deals Fire damage and has a +1 Power enchantment until the encounter ends (add the +1).",
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "imbue_fire",
+    "until": ""
+   }
+  ]
  },
  "flame-wall": {
   "target": "self",
@@ -2472,7 +2497,16 @@
   "note": "1 RP (or 2 AP)."
  },
  "earth-armor": {
-  "note": "Touch an ally's armour: +1 Guard and +4 Block until the encounter ends (adjust the sheet)."
+  "note": "+1 Guard (and +4 Block) until the encounter ends.",
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "guard_up",
+    "value": "1",
+    "until": ""
+   }
+  ]
  },
  "earth-infusion": {
   "target": "ally_or_self",
@@ -2717,7 +2751,14 @@
   "note": "Cast on water within 15 ft; AP or RP."
  },
  "refreshing-stream": {
-  "note": "Cast on water within 15 ft: a target within 15 ft of it recovers fatigue and gets 1 RP (not over max)."
+  "note": "Cast on water within 15 ft; the target (within 15 ft of it) also recovers fatigue.",
+  "target": "ally_or_self",
+  "range": 30,
+  "effects": [
+   {
+    "rp": "1"
+   }
+  ]
  },
  "iai-strike": {
   "target": "enemy",
@@ -3280,7 +3321,15 @@
   "note": "Holy (Light). A 5 ft line plus a 55 ft perpendicular line; Illumination is for the second line only (remove it from the first)."
  },
  "sacrament": {
-  "note": "Touch a weapon: it deals Holy damage and has a +1 Power enchantment until the encounter ends."
+  "note": "The weapon deals Holy damage and has a +1 Power enchantment until the encounter ends (add the +1).",
+  "target": "ally_or_self",
+  "range": 5,
+  "effects": [
+   {
+    "cond": "imbue_holy",
+    "until": ""
+   }
+  ]
  },
  "purify": {
   "note": "Remove all stacks of one negative effect you can identify from a target within 40 ft (condition tool)."
@@ -3453,7 +3502,14 @@
   "note": "Ignore difficult terrain; until your next turn terrain within 20 ft of you isn't difficult for allies."
  },
  "hide-in-bush": {
-  "note": "Hide, counting as in cover for staying stealthed, until you act or speak."
+  "note": "Counts as in cover for staying stealthed until you act or speak.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "hiding",
+    "until": ""
+   }
+  ]
  },
  "secret-art--ambush-shot": {
   "target": "enemy",
@@ -3542,7 +3598,14 @@
   "note": "Near weightless: pass through creatures and 1 inch cracks."
  },
  "vanish": {
-  "note": "Reaction (1 RP): become Hidden from anyone you have cover or concealment from. At night 1 mana less."
+  "note": "Hidden from anyone you have cover or concealment from. At night 1 mana less.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "hiding",
+    "until": ""
+   }
+  ]
  },
  "shadow-cloak": {
   "note": "+5 Stealth for 1 hour or the encounter, and you may hide without cover. At night 2 mana less."
@@ -5396,7 +5459,14 @@
   "note": "Ignores thin cover (GM's call)."
  },
  "concealed-shot": {
-  "note": "Reaction (1 RP): become Hidden from anyone you have cover or concealment from."
+  "note": "Hidden from anyone you have cover or concealment from.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "hiding",
+    "until": ""
+   }
+  ]
  },
  "killshot": {
   "target": "enemy",
@@ -5929,7 +5999,14 @@
   "note": "AP or RP."
  },
  "darkness-shade": {
-  "note": "In a dark area: hide for 0 AP and stay hidden even in line of sight; light reveals it."
+  "note": "In darkness it stays hidden even in line of sight; light reveals it.",
+  "target": "self",
+  "self": [
+   {
+    "cond": "hiding",
+    "until": ""
+   }
+  ]
  },
  "death-s-follower": {
   "target": "enemy",
