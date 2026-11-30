@@ -197,5 +197,14 @@ func _run() -> void:
 	ok(await until(func(): return host.net.peers.size() == 1, 15.0), "the player is still there after the GM's drop")
 	await shot("4_after_rejoin", client)
 	DirAccess.remove_absolute(player_file)
+	# a relay that can't be reached: the player is told, nothing hangs
+	var dead := NetLink.new()
+	root.add_child(dead)
+	dead.relay = "http://127.0.0.1:9"
+	var why := [""]
+	dead.ended.connect(func(r): why[0] = r)
+	dead.join("ABCDEF")
+	ok(await until(func(): return why[0] != "", 20.0) and "Couldn't connect" in str(why[0]) or "didn't answer" in str(why[0]), "an unreachable relay says so: %s" % why[0])
+	dead.queue_free()
 	print("net capture: %d failed" % fails)
 	quit(1 if fails else 0)

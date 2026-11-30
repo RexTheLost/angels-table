@@ -23,6 +23,8 @@ var key := ""
 var open := false
 var error_text := ""
 var _was_open := false
+var _connecting_ms := 0          # when the connection attempt started (0 = not trying)
+const CONNECT_TIMEOUT_MS := 15000
 
 
 static func is_code(text: String) -> bool:
@@ -96,6 +98,7 @@ func _connect(url: String) -> bool:
 	if ws.connect_to_url(url) != OK:
 		error_text = "Couldn't open the connection."
 		return false
+	_connecting_ms = maxi(1, Time.get_ticks_msec())
 	return true
 
 
@@ -116,6 +119,16 @@ func _process(_delta: float) -> void:
 		return
 	ws.poll()
 	var st := ws.get_ready_state()
+	# a connection that never got going (no internet, blocked, relay down) must say so, not hang
+	if _connecting_ms > 0 and not _was_open:
+		if st == WebSocketPeer.STATE_CLOSED and error_text == "":
+			error_text = "Couldn't connect to the relay (%s). Check the internet connection and try again." % ("code %d" % ws.get_close_code() if ws.get_close_code() > 0 else "no answer")
+		elif st != WebSocketPeer.STATE_CLOSED and Time.get_ticks_msec() - _connecting_ms > CONNECT_TIMEOUT_MS:
+			error_text = "The relay didn't answer in %d seconds. Check the internet connection and try again." % (CONNECT_TIMEOUT_MS / 1000)
+			ws.close()
+			st = WebSocketPeer.STATE_CLOSED
+	if _was_open or error_text != "":
+		_connecting_ms = 0
 	if st == WebSocketPeer.STATE_OPEN or st == WebSocketPeer.STATE_CLOSING:
 		while ws.get_available_packet_count() > 0:
 			var text := ws.get_packet().get_string_from_utf8()
