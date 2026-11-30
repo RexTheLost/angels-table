@@ -1110,6 +1110,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		if (ev is InputEventMouseButton or ev is InputEventMouseMotion) and ev.device == InputEvent.DEVICE_ID_EMULATION:
 			return   # Android's mouse copies of finger touches: handled above
+	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).ctrl_pressed and editor and editor.is_open():
+		var kc := (ev as InputEventKey).keycode
+		if kc == KEY_Z and not (ev as InputEventKey).shift_pressed:
+			editor.undo()
+			get_viewport().set_input_as_handled()
+			return
+		if kc == KEY_Y or (kc == KEY_Z and (ev as InputEventKey).shift_pressed):
+			editor.redo()
+			get_viewport().set_input_as_handled()
+			return
 	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and target_mode != "":
 		_cancel_target()
 		return
@@ -2573,6 +2583,8 @@ func _load_table_dialog() -> void:
 func resize_map(left: int, right: int, top: int, bottom: int) -> void:
 	var nm := state.map.resized(left, right, top, bottom)
 	var off := Vector2i(left, top)
+	if editor:
+		editor.clear_history()      # tokens move with a resize: undo can't put them back
 	state.map = nm
 	for t in state.tokens:
 		var c := TableState.cell_of(t) + off

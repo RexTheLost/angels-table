@@ -30,7 +30,14 @@ var prop_tint := ""
 var edit_cell := Vector2i(-1, -1)
 var prop_search := ""
 var area := Rect2i()           # "Select area": the selected squares (empty = none)
-var clipboard := {}            # a copied area: {w, h, cells: [[dx, dy, terrain, ground, wall]], props: [...]}          # typed into the Props search box: matches across every theme     # "Edit placed prop": the prop being changed
+var clipboard := {}
+## Undo / redo: snapshots of the map (+ fog) before each change. A brush stroke (press to release)
+## is one step. Resizing or loading a map starts a fresh history.
+const UNDO_STEPS := 60
+var undo_stack: Array = []
+var redo_stack: Array = []
+var _stroke_snap := {}
+var _stroke_pushed := false            # a copied area: {w, h, cells: [[dx, dy, terrain, ground, wall]], props: [...]}          # typed into the Props search box: matches across every theme     # "Edit placed prop": the prop being changed
 const RULE_NAMES := {"": "Its default", "none": "Nothing (looks only)", "difficult": "Difficult terrain",
 	"low": "Low cover", "high": "High cover", "block": "Blocks (like a wall)"}
 const TINT_NAMES := {"": "No tint", "toxic": "Toxic green", "hellish": "Hellish red", "angelic": "Angelic gold",
@@ -98,6 +105,13 @@ func refresh() -> void:
 		c.queue_free()
 	var m: BattleMap = tb.state.map
 	body.add_child(tb._rich("[b]%s[/b]  ·  %d x %d squares" % [m.name, m.width, m.height]))
+	var ur := _flow()
+	var ub: Button = tb._button("Undo (Ctrl+Z)", func(): undo())
+	ub.disabled = undo_stack.is_empty()
+	ur.add_child(ub)
+	var rb: Button = tb._button("Redo (Ctrl+Y)", func(): redo())
+	rb.disabled = redo_stack.is_empty()
+	ur.add_child(rb)
 	# tools
 	body.add_child(tb._heading("Tool"))
 	var tf := _flow()
@@ -362,6 +376,7 @@ func _prop_edit_box() -> void:
 	tr.add_child(tb._button("Turn 90°", func(): change_edited({"turn": fposmod(float(p.turn) + PI / 2, TAU)})))
 	tr.add_child(tb._button("Random turn", func(): change_edited({"turn": randf() * TAU})))
 	tr.add_child(tb._button("Remove", func():
+		_push(_snap())
 		m.remove_prop(edit_cell)
 		edit_cell = Vector2i(-1, -1)
 		_map_changed()
@@ -380,7 +395,10 @@ func change_edited(changes: Dictionary) -> bool:
 				tb._log("[color=#ee7a6e]A token stands there — move it first.[/color]")
 				refresh()
 				return false
+	var before := _snap()
 	var q := m.change_prop(edit_cell, changes)
+	if not q.is_empty():
+		_push(before)
 	if q.is_empty():
 		tb._log("[color=#ee7a6e]That doesn't fit there.[/color]")
 		refresh()
@@ -478,6 +496,8 @@ func status() -> String:
 func paint(c: Vector2i, drag: bool) -> void:
 	if not tb.state.map.in_bounds(c):
 		return
+	if tool != "brush":
+		_stroke_snap = {}
 	if tool == "paste":
 		if not drag:
 			paste_at(c)
@@ -487,6 +507,9 @@ func paint(c: Vector2i, drag: bool) -> void:
 			apply([c])
 		return
 	if tool == "brush":
+		if not drag:
+			_stroke_snap = _snap()       # one undo step for the whole stroke
+			_stroke_pushed = false
 		apply(_brush(c))
 		return
 	if anchor.x < 0:
@@ -506,6 +529,7 @@ func paint(c: Vector2i, drag: bool) -> void:
 
 
 func release(c: Vector2i) -> void:
+	_stroke_snap = {}
 	if (str(sel.kind) == "prop_edit" and tool != "select") or tool in ["brush", "paste"] or anchor.x < 0 or not dragged:
 		return
 	var a0 := anchor
@@ -643,13 +667,14 @@ func copy_area() -> void:
 			props.append({"id": p.id, "dx": int(p.x) - area.position.x, "dy": int(p.y) - area.position.y, "size": int(p.size),
 				"turn": float(p.get("turn", 0.0)), "rule": str(p.get("rule", "none")), "tint": str(p.get("tint", ""))})
 	clipboard = {"w": area.size.x, "h": area.size.y, "cells": cells, "props": props}
-	tb._log("Copied %d x %d squares (%d props)." % [area.size.x, area.size.y, props.size()])
+	tb._log("Copied %d x %d squares (%d prop%s)." % [area.size.x, area.size.y, props.size(), "" if props.size() == 1 else "s"])
 
 
 ## Empties the selected area: props taken away, plain floor, no ground texture or wall look.
 func clear_area() -> void:
 	if area.size == Vector2i.ZERO:
 		return
+	_push(_snap())
 	var m: BattleMap = tb.state.map
 	for p in m.props.duplicate():
 		if area.has_point(Vector2i(int(p.x), int(p.y))):
@@ -665,7 +690,7 @@ func clear_area() -> void:
 
 func cut_area() -> void:
 	copy_area()
-	clear_area()
+	clear_area()      # (one undo step)
 	if not clipboard.is_empty():
 		tool = "paste"
 
@@ -674,6 +699,7 @@ func cut_area() -> void:
 func paste_at(c: Vector2i) -> void:
 	if clipboard.is_empty():
 		return
+	_push(_snap())
 	var m: BattleMap = tb.state.map
 	var target := Rect2i(c, Vector2i(int(clipboard.w), int(clipboard.h)))
 	for p in m.props.duplicate():
@@ -695,7 +721,7 @@ func paste_at(c: Vector2i) -> void:
 	_map_changed()
 	area = target.intersection(Rect2i(0, 0, m.width, m.height))
 	_preview(_rect_cells(area))
-	tb._log("Pasted %d x %d squares (%d props)." % [int(clipboard.w), int(clipboard.h), placed])
+	tb._log("Pasted %d x %d squares (%d prop%s)." % [int(clipboard.w), int(clipboard.h), placed, "" if placed == 1 else "s"])
 
 
 func _brush(c: Vector2i) -> Array:
@@ -735,9 +761,55 @@ func shape(a: Vector2i, b: Vector2i) -> Array:
 	return out
 
 
+func _snap() -> Dictionary:
+	return {"map": tb.state.map.to_dict().duplicate(true), "fog": tb.state.fog.duplicate()}
+
+
+## Records the map as it was before a change.
+func _push(snap: Dictionary) -> void:
+	undo_stack.append(snap)
+	if undo_stack.size() > UNDO_STEPS:
+		undo_stack.pop_front()
+	redo_stack.clear()
+
+
+func _restore(s: Dictionary) -> void:
+	tb.state.map = BattleMap.from_dict(s.map)
+	tb.state.fog = (s.fog as Dictionary).duplicate()
+	edit_cell = Vector2i(-1, -1)
+	area = Rect2i()
+	_preview([])
+	_map_changed()
+	tb._rebuild_fog()
+	refresh()
+
+
+func undo() -> bool:
+	if undo_stack.is_empty():
+		return false
+	redo_stack.append(_snap())
+	_restore(undo_stack.pop_back())
+	return true
+
+
+func redo() -> bool:
+	if redo_stack.is_empty():
+		return false
+	undo_stack.append(_snap())
+	_restore(redo_stack.pop_back())
+	return true
+
+
+func clear_history() -> void:
+	undo_stack.clear()
+	redo_stack.clear()
+
+
 func apply(cells: Array) -> void:
+	var snap := _stroke_snap if not _stroke_snap.is_empty() else _snap()
 	var m: BattleMap = tb.state.map
 	var changed_map := false
+	var changed_fog := false
 	for c in cells:
 		if not m.in_bounds(c):
 			continue
@@ -770,7 +842,15 @@ func apply(cells: Array) -> void:
 					(m.starts[str(sel.value)] as Array).append([c.x, c.y])
 				changed_map = true
 			"fog":
-				tb.state.set_fog(c, str(sel.value) == "hide")
+				if tb.state.fogged(c) != (str(sel.value) == "hide"):
+					tb.state.set_fog(c, str(sel.value) == "hide")
+					changed_fog = true
+	if changed_map or changed_fog:
+		if _stroke_snap.is_empty():
+			_push(snap)
+		elif not _stroke_pushed:
+			_push(snap)
+			_stroke_pushed = true
 	if changed_map:
 		tb._rebuild_map()
 		tb._draw_zones()
@@ -848,6 +928,7 @@ func load_map(path: String) -> void:
 		return
 	var m := BattleMap.from_dict(d)
 	tb.state.map = m
+	clear_history()
 	tb.state.bg = str(d.get("bg", ""))
 	tb.state.heights = {}
 	for k in d.get("heights", {}):

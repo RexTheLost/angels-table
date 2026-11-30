@@ -286,6 +286,42 @@ func _run() -> void:
 	ed.transform_clipboard("turn")
 	ed.transform_clipboard("turn")
 	ok(int(ed.clipboard.w) == 2, "four turns come back round")
+	# undo / redo: a brush stroke is one step; paste, delete and prop edits each one step
+	ed.clear_history()
+	ed.tool = "brush"
+	ed.size = 1
+	ed._select("terrain", BattleMap.T.WALL)
+	t._paint(Vector2i(20, 37), false)
+	for ux in range(21, 26):
+		t._paint(Vector2i(ux, 37), true)
+	ed.release(Vector2i(25, 37))
+	ok(m2.terrain(Vector2i(23, 37)) == BattleMap.T.WALL and ed.undo_stack.size() == 1, "a 6-square brush stroke is one undo step (%d)" % ed.undo_stack.size())
+	ed.undo()
+	m2 = t.state.map
+	ok(m2.terrain(Vector2i(20, 37)) == BattleMap.T.FLOOR and m2.terrain(Vector2i(25, 37)) == BattleMap.T.FLOOR, "undo takes the whole stroke back")
+	ed.redo()
+	m2 = t.state.map
+	ok(m2.terrain(Vector2i(23, 37)) == BattleMap.T.WALL, "redo puts it back")
+	var np0: int = m2.props.size()
+	ed.paste_at(Vector2i(27, 37))
+	ok(t.state.map.props.size() == np0 + 1, "paste (one more barrel)")
+	ed.undo()
+	ok(t.state.map.props.size() == np0 and t.state.map.prop_at(Vector2i(27, 37)).is_empty(), "undo the paste")
+	ed._select("fog", "hide")
+	t._paint(Vector2i(30, 37), false)
+	ed.release(Vector2i(30, 37))
+	ok(t.state.fogged(Vector2i(30, 37)), "fog painted")
+	ed.undo()
+	ok(not t.state.fogged(Vector2i(30, 37)), "undo fog too")
+	var ctrlz := InputEventKey.new()
+	ctrlz.keycode = KEY_Z
+	ctrlz.ctrl_pressed = true
+	ctrlz.pressed = true
+	var depth: int = ed.undo_stack.size()
+	t._unhandled_input(ctrlz)
+	ok(ed.undo_stack.size() == depth - 1, "Ctrl+Z undoes")
+	m2 = t.state.map
+	ed._select("terrain", BattleMap.T.WALL)
 	ed.tool = "paste"
 	ed.refresh()
 	await frames(2)
