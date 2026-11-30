@@ -37,6 +37,13 @@ const UNDO_STEPS := 60
 var undo_stack: Array = []
 var redo_stack: Array = []
 var _stroke_snap := {}
+## Random map: the settings, and the map as it was before (while you reroll, until Keep / Cancel).
+var gen_kind := "forest"
+var gen_size := Vector2i.ZERO      # 0 = the current map's size
+var gen_density := 0.5
+var gen_seed_text := ""
+var gen_seed := 0
+var _gen_before := {}
 var _stroke_pushed := false            # a copied area: {w, h, cells: [[dx, dy, terrain, ground, wall]], props: [...]}          # typed into the Props search box: matches across every theme     # "Edit placed prop": the prop being changed
 const RULE_NAMES := {"": "Its default", "none": "Nothing (looks only)", "difficult": "Difficult terrain",
 	"low": "Low cover", "high": "High cover", "block": "Blocks (like a wall)"}
@@ -188,6 +195,7 @@ func refresh() -> void:
 		tb.resize_map(int(resize.left), int(resize.right), int(resize.top), int(resize.bottom))
 		resize = {"left": 0, "right": 0, "top": 0, "bottom": 0}
 		refresh()))
+	_random_section()
 	# library
 	body.add_child(tb._heading("Map library"))
 	var nr := HBoxContainer.new()
@@ -448,6 +456,117 @@ func _place_prop(c: Vector2i) -> bool:
 			if not tb.state.token_at(pc).is_empty():
 				return false
 	return m.add_prop(str(sel.value), c, prop_size, rule, randf() * TAU, prop_tint)
+
+
+## Random map: kind, size, density and seed, then reroll until you like it; Keep makes it one
+## undo step, Cancel puts the old map back.
+func _random_section() -> void:
+	var m: BattleMap = tb.state.map
+	if gen_size == Vector2i.ZERO:
+		gen_size = Vector2i(m.width, m.height)
+	body.add_child(tb._heading("Random map"))
+	var ko := OptionButton.new()
+	var keys: Array = MapGen.KINDS.keys()
+	for i in keys.size():
+		ko.add_item(str(MapGen.KINDS[keys[i]]))
+		if keys[i] == gen_kind:
+			ko.select(i)
+	ko.item_selected.connect(func(i): gen_kind = str(keys[i]))
+	body.add_child(ko)
+	var g := GridContainer.new()
+	g.columns = 2
+	body.add_child(g)
+	for row in [["Width", 0], ["Height", 1]]:
+		var l := Label.new()
+		l.text = row[0]
+		g.add_child(l)
+		var sp := SpinBox.new()
+		sp.min_value = 10
+		sp.max_value = BattleMap.MAX_SIZE
+		sp.value = gen_size.x if row[1] == 0 else gen_size.y
+		var axis: int = row[1]
+		sp.value_changed.connect(func(x):
+			if axis == 0:
+				gen_size.x = int(x)
+			else:
+				gen_size.y = int(x))
+		g.add_child(sp)
+	var l2 := Label.new()
+	l2.text = "Density"
+	g.add_child(l2)
+	var ds := HSlider.new()
+	ds.min_value = 0.0
+	ds.max_value = 1.0
+	ds.step = 0.05
+	ds.value = gen_density
+	ds.custom_minimum_size.x = 150
+	ds.tooltip_text = "Sparse <-> crowded: how many props and how much cover"
+	ds.value_changed.connect(func(x): gen_density = x)
+	g.add_child(ds)
+	var l3 := Label.new()
+	l3.text = "Seed"
+	g.add_child(l3)
+	var se := LineEdit.new()
+	se.placeholder_text = "random"
+	se.text = gen_seed_text
+	se.text_changed.connect(func(t): gen_seed_text = t)
+	g.add_child(se)
+	if _gen_before.is_empty():
+		body.add_child(tb._button("Build random map", func(): generate(int(gen_seed_text) if gen_seed_text.strip_edges().is_valid_int() else randi() % 1000000)))
+	else:
+		body.add_child(tb._rich("Seed [b]%d[/b] — reroll until you like it, then Keep." % gen_seed))
+		var bf := _flow()
+		bf.add_child(tb._button("Reroll", func(): generate(randi() % 1000000)))
+		bf.add_child(tb._button("Keep", keep_generated))
+		bf.add_child(tb._button("Cancel", cancel_generated))
+
+
+## Builds a random map in place (the old one is kept until Keep / Cancel).
+func generate(seed_value: int) -> void:
+	if _gen_before.is_empty():
+		_gen_before = _snap()
+	gen_seed = seed_value
+	var m := MapGen.build(gen_kind, clampi(gen_size.x, 10, BattleMap.MAX_SIZE), clampi(gen_size.y, 10, BattleMap.MAX_SIZE), gen_density, seed_value, tb.prop_catalog())
+	tb.state.map = m
+	tb.state.fog.clear()
+	tb.state.heights = {}
+	tb.state.placed.clear()
+	_refit_tokens(m)
+	edit_cell = Vector2i(-1, -1)
+	area = Rect2i()
+	_preview([])
+	tb._rebuild_map()
+	tb._rebuild_tokens()
+	tb._recompute_reach()
+	refresh()
+
+
+func keep_generated() -> void:
+	if _gen_before.is_empty():
+		return
+	_push(_gen_before)
+	_gen_before = {}
+	tb._log("[b]GM[/b]: the map is now [b]%s[/b] (%d x %d)." % [tb.state.map.name, tb.state.map.width, tb.state.map.height])
+	refresh()
+
+
+func cancel_generated() -> void:
+	if _gen_before.is_empty():
+		return
+	var before := _gen_before
+	_gen_before = {}
+	_restore(before)
+	_refit_tokens(tb.state.map)
+	tb._rebuild_tokens()
+
+
+## Tokens that no longer fit (off the map, in a wall) move to the nearest free square.
+func _refit_tokens(m: BattleMap) -> void:
+	for t in tb.state.tokens:
+		var c := TableState.cell_of(t)
+		if not m.in_bounds(c) or not m.fits(c, BattleMap.size_cells(t.size)) or not tb.state.can_place(int(t.id), c, BattleMap.size_cells(t.size)):
+			c = tb.state.free_cell_near(Vector2i(clampi(c.x, 0, m.width - 1), clampi(c.y, 0, m.height - 1)), BattleMap.size_cells(t.size))
+			t.cell = [c.x, c.y]
 
 
 func _select(kind: String, value) -> void:
