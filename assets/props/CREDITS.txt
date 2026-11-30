@@ -1,6 +1,6 @@
 3D props by Kenney (www.kenney.nl), Creative Commons Zero (CC0 1.0) public domain.
 Packs: Nature Kit, Graveyard Kit, Space Kit, Fantasy Town Kit, Mini Dungeon, Furniture Kit,
-Retro Fantasy Kit, Survival Kit. Only the models the map editor uses are included.
+Retro Fantasy Kit, Survival Kit, Pirate Kit, Castle Kit. Only the models the map editor uses are included.
 
 Poly Pizza models (poly.pizza):
   Demon statue: "Demon" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/LnfIziKv4o
@@ -25,6 +25,165 @@ Poly Pizza models (poly.pizza):
   Temple: "Greek Temple" by Alexandre Thomas (Ashtom), CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/cdMQnl19MB9
   Statue: "Statue" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/YMO2Qq75Nh
   Volcano: "Volcano" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/dwSigTeSMCo
-  Spiked throne: "The Stabby Throne" by Josiah Brooks, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/8IWp8M_bJW7
   Black rock: "Black Rock" by Cheryl Fong, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/9pZH5i_bZUW
   Alchemy set: "Chemistry" by Workshop apelab, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/83OkFAim_yo
+  Cloud: "Cloud" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/KdFNOVn1Gf
+  Cloud bank: "Clouds" by Jarlan Perez, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/b3Kia9N2fS2
+  Chapel: "Chapel" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/6Fk2w-sKlk6
+  Church: "Church" by CreativeTrio, CC0 1.0 (public domain), https://poly.pizza/m/GHzPfvoyzX
+  Bell: "Bell" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/cILuaO115Y
+  Dove: "Dove" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/2jmH3trzPFf
+  White column: "Column Round" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/n8ZvVFcJhl
+  Saint statue: "Statue" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/JXmywADgSk
+  Robed statue: "Statue" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/0Mkdl3SJDT
+  Unicorn: "Unicorn" by Thomas DR, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/6pM6hFiGolw
+  Feather: "Feather" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/5V3M_9IlkC_
+  Pearly gate: "Castle Gate" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/tKTchdiQzV
+  White horse: "White Horse" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/bEdE4rmZy9
+  Lute: "Lute" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/q3IXa6QH1C
+  Blue demon: "Blue Demon" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/S7jYW6Amye
+  Goat devil: "Goat Devil" by Anonymous, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/f5YYKuZ9qs2
+  Giant bone: "Large Bone" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/A67un3x9nV
+  Bone pile: "Pile of Bones" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/uZ3GefauOE
+  Tentacle: "Tentacle" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/BR1vpIvvvv
+  Thorny vine: "Thorny Vine Branching" by Emmett “TawpShelf” Baber, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/0ch9VWi-_AR
+  Skeleton: "Skeleton" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/wODZYCgX5Z
+  Cage: "Cage" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/WcrsIHK2A3
+  Hanging cage: "Cage Medieval" by hat_my_guy, CC0 1.0 (public domain), https://poly.pizza/m/mybhRIyuL9
+  Hook and chain: "Hook and chain" by Zacharylll, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/dBp9m8k9kTi
+  Ghost: "Ghost" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/Iip30bDHmu
+  Torture rack: "Torture Device" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/lBaQ0haR3U
+  Iron chair: "Iron chair" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/pyzMThWvJi
+  Pillory: "Pilory" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/2aK6iL6NAY
+  Guillotine: "Guillotine" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/YXPvbC5AiQ
+  Gallows: "Gallows" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/dRXFI1PjFa
+  Cobweb: "Cobweb" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/EHYNWew6JK
+  Giant spider: "Spider" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/yRYJiAJyiM
+  Dead tree: "Dead Tree" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/Mcd2zYqyww
+  Dead trees: "Dead Trees" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/F5I0Q7TwO5
+  Explosive barrel: "Exploding Barrel" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/1orHe0kCc1
+  Leaking barrel: "Exploding Barrel Spil" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/8MVBwVyqQA
+  Gas tank: "Gas Tank" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/RoCvKBGkoC
+  Pipes: "Pipes" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/GB6AFkoiZb
+  Manhole: "Manhole" by J-Toastie, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/C7AvDnDBFD
+  Giant mushroom: "Mushroom King" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/grnFTziU8u
+  Shelf fungus: "Mushroom Laetiporus" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/mxDOl0n6zt
+  Green blob: "Green Blob" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/y4kJh8EeYS
+  Lab equipment: "Lab Equipment" by matt bower, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/fSWYfMERNak
+  Lab desk: "Lab Desk" by Colonel Cthulu, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/6KxaD6I6I48
+  Mutant glub: "Glub Evolved" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/Z9lddNpM1M
+  Poison bottle: "Poison" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/VtCPwA7oVR
+  Spaceship: "Spaceship" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/uCeLfsdmNP
+  Fighter ship: "Spaceship" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/xNbtFQwirO
+  Robot: "Animated Robot" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/QCm7qe9uNJ
+  Mech: "Mech" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/o3Ps8z8ByP
+  Sci-fi crate: "Scifi Crate" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/bPeXlVjwCH
+  Supply crate: "Pickup Crate" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/1dh0EFL5gl
+  Space truck: "Space Truck" by Kay Lousberg, CC0 1.0 (public domain), https://poly.pizza/m/JjkaDreRBc
+  Alien plants: "Alien Plants" by Alan Zimmerman, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/9mt3W9nGky0
+  Alien plant: "Plant" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/s0joFFrQoy
+  Laser turret: "Turret" by MiniPoly, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/IYdpAod3i2
+  Reactor: "Arc Reactor" by Heiko Jakob, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/efgURjIpJbm
+  Cargo container: "Container Animated" by Davidlamic000, CC0 1.0 (public domain), https://poly.pizza/m/yoxOCzK6Ec
+  Alien: "Alien" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/RRliSQBP7r
+  Saguaro: "Cactus" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/HsEJgRLQWX
+  Prickly pear: "Prickly pear cactus" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/47Af27jQemx
+  Desert rock: "Rock Large" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/li0YBlBEMz
+  Sandstone boulder: "Desert boulder" by Leigh Garland, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/dJvxGOx16m0
+  Camel: "Camel" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/7XeLogrxLad
+  Pyramid: "Pyramid" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/c-tEGK9e49p
+  Step pyramid: "Step Pyramid" by Jarlan Perez, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/5fksyItujX1
+  Sandstone pillar: "SandstonePillar_005" by Nathan DiPietro, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/5TP2WQvDBva
+  Tumbleweed: "Tumbleweed" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/0ySmwTitJrP
+  Desert shelter: "Desert shelter" by Leigh Garland, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/bOigAbC5AoE
+  Nomad tent: "Tent" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/5Q7qIrfDxA
+  Palm: "Palm Tree" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/A6cKJYFsIb
+  Palm grove: "Palm Trees" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/VYslw9DEi6
+  Bleached skull: "Desert skull" by Leigh Garland, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/bmDtYdS-ALR
+  Canopy: "Canopy" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/eXvS3l7k4DJ
+  Monument: "Monument.1" by Yogoshimo 2.0, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/0un2vO8OCLn
+  Fish bones: "Fish Bone" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/bU5RLZnq6v
+  Small bridge: "Small Bridge" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/j4KsIuJYnq
+  Bridge: "Bridge" by CreativeTrio, CC0 1.0 (public domain), https://poly.pizza/m/orI7eNSB38
+  Rope bridge: "rope bridge" by Jeremy Eyring, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/88e4zjTShuY
+  Rowboat: "Rowboat" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/adoP7kR7S17
+  Boat: "Boat" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/5UEl54KsuC
+  Cattails: "Cattail" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/9uT74BMpRrl
+  Lily pad: "Lilypad" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/TI6ukUlsLh
+  Water lilies: "Water lilies" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/birD7XV2A44
+  Lotus: "Lotus" by Nadja Haldimann, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/bunaVqCTDSZ
+  Waterfall: "Waterfall" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/7mrPbZToHh2
+  Water mill: "Mill" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/89dsFYAoX1
+  Fishing net: "Fishing net" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/6xRmXaU-L7e
+  Dock: "Dock" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/XViKoBh2UN
+  Long dock: "Dock Long" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/bN9Oz3niNm
+  Duck: "Mallard duck" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/frSLi6b6Vid
+  Frog: "Frog" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/9Z2V8fpazF
+  Beaver: "Beaver" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/fwtA7VLrXPr
+  Beaver dam: "Dam" by NateGazzard, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/R17ff2k5aE
+  River rock: "Rock Medium" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/KZdEP3uUpa
+  Sailing ship: "Sail Ship" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/cIzO4MBPqI
+  Ship: "Ship" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/mEQj2wZ3GC
+  Small ship: "Small Ship" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/W2vMzztgIi
+  Shipwreck: "Ship Wreck" by Kenney, CC0 1.0 (public domain), https://poly.pizza/m/4qia78IBmZ
+  Coral: "Coral" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/4KUXdtDdgHR
+  Orange coral: "Orange Coral" by Device Lab, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/3HEc6LvqCJd
+  Kelp: "Kelp" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/4cFllH6Iazk
+  Seaweed: "Seaweed 3" by Laney XR Labs, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/f_gXhnf06Oc
+  Anchor: "Anchor" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/ejWQny9Gcz
+  Sea chest: "Ocean Chest" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/u26ZhjApbs
+  Chest of gold: "Chest with Gold" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/haqf9qoiOG
+  Lighthouse: "Lighthouse" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/0t2ZYRBsqX-
+  Life ring: "Life preserver" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/7n1vrlFN0GH
+  Crab: "Crab" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/2DgM36qZW2u
+  Shark: "Shark" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/AyHTK3zUSG
+  Jellyfish: "Jellyfish" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/dA5osnS0Rzj
+  Octopus: "Octopus" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/9-b6-yqrwEe
+  Seashell: "Seashell" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/5ovn4mnRejL
+  Sea turtle: "Turtle" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/2LCcq8vhqJ3
+  Driftwood tree: "Tree Floating" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/tj2fePl8Eu
+  Pine stand: "Pine Trees" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/oYtDty0fR6
+  Bushes: "Bushes" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/J2h3HrO356
+  Berry bush: "Bush with Berries" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/TSbIxkDtxF
+  Flowering bush: "Bush with Flowers" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/U1ymDy8tbY
+  Flowers: "Flowers" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/NBUxHir6FJ
+  Stag: "Stag" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/tQdzbZ1Cmw
+  Deer: "Deer" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/T6Cs7tmMHJ
+  Wolf: "Wolf" by Lee Mason, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/7TSeDU7o6V8
+  Toadstool: "Mushroom" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/db1tjMhmiA
+  Rock: "Rock" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/RtLRqYjfMs
+  Logs: "Logs" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/fei4I7FfrJ
+  Tree stump: "Tree stump" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/cnDk3EzC3Gs
+  Twisted tree: "Twisted Tree" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/edSPJNECM7
+  Willow: "Willow" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/mBrUbIp9Zd
+  Weeping willow: "Weeping willow" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/74_FuSwEd0E
+  Snowy birch: "Birch Tree with Snow" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/R4NgnzZHcK
+  Bird's nest: "Birds nest" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/fq_bAKD1Khg
+  Well: "Well" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/QlqncKYxXb
+  Post lantern: "Post Lantern" by Kay Lousberg, CC0 1.0 (public domain), https://poly.pizza/m/ZSQ65S4lEu
+  Market stand: "Market Stand" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/DGIM5HGISb
+  Market stalls: "Market Stalls" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/PUZZ5F91OE
+  Hay bales: "Hay" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/Yu8TOERkpw
+  Broken cart: "Broken Cart" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/NBDHe8J7f9
+  Wagon: "Wagon" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/136bU5GesHs
+  Fox statue: "Fox Statue" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/abxyXID5EA
+  Bench: "Bench" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/jLxjFxFRpw
+  Fruit crate: "Fruit Crate" by BlenderVoyage, CC0 1.0 (public domain), https://poly.pizza/m/aXulVWHOeV
+  Crate: "Crate" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/3VGWnZPXmG
+  Wooden sign: "Wooden Sign" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/ir1ipUXgGE
+  Anvil: "Anvil" by shantoan, CC0 1.0 (public domain), https://poly.pizza/m/SsEuXRyLhB
+  Forge: "Forge" by Don Carson, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/2ZnLsJJL4Pe
+  Wheat field: "Field of wheat" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/eWhaaKNh755
+  Wooden torch: "Wooden Torch" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/pNsfJzhXiD
+  Bonfire: "Bonfire" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/Azj9hJwwwG
+  Locked chest: "Chest Closed" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/AngpV0HxD8
+  Throne: "Throne" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/bpFCWQSs-aT
+  Lever: "Lever" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/guR2QhKFLT
+  Bookcase: "Bookcase with Books" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/tACDGJ4CGW
+  Potion: "Potion Bottle" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/WJxYta4Z96
+  Sword mount: "Sword Wall Mount" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/3LyJaWgoJG
+  Weapon rack: "Sword Stand" by shantoan, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/F4e7plALHJ
+  Banner: "Banner" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/svYG8KZxjq
+  Trap door: "Trap Door" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/PALqVBff9b
+  Iron gate: "Gate - Game Asset" by Don Carson, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/cvwwVBFnXuB
+  Crown: "Crown" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/i0PZVuVlYv

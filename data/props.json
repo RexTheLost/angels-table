@@ -1050,13 +1050,6 @@
   "rule": "block"
  },
  {
-  "id": "poly/throne",
-  "name": "Spiked throne",
-  "theme": "Hellish",
-  "file": "res://assets/props/poly/throne.glb",
-  "rule": "high"
- },
- {
   "id": "poly/black_rock",
   "name": "Black rock",
   "theme": "Hellish",
@@ -1069,5 +1062,1363 @@
   "theme": "Toxic",
   "file": "res://assets/props/poly/chemistry.glb",
   "rule": "low"
+ },
+ {
+  "id": "poly/cloud",
+  "name": "Cloud",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/cloud.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/clouds",
+  "name": "Cloud bank",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/clouds.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/chapel",
+  "name": "Chapel",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/chapel.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/church",
+  "name": "Church",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/church.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/bell",
+  "name": "Bell",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/bell.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/dove",
+  "name": "Dove",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/dove.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/column_round",
+  "name": "White column",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/column_round.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/statue_b",
+  "name": "Saint statue",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/statue_b.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/statue_c",
+  "name": "Robed statue",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/statue_c.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/unicorn",
+  "name": "Unicorn",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/unicorn.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/feather",
+  "name": "Feather",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/feather.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/castle_gate",
+  "name": "Pearly gate",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/castle_gate.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/white_horse",
+  "name": "White horse",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/white_horse.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/lute",
+  "name": "Lute",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/lute.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/blue_demon",
+  "name": "Blue demon",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/blue_demon.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/goat_devil",
+  "name": "Goat devil",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/goat_devil.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/large_bone",
+  "name": "Giant bone",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/large_bone.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/bone_pile",
+  "name": "Bone pile",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/bone_pile.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/tentacle",
+  "name": "Tentacle",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/tentacle.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/thorny_vine",
+  "name": "Thorny vine",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/thorny_vine.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/skeleton",
+  "name": "Skeleton",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/skeleton.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/cage",
+  "name": "Cage",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/cage.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/cage_medieval",
+  "name": "Hanging cage",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/cage_medieval.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/hook_chain",
+  "name": "Hook and chain",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/hook_chain.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/ghost",
+  "name": "Ghost",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/ghost.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/torture_rack",
+  "name": "Torture rack",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/torture_rack.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/iron_chair",
+  "name": "Iron chair",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/iron_chair.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/pillory",
+  "name": "Pillory",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/pillory.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/guillotine",
+  "name": "Guillotine",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/guillotine.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/gallows",
+  "name": "Gallows",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/gallows.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/cobweb",
+  "name": "Cobweb",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/cobweb.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/spider",
+  "name": "Giant spider",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/spider.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/dead_tree",
+  "name": "Dead tree",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/dead_tree.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/dead_trees",
+  "name": "Dead trees",
+  "theme": "Evil",
+  "file": "res://assets/props/poly/dead_trees.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/explode_barrel",
+  "name": "Explosive barrel",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/explode_barrel.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/explode_spill",
+  "name": "Leaking barrel",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/explode_spill.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/gas_tank",
+  "name": "Gas tank",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/gas_tank.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/pipes",
+  "name": "Pipes",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/pipes.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/manhole",
+  "name": "Manhole",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/manhole.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/mushroom_king",
+  "name": "Giant mushroom",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/mushroom_king.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/mushroom_shelf",
+  "name": "Shelf fungus",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/mushroom_shelf.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/green_blob",
+  "name": "Green blob",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/green_blob.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/lab_equipment",
+  "name": "Lab equipment",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/lab_equipment.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/lab_desk",
+  "name": "Lab desk",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/lab_desk.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/glub",
+  "name": "Mutant glub",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/glub.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/poison",
+  "name": "Poison bottle",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/poison.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/spaceship_a",
+  "name": "Spaceship",
+  "theme": "Space",
+  "file": "res://assets/props/poly/spaceship_a.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/spaceship_b",
+  "name": "Fighter ship",
+  "theme": "Space",
+  "file": "res://assets/props/poly/spaceship_b.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/robot",
+  "name": "Robot",
+  "theme": "Space",
+  "file": "res://assets/props/poly/robot.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/mech",
+  "name": "Mech",
+  "theme": "Space",
+  "file": "res://assets/props/poly/mech.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/scifi_crate",
+  "name": "Sci-fi crate",
+  "theme": "Space",
+  "file": "res://assets/props/poly/scifi_crate.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/pickup_crate",
+  "name": "Supply crate",
+  "theme": "Space",
+  "file": "res://assets/props/poly/pickup_crate.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/space_truck",
+  "name": "Space truck",
+  "theme": "Space",
+  "file": "res://assets/props/poly/space_truck.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/alien_plants",
+  "name": "Alien plants",
+  "theme": "Space",
+  "file": "res://assets/props/poly/alien_plants.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/alien_plant",
+  "name": "Alien plant",
+  "theme": "Space",
+  "file": "res://assets/props/poly/alien_plant.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/turret_b",
+  "name": "Laser turret",
+  "theme": "Space",
+  "file": "res://assets/props/poly/turret_b.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/arc_reactor",
+  "name": "Reactor",
+  "theme": "Space",
+  "file": "res://assets/props/poly/arc_reactor.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/container",
+  "name": "Cargo container",
+  "theme": "Space",
+  "file": "res://assets/props/poly/container.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/alien",
+  "name": "Alien",
+  "theme": "Space",
+  "file": "res://assets/props/poly/alien.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/cactus_q",
+  "name": "Saguaro",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/cactus_q.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/prickly_pear",
+  "name": "Prickly pear",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/prickly_pear.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/desert_rock",
+  "name": "Desert rock",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/desert_rock.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/desert_boulder",
+  "name": "Sandstone boulder",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/desert_boulder.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/camel",
+  "name": "Camel",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/camel.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/pyramid",
+  "name": "Pyramid",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/pyramid.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/step_pyramid",
+  "name": "Step pyramid",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/step_pyramid.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/sandstone_pillar",
+  "name": "Sandstone pillar",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/sandstone_pillar.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/tumbleweed",
+  "name": "Tumbleweed",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/tumbleweed.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/desert_shelter",
+  "name": "Desert shelter",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/desert_shelter.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/tent_q",
+  "name": "Nomad tent",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/tent_q.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/palm_q",
+  "name": "Palm",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/palm_q.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/palm_trees",
+  "name": "Palm grove",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/palm_trees.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/desert_skull",
+  "name": "Bleached skull",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/desert_skull.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/canopy",
+  "name": "Canopy",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/canopy.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/monument",
+  "name": "Monument",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/monument.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/fish_bone",
+  "name": "Fish bones",
+  "theme": "Desert",
+  "file": "res://assets/props/poly/fish_bone.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/small_bridge",
+  "name": "Small bridge",
+  "theme": "River",
+  "file": "res://assets/props/poly/small_bridge.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/bridge",
+  "name": "Bridge",
+  "theme": "River",
+  "file": "res://assets/props/poly/bridge.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/rope_bridge",
+  "name": "Rope bridge",
+  "theme": "River",
+  "file": "res://assets/props/poly/rope_bridge.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/rowboat",
+  "name": "Rowboat",
+  "theme": "River",
+  "file": "res://assets/props/poly/rowboat.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/boat_q",
+  "name": "Boat",
+  "theme": "River",
+  "file": "res://assets/props/poly/boat_q.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/cattail",
+  "name": "Cattails",
+  "theme": "River",
+  "file": "res://assets/props/poly/cattail.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/lilypad_q",
+  "name": "Lily pad",
+  "theme": "River",
+  "file": "res://assets/props/poly/lilypad_q.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/water_lilies",
+  "name": "Water lilies",
+  "theme": "River",
+  "file": "res://assets/props/poly/water_lilies.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/lotus",
+  "name": "Lotus",
+  "theme": "River",
+  "file": "res://assets/props/poly/lotus.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/waterfall",
+  "name": "Waterfall",
+  "theme": "River",
+  "file": "res://assets/props/poly/waterfall.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/mill",
+  "name": "Water mill",
+  "theme": "River",
+  "file": "res://assets/props/poly/mill.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/fishing_net",
+  "name": "Fishing net",
+  "theme": "River",
+  "file": "res://assets/props/poly/fishing_net.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/dock",
+  "name": "Dock",
+  "theme": "River",
+  "file": "res://assets/props/poly/dock.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/dock_long",
+  "name": "Long dock",
+  "theme": "River",
+  "file": "res://assets/props/poly/dock_long.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/duck",
+  "name": "Duck",
+  "theme": "River",
+  "file": "res://assets/props/poly/duck.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/frog",
+  "name": "Frog",
+  "theme": "River",
+  "file": "res://assets/props/poly/frog.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/beaver",
+  "name": "Beaver",
+  "theme": "River",
+  "file": "res://assets/props/poly/beaver.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/dam",
+  "name": "Beaver dam",
+  "theme": "River",
+  "file": "res://assets/props/poly/dam.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/river_rock",
+  "name": "River rock",
+  "theme": "River",
+  "file": "res://assets/props/poly/river_rock.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/sail_ship",
+  "name": "Sailing ship",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/sail_ship.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/ship_q",
+  "name": "Ship",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/ship_q.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/small_ship",
+  "name": "Small ship",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/small_ship.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/shipwreck",
+  "name": "Shipwreck",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/shipwreck.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/coral",
+  "name": "Coral",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/coral.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/orange_coral",
+  "name": "Orange coral",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/orange_coral.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/kelp",
+  "name": "Kelp",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/kelp.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/seaweed",
+  "name": "Seaweed",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/seaweed.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/anchor",
+  "name": "Anchor",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/anchor.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/ocean_chest",
+  "name": "Sea chest",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/ocean_chest.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/gold_chest",
+  "name": "Chest of gold",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/gold_chest.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/lighthouse",
+  "name": "Lighthouse",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/lighthouse.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/life_ring",
+  "name": "Life ring",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/life_ring.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/crab",
+  "name": "Crab",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/crab.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/shark",
+  "name": "Shark",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/shark.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/jellyfish",
+  "name": "Jellyfish",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/jellyfish.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/octopus",
+  "name": "Octopus",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/octopus.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/seashell",
+  "name": "Seashell",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/seashell.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/turtle",
+  "name": "Sea turtle",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/turtle.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/floating_tree",
+  "name": "Driftwood tree",
+  "theme": "Ocean",
+  "file": "res://assets/props/poly/floating_tree.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/pine_trees",
+  "name": "Pine stand",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/pine_trees.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/bushes",
+  "name": "Bushes",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/bushes.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/berry_bush",
+  "name": "Berry bush",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/berry_bush.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/flower_bush",
+  "name": "Flowering bush",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/flower_bush.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/flowers",
+  "name": "Flowers",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/flowers.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/stag",
+  "name": "Stag",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/stag.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/deer",
+  "name": "Deer",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/deer.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/wolf",
+  "name": "Wolf",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/wolf.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/mushroom_q",
+  "name": "Toadstool",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/mushroom_q.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/rock_q",
+  "name": "Rock",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/rock_q.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/logs",
+  "name": "Logs",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/logs.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/tree_stump",
+  "name": "Tree stump",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/tree_stump.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/twisted_tree",
+  "name": "Twisted tree",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/twisted_tree.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/willow",
+  "name": "Willow",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/willow.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/weeping_willow",
+  "name": "Weeping willow",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/weeping_willow.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/snow_birch",
+  "name": "Snowy birch",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/snow_birch.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/birds_nest",
+  "name": "Bird's nest",
+  "theme": "Nature",
+  "file": "res://assets/props/poly/birds_nest.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/well",
+  "name": "Well",
+  "theme": "Town",
+  "file": "res://assets/props/poly/well.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/post_lantern",
+  "name": "Post lantern",
+  "theme": "Town",
+  "file": "res://assets/props/poly/post_lantern.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/market_stand",
+  "name": "Market stand",
+  "theme": "Town",
+  "file": "res://assets/props/poly/market_stand.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/market_stalls",
+  "name": "Market stalls",
+  "theme": "Town",
+  "file": "res://assets/props/poly/market_stalls.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/hay",
+  "name": "Hay bales",
+  "theme": "Town",
+  "file": "res://assets/props/poly/hay.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/broken_cart",
+  "name": "Broken cart",
+  "theme": "Town",
+  "file": "res://assets/props/poly/broken_cart.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/wagon",
+  "name": "Wagon",
+  "theme": "Town",
+  "file": "res://assets/props/poly/wagon.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/fox_statue",
+  "name": "Fox statue",
+  "theme": "Town",
+  "file": "res://assets/props/poly/fox_statue.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/bench_q",
+  "name": "Bench",
+  "theme": "Town",
+  "file": "res://assets/props/poly/bench_q.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/fruit_crate",
+  "name": "Fruit crate",
+  "theme": "Town",
+  "file": "res://assets/props/poly/fruit_crate.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/crate_q",
+  "name": "Crate",
+  "theme": "Town",
+  "file": "res://assets/props/poly/crate_q.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/wood_sign",
+  "name": "Wooden sign",
+  "theme": "Town",
+  "file": "res://assets/props/poly/wood_sign.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/anvil",
+  "name": "Anvil",
+  "theme": "Town",
+  "file": "res://assets/props/poly/anvil.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/forge",
+  "name": "Forge",
+  "theme": "Town",
+  "file": "res://assets/props/poly/forge.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/wheat",
+  "name": "Wheat field",
+  "theme": "Town",
+  "file": "res://assets/props/poly/wheat.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/wood_torch",
+  "name": "Wooden torch",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/wood_torch.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/bonfire",
+  "name": "Bonfire",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/bonfire.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/chest_closed",
+  "name": "Locked chest",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/chest_closed.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/throne_b",
+  "name": "Throne",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/throne_b.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/lever",
+  "name": "Lever",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/lever.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/bookcase",
+  "name": "Bookcase",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/bookcase.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/potion",
+  "name": "Potion",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/potion.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/sword_mount",
+  "name": "Sword mount",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/sword_mount.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/sword_stand",
+  "name": "Weapon rack",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/sword_stand.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/banner_q",
+  "name": "Banner",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/banner_q.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/trap_door",
+  "name": "Trap door",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/trap_door.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/gate_b",
+  "name": "Iron gate",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/gate_b.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/crown",
+  "name": "Crown",
+  "theme": "Dungeon",
+  "file": "res://assets/props/poly/crown.glb",
+  "rule": "none"
+ },
+ {
+  "id": "pirate/ship-pirate-large",
+  "name": "Pirate galleon",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/ship-pirate-large.glb",
+  "rule": "block"
+ },
+ {
+  "id": "pirate/ship-pirate-medium",
+  "name": "Pirate brig",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/ship-pirate-medium.glb",
+  "rule": "block"
+ },
+ {
+  "id": "pirate/ship-pirate-small",
+  "name": "Pirate sloop",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/ship-pirate-small.glb",
+  "rule": "block"
+ },
+ {
+  "id": "pirate/ship-ghost",
+  "name": "Ghost ship",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/ship-ghost.glb",
+  "rule": "block"
+ },
+ {
+  "id": "pirate/ship-wreck",
+  "name": "Wreck",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/ship-wreck.glb",
+  "rule": "block"
+ },
+ {
+  "id": "pirate/boat-row-large",
+  "name": "Longboat",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/boat-row-large.glb",
+  "rule": "low"
+ },
+ {
+  "id": "pirate/cannon",
+  "name": "Cannon",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/cannon.glb",
+  "rule": "low"
+ },
+ {
+  "id": "pirate/cannon-mobile",
+  "name": "Field cannon",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/cannon-mobile.glb",
+  "rule": "low"
+ },
+ {
+  "id": "pirate/cannon-ball",
+  "name": "Cannonballs",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/cannon-ball.glb",
+  "rule": "none"
+ },
+ {
+  "id": "pirate/chest",
+  "name": "Pirate chest",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/chest.glb",
+  "rule": "low"
+ },
+ {
+  "id": "pirate/crate-bottles",
+  "name": "Bottle crate",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/crate-bottles.glb",
+  "rule": "low"
+ },
+ {
+  "id": "pirate/barrel",
+  "name": "Rum barrel",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/barrel.glb",
+  "rule": "low"
+ },
+ {
+  "id": "pirate/flag-pirate-high",
+  "name": "Pirate flag",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/flag-pirate-high.glb",
+  "rule": "none"
+ },
+ {
+  "id": "pirate/mast-ropes",
+  "name": "Mast",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/mast-ropes.glb",
+  "rule": "high"
+ },
+ {
+  "id": "pirate/palm-detailed-bend",
+  "name": "Beach palm",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/palm-detailed-bend.glb",
+  "rule": "high"
+ },
+ {
+  "id": "pirate/rocks-sand-a",
+  "name": "Beach rocks",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/rocks-sand-a.glb",
+  "rule": "high"
+ },
+ {
+  "id": "pirate/structure-platform-dock",
+  "name": "Pier",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/structure-platform-dock.glb",
+  "rule": "none"
+ },
+ {
+  "id": "pirate/tower-watch",
+  "name": "Watchtower",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/tower-watch.glb",
+  "rule": "block"
+ },
+ {
+  "id": "pirate/bottle-large",
+  "name": "Message bottle",
+  "theme": "Ocean",
+  "file": "res://assets/props/pirate/bottle-large.glb",
+  "rule": "none"
+ },
+ {
+  "id": "pirate/patch-sand-foliage",
+  "name": "Dune grass",
+  "theme": "Desert",
+  "file": "res://assets/props/pirate/patch-sand-foliage.glb",
+  "rule": "none"
+ },
+ {
+  "id": "castle/siege-catapult",
+  "name": "Catapult",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/siege-catapult.glb",
+  "rule": "high"
+ },
+ {
+  "id": "castle/siege-ballista",
+  "name": "Ballista",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/siege-ballista.glb",
+  "rule": "high"
+ },
+ {
+  "id": "castle/siege-ram",
+  "name": "Battering ram",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/siege-ram.glb",
+  "rule": "high"
+ },
+ {
+  "id": "castle/siege-tower",
+  "name": "Siege tower",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/siege-tower.glb",
+  "rule": "block"
+ },
+ {
+  "id": "castle/siege-trebuchet",
+  "name": "Trebuchet",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/siege-trebuchet.glb",
+  "rule": "block"
+ },
+ {
+  "id": "castle/siege-catapult-demolished",
+  "name": "Wrecked catapult",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/siege-catapult-demolished.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "castle/tower-square",
+  "name": "Castle tower",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/tower-square.glb",
+  "rule": "block"
+ },
+ {
+  "id": "castle/tower-hexagon-base",
+  "name": "Round tower",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/tower-hexagon-base.glb",
+  "rule": "block"
+ },
+ {
+  "id": "castle/bridge-draw",
+  "name": "Drawbridge",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/bridge-draw.glb",
+  "rule": "none"
+ },
+ {
+  "id": "castle/metal-gate",
+  "name": "Iron portcullis",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/metal-gate.glb",
+  "rule": "block"
+ },
+ {
+  "id": "castle/flag-banner-long",
+  "name": "Castle banner",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/flag-banner-long.glb",
+  "rule": "none"
+ },
+ {
+  "id": "castle/wall-pillar",
+  "name": "Wall pillar",
+  "theme": "Dungeon",
+  "file": "res://assets/props/castle/wall-pillar.glb",
+  "rule": "block"
+ },
+ {
+  "id": "castle/tree-large",
+  "name": "Castle oak",
+  "theme": "Nature",
+  "file": "res://assets/props/castle/tree-large.glb",
+  "rule": "high"
+ },
+ {
+  "id": "castle/rocks-large",
+  "name": "Crags",
+  "theme": "Nature",
+  "file": "res://assets/props/castle/rocks-large.glb",
+  "rule": "high"
  }
 ]

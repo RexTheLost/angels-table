@@ -126,6 +126,14 @@ func _run() -> void:
 	ok(t.state.map.wall_at(Vector2i(4, 5)) == 7, "walls can wear a ground texture too (grass hedge)")
 	ok(BattleMap.from_dict(t.state.map.to_dict()).wall_at(Vector2i(2, 8)) == 3, "wall looks survive save / load")
 	# props: a forest (rectangle of oaks), a crypt that blocks, tinted statues, toxic barrels
+	var broken := []
+	for pi in t.prop_catalog():
+		var pn: Node3D = t._prop_node({"id": pi.id, "x": 0, "y": 0, "size": 1, "turn": 0.0})
+		if pn == null:
+			broken.append(pi.id)
+		else:
+			pn.free()
+	ok(broken.is_empty(), "every catalog prop loads (%d; broken: %s)" % [t.prop_catalog().size(), broken])
 	ok(t.prop_catalog().size() > 140 and t.prop_themes().has("Angelic") and t.prop_themes().has("Toxic"), "prop catalog: %d props in %s" % [t.prop_catalog().size(), t.prop_themes()])
 	ed.tool = "rect"
 	ed.prop_size = 1
@@ -175,6 +183,12 @@ func _run() -> void:
 	for th in [["poly/tree_lava", Vector2i(37, 28)], ["space/rock_crystalsLargeA", Vector2i(38, 24)], ["town/cart", Vector2i(31, 28)], ["dungeon/chest", Vector2i(21, 10)], ["poly/greek_temple", Vector2i(46, 14)]]:
 		ed._select("prop", th[0])
 		t._paint(th[1], false)
+	ed.prop_size = 2
+	var sx := 1
+	for th in ["poly/pyramid", "poly/camel", "poly/cactus_q", "pirate/ship-pirate-medium", "poly/lighthouse", "poly/coral", "poly/shark", "poly/rowboat", "poly/cattail", "poly/mill", "poly/unicorn", "poly/chapel", "poly/gallows", "poly/spaceship_a"]:
+		ed._select("prop", th)
+		t._paint(Vector2i(sx, 33), false)
+		sx += 2
 	var before_n: int = t.state.map.props.size()
 	ed._select("prop_erase", "")
 	t._paint(Vector2i(34, 24), false)
@@ -249,6 +263,12 @@ func _run() -> void:
 	t.cam_pivot.position = Vector3(17, 0, 13)
 	t._update_camera()
 	await shot("editor_props_close")
+	t.pitch = 0.55
+	t.yaw = 0.0
+	t.dist = 20.0
+	t.cam_pivot.position = Vector3(15, 0, 31)
+	t._update_camera()
+	await shot("editor_props_new")
 	t.paint_btn.button_pressed = true
 	# resize: 10 more on the left, 5 cut at the bottom
 	t.resize_map(10, 0, 0, -5)

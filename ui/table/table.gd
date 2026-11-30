@@ -534,7 +534,7 @@ func _prop_node(p: Dictionary) -> Node3D:
 			box = b if first else box.merge(b)
 			first = false
 	var s := clampi(int(p.get("size", 1)), 1, 5)
-	var span := maxf(box.size.x, box.size.z)
+	var span := maxf(maxf(box.size.x, box.size.z), box.size.y * 0.5)      # thin, tall models (reeds) stay at most twice as tall as wide
 	var k := (s * 0.92) / maxf(span, 0.01)
 	model.scale = Vector3.ONE * k
 	model.position = Vector3(-(box.position.x + box.size.x * 0.5) * k, -box.position.y * k, -(box.position.z + box.size.z * 0.5) * k)
