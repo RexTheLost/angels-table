@@ -1,0 +1,2 @@
+Wall textures from ambientCG (https://ambientcg.com), CC0 1.0 public domain. Colour maps only, shrunk to 512 px.
+brick = Bricks085, oldbrick = Bricks094, stoneblock = Bricks066, cliff = Rock030, planks = Planks023A, plaster = Plaster007

@@ -17,6 +17,7 @@ var body: VBoxContainer
 var tool := "brush"
 var size := 1
 var sel := {"kind": "terrain", "value": BattleMap.T.WALL}
+var wall_look := 0      # the look new walls / pillars / doors get (table.wall_names index)
 var anchor := Vector2i(-1, -1)
 var dragged := false
 var resize := {"left": 0, "right": 0, "top": 0, "bottom": 0}
@@ -114,6 +115,14 @@ func refresh() -> void:
 		for i in gnames.size():
 			var gi: int = i
 			gf.add_child(_pick(str(gnames[i]), sel.kind == "ground" and int(sel.value) == i, func(): _select("ground", gi)))
+	var wnames: Array = tb.wall_names() if tb.has_method("wall_names") else []
+	if not wnames.is_empty():
+		body.add_child(tb._heading("Wall look"))
+		body.add_child(tb._rich("[color=#9aa0b4]Paint it over walls and pillars; new walls and pillars you paint get it too.[/color]"))
+		var wf := _flow()
+		for i in wnames.size():
+			var wi: int = i
+			wf.add_child(_pick(str(wnames[i]), sel.kind == "wall" and int(sel.value) == i, func(): _select("wall", wi)))
 	body.add_child(tb._heading("Start squares and fog"))
 	var xf := _flow()
 	for o in [["start", "party", "Party start"], ["start", "enemy", "Enemy start"], ["start", "erase", "Erase start"],
@@ -183,6 +192,8 @@ func refresh() -> void:
 
 func _select(kind: String, value) -> void:
 	sel = {"kind": kind, "value": value}
+	if kind == "wall":
+		wall_look = int(value)
 	if kind == "terrain":
 		tb.paint_terrain = int(value)
 	elif kind == "fog":
@@ -198,6 +209,9 @@ func status() -> String:
 		"ground":
 			var gn: Array = tb.ground_names() if tb.has_method("ground_names") else []
 			what = str(gn[int(sel.value)]) if int(sel.value) < gn.size() else "ground"
+		"wall":
+			var wn: Array = tb.wall_names() if tb.has_method("wall_names") else []
+			what = "%s walls" % (str(wn[int(sel.value)]) if int(sel.value) < wn.size() else "plain")
 		"start":
 			what = {"party": "party start squares", "enemy": "enemy start squares", "erase": "erasing start squares"}[str(sel.value)]
 		"fog":
@@ -289,6 +303,13 @@ func apply(cells: Array) -> void:
 					continue
 				if m.terrain(c) != tv:
 					m.set_terrain(c, tv)
+					changed_map = true
+				if tv in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] and m.wall_at(c) != wall_look:
+					m.set_wall(c, wall_look)
+					changed_map = true
+			"wall":
+				if m.wall_at(c) != int(sel.value):
+					m.set_wall(c, int(sel.value))
 					changed_map = true
 			"ground":
 				if m.ground_at(c) != int(sel.value):

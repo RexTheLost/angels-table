@@ -25,6 +25,7 @@ var width := 0
 var height := 0
 var tiles := PackedByteArray()
 var ground := PackedByteArray()      # the ground texture per square (0 = the default for its terrain)
+var walls := PackedByteArray()       # the look of walls / pillars per square (0 = plain)
 var starts := {"party": [], "enemy": []}   # start squares the editor marks: [[x, y], ...]
 var name := "Untitled map"
 
@@ -36,6 +37,17 @@ func _init(w := 20, h := 14) -> void:
 	tiles.fill(T.FLOOR)
 	ground.resize(width * height)
 	ground.fill(0)
+	walls.resize(width * height)
+	walls.fill(0)
+
+
+func wall_at(c: Vector2i) -> int:
+	return walls[c.y * width + c.x] if in_bounds(c) else 0
+
+
+func set_wall(c: Vector2i, w: int) -> void:
+	if in_bounds(c):
+		walls[c.y * width + c.x] = w
 
 
 func ground_at(c: Vector2i) -> int:
@@ -57,6 +69,7 @@ func resized(left: int, right: int, top: int, bottom: int) -> BattleMap:
 			if m.in_bounds(nc):
 				m.set_terrain(nc, terrain(Vector2i(x, y)))
 				m.set_ground(nc, ground_at(Vector2i(x, y)))
+				m.set_wall(nc, wall_at(Vector2i(x, y)))
 	for side in starts:
 		for p in starts[side]:
 			var nc := Vector2i(int(p[0]) + left, int(p[1]) + top)
@@ -201,7 +214,7 @@ static func move_actions(feet: int, speed: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles),
-		"ground": Marshalls.raw_to_base64(ground), "starts": starts}
+		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts}
 
 
 static func from_dict(d: Dictionary) -> BattleMap:
@@ -213,6 +226,9 @@ static func from_dict(d: Dictionary) -> BattleMap:
 	var gr := Marshalls.base64_to_raw(str(d.get("ground", "")))
 	if gr.size() == m.ground.size():
 		m.ground = gr
+	var wl := Marshalls.base64_to_raw(str(d.get("walls", "")))
+	if wl.size() == m.walls.size():
+		m.walls = wl
 	var st = d.get("starts", {})
 	if st is Dictionary:
 		for side in ["party", "enemy"]:

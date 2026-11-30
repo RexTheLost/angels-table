@@ -100,6 +100,31 @@ func _run() -> void:
 		t._paint(g[1], false)
 		t._paint(g[2], false)
 	ok(t.state.map.ground_at(Vector2i(17, 13)) == 13, "a marble floor in the room")
+	# wall looks: brick over the room's walls, then a new stone-block wall, and cliff pillars
+	ed.tool = "rect"
+	ed._select("wall", 1)
+	t._paint(Vector2i(10, 8), false)
+	t._paint(Vector2i(24, 18), false)
+	ok(t.state.map.wall_at(Vector2i(10, 8)) == 1 and t.state.map.wall_at(Vector2i(24, 13)) == 1, "brick wall look painted over the room")
+	ed._select("wall", 3)
+	ed.tool = "line"
+	ed._select("terrain", BattleMap.T.WALL)
+	t._paint(Vector2i(2, 2), false)
+	t._paint(Vector2i(2, 15), false)
+	ok(t.state.map.terrain(Vector2i(2, 8)) == BattleMap.T.WALL and t.state.map.wall_at(Vector2i(2, 8)) == 3, "new walls get the chosen look (stone blocks)")
+	ed._select("wall", 4)
+	ed.tool = "brush"
+	ed.size = 1
+	ed._select("terrain", BattleMap.T.HIGH_COVER)
+	for pc2 in [Vector2i(14, 11), Vector2i(20, 11), Vector2i(14, 15), Vector2i(20, 15)]:
+		t._paint(pc2, false)
+	ed._select("wall", 7)
+	ed.tool = "line"
+	ed._select("terrain", BattleMap.T.WALL)
+	t._paint(Vector2i(4, 2), false)
+	t._paint(Vector2i(4, 15), false)
+	ok(t.state.map.wall_at(Vector2i(4, 5)) == 7, "walls can wear a ground texture too (grass hedge)")
+	ok(BattleMap.from_dict(t.state.map.to_dict()).wall_at(Vector2i(2, 8)) == 3, "wall looks survive save / load")
 	ed.refresh()
 	t.pitch = 1.55
 	t.yaw = 0.0
@@ -114,6 +139,12 @@ func _run() -> void:
 	t.cam_pivot.position = Vector3(22, 0, 18)
 	t._update_camera()
 	await shot("editor_close")
+	t.pitch = 0.5
+	t.yaw = 0.5
+	t.dist = 12.0
+	t.cam_pivot.position = Vector3(12, 0, 14)
+	t._update_camera()
+	await shot("editor_walls")
 	t.paint_btn.button_pressed = true
 	# resize: 10 more on the left, 5 cut at the bottom
 	t.resize_map(10, 0, 0, -5)

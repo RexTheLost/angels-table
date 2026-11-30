@@ -452,6 +452,46 @@ func ground_names() -> Array:
 	return ["Plain"] + GROUNDS.map(func(g): return str(g).capitalize())
 
 
+## Wall looks (walls and pillars): the wall textures (assets/walls, CC0 from ambientCG), then
+## every ground texture too. 0 = plain colour.
+const WALL_LOOKS := ["brick", "oldbrick", "stoneblock", "cliff", "planks", "plaster"]
+const WALL_LOOK_NAMES := ["Brick", "Old brick", "Stone blocks", "Cliff", "Planks", "Plaster"]
+var _wall_mats := {}
+
+
+func wall_names() -> Array:
+	return ["Plain"] + WALL_LOOK_NAMES + GROUNDS.map(func(g): return str(g).capitalize())
+
+
+func _wall_texture(look: int) -> Texture2D:
+	if look <= 0:
+		return null
+	if look <= WALL_LOOKS.size():
+		return load("res://assets/walls/%s.jpg" % WALL_LOOKS[look - 1])
+	var gi := look - WALL_LOOKS.size() - 1
+	return load("res://assets/ground/%s.jpg" % GROUNDS[gi]) if gi < GROUNDS.size() else null
+
+
+## The material for a wall-type block with a look: the texture wrapped round it in world space.
+func _wall_material(color: Color, look: int) -> StandardMaterial3D:
+	var key := "%s/%d" % [color.to_html(), look]
+	if _wall_mats.has(key):
+		return _wall_mats[key]
+	var mt := StandardMaterial3D.new()
+	mt.roughness = 0.85
+	var tex := _wall_texture(look)
+	if tex == null:
+		mt.albedo_color = color
+	else:
+		mt.albedo_texture = tex
+		mt.uv1_triplanar = true
+		mt.uv1_world_triplanar = true
+		mt.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_wall_mats[key] = mt
+	return mt
+
+
 func _ground_array() -> Texture2DArray:
 	if _ground_arr != null:
 		return _ground_arr
@@ -530,14 +570,20 @@ func _rebuild_map() -> void:
 		BattleMap.T.DOOR: [Vector3(0.9, 1.0, 0.25), Color("7a4a24")],
 		BattleMap.T.DOOR_OPEN: [Vector3(0.9, 0.06, 0.25), Color("9a6a3c")],
 		BattleMap.T.WATER: [Vector3(1.0, 0.03, 1.0), Color("2f5f9a")]}
-	for k in kinds:
-		var cells := []
-		for y in m.height:
-			for x in m.width:
-				if m.terrain(Vector2i(x, y)) == k:
-					cells.append(Vector2i(x, y))
-		if cells.is_empty():
-			continue
+	var groups := {}      # [kind, look] -> cells (walls and pillars can carry a look)
+	for y in m.height:
+		for x in m.width:
+			var c0 := Vector2i(x, y)
+			var k0 := m.terrain(c0)
+			if kinds.has(k0):
+				var look := m.wall_at(c0) if k0 in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] else 0
+				var gk := Vector2i(k0, look)
+				if not groups.has(gk):
+					groups[gk] = []
+				(groups[gk] as Array).append(c0)
+	for gk in groups:
+		var k: int = gk.x
+		var cells: Array = groups[gk]
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -549,10 +595,7 @@ func _rebuild_map() -> void:
 			var c: Vector2i = cells[i]
 			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, kinds[k][0].y * 0.5, c.y + 0.5)))
 		mmi.multimesh = mm
-		var bmat := StandardMaterial3D.new()
-		bmat.albedo_color = kinds[k][1]
-		bmat.roughness = 0.85
-		mmi.material_override = bmat
+		mmi.material_override = _wall_material(kinds[k][1], gk.y)
 		map_root.add_child(mmi)
 		block_meshes.append(mmi)
 	cam_pivot.position = Vector3(m.width * 0.5, 0, m.height * 0.5)
