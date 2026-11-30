@@ -264,6 +264,38 @@ func _run() -> void:
 	t._paint(Vector2i(56, 33), false)
 	ed.clear_area()
 	ok(m2.terrain(Vector2i(42, 23)) == BattleMap.T.FLOOR and m2.props.size() == n0, "delete empties the area")
+	# turn / flip the copy: an L of wall (3 wide, 2 tall) with a 1-square barrel at its corner
+	for cc in [Vector2i(2, 36), Vector2i(3, 36), Vector2i(4, 36), Vector2i(2, 37)]:
+		m2.set_terrain(cc, BattleMap.T.WALL)
+	m2.add_prop("dungeon/barrel", Vector2i(4, 37), 1, "low", 0.0, "")
+	ed.set_area(Vector2i(2, 36), Vector2i(4, 37))
+	ed.copy_area()
+	ed.transform_clipboard("turn")
+	ok(int(ed.clipboard.w) == 2 and int(ed.clipboard.h) == 3, "turned: 3x2 becomes 2x3")
+	ed.paste_at(Vector2i(8, 37))
+	# turned clockwise: top row (2,36)(3,36)(4,36) -> right column x=9, y 34..36; (2,37) -> (8,34); barrel (4,37) -> (8,36)
+	ok(m2.terrain(Vector2i(9, 37)) == BattleMap.T.WALL and m2.terrain(Vector2i(9, 39)) == BattleMap.T.WALL and m2.terrain(Vector2i(8, 37)) == BattleMap.T.WALL and str(m2.prop_at(Vector2i(8, 39)).get("id", "")) == "dungeon/barrel", "turned paste: walls and barrel in the turned spots")
+	ed.transform_clipboard("flip_h")
+	ed.paste_at(Vector2i(12, 37))
+	ok(m2.terrain(Vector2i(12, 37)) == BattleMap.T.WALL and m2.terrain(Vector2i(13, 37)) == BattleMap.T.WALL and str(m2.prop_at(Vector2i(13, 39)).get("id", "")) == "dungeon/barrel", "flipped left-right")
+	ed.transform_clipboard("flip_v")
+	ed.paste_at(Vector2i(16, 37))
+	ok(m2.terrain(Vector2i(16, 39)) == BattleMap.T.WALL and str(m2.prop_at(Vector2i(17, 37)).get("id", "")) == "dungeon/barrel", "flipped top-bottom")
+	ed.transform_clipboard("turn")
+	ed.transform_clipboard("turn")
+	ed.transform_clipboard("turn")
+	ed.transform_clipboard("turn")
+	ok(int(ed.clipboard.w) == 2, "four turns come back round")
+	ed.tool = "paste"
+	ed.refresh()
+	await frames(2)
+	(ed.panel.get_child(0).get_child(1) as ScrollContainer).scroll_vertical = 0
+	t.pitch = 1.3
+	t.yaw = 0.0
+	t.dist = 16.0
+	t.cam_pivot.position = Vector3(11, 0, 36)
+	t._update_camera()
+	await shot("editor_paste_panel")
 	ed.area = Rect2i()
 	ed.tool = "brush"
 	ed.refresh()

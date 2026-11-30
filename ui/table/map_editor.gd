@@ -541,12 +541,68 @@ func _area_box() -> void:
 	elif tool == "select":
 		body.add_child(tb._rich("[color=#9aa0b4]Drag over the map to select an area.[/color]"))
 	if not clipboard.is_empty():
-		body.add_child(tb._rich("Copied: %d x %d squares, %d props.%s" % [int(clipboard.w), int(clipboard.h), (clipboard.props as Array).size(),
+		var npr := (clipboard.props as Array).size()
+		body.add_child(tb._rich("Copied: %d x %d squares, %d prop%s.%s" % [int(clipboard.w), int(clipboard.h), npr, "" if npr == 1 else "s",
 			" Click the map where its top-left corner goes." if tool == "paste" else ""]))
+		var xf := _flow()
+		for o in [["Turn 90°", "turn"], ["Flip ↔", "flip_h"], ["Flip ↕", "flip_v"]]:
+			var how: String = o[1]
+			xf.add_child(tb._button(o[0], func():
+				transform_clipboard(how)
+				refresh()))
 		if tool != "paste":
 			body.add_child(tb._button("Paste…", func():
 				tool = "paste"
 				refresh()))
+
+
+## Turns the copied area 90° clockwise ("turn") or mirrors it ("flip_h" left-right, "flip_v"
+## top-bottom): every square moves, and each prop keeps its footprint and turns with it.
+func transform_clipboard(how: String) -> void:
+	if clipboard.is_empty():
+		return
+	var w := int(clipboard.w)
+	var h := int(clipboard.h)
+	var cells := []
+	for cell in clipboard.cells:
+		var d := _xform_point(how, Vector2i(int(cell[0]), int(cell[1])), w, h)
+		cells.append([d.x, d.y, cell[2], cell[3], cell[4]])
+	var props := []
+	for p in clipboard.props:
+		var s := int(p.size)
+		var k := (s - 1) / 2
+		var o := Vector2i(int(p.dx) - k, int(p.dy) - k)       # the footprint's top-left
+		var no: Vector2i
+		var turn := float(p.turn)
+		match how:
+			"turn":
+				no = Vector2i(h - (o.y + s), o.x)
+				turn -= PI / 2
+			"flip_h":
+				no = Vector2i(w - (o.x + s), o.y)
+				turn = PI - turn
+			_:
+				no = Vector2i(o.x, h - (o.y + s))
+				turn = -turn
+		var q: Dictionary = p.duplicate()
+		q.dx = no.x + k
+		q.dy = no.y + k
+		q.turn = fposmod(turn, TAU)
+		props.append(q)
+	clipboard.cells = cells
+	clipboard.props = props
+	if how == "turn":
+		clipboard.w = h
+		clipboard.h = w
+
+
+static func _xform_point(how: String, d: Vector2i, w: int, h: int) -> Vector2i:
+	match how:
+		"turn":
+			return Vector2i(h - 1 - d.y, d.x)
+		"flip_h":
+			return Vector2i(w - 1 - d.x, d.y)
+	return Vector2i(d.x, h - 1 - d.y)
 
 
 func set_area(a: Vector2i, b: Vector2i) -> void:
