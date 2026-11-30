@@ -141,6 +141,21 @@ func _build_world() -> void:
 
 	overlay = _flat_multimesh(0.9, Color.WHITE, true)
 	path_overlay = _flat_multimesh(0.34, Color(1, 0.85, 0.3, 0.9), false)
+	# movement display: a faint outline of the reach, a line from the token to the cursor (snapped to
+	# the squares), a mark where each Move action (AP) ends, and "movement left" above the cursor
+	reach_outline = _box_multimesh(Vector3(1.0, 0.03, 0.1), Color(0.55, 0.85, 1.0, 0.85))
+	path_line = _box_multimesh(Vector3(1.0, 0.03, 0.14), Color(1.0, 0.82, 0.3, 0.95))
+	ap_marks = _box_multimesh(Vector3(0.3, 0.05, 0.3), Color(1, 1, 1, 0.95))
+	move_label = Label3D.new()
+	move_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	move_label.no_depth_test = true
+	move_label.font_size = 64
+	move_label.pixel_size = 0.0065
+	move_label.outline_size = 16
+	move_label.modulate = Color(1, 0.95, 0.8)
+	move_label.visible = false
+	map_root.add_child(move_label)
+	_apply_move_style.call_deferred()
 	hover_mesh = MeshInstance3D.new()
 	var hm := PlaneMesh.new()
 	hm.size = Vector2(0.98, 0.98)
@@ -165,6 +180,235 @@ func _build_world() -> void:
 		dice3d.show_roll(sides, value)
 		if net != null:
 			net.dice_rolled(sides, value))   # online: every player sees the dice land too
+
+
+var reach_outline: MultiMeshInstance3D
+var path_line: MultiMeshInstance3D
+var ap_marks: MultiMeshInstance3D
+var move_label: Label3D
+
+## How the movement display looks (each player's own choice, kept in settings.json).
+const MOVE_STYLE := {"line_color": "ffd14d", "line_alpha": 0.95, "line_width": 0.14,
+	"outline_color": "8cd9ff", "outline_alpha": 0.85, "outline_width": 0.1,
+	"mark_shape": "diamond", "mark_color": "ffffff", "mark_alpha": 0.95, "mark_size": 0.3, "label_size": 64}
+const MARK_SHAPES := ["diamond", "square", "circle", "triangle", "ring"]
+
+
+func _move_style() -> Dictionary:
+	var s: Dictionary = MOVE_STYLE.duplicate()
+	var mine = Session.settings.get("move_style", {})
+	if mine is Dictionary:
+		for k in mine:
+			if s.has(k):
+				s[k] = mine[k]
+	return s
+
+
+func _style_color(key: String) -> Color:
+	var st := _move_style()
+	var c := Color(str(st[key + "_color"]))
+	c.a = float(st[key + "_alpha"])
+	return c
+
+
+## Rebuilds the line / outline / marker meshes from the style.
+func _apply_move_style() -> void:
+	if path_line == null:
+		return
+	var st := _move_style()
+	(path_line.multimesh.mesh as BoxMesh).size = Vector3(1.0, 0.03, float(st.line_width))
+	(reach_outline.multimesh.mesh as BoxMesh).size = Vector3(1.0, 0.03, float(st.outline_width))
+	var sz := float(st.mark_size)
+	var mesh: Mesh
+	match str(st.mark_shape):
+		"circle":
+			var cy := CylinderMesh.new()
+			cy.top_radius = sz * 0.5
+			cy.bottom_radius = sz * 0.5
+			cy.height = 0.05
+			mesh = cy
+		"triangle":
+			var tr := CylinderMesh.new()
+			tr.top_radius = sz * 0.6
+			tr.bottom_radius = sz * 0.6
+			tr.height = 0.05
+			tr.radial_segments = 3
+			mesh = tr
+		"ring":
+			var to := TorusMesh.new()
+			to.inner_radius = sz * 0.3
+			to.outer_radius = sz * 0.5
+			mesh = to
+		_:
+			var bx := BoxMesh.new()
+			bx.size = Vector3(sz, 0.05, sz)
+			mesh = bx
+	ap_marks.multimesh.mesh = mesh
+	move_label.font_size = int(st.label_size)
+	_recompute_reach()
+
+
+func _move_style_dialog() -> void:
+	var v: VBoxContainer = _open_modal("Move display")
+	v.add_child(_rich("How the path line, the reach outline and the Move-action marks look (only on this device)."))
+	var st := _move_style()
+	var mine: Dictionary = (Session.settings.get("move_style", {}) as Dictionary).duplicate() if Session.settings.get("move_style", {}) is Dictionary else {}
+	var save := func(k: String, val):
+		mine[k] = val
+		Session.settings.move_style = mine
+		Session.save_settings()
+		_apply_move_style()
+	for part in [["line", "Path line"], ["outline", "Reach outline"], ["mark", "Move-action marks"]]:
+		var key: String = part[0]
+		v.add_child(_heading(part[1]))
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		var cp := ColorPickerButton.new()
+		cp.color = Color(str(st[key + "_color"]))
+		cp.edit_alpha = false
+		cp.custom_minimum_size = Vector2(70, 32)
+		cp.color_changed.connect(func(c): save.call(key + "_color", c.to_html(false)))
+		row.add_child(cp)
+		var al := HSlider.new()
+		al.min_value = 0.1
+		al.max_value = 1.0
+		al.step = 0.05
+		al.value = float(st[key + "_alpha"])
+		al.custom_minimum_size.x = 140
+		al.tooltip_text = "Transparency"
+		al.value_changed.connect(func(x): save.call(key + "_alpha", x))
+		var al_l := Label.new()
+		al_l.text = "Opacity"
+		row.add_child(al_l)
+		row.add_child(al)
+		var wk: String = key + ("_size" if key == "mark" else "_width")
+		var ws := HSlider.new()
+		ws.min_value = 0.04 if key != "mark" else 0.15
+		ws.max_value = 0.4 if key != "mark" else 0.7
+		ws.step = 0.01
+		ws.value = float(st[wk])
+		ws.custom_minimum_size.x = 140
+		ws.value_changed.connect(func(x): save.call(wk, x))
+		var ws_l := Label.new()
+		ws_l.text = "Size" if key == "mark" else "Thickness"
+		row.add_child(ws_l)
+		row.add_child(ws)
+		if key == "mark":
+			var so := OptionButton.new()
+			for sh in MARK_SHAPES:
+				so.add_item(sh.capitalize())
+				if sh == str(st.mark_shape):
+					so.select(so.item_count - 1)
+			so.item_selected.connect(func(i): save.call("mark_shape", MARK_SHAPES[i]))
+			v.add_child(so)
+	v.add_child(_heading("Label"))
+	var ls := HSlider.new()
+	ls.min_value = 32
+	ls.max_value = 110
+	ls.step = 2
+	ls.value = int(st.label_size)
+	ls.value_changed.connect(func(x): save.call("label_size", int(x)))
+	v.add_child(ls)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(_button("Reset", func():
+		Session.settings.erase("move_style")
+		Session.save_settings()
+		_apply_move_style()
+		_close_modal()))
+	r.add_child(_button("Done", _close_modal))
+
+
+func _box_multimesh(size: Vector3, color: Color) -> MultiMeshInstance3D:
+	var mmi := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var bm := BoxMesh.new()
+	bm.size = size
+	mm.mesh = bm
+	mmi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.render_priority = 8
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map_root.add_child(mmi)
+	return mmi
+
+
+## The faint outline around the squares a token can stop on this turn.
+func _draw_reach_outline(t: Dictionary) -> void:
+	var mm := reach_outline.multimesh
+	if t.is_empty() or reach.is_empty():
+		mm.instance_count = 0
+		return
+	var n := BattleMap.size_cells(t.size)
+	var inside := {}
+	for c in reach:
+		if not reach[c].get("pass_only", false) or c == TableState.cell_of(t):
+			for f in state.map.footprint(c, n):
+				inside[f] = true
+	var segs := []
+	for c in inside:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not inside.has(c + d):
+				var mid := Vector3(c.x + 0.5 + d.x * 0.5, 0.04, c.y + 0.5 + d.y * 0.5)
+				segs.append([mid, d.x != 0])
+	mm.instance_count = segs.size()
+	for i in segs.size():
+		var b := Basis(Vector3.UP, PI / 2) if segs[i][1] else Basis()
+		mm.set_instance_transform(i, Transform3D(b, segs[i][0]))
+		mm.set_instance_color(i, _style_color("outline"))
+
+
+## The path line from the token to `goal` with a mark at the end of each Move action.
+func _draw_path_line(t: Dictionary, path: Array[Vector2i], speed: int) -> void:
+	var lm := path_line.multimesh
+	var am := ap_marks.multimesh
+	var n := BattleMap.size_cells(t.size)
+	var off := Vector3(n * 0.5, 0.06, n * 0.5)
+	var pts: Array = [Vector3(TableState.cell_of(t).x, 0, TableState.cell_of(t).y) + off]
+	for c in path:
+		pts.append(Vector3(c.x, 0, c.y) + off)
+	lm.instance_count = maxi(0, pts.size() - 1)
+	for i in range(1, pts.size()):
+		var a: Vector3 = pts[i - 1]
+		var b: Vector3 = pts[i]
+		var dir := b - a
+		var len := dir.length()
+		var basis := Basis(Vector3.UP, atan2(-dir.z, dir.x)) * Basis.from_scale(Vector3(len + 0.14, 1, 1))
+		lm.set_instance_transform(i - 1, Transform3D(basis, (a + b) * 0.5))
+		lm.set_instance_color(i - 1, _style_color("line"))
+	var marks := []
+	if speed > 0 and in_combat():
+		var last := 0
+		for c in path:
+			var cost := int(reach.get(c, {}).get("cost", 0))
+			var band := (cost - 1) / speed if cost > 0 else 0
+			if band > last:
+				marks.append(c)
+				last = band
+	am.instance_count = marks.size()
+	for i in marks.size():
+		var c: Vector2i = marks[i]
+		mm_set(am, i, Vector3(c.x, 0, c.y) + off + Vector3(0, 0.02, 0), _style_color("mark"))
+
+
+func mm_set(mm: MultiMesh, i: int, pos: Vector3, col: Color) -> void:
+	var rot := PI / 4 if str(_move_style().mark_shape) == "diamond" else 0.0
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rot), pos))
+	mm.set_instance_color(i, col)
+
+
+func _clear_move_display() -> void:
+	if path_line:
+		path_line.multimesh.instance_count = 0
+		ap_marks.multimesh.instance_count = 0
+		move_label.visible = false
 
 
 func _flat_multimesh(size: float, color: Color, per_instance_color: bool) -> MultiMeshInstance3D:
@@ -924,6 +1168,8 @@ func _token_speed(t: Dictionary) -> int:
 
 func _recompute_reach() -> void:
 	reach = {}
+	if reach_outline:
+		reach_outline.multimesh.instance_count = 0
 	var mm := overlay.multimesh
 	if selected < 0 or painting:
 		mm.instance_count = 0
@@ -947,14 +1193,8 @@ func _recompute_reach() -> void:
 		_show_hover()
 		return
 	reach = state.move_reach(t, budget, move_mode)
-	var cells := reach.keys().filter(func(c): return not reach[c].get("pass_only", false) and c != TableState.cell_of(t))
-	var n := BattleMap.size_cells(t.size)
-	mm.instance_count = cells.size()
-	for i in cells.size():
-		var c: Vector2i = cells[i]
-		var moves := BattleMap.move_actions(int(reach[c].cost), speed)
-		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(n, 1, n)), Vector3(c.x + n * 0.5, 0.015, c.y + n * 0.5)))
-		mm.set_instance_color(i, MOVE_BAND_COLORS[clampi(moves - 1, 0, 3)])
+	mm.instance_count = 0
+	_draw_reach_outline(t)
 	_show_hover()
 
 
@@ -966,6 +1206,7 @@ func _show_hover() -> void:
 	hover_mesh.position = Vector3(hover_cell.x + 0.5, 0.02, hover_cell.y + 0.5)
 	var pmm := path_overlay.multimesh
 	pmm.instance_count = 0
+	_clear_move_display()
 	if painting:
 		status_label.text = "Painting %s — click or drag on the map. Turn Paint off to move tokens." % paint_opt.get_item_text(paint_opt.get_item_index(paint_terrain))
 		return
@@ -989,14 +1230,29 @@ func _show_hover() -> void:
 			status_label.text = "Can't stop on another creature."
 			return
 		var n := BattleMap.size_cells(t.size)
-		pmm.instance_count = path.size()
-		for i in path.size():
-			pmm.set_instance_transform(i, Transform3D(Basis(), Vector3(path[i].x + n * 0.5, 0.03, path[i].y + n * 0.5)))
+		var rb := reach_budget(t, move_mode, gm_move)
+		var spd := int(rb.speed)
+		_draw_path_line(t, path, spd)
 		var ft: int = reach[hover_cell].cost
-		var moves := BattleMap.move_actions(ft, _token_speed(t))
-		status_label.text = "%s: %d ft  ·  %d Move action%s (%d AP)  ·  speed %d ft" % [t.name, ft, moves, "" if moves == 1 else "s", moves, _token_speed(t)]
+		var moves := BattleMap.move_actions(ft, spd)
+		var left := maxi(0, int(rb.budget) - ft)
+		if in_combat() and not gm_move:
+			move_label.text = "%d ft  ·  %d AP\n%d ft left" % [ft, moves, left]
+		else:
+			move_label.text = "%d ft" % ft
+		move_label.position = Vector3(hover_cell.x + n * 0.5, 1.7, hover_cell.y + n * 0.5)
+		move_label.visible = true
+		status_label.text = "%s: %d ft  ·  %d Move action%s (%d AP)  ·  speed %d ft" % [t.name, ft, moves, "" if moves == 1 else "s", moves, spd]
+	elif not reach.is_empty() and state.map.in_bounds(hover_cell) and hover_cell != TableState.cell_of(t):
+		move_label.text = "out of reach"
+		move_label.position = Vector3(hover_cell.x + 0.5, 1.7, hover_cell.y + 0.5)
+		move_label.modulate = Color(1, 0.6, 0.55)
+		move_label.visible = true
+		status_label.text = "%s: that square is out of reach this turn (speed %d ft per Move, 1 AP)." % [t.name, _token_speed(t)]
+		return
 	else:
-		status_label.text = "%s selected  ·  speed %d ft per Move (1 AP)  ·  blue = 1 Move, teal = 2, orange = 3, red = 4" % [t.name, _token_speed(t)]
+		status_label.text = "%s selected  ·  speed %d ft per Move (1 AP)  ·  point at a square inside the outline to see the path" % [t.name, _token_speed(t)]
+	move_label.modulate = Color(1, 0.95, 0.8)
 
 
 ## {budget, speed (for the Move-action bands), mode} for moving token `t` this way now.
@@ -1345,6 +1601,7 @@ func _build_ui() -> void:
 	cpb.name = "CampaignButton"
 	cpb.visible = Session.campaign != null
 	bar.add_child(cpb)
+	bar_button.call("Move display", _move_style_dialog)
 	bar_button.call("Report", func(): ReportBox.open(ui.get_child(0), "table"))
 	if touch_ui():
 		bar.add_child(_button("Panels", _toggle_panels))

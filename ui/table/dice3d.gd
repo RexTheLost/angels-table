@@ -11,7 +11,7 @@ signal settled(die: RigidBody3D, value: int)
 
 const LAYER := 1 << 7              # dice + tray only collide with each other
 const MAX_DICE := 10
-const LINGER := 4.0                # seconds a settled die stays before it shrinks away
+const LINGER := 2.5                # seconds a settled die stays before it shrinks away
 const COLORS := {4: Color("4f8fe0"), 6: Color("e2b55a"), 8: Color("7fcf8a"), 10: Color("c77dd8"),
 	12: Color("ee7a6e"), 20: Color("d9773a")}
 
