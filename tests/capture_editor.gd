@@ -145,6 +145,23 @@ func _run() -> void:
 	ed._select("prop", "poly/angel_statue")
 	t._paint(Vector2i(17, 13), false)
 	ok(t.state.map.terrain(Vector2i(17, 13)) == BattleMap.T.FLOOR and not t.state.map.prop_at(Vector2i(17, 13)).is_empty(), "rule picked per prop: an angel statue that's looks only")
+	# edit a placed prop: click it, then change size / rule / tint / turn
+	ed._select("prop_edit", "")
+	t._paint(Vector2i(17, 13), false)
+	ok(ed.edit_cell == Vector2i(17, 13), "clicking a prop picks it for editing")
+	var turn0: float = float(t.state.map.prop_at(Vector2i(17, 13)).turn)
+	ed.change_edited({"turn": fposmod(turn0 + PI / 2, TAU)})
+	ok(is_equal_approx(float(t.state.map.prop_at(Vector2i(17, 13)).turn), fposmod(turn0 + PI / 2, TAU)), "turn 90 degrees")
+	ed.change_edited({"rule": "high"})
+	ok(t.state.map.terrain(Vector2i(17, 13)) == BattleMap.T.HIGH_COVER, "rule changed: the statue is now high cover")
+	ed.change_edited({"size": 3, "tint": ""})
+	var ep: Dictionary = t.state.map.prop_at(Vector2i(17, 13))
+	ok(int(ep.size) == 3 and str(ep.tint) == "" and t.state.map.terrain(Vector2i(16, 12)) == BattleMap.T.HIGH_COVER, "size 3, tint off")
+	t.state.map.add_prop("dungeon/pot", Vector2i(19, 13), 1, "none", 0.0, "")
+	ok(not ed.change_edited({"size": 5}) and int(t.state.map.prop_at(Vector2i(17, 13)).size) == 3, "a size that runs into another prop is refused and nothing changes")
+	t.state.map.remove_prop(Vector2i(19, 13))
+	ed.change_edited({"size": 2, "rule": "none", "tint": "angelic"})
+	ok(t.state.map.terrain(Vector2i(16, 12)) == BattleMap.T.FLOOR, "back to looks only: the ground under it returns")
 	ed.prop_size = 1
 	ed.prop_rule = ""
 	ed.prop_tint = "toxic"
@@ -178,6 +195,19 @@ func _run() -> void:
 	t.player_view = false
 	t.state.set_fog(Vector2i(42, 3), false)
 	t._rebuild_fog()
+	ed._select("prop_edit", "")
+	t._paint(Vector2i(17, 13), false)
+	await frames(2)
+	var esc2: ScrollContainer = ed.panel.get_child(0).get_child(1)
+	for hc in ed.body.get_children():
+		if hc is Label and (hc as Label).text == "Props":
+			esc2.scroll_vertical = int((hc as Control).position.y) - 10
+	t.pitch = 0.7
+	t.yaw = 0.0
+	t.dist = 14.0
+	t.cam_pivot.position = Vector3(17, 0, 13)
+	t._update_camera()
+	await shot("editor_prop_edit")
 	ed.prop_size = 1
 	ed.refresh()
 	t.pitch = 1.55

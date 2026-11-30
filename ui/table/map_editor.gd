@@ -26,6 +26,7 @@ var prop_theme := ""
 var prop_size := 1
 var prop_rule := ""        # "" = the prop's own default rule
 var prop_tint := ""
+var edit_cell := Vector2i(-1, -1)     # "Edit placed prop": the prop being changed
 const RULE_NAMES := {"": "Its default", "none": "Nothing (looks only)", "difficult": "Difficult terrain",
 	"low": "Low cover", "high": "High cover", "block": "Blocks (like a wall)"}
 const TINT_NAMES := {"": "No tint", "toxic": "Toxic green", "hellish": "Hellish red", "angelic": "Angelic gold",
@@ -220,7 +221,12 @@ func _props_section() -> void:
 		refresh())
 	body.add_child(to)
 	var pf := _flow()
+	pf.add_child(_pick("Edit placed prop", sel.kind == "prop_edit", func(): _select("prop_edit", "")))
 	pf.add_child(_pick("Remove prop", sel.kind == "prop_erase", func(): _select("prop_erase", "")))
+	if sel.kind == "prop_edit":
+		_prop_edit_box()
+		body.add_child(tb._button("Prop and texture credits", _credits))
+		return
 	for p in tb.prop_catalog():
 		if str(p.theme) != prop_theme:
 			continue
@@ -260,6 +266,82 @@ func _props_section() -> void:
 	body.add_child(tb._button("Prop and texture credits", _credits))
 
 
+## The "Edit placed prop" controls: click a prop on the map, then change it here.
+func _prop_edit_box() -> void:
+	var m: BattleMap = tb.state.map
+	var p := m.prop_at(edit_cell) if edit_cell.x >= 0 else {}
+	if p.is_empty():
+		body.add_child(tb._rich("[color=#9aa0b4]Click a prop on the map to change it.[/color]"))
+		_preview([])
+		return
+	_preview(BattleMap.prop_cells(p))
+	body.add_child(tb._rich("Editing [b]%s[/b]" % str(tb.prop_info(str(p.id)).get("name", p.id))))
+	var g := GridContainer.new()
+	g.columns = 2
+	body.add_child(g)
+	var l1 := Label.new()
+	l1.text = "Size"
+	g.add_child(l1)
+	var sp := SpinBox.new()
+	sp.min_value = 1
+	sp.max_value = 5
+	sp.value = int(p.size)
+	sp.suffix = "sq"
+	sp.value_changed.connect(func(x): change_edited({"size": int(x)}))
+	g.add_child(sp)
+	for row in [["Rule", RULE_NAMES, "rule"], ["Tint", TINT_NAMES, "tint"]]:
+		var l := Label.new()
+		l.text = row[0]
+		g.add_child(l)
+		var ob := OptionButton.new()
+		var names: Dictionary = row[1]
+		var keys: Array = names.keys().filter(func(k): return not (row[2] == "rule" and k == ""))
+		for i in keys.size():
+			ob.add_item(str(names[keys[i]]))
+			if str(keys[i]) == str(p.get(row[2], "")):
+				ob.select(i)
+		var which: String = row[2]
+		ob.item_selected.connect(func(i): change_edited({which: str(keys[i])}))
+		g.add_child(ob)
+	var tr := _flow()
+	tr.add_child(tb._button("Turn 90°", func(): change_edited({"turn": fposmod(float(p.turn) + PI / 2, TAU)})))
+	tr.add_child(tb._button("Random turn", func(): change_edited({"turn": randf() * TAU})))
+	tr.add_child(tb._button("Remove", func():
+		m.remove_prop(edit_cell)
+		edit_cell = Vector2i(-1, -1)
+		_map_changed()
+		refresh()))
+
+
+## Applies changes to the prop being edited and redraws.
+func change_edited(changes: Dictionary) -> bool:
+	var m: BattleMap = tb.state.map
+	if changes.has("rule") and str(changes.rule) in ["low", "high", "block"]:
+		var p := m.prop_at(edit_cell)
+		var probe := p.duplicate()
+		probe.merge(changes, true)
+		for pc in BattleMap.prop_cells(probe):
+			if not tb.state.token_at(pc).is_empty():
+				tb._log("[color=#ee7a6e]A token stands there — move it first.[/color]")
+				refresh()
+				return false
+	var q := m.change_prop(edit_cell, changes)
+	if q.is_empty():
+		tb._log("[color=#ee7a6e]That doesn't fit there.[/color]")
+		refresh()
+		return false
+	edit_cell = Vector2i(int(q.x), int(q.y))
+	_map_changed()
+	refresh()
+	return true
+
+
+func _map_changed() -> void:
+	tb._rebuild_map()
+	tb._draw_zones()
+	tb._recompute_reach()
+
+
 func _credits() -> void:
 	var v: VBoxContainer = tb._open_modal("Credits")
 	var txt := ""
@@ -278,6 +360,11 @@ func _place_prop(c: Vector2i) -> bool:
 	var m: BattleMap = tb.state.map
 	if str(sel.kind) == "prop_erase":
 		return m.remove_prop(c)
+	if str(sel.kind) == "prop_edit":
+		var hit := m.prop_at(c)
+		edit_cell = Vector2i(int(hit.x), int(hit.y)) if not hit.is_empty() else Vector2i(-1, -1)
+		refresh()
+		return false
 	var info: Dictionary = tb.prop_info(str(sel.value))
 	if info.is_empty() or not m.prop_at(c).is_empty():
 		return false
@@ -316,6 +403,8 @@ func status() -> String:
 			what = "%s props (%d square%s)" % [str(tb.prop_info(str(sel.value)).get("name", "?")), prop_size, "" if prop_size == 1 else "s"]
 		"prop_erase":
 			what = "removing props"
+		"prop_edit":
+			what = "editing props (click one)"
 		"start":
 			what = {"party": "party start squares", "enemy": "enemy start squares", "erase": "erasing start squares"}[str(sel.value)]
 		"fog":
@@ -329,6 +418,10 @@ func status() -> String:
 
 func paint(c: Vector2i, drag: bool) -> void:
 	if not tb.state.map.in_bounds(c):
+		return
+	if str(sel.kind) == "prop_edit":
+		if not drag:
+			apply([c])
 		return
 	if tool == "brush":
 		apply(_brush(c))
@@ -349,7 +442,7 @@ func paint(c: Vector2i, drag: bool) -> void:
 
 
 func release(c: Vector2i) -> void:
-	if tool == "brush" or anchor.x < 0 or not dragged:
+	if str(sel.kind) == "prop_edit" or tool == "brush" or anchor.x < 0 or not dragged:
 		return
 	apply(shape(anchor, c))
 	anchor = Vector2i(-1, -1)
@@ -411,7 +504,7 @@ func apply(cells: Array) -> void:
 				if tv in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] and m.wall_at(c) != wall_look:
 					m.set_wall(c, wall_look)
 					changed_map = true
-			"prop", "prop_erase":
+			"prop", "prop_erase", "prop_edit":
 				if _place_prop(c):
 					changed_map = true
 			"wall":

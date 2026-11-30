@@ -111,6 +111,21 @@ func remove_prop(c: Vector2i) -> bool:
 	return true
 
 
+## Changes a placed prop (size / rule / tint / turn): taken away and put back with the changes;
+## when the new size doesn't fit it stays as it was. Returns the prop as it now is ({} if none).
+func change_prop(c: Vector2i, changes: Dictionary) -> Dictionary:
+	var old := prop_at(c)
+	if old.is_empty():
+		return {}
+	var q: Dictionary = old.duplicate(true)
+	q.merge(changes, true)
+	remove_prop(c)
+	if add_prop(str(q.id), Vector2i(int(q.x), int(q.y)), int(q.size), str(q.rule), float(q.turn), str(q.tint)):
+		return props[-1]
+	add_prop(str(old.id), Vector2i(int(old.x), int(old.y)), int(old.size), str(old.rule), float(old.turn), str(old.tint))
+	return {}
+
+
 ## A copy with squares added (positive) or cut (negative) on each side; what's painted stays put.
 func resized(left: int, right: int, top: int, bottom: int) -> BattleMap:
 	var m := BattleMap.new(width + left + right, height + top + bottom)
