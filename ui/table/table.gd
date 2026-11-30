@@ -472,6 +472,126 @@ func _wall_texture(look: int) -> Texture2D:
 	return load("res://assets/ground/%s.jpg" % GROUNDS[gi]) if gi < GROUNDS.size() else null
 
 
+## Map props (data/props.json; models in assets/props, CC0 Kenney / Poly Pizza, see its CREDITS.txt).
+const PROP_TINTS := {"": Color(0, 0, 0, 0), "toxic": Color(0.35, 1.0, 0.2), "hellish": Color(1.0, 0.25, 0.05),
+	"angelic": Color(1.0, 0.9, 0.55), "evil": Color(0.55, 0.15, 0.85), "frost": Color(0.45, 0.8, 1.0)}
+var _prop_catalog: Array = []
+var _prop_scenes := {}
+var _prop_tint_mats := {}
+var props_root: Node3D
+var prop_nodes: Array = []      # [node, prop dict]
+
+
+func prop_catalog() -> Array:
+	if _prop_catalog.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/props.json"))
+		_prop_catalog = j if j is Array else []
+	return _prop_catalog
+
+
+func prop_info(id: String) -> Dictionary:
+	for p in prop_catalog():
+		if str(p.id) == id:
+			return p
+	return {}
+
+
+func prop_themes() -> Array:
+	var out := []
+	for p in prop_catalog():
+		if not out.has(str(p.theme)):
+			out.append(str(p.theme))
+	return out
+
+
+## One placed prop as a 3D node: the model scaled so its footprint fills `size` squares, standing
+## on the ground, turned, and tinted (a glow laid over it) when the GM picked a tint.
+func _prop_node(p: Dictionary) -> Node3D:
+	var info := prop_info(str(p.id))
+	if info.is_empty():
+		return null
+	var f := str(info.file)
+	if not _prop_scenes.has(f):
+		_prop_scenes[f] = load(f)
+	var ps: PackedScene = _prop_scenes[f]
+	if ps == null:
+		return null
+	var model: Node3D = ps.instantiate()
+	var holder := Node3D.new()
+	holder.add_child(model)
+	var box := AABB()
+	var first := true
+	var meshes := []
+	var stack: Array = [model]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+			meshes.append(n)
+			var mi := n as MeshInstance3D
+			var xf := _rel_xform(mi, model)
+			var b := xf * mi.mesh.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	var s := clampi(int(p.get("size", 1)), 1, 5)
+	var span := maxf(box.size.x, box.size.z)
+	var k := (s * 0.92) / maxf(span, 0.01)
+	model.scale = Vector3.ONE * k
+	model.position = Vector3(-(box.position.x + box.size.x * 0.5) * k, -box.position.y * k, -(box.position.z + box.size.z * 0.5) * k)
+	var cells := BattleMap.prop_cells(p)
+	var ctr := Vector2.ZERO
+	for c in cells:
+		ctr += Vector2(c) + Vector2(0.5, 0.5)
+	ctr /= cells.size()
+	holder.position = Vector3(ctr.x, 0, ctr.y)
+	holder.rotation.y = float(p.get("turn", 0.0))
+	var tint := str(p.get("tint", ""))
+	if tint != "" and PROP_TINTS.has(tint):
+		if not _prop_tint_mats.has(tint):
+			var om := StandardMaterial3D.new()
+			om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			om.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var tc: Color = PROP_TINTS[tint]
+			om.albedo_color = Color(tc.r, tc.g, tc.b, 0.55)      # over half the tint colour, unlit: it glows
+			_prop_tint_mats[tint] = om
+		for mi in meshes:
+			(mi as MeshInstance3D).material_overlay = _prop_tint_mats[tint]
+	return holder
+
+
+func _rel_xform(n: Node3D, top: Node3D) -> Transform3D:
+	var xf := Transform3D()
+	var cur: Node = n
+	while cur != null and cur != top:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func _rebuild_props() -> void:
+	if props_root == null:
+		props_root = Node3D.new()
+		map_root.add_child(props_root)
+	for n in props_root.get_children():
+		n.queue_free()
+	prop_nodes.clear()
+	for p in state.map.props:
+		var node := _prop_node(p)
+		if node:
+			props_root.add_child(node)
+			prop_nodes.append([node, p])
+	_prop_fog()
+
+
+## Players don't see props under fog (the GM does).
+func _prop_fog() -> void:
+	var hide_fogged := player_view or is_client()
+	for pn in prop_nodes:
+		var p: Dictionary = pn[1]
+		(pn[0] as Node3D).visible = not (hide_fogged and state.fogged(Vector2i(int(p.x), int(p.y))))
+
+
 ## The material for a wall-type block with a look: the texture wrapped round it in world space.
 func _wall_material(color: Color, look: int) -> StandardMaterial3D:
 	var key := "%s/%d" % [color.to_html(), look]
@@ -571,11 +691,15 @@ func _rebuild_map() -> void:
 		BattleMap.T.DOOR_OPEN: [Vector3(0.9, 0.06, 0.25), Color("9a6a3c")],
 		BattleMap.T.WATER: [Vector3(1.0, 0.03, 1.0), Color("2f5f9a")]}
 	var groups := {}      # [kind, look] -> cells (walls and pillars can carry a look)
+	var under_props := {}      # a prop's own model stands there instead of a block
+	for p in m.props:
+		for pc in BattleMap.prop_cells(p):
+			under_props[pc] = true
 	for y in m.height:
 		for x in m.width:
 			var c0 := Vector2i(x, y)
 			var k0 := m.terrain(c0)
-			if kinds.has(k0):
+			if kinds.has(k0) and not under_props.has(c0):
 				var look := m.wall_at(c0) if k0 in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] else 0
 				var gk := Vector2i(k0, look)
 				if not groups.has(gk):
@@ -599,6 +723,7 @@ func _rebuild_map() -> void:
 		map_root.add_child(mmi)
 		block_meshes.append(mmi)
 	cam_pivot.position = Vector3(m.width * 0.5, 0, m.height * 0.5)
+	_rebuild_props()
 	_rebuild_fog()
 	_draw_zones()
 
@@ -704,6 +829,7 @@ func _rebuild_fog() -> void:
 		mm.set_instance_color(i, col)
 	for t in state.tokens:
 		_update_token_label(t)
+	_prop_fog()
 
 
 # ================================================================ tokens

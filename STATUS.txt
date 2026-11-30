@@ -26,7 +26,10 @@ Character creator
   outlined rectangles, lines; walls, cover, difficult terrain, doors, deep water; 15 ground
   textures (grass, dirt, moss, sand, snow, gravel, rocks, cobbles, asphalt, concrete, tiles, wood,
   marble, flagstones, lava; CC0 from ambientCG); wall looks for walls and pillars (brick, old
-  brick, stone blocks, cliff, planks, plaster, or any ground texture); party / enemy start squares; fog; resize any side.
+  brick, stone blocks, cliff, planks, plaster, or any ground texture); 153 3D props in 9
+  themes (nature, dungeon, town, fantasy, evil, space, hellish, toxic, angelic; Kenney CC0 + Poly
+  Pizza CC0 / CC-BY, credits in the editor): size 1-5 squares, random turn, the GM picks each
+  prop's rule (nothing / difficult / low / high cover / blocks) and a tint; hidden under fog; party / enemy start squares; fog; resize any side.
 - Map library: save a map on its own, load it into any table (solo or online), put the tokens on
   its start squares. Or a picture of your own battle map under the grid (players get it too).
 - Moving: a line from the token to the cursor along the squares, a mark where each Move action

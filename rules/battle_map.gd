@@ -26,6 +26,11 @@ var height := 0
 var tiles := PackedByteArray()
 var ground := PackedByteArray()      # the ground texture per square (0 = the default for its terrain)
 var walls := PackedByteArray()       # the look of walls / pillars per square (0 = plain)
+## Props the map editor places (3D models): {id, x, y, size, turn, rule, tint, under}. The prop's
+## rule paints its squares (difficult / low cover / high cover / blocks = wall; "none" leaves them);
+## `under` keeps what was there so taking the prop away puts it back.
+var props: Array = []
+const PROP_RULES := {"none": -1, "difficult": T.DIFFICULT, "low": T.LOW_COVER, "high": T.HIGH_COVER, "block": T.WALL}
 var starts := {"party": [], "enemy": []}   # start squares the editor marks: [[x, y], ...]
 var name := "Untitled map"
 
@@ -59,6 +64,53 @@ func set_ground(c: Vector2i, g: int) -> void:
 		ground[c.y * width + c.x] = g
 
 
+## The squares a prop covers (size x size around its square).
+static func prop_cells(p: Dictionary) -> Array:
+	var s := clampi(int(p.get("size", 1)), 1, 5)
+	var o := Vector2i(int(p.x), int(p.y)) - Vector2i((s - 1) / 2, (s - 1) / 2)
+	var out := []
+	for dy in s:
+		for dx in s:
+			out.append(o + Vector2i(dx, dy))
+	return out
+
+
+## The prop covering a square (or {}).
+func prop_at(c: Vector2i) -> Dictionary:
+	for p in props:
+		if c in prop_cells(p):
+			return p
+	return {}
+
+
+## Places a prop; its rule paints its squares. False when a square is taken or off the map.
+func add_prop(id: String, c: Vector2i, size := 1, rule := "none", turn := 0.0, tint := "") -> bool:
+	var p := {"id": id, "x": c.x, "y": c.y, "size": clampi(size, 1, 5), "turn": turn, "rule": rule, "tint": tint, "under": []}
+	for pc in prop_cells(p):
+		if not in_bounds(pc) or not prop_at(pc).is_empty():
+			return false
+	var tv := int(PROP_RULES.get(rule, -1))
+	if tv >= 0:
+		for pc in prop_cells(p):
+			(p.under as Array).append([pc.x, pc.y, terrain(pc)])
+			set_terrain(pc, tv)
+	props.append(p)
+	return true
+
+
+## Takes away the prop covering a square and puts back what was under it.
+func remove_prop(c: Vector2i) -> bool:
+	var p := prop_at(c)
+	if p.is_empty():
+		return false
+	for u in p.get("under", []):
+		var uc := Vector2i(int(u[0]), int(u[1]))
+		if in_bounds(uc):
+			set_terrain(uc, int(u[2]))
+	props.erase(p)
+	return true
+
+
 ## A copy with squares added (positive) or cut (negative) on each side; what's painted stays put.
 func resized(left: int, right: int, top: int, bottom: int) -> BattleMap:
 	var m := BattleMap.new(width + left + right, height + top + bottom)
@@ -75,6 +127,15 @@ func resized(left: int, right: int, top: int, bottom: int) -> BattleMap:
 			var nc := Vector2i(int(p[0]) + left, int(p[1]) + top)
 			if m.in_bounds(nc):
 				(m.starts[side] as Array).append([nc.x, nc.y])
+	for p in props:
+		var q: Dictionary = p.duplicate(true)
+		q.x = int(p.x) + left
+		q.y = int(p.y) + top
+		q.under = []
+		for u in p.get("under", []):
+			(q.under as Array).append([int(u[0]) + left, int(u[1]) + top, int(u[2])])
+		if prop_cells(q).all(func(pc): return m.in_bounds(pc)):
+			m.props.append(q)
 	return m
 
 
@@ -214,7 +275,7 @@ static func move_actions(feet: int, speed: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles),
-		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts}
+		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts, "props": props}
 
 
 static func from_dict(d: Dictionary) -> BattleMap:
@@ -229,6 +290,11 @@ static func from_dict(d: Dictionary) -> BattleMap:
 	var wl := Marshalls.base64_to_raw(str(d.get("walls", "")))
 	if wl.size() == m.walls.size():
 		m.walls = wl
+	var pr = d.get("props", [])
+	if pr is Array:
+		for p in pr:
+			if p is Dictionary and p.has("id"):
+				m.props.append((p as Dictionary).duplicate(true))
 	var st = d.get("starts", {})
 	if st is Dictionary:
 		for side in ["party", "enemy"]:

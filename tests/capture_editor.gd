@@ -125,6 +125,60 @@ func _run() -> void:
 	t._paint(Vector2i(4, 15), false)
 	ok(t.state.map.wall_at(Vector2i(4, 5)) == 7, "walls can wear a ground texture too (grass hedge)")
 	ok(BattleMap.from_dict(t.state.map.to_dict()).wall_at(Vector2i(2, 8)) == 3, "wall looks survive save / load")
+	# props: a forest (rectangle of oaks), a crypt that blocks, tinted statues, toxic barrels
+	ok(t.prop_catalog().size() > 140 and t.prop_themes().has("Angelic") and t.prop_themes().has("Toxic"), "prop catalog: %d props in %s" % [t.prop_catalog().size(), t.prop_themes()])
+	ed.tool = "rect"
+	ed.prop_size = 1
+	ed._select("prop", "nature/tree_oak")
+	t._paint(Vector2i(40, 2), false)
+	t._paint(Vector2i(45, 5), false)
+	ok(t.state.map.props.size() == 24 and t.state.map.terrain(Vector2i(42, 3)) == BattleMap.T.HIGH_COVER, "a forest: 24 oaks, each high cover (%d)" % t.state.map.props.size())
+	ed.tool = "brush"
+	ed.size = 1
+	ed.prop_size = 3
+	ed._select("prop", "grave/crypt-small")
+	t._paint(Vector2i(34, 24), false)
+	ok(t.state.map.terrain(Vector2i(33, 23)) == BattleMap.T.WALL and t.state.map.terrain(Vector2i(35, 25)) == BattleMap.T.WALL, "a 3x3 crypt blocks like a wall")
+	ed.prop_size = 2
+	ed.prop_rule = "none"
+	ed.prop_tint = "angelic"
+	ed._select("prop", "poly/angel_statue")
+	t._paint(Vector2i(17, 13), false)
+	ok(t.state.map.terrain(Vector2i(17, 13)) == BattleMap.T.FLOOR and not t.state.map.prop_at(Vector2i(17, 13)).is_empty(), "rule picked per prop: an angel statue that's looks only")
+	ed.prop_size = 1
+	ed.prop_rule = ""
+	ed.prop_tint = "toxic"
+	for bc in [Vector2i(12, 10), Vector2i(13, 10), Vector2i(12, 11)]:
+		ed._select("prop", "poly/toxic_barrel")
+		t._paint(bc, false)
+	ed.prop_tint = "hellish"
+	ed._select("prop", "poly/demon_a")
+	t._paint(Vector2i(22, 16), false)
+	ed.prop_tint = ""
+	for th in [["poly/tree_lava", Vector2i(37, 28)], ["space/rock_crystalsLargeA", Vector2i(38, 24)], ["town/cart", Vector2i(31, 28)], ["dungeon/chest", Vector2i(21, 10)], ["poly/greek_temple", Vector2i(46, 14)]]:
+		ed._select("prop", th[0])
+		t._paint(th[1], false)
+	var before_n: int = t.state.map.props.size()
+	ed._select("prop_erase", "")
+	t._paint(Vector2i(34, 24), false)
+	ok(t.state.map.props.size() == before_n - 1 and t.state.map.terrain(Vector2i(33, 23)) == BattleMap.T.FLOOR, "remove prop puts the ground back")
+	ed.prop_size = 3
+	ed._select("prop", "grave/crypt-small")
+	t._paint(Vector2i(34, 24), false)
+	ok(BattleMap.from_dict(JSON.parse_string(JSON.stringify(t.state.map.to_dict()))).props.size() == t.state.map.props.size(), "props survive save / load")
+	ok(t.prop_nodes.size() == t.state.map.props.size(), "every prop has a model (%d / %d)" % [t.prop_nodes.size(), t.state.map.props.size()])
+	t.state.set_fog(Vector2i(42, 3), true)
+	t.player_view = true
+	t._rebuild_fog()
+	var hidden := 0
+	for pn in t.prop_nodes:
+		if not (pn[0] as Node3D).visible:
+			hidden += 1
+	ok(hidden == 1, "a prop under fog is hidden from players (%d hidden)" % hidden)
+	t.player_view = false
+	t.state.set_fog(Vector2i(42, 3), false)
+	t._rebuild_fog()
+	ed.prop_size = 1
 	ed.refresh()
 	t.pitch = 1.55
 	t.yaw = 0.0
@@ -132,6 +186,14 @@ func _run() -> void:
 	t.cam_pivot.position = Vector3(30, 0, 20)
 	t._update_camera()
 	await shot("editor_top")
+	ed.prop_theme = "Hellish"
+	ed._select("prop", "poly/demon_a")
+	await frames(2)
+	var esc: ScrollContainer = ed.panel.get_child(0).get_child(1)
+	for hc in ed.body.get_children():
+		if hc is Label and (hc as Label).text == "Props":
+			esc.scroll_vertical = int((hc as Control).position.y) - 10
+	await shot("editor_props_panel")
 	t.paint_btn.button_pressed = false
 	t.pitch = 0.9
 	t.yaw = -0.6
@@ -145,6 +207,18 @@ func _run() -> void:
 	t.cam_pivot.position = Vector3(12, 0, 14)
 	t._update_camera()
 	await shot("editor_walls")
+	t.pitch = 0.6
+	t.yaw = -0.3
+	t.dist = 22.0
+	t.cam_pivot.position = Vector3(36, 0, 20)
+	t._update_camera()
+	await shot("editor_props")
+	t.pitch = 0.55
+	t.yaw = 0.2
+	t.dist = 10.0
+	t.cam_pivot.position = Vector3(17, 0, 13)
+	t._update_camera()
+	await shot("editor_props_close")
 	t.paint_btn.button_pressed = true
 	# resize: 10 more on the left, 5 cut at the bottom
 	t.resize_map(10, 0, 0, -5)

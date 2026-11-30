@@ -22,6 +22,14 @@ var anchor := Vector2i(-1, -1)
 var dragged := false
 var resize := {"left": 0, "right": 0, "top": 0, "bottom": 0}
 var lib_name := ""
+var prop_theme := ""
+var prop_size := 1
+var prop_rule := ""        # "" = the prop's own default rule
+var prop_tint := ""
+const RULE_NAMES := {"": "Its default", "none": "Nothing (looks only)", "difficult": "Difficult terrain",
+	"low": "Low cover", "high": "High cover", "block": "Blocks (like a wall)"}
+const TINT_NAMES := {"": "No tint", "toxic": "Toxic green", "hellish": "Hellish red", "angelic": "Angelic gold",
+	"evil": "Evil purple", "frost": "Frost blue"}
 
 
 func _init(table: Node3D) -> void:
@@ -123,6 +131,7 @@ func refresh() -> void:
 		for i in wnames.size():
 			var wi: int = i
 			wf.add_child(_pick(str(wnames[i]), sel.kind == "wall" and int(sel.value) == i, func(): _select("wall", wi)))
+	_props_section()
 	body.add_child(tb._heading("Start squares and fog"))
 	var xf := _flow()
 	for o in [["start", "party", "Party start"], ["start", "enemy", "Enemy start"], ["start", "erase", "Erase start"],
@@ -190,6 +199,97 @@ func refresh() -> void:
 	body.add_child(tb._button("Done editing", func(): tb.paint_btn.button_pressed = false))
 
 
+## Props: pick a theme, then a model; size, rule and tint apply to the props you place next.
+## Each lands at a random turn. "Remove prop" takes one away (and puts back the ground under it).
+func _props_section() -> void:
+	if not tb.has_method("prop_catalog"):
+		return
+	var themes: Array = tb.prop_themes()
+	if themes.is_empty():
+		return
+	if prop_theme == "" or not themes.has(prop_theme):
+		prop_theme = str(themes[0])
+	body.add_child(tb._heading("Props"))
+	var to := OptionButton.new()
+	for i in themes.size():
+		to.add_item(str(themes[i]))
+		if str(themes[i]) == prop_theme:
+			to.select(i)
+	to.item_selected.connect(func(i):
+		prop_theme = str(themes[i])
+		refresh())
+	body.add_child(to)
+	var pf := _flow()
+	pf.add_child(_pick("Remove prop", sel.kind == "prop_erase", func(): _select("prop_erase", "")))
+	for p in tb.prop_catalog():
+		if str(p.theme) != prop_theme:
+			continue
+		var pid := str(p.id)
+		pf.add_child(_pick(str(p.name), sel.kind == "prop" and str(sel.value) == pid, func(): _select("prop", pid)))
+	var g := GridContainer.new()
+	g.columns = 2
+	body.add_child(g)
+	var l1 := Label.new()
+	l1.text = "Size"
+	g.add_child(l1)
+	var sp := SpinBox.new()
+	sp.min_value = 1
+	sp.max_value = 5
+	sp.value = prop_size
+	sp.suffix = "sq"
+	sp.value_changed.connect(func(x): prop_size = int(x))
+	g.add_child(sp)
+	for row in [["Rule", RULE_NAMES, "rule"], ["Tint", TINT_NAMES, "tint"]]:
+		var l := Label.new()
+		l.text = row[0]
+		g.add_child(l)
+		var ob := OptionButton.new()
+		var keys: Array = (row[1] as Dictionary).keys()
+		var cur: String = prop_rule if row[2] == "rule" else prop_tint
+		for i in keys.size():
+			ob.add_item(str(row[1][keys[i]]))
+			if str(keys[i]) == cur:
+				ob.select(i)
+		var which: String = row[2]
+		ob.item_selected.connect(func(i):
+			if which == "rule":
+				prop_rule = str(keys[i])
+			else:
+				prop_tint = str(keys[i]))
+		g.add_child(ob)
+	body.add_child(tb._button("Prop and texture credits", _credits))
+
+
+func _credits() -> void:
+	var v: VBoxContainer = tb._open_modal("Credits")
+	var txt := ""
+	for f in ["res://assets/props/CREDITS.txt", "res://assets/ground/CREDITS.txt", "res://assets/walls/CREDITS.txt"]:
+		txt += FileAccess.get_file_as_string(f) + "
+"
+	var r: RichTextLabel = tb._rich(txt.strip_edges())
+	r.custom_minimum_size = Vector2(620, 380)
+	r.scroll_active = true
+	r.fit_content = false
+	v.add_child(r)
+
+
+## Places the selected prop (random turn) or takes one away. True when the map changed.
+func _place_prop(c: Vector2i) -> bool:
+	var m: BattleMap = tb.state.map
+	if str(sel.kind) == "prop_erase":
+		return m.remove_prop(c)
+	var info: Dictionary = tb.prop_info(str(sel.value))
+	if info.is_empty() or not m.prop_at(c).is_empty():
+		return false
+	var rule := prop_rule if prop_rule != "" else str(info.get("rule", "none"))
+	var probe := {"x": c.x, "y": c.y, "size": prop_size}
+	if rule in ["low", "high", "block"]:
+		for pc in BattleMap.prop_cells(probe):
+			if not tb.state.token_at(pc).is_empty():
+				return false
+	return m.add_prop(str(sel.value), c, prop_size, rule, randf() * TAU, prop_tint)
+
+
 func _select(kind: String, value) -> void:
 	sel = {"kind": kind, "value": value}
 	if kind == "wall":
@@ -212,6 +312,10 @@ func status() -> String:
 		"wall":
 			var wn: Array = tb.wall_names() if tb.has_method("wall_names") else []
 			what = "%s walls" % (str(wn[int(sel.value)]) if int(sel.value) < wn.size() else "plain")
+		"prop":
+			what = "%s props (%d square%s)" % [str(tb.prop_info(str(sel.value)).get("name", "?")), prop_size, "" if prop_size == 1 else "s"]
+		"prop_erase":
+			what = "removing props"
 		"start":
 			what = {"party": "party start squares", "enemy": "enemy start squares", "erase": "erasing start squares"}[str(sel.value)]
 		"fog":
@@ -306,6 +410,9 @@ func apply(cells: Array) -> void:
 					changed_map = true
 				if tv in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] and m.wall_at(c) != wall_look:
 					m.set_wall(c, wall_look)
+					changed_map = true
+			"prop", "prop_erase":
+				if _place_prop(c):
 					changed_map = true
 			"wall":
 				if m.wall_at(c) != int(sel.value):

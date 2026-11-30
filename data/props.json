@@ -1,0 +1,1073 @@
+[
+ {
+  "id": "nature/tree_oak",
+  "name": "Oak tree",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_oak.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_default",
+  "name": "Tree",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_default.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_detailed_fall",
+  "name": "Autumn tree",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_detailed_fall.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_oak_dark",
+  "name": "Dark oak",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_oak_dark.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_fat",
+  "name": "Round tree",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_fat.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_pineTallA",
+  "name": "Tall pine",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_pineTallA.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_pineRoundC",
+  "name": "Pine",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_pineRoundC.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/tree_palmTall",
+  "name": "Palm tree",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tree_palmTall.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/plant_bushLarge",
+  "name": "Large bush",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/plant_bushLarge.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "nature/plant_bushDetailed",
+  "name": "Bush",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/plant_bushDetailed.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "nature/grass_large",
+  "name": "Tall grass",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/grass_large.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/flower_redA",
+  "name": "Red flowers",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/flower_redA.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/flower_yellowB",
+  "name": "Yellow flowers",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/flower_yellowB.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/mushroom_redGroup",
+  "name": "Red mushrooms",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/mushroom_redGroup.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/mushroom_tanTall",
+  "name": "Tall mushroom",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/mushroom_tanTall.glb",
+  "rule": "low"
+ },
+ {
+  "id": "nature/rock_largeA",
+  "name": "Boulder",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/rock_largeA.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/rock_tallB",
+  "name": "Tall rock",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/rock_tallB.glb",
+  "rule": "block"
+ },
+ {
+  "id": "nature/stone_largeB",
+  "name": "Stone",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/stone_largeB.glb",
+  "rule": "low"
+ },
+ {
+  "id": "nature/rock_smallA",
+  "name": "Small rocks",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/rock_smallA.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "nature/log",
+  "name": "Log",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/log.glb",
+  "rule": "low"
+ },
+ {
+  "id": "nature/log_stack",
+  "name": "Log pile",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/log_stack.glb",
+  "rule": "low"
+ },
+ {
+  "id": "nature/stump_round",
+  "name": "Stump",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/stump_round.glb",
+  "rule": "low"
+ },
+ {
+  "id": "nature/cactus_tall",
+  "name": "Cactus",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/cactus_tall.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/lily_large",
+  "name": "Lily pad",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/lily_large.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/campfire_stones",
+  "name": "Campfire",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/campfire_stones.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "nature/tent_detailedClosed",
+  "name": "Tent",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/tent_detailedClosed.glb",
+  "rule": "block"
+ },
+ {
+  "id": "nature/crop_pumpkin",
+  "name": "Pumpkin",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/crop_pumpkin.glb",
+  "rule": "low"
+ },
+ {
+  "id": "nature/sign",
+  "name": "Sign",
+  "theme": "Nature",
+  "file": "res://assets/props/nature/sign.glb",
+  "rule": "none"
+ },
+ {
+  "id": "survival/tree-autumn-tall",
+  "name": "Tall autumn tree",
+  "theme": "Nature",
+  "file": "res://assets/props/survival/tree-autumn-tall.glb",
+  "rule": "high"
+ },
+ {
+  "id": "survival/rock-flat-grass",
+  "name": "Grassy rock",
+  "theme": "Nature",
+  "file": "res://assets/props/survival/rock-flat-grass.glb",
+  "rule": "low"
+ },
+ {
+  "id": "dungeon/barrel",
+  "name": "Barrel",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/barrel.glb",
+  "rule": "low"
+ },
+ {
+  "id": "dungeon/chest",
+  "name": "Chest",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/chest.glb",
+  "rule": "low"
+ },
+ {
+  "id": "dungeon/column",
+  "name": "Column",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/column.glb",
+  "rule": "high"
+ },
+ {
+  "id": "dungeon/pot",
+  "name": "Pot",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/pot.glb",
+  "rule": "low"
+ },
+ {
+  "id": "dungeon/rocks",
+  "name": "Rubble",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/rocks.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "dungeon/table",
+  "name": "Table",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/table.glb",
+  "rule": "low"
+ },
+ {
+  "id": "dungeon/chair",
+  "name": "Chair",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/chair.glb",
+  "rule": "none"
+ },
+ {
+  "id": "dungeon/trap",
+  "name": "Spike trap",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/trap.glb",
+  "rule": "none"
+ },
+ {
+  "id": "dungeon/banner",
+  "name": "Banner",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/banner.glb",
+  "rule": "none"
+ },
+ {
+  "id": "dungeon/gate",
+  "name": "Portcullis",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/gate.glb",
+  "rule": "block"
+ },
+ {
+  "id": "dungeon/stairs",
+  "name": "Stairs",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/stairs.glb",
+  "rule": "none"
+ },
+ {
+  "id": "dungeon/wood-support",
+  "name": "Wood support",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/wood-support.glb",
+  "rule": "high"
+ },
+ {
+  "id": "dungeon/stones",
+  "name": "Stones",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/stones.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "dungeon/coin",
+  "name": "Gold coins",
+  "theme": "Dungeon",
+  "file": "res://assets/props/dungeon/coin.glb",
+  "rule": "none"
+ },
+ {
+  "id": "retro/column-damaged",
+  "name": "Broken column",
+  "theme": "Dungeon",
+  "file": "res://assets/props/retro/column-damaged.glb",
+  "rule": "high"
+ },
+ {
+  "id": "retro/detail-crate",
+  "name": "Crate",
+  "theme": "Dungeon",
+  "file": "res://assets/props/retro/detail-crate.glb",
+  "rule": "low"
+ },
+ {
+  "id": "retro/barrels",
+  "name": "Barrels",
+  "theme": "Dungeon",
+  "file": "res://assets/props/retro/barrels.glb",
+  "rule": "low"
+ },
+ {
+  "id": "retro/ladder",
+  "name": "Ladder",
+  "theme": "Dungeon",
+  "file": "res://assets/props/retro/ladder.glb",
+  "rule": "none"
+ },
+ {
+  "id": "grave/fire-basket",
+  "name": "Fire basket",
+  "theme": "Dungeon",
+  "file": "res://assets/props/grave/fire-basket.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/candle-multiple",
+  "name": "Candles",
+  "theme": "Dungeon",
+  "file": "res://assets/props/grave/candle-multiple.glb",
+  "rule": "none"
+ },
+ {
+  "id": "grave/pillar-large",
+  "name": "Big pillar",
+  "theme": "Dungeon",
+  "file": "res://assets/props/grave/pillar-large.glb",
+  "rule": "block"
+ },
+ {
+  "id": "survival/workbench-anvil",
+  "name": "Anvil",
+  "theme": "Dungeon",
+  "file": "res://assets/props/survival/workbench-anvil.glb",
+  "rule": "low"
+ },
+ {
+  "id": "town/cart",
+  "name": "Cart",
+  "theme": "Town",
+  "file": "res://assets/props/town/cart.glb",
+  "rule": "high"
+ },
+ {
+  "id": "town/stall-red",
+  "name": "Market stall (red)",
+  "theme": "Town",
+  "file": "res://assets/props/town/stall-red.glb",
+  "rule": "high"
+ },
+ {
+  "id": "town/stall-green",
+  "name": "Market stall (green)",
+  "theme": "Town",
+  "file": "res://assets/props/town/stall-green.glb",
+  "rule": "high"
+ },
+ {
+  "id": "town/stall-bench",
+  "name": "Stall bench",
+  "theme": "Town",
+  "file": "res://assets/props/town/stall-bench.glb",
+  "rule": "low"
+ },
+ {
+  "id": "town/fountain-round",
+  "name": "Fountain",
+  "theme": "Town",
+  "file": "res://assets/props/town/fountain-round.glb",
+  "rule": "block"
+ },
+ {
+  "id": "town/lantern",
+  "name": "Lantern post",
+  "theme": "Town",
+  "file": "res://assets/props/town/lantern.glb",
+  "rule": "none"
+ },
+ {
+  "id": "town/fence",
+  "name": "Fence",
+  "theme": "Town",
+  "file": "res://assets/props/town/fence.glb",
+  "rule": "low"
+ },
+ {
+  "id": "town/hedge",
+  "name": "Hedge",
+  "theme": "Town",
+  "file": "res://assets/props/town/hedge.glb",
+  "rule": "high"
+ },
+ {
+  "id": "town/wheel",
+  "name": "Wheel",
+  "theme": "Town",
+  "file": "res://assets/props/town/wheel.glb",
+  "rule": "none"
+ },
+ {
+  "id": "town/banner-red",
+  "name": "Banner",
+  "theme": "Town",
+  "file": "res://assets/props/town/banner-red.glb",
+  "rule": "none"
+ },
+ {
+  "id": "town/tree",
+  "name": "Town tree",
+  "theme": "Town",
+  "file": "res://assets/props/town/tree.glb",
+  "rule": "high"
+ },
+ {
+  "id": "town/pillar-stone",
+  "name": "Stone pillar",
+  "theme": "Town",
+  "file": "res://assets/props/town/pillar-stone.glb",
+  "rule": "high"
+ },
+ {
+  "id": "furniture/table",
+  "name": "Table",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/table.glb",
+  "rule": "low"
+ },
+ {
+  "id": "furniture/chair",
+  "name": "Chair",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/chair.glb",
+  "rule": "none"
+ },
+ {
+  "id": "furniture/bench",
+  "name": "Bench",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/bench.glb",
+  "rule": "low"
+ },
+ {
+  "id": "furniture/bookcaseOpen",
+  "name": "Bookcase",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/bookcaseOpen.glb",
+  "rule": "high"
+ },
+ {
+  "id": "furniture/bedSingle",
+  "name": "Bed",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/bedSingle.glb",
+  "rule": "low"
+ },
+ {
+  "id": "furniture/rugRound",
+  "name": "Rug",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/rugRound.glb",
+  "rule": "none"
+ },
+ {
+  "id": "furniture/pottedPlant",
+  "name": "Potted plant",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/pottedPlant.glb",
+  "rule": "low"
+ },
+ {
+  "id": "furniture/sideTable",
+  "name": "Side table",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/sideTable.glb",
+  "rule": "low"
+ },
+ {
+  "id": "furniture/kitchenStove",
+  "name": "Stove",
+  "theme": "Town",
+  "file": "res://assets/props/furniture/kitchenStove.glb",
+  "rule": "low"
+ },
+ {
+  "id": "survival/tent",
+  "name": "Camp tent",
+  "theme": "Town",
+  "file": "res://assets/props/survival/tent.glb",
+  "rule": "block"
+ },
+ {
+  "id": "survival/signpost",
+  "name": "Signpost",
+  "theme": "Town",
+  "file": "res://assets/props/survival/signpost.glb",
+  "rule": "none"
+ },
+ {
+  "id": "survival/campfire-pit",
+  "name": "Fire pit",
+  "theme": "Town",
+  "file": "res://assets/props/survival/campfire-pit.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "survival/workbench",
+  "name": "Workbench",
+  "theme": "Town",
+  "file": "res://assets/props/survival/workbench.glb",
+  "rule": "low"
+ },
+ {
+  "id": "survival/box-large",
+  "name": "Big box",
+  "theme": "Town",
+  "file": "res://assets/props/survival/box-large.glb",
+  "rule": "low"
+ },
+ {
+  "id": "survival/bucket",
+  "name": "Bucket",
+  "theme": "Town",
+  "file": "res://assets/props/survival/bucket.glb",
+  "rule": "none"
+ },
+ {
+  "id": "grave/altar-stone",
+  "name": "Stone altar",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/altar-stone.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/altar-wood",
+  "name": "Wood altar",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/altar-wood.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/pillar-obelisk",
+  "name": "Obelisk",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/pillar-obelisk.glb",
+  "rule": "high"
+ },
+ {
+  "id": "grave/urn-round",
+  "name": "Urn",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/urn-round.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/column-large",
+  "name": "Great column",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/column-large.glb",
+  "rule": "block"
+ },
+ {
+  "id": "grave/lightpost-single",
+  "name": "Lamp post",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/lightpost-single.glb",
+  "rule": "none"
+ },
+ {
+  "id": "grave/detail-chalice",
+  "name": "Chalice",
+  "theme": "Fantasy",
+  "file": "res://assets/props/grave/detail-chalice.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/statue_obelisk",
+  "name": "Rune obelisk",
+  "theme": "Fantasy",
+  "file": "res://assets/props/nature/statue_obelisk.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/statue_head",
+  "name": "Stone head",
+  "theme": "Fantasy",
+  "file": "res://assets/props/nature/statue_head.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/statue_column",
+  "name": "Statue column",
+  "theme": "Fantasy",
+  "file": "res://assets/props/nature/statue_column.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/statue_columnDamaged",
+  "name": "Ruined column",
+  "theme": "Fantasy",
+  "file": "res://assets/props/nature/statue_columnDamaged.glb",
+  "rule": "high"
+ },
+ {
+  "id": "nature/statue_ring",
+  "name": "Stone ring",
+  "theme": "Fantasy",
+  "file": "res://assets/props/nature/statue_ring.glb",
+  "rule": "none"
+ },
+ {
+  "id": "nature/statue_block",
+  "name": "Carved block",
+  "theme": "Fantasy",
+  "file": "res://assets/props/nature/statue_block.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/rock_crystalsLargeA",
+  "name": "Crystal cluster",
+  "theme": "Fantasy",
+  "file": "res://assets/props/space/rock_crystalsLargeA.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/rock_crystals",
+  "name": "Crystals",
+  "theme": "Fantasy",
+  "file": "res://assets/props/space/rock_crystals.glb",
+  "rule": "low"
+ },
+ {
+  "id": "retro/tree-large",
+  "name": "Great tree",
+  "theme": "Fantasy",
+  "file": "res://assets/props/retro/tree-large.glb",
+  "rule": "high"
+ },
+ {
+  "id": "grave/gravestone-cross",
+  "name": "Cross gravestone",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/gravestone-cross.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/gravestone-round",
+  "name": "Gravestone",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/gravestone-round.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/gravestone-broken",
+  "name": "Broken gravestone",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/gravestone-broken.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/grave",
+  "name": "Open grave",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/grave.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "grave/coffin",
+  "name": "Coffin",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/coffin.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/coffin-old",
+  "name": "Old coffin",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/coffin-old.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/crypt-small",
+  "name": "Small crypt",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/crypt-small.glb",
+  "rule": "block"
+ },
+ {
+  "id": "grave/cross-wood",
+  "name": "Wooden cross",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/cross-wood.glb",
+  "rule": "none"
+ },
+ {
+  "id": "grave/iron-fence",
+  "name": "Iron fence",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/iron-fence.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/pumpkin-carved",
+  "name": "Jack-o'-lantern",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/pumpkin-carved.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/pine-crooked",
+  "name": "Crooked pine",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/pine-crooked.glb",
+  "rule": "high"
+ },
+ {
+  "id": "grave/debris",
+  "name": "Debris",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/debris.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "grave/rocks-tall",
+  "name": "Jagged rocks",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/rocks-tall.glb",
+  "rule": "high"
+ },
+ {
+  "id": "grave/trunk",
+  "name": "Dead trunk",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/trunk.glb",
+  "rule": "low"
+ },
+ {
+  "id": "grave/lantern-candle",
+  "name": "Candle lantern",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/lantern-candle.glb",
+  "rule": "none"
+ },
+ {
+  "id": "grave/bench-damaged",
+  "name": "Broken bench",
+  "theme": "Evil",
+  "file": "res://assets/props/grave/bench-damaged.glb",
+  "rule": "low"
+ },
+ {
+  "id": "space/bones",
+  "name": "Bones",
+  "theme": "Evil",
+  "file": "res://assets/props/space/bones.glb",
+  "rule": "none"
+ },
+ {
+  "id": "space/barrel",
+  "name": "Fuel barrel",
+  "theme": "Space",
+  "file": "res://assets/props/space/barrel.glb",
+  "rule": "low"
+ },
+ {
+  "id": "space/barrels",
+  "name": "Barrels",
+  "theme": "Space",
+  "file": "res://assets/props/space/barrels.glb",
+  "rule": "low"
+ },
+ {
+  "id": "space/machine_generator",
+  "name": "Generator",
+  "theme": "Space",
+  "file": "res://assets/props/space/machine_generator.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/machine_barrelLarge",
+  "name": "Tank",
+  "theme": "Space",
+  "file": "res://assets/props/space/machine_barrelLarge.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/machine_wireless",
+  "name": "Antenna",
+  "theme": "Space",
+  "file": "res://assets/props/space/machine_wireless.glb",
+  "rule": "low"
+ },
+ {
+  "id": "space/satelliteDish",
+  "name": "Satellite dish",
+  "theme": "Space",
+  "file": "res://assets/props/space/satelliteDish.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/rover",
+  "name": "Rover",
+  "theme": "Space",
+  "file": "res://assets/props/space/rover.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/turret_single",
+  "name": "Turret",
+  "theme": "Space",
+  "file": "res://assets/props/space/turret_single.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/meteor",
+  "name": "Meteor",
+  "theme": "Space",
+  "file": "res://assets/props/space/meteor.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/crater",
+  "name": "Crater",
+  "theme": "Space",
+  "file": "res://assets/props/space/crater.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "space/craft_speederA",
+  "name": "Speeder",
+  "theme": "Space",
+  "file": "res://assets/props/space/craft_speederA.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/desk_computer",
+  "name": "Computer desk",
+  "theme": "Space",
+  "file": "res://assets/props/space/desk_computer.glb",
+  "rule": "low"
+ },
+ {
+  "id": "space/supports_high",
+  "name": "Support strut",
+  "theme": "Space",
+  "file": "res://assets/props/space/supports_high.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/structure",
+  "name": "Structure",
+  "theme": "Space",
+  "file": "res://assets/props/space/structure.glb",
+  "rule": "block"
+ },
+ {
+  "id": "space/rock_largeA",
+  "name": "Space rock",
+  "theme": "Space",
+  "file": "res://assets/props/space/rock_largeA.glb",
+  "rule": "high"
+ },
+ {
+  "id": "space/rocks_smallA",
+  "name": "Space rubble",
+  "theme": "Space",
+  "file": "res://assets/props/space/rocks_smallA.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/demon_a",
+  "name": "Demon statue",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/demon_a.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/demon_b",
+  "name": "Horned demon",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/demon_b.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/tree_lava",
+  "name": "Lava tree",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/tree_lava.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/cauldron",
+  "name": "Cauldron",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/cauldron.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/magic_cauldron",
+  "name": "Bubbling cauldron",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/magic_cauldron.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/slime",
+  "name": "Slime",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/slime.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/blob",
+  "name": "Spiky blob",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/blob.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/dumpster",
+  "name": "Dumpster",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/dumpster.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/toxic_barrel",
+  "name": "Toxic barrel",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/toxic_barrel.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/hazard",
+  "name": "Hazard cylinder",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/hazard.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/spiky_ball",
+  "name": "Spiked ball",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/spiky_ball.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/skull",
+  "name": "Skull",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/skull.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/spikes",
+  "name": "Spikes",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/spikes.glb",
+  "rule": "difficult"
+ },
+ {
+  "id": "poly/crystal",
+  "name": "Holy crystal",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/crystal.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/mineral",
+  "name": "Glowing mineral",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/mineral.glb",
+  "rule": "low"
+ },
+ {
+  "id": "poly/torch",
+  "name": "Torch",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/torch.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/angel_statue",
+  "name": "Angel statue",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/angel_statue.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/halo",
+  "name": "Halo",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/halo.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/wings",
+  "name": "Wings",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/wings.glb",
+  "rule": "none"
+ },
+ {
+  "id": "poly/greek_temple",
+  "name": "Temple",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/greek_temple.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/statue",
+  "name": "Statue",
+  "theme": "Angelic",
+  "file": "res://assets/props/poly/statue.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/volcano",
+  "name": "Volcano",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/volcano.glb",
+  "rule": "block"
+ },
+ {
+  "id": "poly/throne",
+  "name": "Spiked throne",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/throne.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/black_rock",
+  "name": "Black rock",
+  "theme": "Hellish",
+  "file": "res://assets/props/poly/black_rock.glb",
+  "rule": "high"
+ },
+ {
+  "id": "poly/chemistry",
+  "name": "Alchemy set",
+  "theme": "Toxic",
+  "file": "res://assets/props/poly/chemistry.glb",
+  "rule": "low"
+ }
+]

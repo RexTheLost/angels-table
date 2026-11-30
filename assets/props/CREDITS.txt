@@ -1,0 +1,30 @@
+3D props by Kenney (www.kenney.nl), Creative Commons Zero (CC0 1.0) public domain.
+Packs: Nature Kit, Graveyard Kit, Space Kit, Fantasy Town Kit, Mini Dungeon, Furniture Kit,
+Retro Fantasy Kit, Survival Kit. Only the models the map editor uses are included.
+
+Poly Pizza models (poly.pizza):
+  Demon statue: "Demon" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/LnfIziKv4o
+  Horned demon: "Demon" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/IkB63XOPvr
+  Lava tree: "Tree Lava" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/9gRfmVKx9W
+  Cauldron: "Cauldron" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/QaWJOPa6Gt
+  Bubbling cauldron: "Magic cauldron" by Armory_3D, CC0 1.0 (public domain), https://poly.pizza/m/wKZzOYUXDM
+  Slime: "Slime" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/LyjSUKHKnh
+  Spiky blob: "Green Spiky Blob" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/IoWG5F9WUc
+  Dumpster: "Dumpster" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/PKsbolkZSr
+  Toxic barrel: "Barrel" by Kenney, CC0 1.0 (public domain), https://poly.pizza/m/orjMeJQfFD
+  Hazard cylinder: "Cylinder Hazard" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/pN4C1LcPA6
+  Spiked ball: "Spiky Ball" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/HEKBGK7iIk
+  Skull: "Skull" by Kay Lousberg, CC0 1.0 (public domain), https://poly.pizza/m/7clFQGz5jH
+  Spikes: "Spikes" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/wGAKoYCOVK
+  Holy crystal: "Crystal" by iPoly3D, CC0 1.0 (public domain), https://poly.pizza/m/dxCmHfpqc5
+  Glowing mineral: "Mineral" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/STixpWYaTd
+  Torch: "Torch" by Quaternius, CC0 1.0 (public domain), https://poly.pizza/m/Gq38E7hFZw
+  Angel statue: "AngelStatue" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/6v4CL0nKfT
+  Halo: "Halo" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/5jiuuz7sOV_
+  Wings: "wings" by Michael Fuchs, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/dw-IMS0xk71
+  Temple: "Greek Temple" by Alexandre Thomas (Ashtom), CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/cdMQnl19MB9
+  Statue: "Statue" by Zsky, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/YMO2Qq75Nh
+  Volcano: "Volcano" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/dwSigTeSMCo
+  Spiked throne: "The Stabby Throne" by Josiah Brooks, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/8IWp8M_bJW7
+  Black rock: "Black Rock" by Cheryl Fong, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/9pZH5i_bZUW
+  Alchemy set: "Chemistry" by Workshop apelab, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://poly.pizza/m/83OkFAim_yo
