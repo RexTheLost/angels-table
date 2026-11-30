@@ -22,8 +22,16 @@ Character creator
 - Level-up mode for spending EXP and IP later in a campaign.
 
 3D table
-- Grid maps you paint yourself: walls, cover, difficult terrain, fog of war; or a picture of your
-  own battle map under the grid (players get it too).
+- Maps up to 100 x 100 squares, built in the map editor (Paint): brush 1 / 3 / 5, filled and
+  outlined rectangles, lines; walls, cover, difficult terrain, doors, deep water; 15 ground
+  textures (grass, dirt, moss, sand, snow, gravel, rocks, cobbles, asphalt, concrete, tiles, wood,
+  marble, flagstones, lava; CC0 from ambientCG); party / enemy start squares; fog; resize any side.
+- Map library: save a map on its own, load it into any table (solo or online), put the tokens on
+  its start squares. Or a picture of your own battle map under the grid (players get it too).
+- Moving: a line from the token to the cursor along the squares, a mark where each Move action
+  (AP) ends, the feet used and left above the cursor, a thin outline of how far it can go.
+  Colours, opacity, thickness, mark shape and label size are your own (Move display).
+- The scene's light shows on the map (dim / dark shading; unseen squares dark for players).
 - Tokens for characters, monsters and mounts; 3D dice that land on the result the rules rolled,
   on every player's table.
 - Dice roller with skill checks and saves; a roll log.
@@ -196,9 +204,10 @@ Build plan (from DESIGN.txt)
 
 Testing
 - 1979 automatic rule checks, all passing.
-- 29 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
+- 32 scripted play-throughs on the real game screens (creator, table, combat, abilities, area
   templates / walls / summons, dice tricks, spells, allies, items, ground and mounts, GM tools,
-  campaign, housing, mounts, airships, dice, online, phone, controller, VR, AI GM), all passing.
+  campaign, housing, mounts, airships, dice, online, phone, controller, VR, AI GM, map editor,
+  movement display), all passing.
 - Every automated ability is used once on the real table (a smoke test): no errors.
 - One real AI GM round was played with a local model (gemma4:e2b, about 55 seconds cold).
 

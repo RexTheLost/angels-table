@@ -442,6 +442,35 @@ func _flat_multimesh(size: float, color: Color, per_instance_color: bool) -> Mul
 	return mmi
 
 
+## Ground textures for the map editor (assets/ground, CC0 from ambientCG): natural, urban and fantasy.
+const GROUNDS := ["grass", "dirt", "moss", "sand", "snow", "gravel", "rocks", "cobbles", "asphalt",
+	"concrete", "tiles", "wood", "marble", "flagstones", "lava"]
+var _ground_arr: Texture2DArray
+
+
+func ground_names() -> Array:
+	return ["Plain"] + GROUNDS.map(func(g): return str(g).capitalize())
+
+
+func _ground_array() -> Texture2DArray:
+	if _ground_arr != null:
+		return _ground_arr
+	var imgs: Array[Image] = []
+	for g in GROUNDS:
+		var tex: Texture2D = load("res://assets/ground/%s.jpg" % g)
+		var im: Image = tex.get_image() if tex else Image.create(64, 64, false, Image.FORMAT_RGB8)
+		if im.is_compressed():
+			im.decompress()
+		im.convert(Image.FORMAT_RGB8)
+		if im.get_width() != 512:
+			im.resize(512, 512)
+		im.generate_mipmaps()
+		imgs.append(im)
+	_ground_arr = Texture2DArray.new()
+	_ground_arr.create_from_images(imgs)
+	return _ground_arr
+
+
 func _rebuild_map() -> void:
 	var m := state.map
 	if dice3d and vr == null:
@@ -461,6 +490,18 @@ func _rebuild_map() -> void:
 	mat.shader = load("res://ui/table/grid.gdshader")
 	mat.set_shader_parameter("terrain_tex", ImageTexture.create_from_image(img))
 	mat.set_shader_parameter("map_size", Vector2(m.width, m.height))
+	var any_ground := false
+	var gimg := Image.create(m.width, m.height, false, Image.FORMAT_R8)
+	for y in m.height:
+		for x in m.width:
+			var g := m.ground_at(Vector2i(x, y))
+			if g > 0:
+				any_ground = true
+				gimg.set_pixel(x, y, Color8(g, 0, 0))
+	mat.set_shader_parameter("has_ground", any_ground)
+	if any_ground:
+		mat.set_shader_parameter("ground_tex", ImageTexture.create_from_image(gimg))
+		mat.set_shader_parameter("ground_arr", _ground_array())
 	var bgt := _map_bg_texture()
 	mat.set_shader_parameter("has_bg", bgt != null)
 	if bgt != null:

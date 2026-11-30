@@ -1,0 +1,5 @@
+Ground textures: ambientCG (https://ambientcg.com), licensed CC0 1.0 (public domain).
+grass Grass001, dirt Ground037, moss Moss002, sand Ground054, snow Snow006, gravel Gravel022,
+rocks Rocks023, cobbles PavingStones070, asphalt Asphalt033, concrete Concrete049, tiles Tiles074,
+wood WoodFloor041, marble Marble012, flagstones PavingStones046, lava Lava004.
+Colour maps only, resized to 512 x 512.

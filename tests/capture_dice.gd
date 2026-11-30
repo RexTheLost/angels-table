@@ -36,7 +36,7 @@ func _run() -> void:
 	root.add_child(t)
 	await frames(5)
 	var results := {}      # die -> value
-	t.dice3d.settled.connect(func(d, v): results[d] = [int(d.get_meta("sides")), v, t.dice3d.shown_value(d)])
+	t.dice3d.settled.connect(func(d, v): results[d] = [int(d.get_meta("sides")), v, t.dice3d.shown_value(d), (d as Node3D).global_position])
 	for round_i in 3:
 		results.clear()
 		for sides in [4, 6, 8, 10, 12, 20]:
@@ -50,7 +50,7 @@ func _run() -> void:
 			await shot("dice_landed")
 			var ctr := Vector3.ZERO
 			for d in results:
-				ctr += (d as Node3D).global_position
+				ctr += results[d][3] as Vector3
 			ctr /= maxf(results.size(), 1)
 			var c := Camera3D.new()
 			root.add_child(c)

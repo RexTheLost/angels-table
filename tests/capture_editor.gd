@@ -93,6 +93,13 @@ func _run() -> void:
 	ed._select("start", "enemy")
 	t._paint(Vector2i(45, 10), false)
 	ok((t.state.map.starts.party as Array).size() == 1 and (t.state.map.starts.enemy as Array).size() == 1, "party and enemy start squares")
+	# ground textures: a grass field, a cobbled street, a marble floor in the room, lava
+	ed.tool = "rect"
+	for g in [[1, Vector2i(0, 20), Vector2i(30, 39)], [8, Vector2i(26, 0), Vector2i(29, 39)], [13, Vector2i(11, 9), Vector2i(23, 17)], [15, Vector2i(48, 32), Vector2i(58, 38)], [14, Vector2i(30, 12), Vector2i(45, 18)]]:
+		ed._select("ground", g[0])
+		t._paint(g[1], false)
+		t._paint(g[2], false)
+	ok(t.state.map.ground_at(Vector2i(17, 13)) == 13, "a marble floor in the room")
 	ed.refresh()
 	t.pitch = 1.55
 	t.yaw = 0.0
@@ -100,6 +107,14 @@ func _run() -> void:
 	t.cam_pivot.position = Vector3(30, 0, 20)
 	t._update_camera()
 	await shot("editor_top")
+	t.paint_btn.button_pressed = false
+	t.pitch = 0.9
+	t.yaw = -0.6
+	t.dist = 18.0
+	t.cam_pivot.position = Vector3(22, 0, 18)
+	t._update_camera()
+	await shot("editor_close")
+	t.paint_btn.button_pressed = true
 	# resize: 10 more on the left, 5 cut at the bottom
 	t.resize_map(10, 0, 0, -5)
 	ok(t.state.map.width == 70 and t.state.map.height == 35 and t.state.map.terrain(Vector2i(20, 8)) == BattleMap.T.WALL, "resize keeps the painting in place")

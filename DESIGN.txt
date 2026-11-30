@@ -720,6 +720,11 @@ Spec keys added to data/ability_effects.json (see the code comment next to each)
   adapt / biohack / glove / ground / sow / harvest / regrow, CharacterBuilder.free_classes, crafting
   spec mod_catalog, zone alarm / burst / hidden_ward / dark / blocks_los, Rewind snapshots.
 Every one of the 1116 abilities is modeled.
+- 0.21 maps: BattleMap.MAX_SIZE 100, ground layer (texture number per square, assets/ground +
+  grid.gdshader ground_arr), starts {party, enemy}, resized(); reachable() uses cost buckets.
+  ui/table/map_editor.gd (MapEditor): tools, palette, resize, library (saves/maps/*.map.json or
+  maps/ next to the exe). Movement display: table._draw_reach_outline / _draw_path_line /
+  move_label, style in settings.json "move_style" (Move display dialog). Dice linger 2.5 s.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
