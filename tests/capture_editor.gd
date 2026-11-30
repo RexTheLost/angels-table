@@ -134,6 +134,9 @@ func _run() -> void:
 		else:
 			pn.free()
 	ok(broken.is_empty(), "every catalog prop loads (%d; broken: %s)" % [t.prop_catalog().size(), broken])
+	var ships: Array = ed.prop_matches("ship").map(func(p): return str(p.id))
+	ok(ships.has("pirate/ship-pirate-large") and ships.has("poly/shipwreck") and ships.has("poly/sail_ship"), "search finds ships across themes (%d)" % ships.size())
+	ok(ed.prop_matches("ocean chest").size() >= 1 and ed.prop_matches("zzzz").is_empty(), "search: words in any order, nothing for nonsense")
 	ok(t.prop_catalog().size() > 140 and t.prop_themes().has("Angelic") and t.prop_themes().has("Toxic"), "prop catalog: %d props in %s" % [t.prop_catalog().size(), t.prop_themes()])
 	ed.tool = "rect"
 	ed.prop_size = 1
@@ -231,6 +234,7 @@ func _run() -> void:
 	t._update_camera()
 	await shot("editor_top")
 	ed.prop_theme = "Hellish"
+	ed.prop_search = "skull"
 	ed._select("prop", "poly/demon_a")
 	await frames(2)
 	var esc: ScrollContainer = ed.panel.get_child(0).get_child(1)
@@ -238,6 +242,7 @@ func _run() -> void:
 		if hc is Label and (hc as Label).text == "Props":
 			esc.scroll_vertical = int((hc as Control).position.y) - 10
 	await shot("editor_props_panel")
+	ed.prop_search = ""
 	t.paint_btn.button_pressed = false
 	t.pitch = 0.9
 	t.yaw = -0.6

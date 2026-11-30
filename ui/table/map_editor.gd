@@ -26,7 +26,8 @@ var prop_theme := ""
 var prop_size := 1
 var prop_rule := ""        # "" = the prop's own default rule
 var prop_tint := ""
-var edit_cell := Vector2i(-1, -1)     # "Edit placed prop": the prop being changed
+var edit_cell := Vector2i(-1, -1)
+var prop_search := ""          # typed into the Props search box: matches across every theme     # "Edit placed prop": the prop being changed
 const RULE_NAMES := {"": "Its default", "none": "Nothing (looks only)", "difficult": "Difficult terrain",
 	"low": "Low cover", "high": "High cover", "block": "Blocks (like a wall)"}
 const TINT_NAMES := {"": "No tint", "toxic": "Toxic green", "hellish": "Hellish red", "angelic": "Angelic gold",
@@ -211,6 +212,11 @@ func _props_section() -> void:
 	if prop_theme == "" or not themes.has(prop_theme):
 		prop_theme = str(themes[0])
 	body.add_child(tb._heading("Props"))
+	var se := LineEdit.new()
+	se.placeholder_text = "Search all props (e.g. ship, tree, skull)"
+	se.text = prop_search
+	se.clear_button_enabled = true
+	body.add_child(se)
 	var to := OptionButton.new()
 	for i in themes.size():
 		to.add_item(str(themes[i]))
@@ -227,11 +233,11 @@ func _props_section() -> void:
 		_prop_edit_box()
 		body.add_child(tb._button("Prop and texture credits", _credits))
 		return
-	for p in tb.prop_catalog():
-		if str(p.theme) != prop_theme:
-			continue
-		var pid := str(p.id)
-		pf.add_child(_pick(str(p.name), sel.kind == "prop" and str(sel.value) == pid, func(): _select("prop", pid)))
+	var lf := _flow()
+	_fill_props(lf)
+	se.text_changed.connect(func(t):
+		prop_search = t
+		_fill_props(lf))
 	var g := GridContainer.new()
 	g.columns = 2
 	body.add_child(g)
@@ -264,6 +270,48 @@ func _props_section() -> void:
 				prop_tint = str(keys[i]))
 		g.add_child(ob)
 	body.add_child(tb._button("Prop and texture credits", _credits))
+
+
+## The props a search finds: name or theme contains every typed word (any order, any case).
+## Empty search = the chosen theme's props.
+func prop_matches(q: String) -> Array:
+	var words := q.to_lower().strip_edges().split(" ", false)
+	var out := []
+	for p in tb.prop_catalog():
+		if words.is_empty():
+			if str(p.theme) == prop_theme:
+				out.append(p)
+			continue
+		var hay := ("%s %s %s" % [p.name, p.theme, p.id]).to_lower()
+		var all := true
+		for w in words:
+			if not hay.contains(w):
+				all = false
+				break
+		if all:
+			out.append(p)
+	return out
+
+
+## Fills the prop buttons (rebuilt in place while typing so the search box keeps focus).
+func _fill_props(lf: HFlowContainer) -> void:
+	for c in lf.get_children():
+		c.queue_free()
+	var found := prop_matches(prop_search)
+	var searching := prop_search.strip_edges() != ""
+	for i in mini(found.size(), 80):
+		var p: Dictionary = found[i]
+		var pid := str(p.id)
+		var label := "%s · %s" % [p.name, p.theme] if searching else str(p.name)
+		lf.add_child(_pick(label, sel.kind == "prop" and str(sel.value) == pid, func(): _select("prop", pid)))
+	if found.is_empty():
+		var l := Label.new()
+		l.text = "No props match."
+		lf.add_child(l)
+	elif found.size() > 80:
+		var l2 := Label.new()
+		l2.text = "…and %d more: type more to narrow it." % (found.size() - 80)
+		lf.add_child(l2)
 
 
 ## The "Edit placed prop" controls: click a prop on the map, then change it here.
