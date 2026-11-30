@@ -200,7 +200,7 @@ func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 ## `other_cells`: squares held by anyone else (can pass, can't stop there).
 ## Returns {cell: {"cost": ft, "from": previous cell}} including start (cost 0).
 func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := []) -> Dictionary:
-	var best := {start: {"cost": 0, "from": start}}
+	var best := {start: {"cost": 0, "from": start, "len": 0.0}}
 	# cheapest first: costs are multiples of 5 ft, so buckets by cost (fast on 100x100 maps)
 	var buckets := {0: [start]}
 	var cost_now := 0
@@ -233,8 +233,14 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 			var cost: int = best[cur].cost + enter_cost(nxt, n, ignore)
 			if cost > budget_ft:
 				continue
+			# equal cost: keep the shorter-looking path (straight steps over diagonal zig-zags)
+			var ln: float = float(best[cur].get("len", 0.0)) + (1.414 if d.x != 0 and d.y != 0 else 1.0)
+			if best.has(nxt) and cost == int(best[nxt].cost) and not done.has(nxt) and ln < float(best[nxt].get("len", 0.0)) - 0.001:
+				best[nxt]["from"] = cur
+				best[nxt]["len"] = ln
+				continue
 			if not best.has(nxt) or cost < best[nxt].cost:
-				best[nxt] = {"cost": cost, "from": cur}
+				best[nxt] = {"cost": cost, "from": cur, "len": ln}
 				if not buckets.has(cost):
 					buckets[cost] = []
 				(buckets[cost] as Array).append(nxt)
