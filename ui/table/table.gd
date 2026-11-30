@@ -297,8 +297,47 @@ func _draw_zones() -> void:
 		mm.set_instance_color(i, cols[i])
 
 
+## The scene's light on the map: unlit squares are shaded (dim lightly, dark heavily, magical
+## Darkness almost black). In player view, squares the party can't see are dark.
+var light_overlay: MultiMeshInstance3D
+
+
+func _draw_light() -> void:
+	if light_overlay == null:
+		light_overlay = _flat_multimesh(1.0, Color.WHITE, true)
+		(light_overlay.material_override as StandardMaterial3D).render_priority = 5
+	var mm := light_overlay.multimesh
+	var c := cmb()
+	var cells := []
+	var cols := []
+	var m := state.map
+	var any_dark := state.light != "bright" or state.zones.any(func(z): return bool(z.get("dark", false)))
+	if any_dark:
+		for y in m.height:
+			for x in m.width:
+				var cc := Vector2i(x, y)
+				var a := 0.0
+				if c.in_magic_dark(cc):
+					a = 0.82
+				elif not c.lit(cc):
+					a = 0.32 if state.light == "dim" else 0.6
+				if (player_view or is_client()) and a > 0.0 and not c.cell_seen_by("party", cc):
+					a = maxf(a, 0.85)
+				elif (player_view or is_client()) and c.cell_seen_by("party", cc):
+					a = minf(a, 0.25)
+				if a > 0.0:
+					cells.append(cc)
+					cols.append(Color(0.02, 0.03, 0.08, a))
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		var cc: Vector2i = cells[i]
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cc.x + 0.5, 0.03, cc.y + 0.5)))
+		mm.set_instance_color(i, cols[i])
+
+
 ## Fog of war: shaded for the GM, solid black in player view.
 func _rebuild_fog() -> void:
+	_draw_light()
 	if fog_overlay == null:
 		fog_overlay = _flat_multimesh(1.0, Color.WHITE, true)
 		(fog_overlay.material_override as StandardMaterial3D).render_priority = 10   # over the move bands
@@ -335,6 +374,7 @@ func _initials(n: String) -> String:
 
 
 func _rebuild_tokens() -> void:
+	_draw_light()
 	for id in token_nodes:
 		token_nodes[id].queue_free()
 	token_nodes.clear()
@@ -2270,6 +2310,7 @@ func _focus_token(id: int) -> void:
 
 
 func _after_combat_change() -> void:
+	_draw_light()
 	for t in state.tokens:
 		_update_token_label(t)
 	_draw_zones()   # following zones move with their owner

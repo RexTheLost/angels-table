@@ -506,7 +506,7 @@ func _give() -> void:
 # ================================================================ fog of war
 
 func _map_tab() -> void:
-	_t(_dim("Fog hides squares from the players' view (multiplayer, step 8). In your view fog is shaded; tokens under fog or marked hidden are hidden from players."))
+	_t(_dim("Fog hides squares from the players' view. In your view fog is shaded; tokens under fog or marked hidden are hidden from players."))
 	var r := _row()
 	r.add_child(tb._button("Paint fog", func(): tb.set_paint_brush(BattleMap.NAMES.size())))
 	r.add_child(tb._button("Erase fog", func(): tb.set_paint_brush(BattleMap.NAMES.size() + 1)))
@@ -520,16 +520,41 @@ func _map_tab() -> void:
 		tb.state.fog.clear()
 		tb._rebuild_fog()))
 	# the scene: light, ground, cold (rulebook senses: darkvision, nightvision, thermal vision, light sources)
+	_t("[b]Scene[/b]")
+	var lights := {"Bright (day)": "bright", "Dim (moon, torches far off)": "dim", "Dark (no light)": "dark"}
+	var cur_l := ""
+	for k in lights:
+		if lights[k] == tb.state.light:
+			cur_l = k
 	var lr := _row()
-	lr.add_child(_option(["bright", "dim", "dark"], tb.state.light, func(v):
-		tb.state.light = v
-		tb._log("[b]GM[/b]: the light is %s." % {"bright": "bright (day)", "dim": "dim (weak light: ordinary eyes see 30 ft)", "dark": "dark (only light sources; darkvision 60 ft)"}[v]
-		)
+	var ll := Label.new()
+	ll.text = "Light"
+	ll.custom_minimum_size.x = 70
+	lr.add_child(ll)
+	lr.add_child(_option(lights.keys(), cur_l, func(v):
+		tb.state.light = lights[v]
+		tb._log("[b]GM[/b]: the light is %s." % {"bright": "bright (day)", "dim": "dim (weak light: ordinary eyes see 30 ft)", "dark": "dark (only light sources; darkvision 60 ft)"}[lights[v]])
+		tb._rebuild_fog()
 		tb._rebuild_tokens()))
-	lr.add_child(_option(["", "plains", "forest", "jungle", "swamp", "city", "ruins", "cave", "mountains", "sea"], tb.state.environment, func(v):
-		tb.state.environment = v))
-	lr.add_child(_spin(0, 30, tb.state.cold, "Cold dmg ", func(v): tb.state.cold = int(v)))
-	_t(_dim("Light: bright / dim / dark. Ground: Freerunner and Forest Walker ignore difficult terrain there. Cold: Frost damage at the start of each turn (Enduring Warmth protects)."))
+	var grounds := ["(none)", "plains", "forest", "jungle", "swamp", "city", "ruins", "cave", "mountains", "sea"]
+	var gr := _row()
+	var gl := Label.new()
+	gl.text = "Ground"
+	gl.custom_minimum_size.x = 70
+	gr.add_child(gl)
+	gr.add_child(_option(grounds, tb.state.environment if tb.state.environment != "" else "(none)", func(v):
+		tb.state.environment = "" if v == "(none)" else v))
+	var cr := _row()
+	var cl := Label.new()
+	cl.text = "Cold"
+	cl.custom_minimum_size.x = 70
+	cr.add_child(cl)
+	var cs := _spin(0, 30, tb.state.cold, "", func(v): tb.state.cold = int(v))
+	cs.suffix = "Frost dmg / turn"
+	cs.custom_minimum_size.x = 220
+	cr.add_child(cs)
+	_t(_dim("Dark: only light sources and darkvision (60 ft) see; dim: ordinary eyes see 30 ft, nightvision 120 ft. What the party can't see is hidden from players. Ground: Freerunner / Forest Walker ignore difficult terrain there. Cold: Enduring Warmth protects."))
+	_t("[b]Fog[/b]")
 	var pv := CheckButton.new()
 	pv.text = "Player view (see what the players see)"
 	pv.button_pressed = tb.player_view
@@ -565,31 +590,68 @@ func _has_ab(t: Dictionary, id: String) -> bool:
 func _rest_tab() -> void:
 	_t(_dim("A rest: everyone gets HP back (Toughness x 1 on the floor, x 2 at a camp or basic room, x 3 in luxury), takes one rest action and eats. A day without 40 food units or a ration brings a level of starvation."))
 	var r := _row()
-	r.add_child(_option(Rest.ACCOMMODATION.keys(), rest_acc, func(v): rest_acc = v))
+	var accs := {"Floor (Toughness x 1)": "floor", "Camp / basic room (x 2)": "camp", "Luxury (x 3)": "luxury"}
+	var cur_a := ""
+	for k in accs:
+		if accs[k] == rest_acc:
+			cur_a = k
+	var al := Label.new()
+	al.text = "Lodging"
+	r.add_child(al)
+	r.add_child(_option(accs.keys(), cur_a, func(v): rest_acc = accs[v]))
 	var nc := CheckBox.new()
 	nc.text = "At night"
 	nc.button_pressed = rest_night
 	nc.toggled.connect(func(on): rest_night = on)
 	r.add_child(nc)
 	var names := _party().map(func(o): return str(o.name))
+	var short := {"none": "No action", "medical": "Medical Kit", "camping": "Camping Kit", "cook": "Cook (Culinary Kit)", "surgery": "Surgery Kit",
+		"artificer": "Artificer's Kit", "patching": "Patch equipment", "sweet_dreams": "Sweet Dreams", "trail_mix": "Make Trail Mix"}
+	var head := _row()
+	for h in [["Character", 150], ["Rest action", 190], ["On whom", 150], ["Eats", 170]]:
+		var hl := Label.new()
+		hl.text = h[0]
+		hl.custom_minimum_size.x = h[1]
+		hl.add_theme_color_override("font_color", Color("e2b55a"))
+		head.add_child(hl)
 	for t in _party():
 		var p: Dictionary = rest_plan.get(int(t.id), {"action": "none", "target": str(t.name), "food": "ration"})
 		rest_plan[int(t.id)] = p
+		var sh: Dictionary = tb.sheet_of(t)
+		var its: Dictionary = sh.get("items", {}) if typeof(sh.get("items")) == TYPE_DICTIONARY else {}
+		var mats: Dictionary = sh.get("materials", {}) if typeof(sh.get("materials")) == TYPE_DICTIONARY else {}
 		var row := _row()
 		var l := Label.new()
 		l.text = str(t.name)
-		l.custom_minimum_size.x = 120
+		l.custom_minimum_size.x = 150
+		l.clip_text = true
 		row.add_child(l)
 		var acts := Rest.ACTIONS.keys().filter(func(a): return (a != "sweet_dreams" or _has_ab(t, "sweet-dreams")) and (a != "trail_mix" or _has_ab(t, "trail-mix")) \
-			and Rest.has_item(tb.sheet_of(t), Rest.needs_item(a)))
-		row.add_child(_option(acts, str(p.action), func(v): p.action = v))
-		row.add_child(_option(names, str(p.target), func(v): p.target = v))
-		var foods := ["ration", "cooked meal", "trail mix", "40 food units", "nothing"]
+			and Rest.has_item(sh, Rest.needs_item(a)))
+		var ao := _option(acts.map(func(a): return short.get(a, a)), short.get(str(p.action), "No action"), func(v):
+			for a in short:
+				if short[a] == v:
+					p.action = a)
+		ao.custom_minimum_size.x = 190
+		ao.tooltip_text = "\n".join(acts.map(func(a): return Rest.ACTIONS[a]))
+		row.add_child(ao)
+		var to := _option(names, str(p.target), func(v): p.target = v)
+		to.custom_minimum_size.x = 150
+		row.add_child(to)
+		var foods := ["ration (%d)" % int(its.get("military-ration", 0)), "cooked meal", "trail mix", "40 food units (%d)" % int(mats.get("Food", 0)), "nothing"]
 		if _has_ab(t, "eat-anything"):
-			foods.append("40 junk units")
+			foods.append("40 junk units (%d)" % int(mats.get("Junk", 0)))
 		if _has_ab(t, "mana_eater"):
-			foods = ["40 magical fuel", "nothing"]
-		row.add_child(_option(foods, str(p.food), func(v): p.food = v))
+			foods = ["40 magical fuel (%d)" % int(mats.get("Magical Fuel", 0)), "nothing"]
+		var cur_f := ""
+		for f in foods:
+			if str(f).begins_with(str(p.food)):
+				cur_f = f
+		var fo := _option(foods, cur_f, func(v): p.food = str(v).get_slice(" (", 0))
+		fo.custom_minimum_size.x = 170
+		row.add_child(fo)
+		if int(sh.get("starvation", 0)) > 0:
+			_t("   [color=#ee7a6e]%s is starving (level %d: -%d to every stat).[/color]" % [t.name, int(sh.starvation), int(sh.starvation)])
 	if _party().is_empty():
 		_t(_dim("No player characters on the table."))
 		return
@@ -727,6 +789,7 @@ func _do_rest() -> void:
 var shop_who := ""
 var shop_q := ""
 var shop_n := 1
+var shop_cat := "Alchemy"
 
 
 func _shop_tab() -> void:
@@ -750,6 +813,14 @@ func _shop_tab() -> void:
 		shop_q = v
 		refresh())
 	r.add_child(sq)
+	var cats := ["All", "Alchemy", "Equipment", "Adventuring Essentials", "Artifice", "Crafting", "Mount"]
+	var r2 := _row()
+	var cl := Label.new()
+	cl.text = "Goods"
+	r2.add_child(cl)
+	r2.add_child(_option(cats, shop_cat, func(v):
+		shop_cat = v
+		refresh()))
 	var t: Dictionary = _party().filter(func(o): return str(o.name) == shop_who)[0]
 	var bulk := _has_ab(t, "bulk-orders")
 	var disc := _has_ab(t, "overcharge-and-discount")
@@ -760,12 +831,18 @@ func _shop_tab() -> void:
 		var cost := CharacterBuilder.leading_int(str(it.get("cost", "0")))
 		if cost <= 0 or (shop_q != "" and not shop_q.to_lower() in str(it.name).to_lower()):
 			continue
+		if shop_cat != "All" and str(it.get("type", "")) != shop_cat:
+			continue
 		shown += 1
-		if shown > 25:
+		if shown > 40:
+			_t(_dim("... more: search or pick other goods."))
 			break
 		var row := _row()
 		var l := Label.new()
-		l.text = "%s (%d)" % [it.name, cost]
+		var own := int(ch.items.get(str(it.itemId), 0)) if ch else 0
+		l.text = "%s — %d Clim%s" % [it.name, cost, ("   (has %d)" % own) if own > 0 else ""]
+		if ch and ch.clim < Rest.buy_price(cost, shop_n, bulk, disc):
+			l.modulate = Color(1, 1, 1, 0.5)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.clip_text = true
 		row.add_child(l)

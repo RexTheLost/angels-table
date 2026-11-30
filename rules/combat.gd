@@ -753,6 +753,24 @@ func _kept_warm(t: Dictionary) -> bool:
 	return false
 
 
+## Can anyone on `side` see this square (light, darkvision, dim-light eyes, nightvision)? For drawing
+## the dark on the map.
+func cell_seen_by(side: String, c: Vector2i) -> bool:
+	var spot := {"id": -99, "cell": [c.x, c.y], "size": "Medium"}
+	var dark := in_magic_dark(c)
+	if not dark and lit(c):
+		return true
+	for o in state.tokens:
+		if str(o.get("side", "")) != side or not alive(o):
+			continue
+		var d := distance_ft(o, spot)
+		if darkvision_ft(o) >= d:
+			return true
+		if not dark and state.light == "dim" and (d <= 30 or (has_flag(o, "nightvision") and d <= 120)):
+			return true
+	return false
+
+
 func darkvision_ft(t: Dictionary) -> int:
 	if has_flag(t, "darkvision") or has_cond(t, "darkvision"):
 		return 60
