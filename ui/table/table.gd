@@ -12,7 +12,7 @@ const C_ACCENT := Color("e2b55a")
 const C_DIM := Color("9aa0b4")
 const C_BAD := Color("ee7a6e")
 const C_OK := Color("7fcf8a")
-const TERRAIN_COLORS := [Color("8d8370"), Color("3a3631"), Color("5a4630"), Color("8d8370"), Color("8d8370")]
+const TERRAIN_COLORS := [Color("8d8370"), Color("3a3631"), Color("5a4630"), Color("8d8370"), Color("8d8370"), Color("5e4a36"), Color("7a6448"), Color("2f5f9a")]
 const MOVE_BAND_COLORS := [Color(0.25, 0.6, 1.0, 0.45), Color(0.2, 0.85, 0.75, 0.38),
 	Color(1.0, 0.7, 0.25, 0.34), Color(1.0, 0.4, 0.35, 0.3)]
 
@@ -67,6 +67,7 @@ var monster_search := ""
 
 
 var gm: GmTools
+var editor: MapEditor
 var camp_ui: CampaignPanel       # step 9: scenes, sessions, interludes, log, journal, quests, notes
 var campaign_view := {}          # online player: the campaign as the GM's game shares it
 var ai_gm: AiDirector            # step 11: the AI GM (host only; settings in the campaign)
@@ -85,6 +86,7 @@ func _ready() -> void:
 	rd = RulesData.open()
 	dice = Dice.new()
 	gm = GmTools.new(self)
+	editor = MapEditor.new(self)
 	add_child(gm)
 	camp_ui = CampaignPanel.new(self)
 	add_child(camp_ui)
@@ -404,6 +406,16 @@ func mm_set(mm: MultiMesh, i: int, pos: Vector3, col: Color) -> void:
 	mm.set_instance_color(i, col)
 
 
+## The map editor's shape preview (the squares a rectangle / line will paint).
+func _editor_preview(cells: Array) -> void:
+	var mm := overlay.multimesh
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, 0.05, c.y + 0.5)))
+		mm.set_instance_color(i, Color(1.0, 0.85, 0.3, 0.45))
+
+
 func _clear_move_display() -> void:
 	if path_line:
 		path_line.multimesh.instance_count = 0
@@ -526,6 +538,14 @@ func _draw_zones() -> void:
 			if state.map.in_bounds(c):
 				cells.append(c)
 				cols.append(col)
+	if painting and not (player_view or is_client()):
+		# the map editor: party (blue) and enemy (red) start squares
+		for side in ["party", "enemy"]:
+			for p0 in state.map.starts.get(side, []):
+				var sc := Vector2i(int(p0[0]), int(p0[1]))
+				if state.map.in_bounds(sc):
+					cells.append(sc)
+					cols.append(Color(0.25, 0.55, 1.0, 0.7) if side == "party" else Color(0.95, 0.25, 0.25, 0.7))
 	for k in state.heights:
 		# raised ground (green, stronger the higher) and pits (dark blue)
 		var hv := int(state.heights[k])
@@ -902,6 +922,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			MOUSE_BUTTON_LEFT:
 				if mb.pressed:
 					_left_click(_mouse_cell(mb.position))
+				elif painting and paint_down and editor:
+					editor.release(_mouse_cell(mb.position))
 				paint_down = mb.pressed and painting
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
@@ -918,7 +940,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if c != hover_cell:
 			hover_cell = c
 			if paint_down:
-				_paint(c)
+				_paint(c, true)
 			_show_hover()
 
 
@@ -949,7 +971,16 @@ func _left_click(c: Vector2i) -> void:
 	_select(-1)
 
 
-func _paint(c: Vector2i) -> void:
+func _paint(c: Vector2i, drag := false) -> void:
+	if editor:
+		# the editor's palette follows the top bar's terrain list / RB (terrain and fog)
+		if str(editor.sel.kind) in ["terrain", "fog"]:
+			if paint_terrain >= BattleMap.NAMES.size():
+				editor.sel = {"kind": "fog", "value": "hide" if paint_terrain == BattleMap.NAMES.size() else "reveal"}
+			else:
+				editor.sel = {"kind": "terrain", "value": paint_terrain}
+		editor.paint(c, drag)
+		return
 	if paint_terrain >= BattleMap.NAMES.size():
 		if state.map.in_bounds(c):
 			state.set_fog(c, paint_terrain == BattleMap.NAMES.size())
@@ -1133,7 +1164,7 @@ func _pad_axes(delta: float) -> void:
 	if ls != Vector2.ZERO:
 		_pad_cursor_to(pad_cursor + _camera_relative(ls) * PAD_CURSOR_SPEED * delta)
 		if paint_down or (painting and Input.is_joy_button_pressed(dev, JOY_BUTTON_A)):
-			_paint(hover_cell)
+			_paint(hover_cell, true)
 	var rs := Vector2(ax.call(JOY_AXIS_RIGHT_X), ax.call(JOY_AXIS_RIGHT_Y))
 	if rs != Vector2.ZERO:
 		yaw -= rs.x * delta * 2.2
@@ -1208,7 +1239,7 @@ func _show_hover() -> void:
 	pmm.instance_count = 0
 	_clear_move_display()
 	if painting:
-		status_label.text = "Painting %s — click or drag on the map. Turn Paint off to move tokens." % paint_opt.get_item_text(paint_opt.get_item_index(paint_terrain))
+		status_label.text = (editor.status() if editor else "Painting %s — click or drag on the map." % paint_opt.get_item_text(paint_opt.get_item_index(paint_terrain))) + " Turn Paint off to move tokens."
 		return
 	if selected < 0:
 		status_label.text = "Select a token." if m.in_bounds(hover_cell) else ""
@@ -1614,6 +1645,11 @@ func _build_ui() -> void:
 	paint.text = "Paint"
 	paint.toggled.connect(func(on):
 		painting = on
+		if editor:
+			editor.open(on and not is_client())
+			_draw_zones()
+			if combat_box:
+				combat_box.get_parent().visible = not (on and not is_client())
 		_recompute_reach()
 		if pad_hint:
 			_update_pad_hint())
@@ -2322,6 +2358,45 @@ func _load_table_dialog() -> void:
 	fd.popup_centered()
 
 
+## Grow (positive) or cut (negative) the map on each side; tokens, fog, raised ground, zones and
+## ability terrain move with it. Tokens that no longer fit are moved to the nearest free square.
+func resize_map(left: int, right: int, top: int, bottom: int) -> void:
+	var nm := state.map.resized(left, right, top, bottom)
+	var off := Vector2i(left, top)
+	state.map = nm
+	for t in state.tokens:
+		var c := TableState.cell_of(t) + off
+		if not nm.in_bounds(c) or not nm.fits(c, BattleMap.size_cells(t.size)):
+			c = state.free_cell_near(Vector2i(clampi(c.x, 0, nm.width - 1), clampi(c.y, 0, nm.height - 1)), BattleMap.size_cells(t.size))
+		t.cell = [c.x, c.y]
+	var fog := {}
+	for k in state.fog:
+		var p := str(k).split(",")
+		var c2 := Vector2i(int(p[0]), int(p[1])) + off
+		if nm.in_bounds(c2):
+			fog["%d,%d" % [c2.x, c2.y]] = true
+	state.fog = fog
+	var hs := {}
+	for k in state.heights:
+		var p2 := str(k).split(",")
+		var c3 := Vector2i(int(p2[0]), int(p2[1])) + off
+		if nm.in_bounds(c3):
+			hs["%d,%d" % [c3.x, c3.y]] = state.heights[k]
+	state.heights = hs
+	for z in state.zones:
+		z.cells = (z.get("cells", []) as Array).map(func(p3): return [int(p3[0]) + off.x, int(p3[1]) + off.y])
+	for pl in state.placed:
+		pl.cells = (pl.get("cells", []) as Array).map(func(p4):
+			var q: Array = (p4 as Array).duplicate()
+			q[0] = int(q[0]) + off.x
+			q[1] = int(q[1]) + off.y
+			return q)
+	_rebuild_map()
+	_rebuild_tokens()
+	_recompute_reach()
+	_log("[b]GM[/b]: the map is now %d x %d squares." % [nm.width, nm.height])
+
+
 func _new_map_dialog() -> void:
 	var dlg := ConfirmationDialog.new()
 	dlg.title = "New map"
@@ -2334,13 +2409,13 @@ func _new_map_dialog() -> void:
 	v.add_child(row)
 	var w := SpinBox.new()
 	w.min_value = 6
-	w.max_value = 80
+	w.max_value = BattleMap.MAX_SIZE
 	w.value = 24
 	w.prefix = "Width"
 	row.add_child(w)
 	var h := SpinBox.new()
 	h.min_value = 6
-	h.max_value = 80
+	h.max_value = BattleMap.MAX_SIZE
 	h.value = 16
 	h.prefix = "Height"
 	row.add_child(h)
@@ -6900,6 +6975,8 @@ func _touch_input(ev: InputEvent) -> bool:
 			pinch = {}
 		else:
 			var was_single := touches.size() == 1
+			if was_single and painting and editor and not is_client():
+				editor.release(_mouse_cell(st.position))
 			touches.erase(st.index)
 			pinch = {}
 			if was_single and not touch_dragged and st.index == 0:
@@ -6915,7 +6992,7 @@ func _touch_input(ev: InputEvent) -> bool:
 				var pc := _mouse_cell(sd.position)
 				if pc != hover_cell:
 					hover_cell = pc
-					_paint(pc)
+					_paint(pc, true)
 					_show_hover()
 				return true
 			if not touch_dragged and sd.position.distance_to(touch_start) > TOUCH_DRAG:

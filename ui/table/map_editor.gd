@@ -1,0 +1,397 @@
+class_name MapEditor
+extends RefCounted
+## The map editor (the top bar's Paint switch opens it): tools (brush 1 / 3 / 5, filled rectangle,
+## rectangle outline, line), a palette (terrain, ground textures, party / enemy start squares, fog),
+## the map's size (resize on any side) and the map library (save a map on its own, load it into
+## any table - solo or online, where the GM's game sends it to the players).
+##
+## Input: the table calls paint(c, drag) on a press / drag and release(c) when the button or finger
+## lifts. Brush paints as it goes; shapes anchor on the press, preview while dragging and apply on
+## release (or on a second press when nothing was dragged - the controller's A, a tap).
+
+const TOOLS := {"brush": "Brush", "rect": "Filled rectangle", "box": "Rectangle outline", "line": "Line"}
+
+var tb: Node3D
+var panel: PanelContainer
+var body: VBoxContainer
+var tool := "brush"
+var size := 1
+var sel := {"kind": "terrain", "value": BattleMap.T.WALL}
+var anchor := Vector2i(-1, -1)
+var dragged := false
+var resize := {"left": 0, "right": 0, "top": 0, "bottom": 0}
+var lib_name := ""
+
+
+func _init(table: Node3D) -> void:
+	tb = table
+
+
+func is_open() -> bool:
+	return panel != null and panel.visible
+
+
+func open(on: bool) -> void:
+	if panel == null:
+		_build()
+	panel.visible = on
+	anchor = Vector2i(-1, -1)
+	_preview([])
+	if on:
+		refresh()
+
+
+func _build() -> void:
+	var root: Control = tb.ui.get_child(0)
+	panel = tb._panel(root)
+	panel.anchor_bottom = 1
+	panel.offset_left = 6
+	panel.offset_top = 52
+	panel.offset_right = 300
+	panel.offset_bottom = -6 if tb.touch_ui() else -280      # (the roll log stays visible under it)
+	var v := VBoxContainer.new()
+	panel.add_child(v)
+	v.add_child(tb._heading("Map editor"))
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	v.add_child(sc)
+	body = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 5)
+	sc.add_child(body)
+	panel.visible = false
+
+
+func _flow() -> HFlowContainer:
+	var f := HFlowContainer.new()
+	body.add_child(f)
+	return f
+
+
+func _pick(label: String, on: bool, cb: Callable) -> Button:
+	var b: Button = tb._button(label, cb)
+	b.toggle_mode = true
+	b.button_pressed = on
+	return b
+
+
+func refresh() -> void:
+	if body == null:
+		return
+	for c in body.get_children():
+		c.queue_free()
+	var m: BattleMap = tb.state.map
+	body.add_child(tb._rich("[b]%s[/b]  ·  %d x %d squares" % [m.name, m.width, m.height]))
+	# tools
+	body.add_child(tb._heading("Tool"))
+	var tf := _flow()
+	for k in TOOLS:
+		var kk: String = k
+		tf.add_child(_pick(TOOLS[k], tool == k, func():
+			tool = kk
+			anchor = Vector2i(-1, -1)
+			_preview([])
+			refresh()))
+	if tool == "brush":
+		var sf := _flow()
+		for s in [1, 3, 5]:
+			var ss: int = s
+			sf.add_child(_pick("%dx%d" % [s, s], size == s, func():
+				size = ss
+				refresh()))
+	# palette
+	body.add_child(tb._heading("Terrain"))
+	var pf := _flow()
+	for i in BattleMap.NAMES.size():
+		var ii: int = i
+		pf.add_child(_pick(BattleMap.NAMES[i], sel.kind == "terrain" and int(sel.value) == i, func(): _select("terrain", ii)))
+	var gnames: Array = tb.ground_names() if tb.has_method("ground_names") else []
+	if not gnames.is_empty():
+		body.add_child(tb._heading("Ground"))
+		var gf := _flow()
+		for i in gnames.size():
+			var gi: int = i
+			gf.add_child(_pick(str(gnames[i]), sel.kind == "ground" and int(sel.value) == i, func(): _select("ground", gi)))
+	body.add_child(tb._heading("Start squares and fog"))
+	var xf := _flow()
+	for o in [["start", "party", "Party start"], ["start", "enemy", "Enemy start"], ["start", "erase", "Erase start"],
+			["fog", "hide", "Fog: hide"], ["fog", "reveal", "Fog: reveal"]]:
+		var ok_: String = o[0]
+		var ov: String = o[1]
+		xf.add_child(_pick(o[2], sel.kind == ok_ and str(sel.value) == ov, func(): _select(ok_, ov)))
+	# size
+	body.add_child(tb._heading("Map size"))
+	body.add_child(tb._rich("[color=#9aa0b4]Add (+) or cut (-) squares on each side; what's painted stays where it is (max %d).[/color]" % BattleMap.MAX_SIZE))
+	for side in ["left", "right", "top", "bottom"]:
+		var sd: String = side
+		var r := HBoxContainer.new()
+		body.add_child(r)
+		var l := Label.new()
+		l.text = side.capitalize()
+		l.custom_minimum_size.x = 70
+		r.add_child(l)
+		var sp := SpinBox.new()
+		sp.min_value = -50
+		sp.max_value = 50
+		sp.value = int(resize[sd])
+		sp.value_changed.connect(func(x): resize[sd] = int(x))
+		r.add_child(sp)
+	body.add_child(tb._button("Resize the map", func():
+		var nw: int = m.width + int(resize.left) + int(resize.right)
+		var nh: int = m.height + int(resize.top) + int(resize.bottom)
+		if nw < 6 or nh < 6 or nw > BattleMap.MAX_SIZE or nh > BattleMap.MAX_SIZE:
+			tb._log("[color=#ee7a6e]A map is 6 to %d squares on each side (that would be %d x %d).[/color]" % [BattleMap.MAX_SIZE, nw, nh])
+			return
+		tb.resize_map(int(resize.left), int(resize.right), int(resize.top), int(resize.bottom))
+		resize = {"left": 0, "right": 0, "top": 0, "bottom": 0}
+		refresh()))
+	# library
+	body.add_child(tb._heading("Map library"))
+	var nr := HBoxContainer.new()
+	body.add_child(nr)
+	var ne := LineEdit.new()
+	ne.text = m.name if lib_name == "" else lib_name
+	ne.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ne.text_changed.connect(func(x): lib_name = x)
+	nr.add_child(ne)
+	nr.add_child(tb._button("Save map", func():
+		var nm := (lib_name if lib_name.strip_edges() != "" else m.name).strip_edges()
+		m.name = nm
+		var p := save_map(nm)
+		tb._log("Map saved: %s" % p.get_file())
+		refresh()))
+	for f in list_maps():
+		var fr := HBoxContainer.new()
+		body.add_child(fr)
+		var fl := Label.new()
+		fl.text = str(f.name)
+		fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fl.clip_text = true
+		fr.add_child(fl)
+		var fp: String = f.path
+		fr.add_child(tb._button("Load", func():
+			load_map(fp)
+			refresh()))
+		fr.add_child(tb._button("Delete", func():
+			DirAccess.remove_absolute(fp)
+			refresh()))
+	body.add_child(tb._button("Put tokens on the start squares", place_on_starts))
+	body.add_child(tb._button("Done editing", func(): tb.paint_btn.button_pressed = false))
+
+
+func _select(kind: String, value) -> void:
+	sel = {"kind": kind, "value": value}
+	if kind == "terrain":
+		tb.paint_terrain = int(value)
+	elif kind == "fog":
+		tb.paint_terrain = BattleMap.NAMES.size() + (0 if str(value) == "hide" else 1)
+	refresh()
+
+
+func status() -> String:
+	var what := ""
+	match str(sel.kind):
+		"terrain":
+			what = BattleMap.NAMES[int(sel.value)]
+		"ground":
+			var gn: Array = tb.ground_names() if tb.has_method("ground_names") else []
+			what = str(gn[int(sel.value)]) if int(sel.value) < gn.size() else "ground"
+		"start":
+			what = {"party": "party start squares", "enemy": "enemy start squares", "erase": "erasing start squares"}[str(sel.value)]
+		"fog":
+			what = "fog (%s)" % str(sel.value)
+	if tool == "brush":
+		return "Map editor: %s with a %dx%d brush — click or drag." % [what, size, size]
+	return "Map editor: %s, %s — %s." % [what, TOOLS[tool].to_lower(), "drag from corner to corner (or click twice)" if anchor.x < 0 else "release / click the other end"]
+
+
+# ---------------------------------------------------------------- painting
+
+func paint(c: Vector2i, drag: bool) -> void:
+	if not tb.state.map.in_bounds(c):
+		return
+	if tool == "brush":
+		apply(_brush(c))
+		return
+	if anchor.x < 0:
+		anchor = c
+		dragged = false
+		_preview([c])
+		return
+	if drag:
+		dragged = true
+		_preview(shape(anchor, c))
+		return
+	# a second press without a drag: finish the shape here
+	apply(shape(anchor, c))
+	anchor = Vector2i(-1, -1)
+	_preview([])
+
+
+func release(c: Vector2i) -> void:
+	if tool == "brush" or anchor.x < 0 or not dragged:
+		return
+	apply(shape(anchor, c))
+	anchor = Vector2i(-1, -1)
+	dragged = false
+	_preview([])
+
+
+func _brush(c: Vector2i) -> Array:
+	var out := []
+	var r := size / 2
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			out.append(c + Vector2i(dx, dy))
+	return out
+
+
+## The squares of a shape between two corners / ends.
+func shape(a: Vector2i, b: Vector2i) -> Array:
+	var out := []
+	var x0 := mini(a.x, b.x)
+	var x1 := maxi(a.x, b.x)
+	var y0 := mini(a.y, b.y)
+	var y1 := maxi(a.y, b.y)
+	match tool:
+		"rect":
+			for y in range(y0, y1 + 1):
+				for x in range(x0, x1 + 1):
+					out.append(Vector2i(x, y))
+		"box":
+			for y in range(y0, y1 + 1):
+				for x in range(x0, x1 + 1):
+					if x == x0 or x == x1 or y == y0 or y == y1:
+						out.append(Vector2i(x, y))
+		"line":
+			var n := maxi(absi(b.x - a.x), absi(b.y - a.y))
+			for i in n + 1:
+				var t := 0.0 if n == 0 else float(i) / n
+				var p := Vector2(a).lerp(Vector2(b), t)
+				var c := Vector2i(roundi(p.x), roundi(p.y))
+				if not out.has(c):
+					out.append(c)
+	return out
+
+
+func apply(cells: Array) -> void:
+	var m: BattleMap = tb.state.map
+	var changed_map := false
+	for c in cells:
+		if not m.in_bounds(c):
+			continue
+		match str(sel.kind):
+			"terrain":
+				var tv := int(sel.value)
+				if tv in BattleMap.BLOCKING and not tb.state.token_at(c).is_empty():
+					continue
+				if m.terrain(c) != tv:
+					m.set_terrain(c, tv)
+					changed_map = true
+			"ground":
+				if m.ground_at(c) != int(sel.value):
+					m.set_ground(c, int(sel.value))
+					changed_map = true
+			"start":
+				for side in ["party", "enemy"]:
+					m.starts[side] = (m.starts[side] as Array).filter(func(p): return Vector2i(int(p[0]), int(p[1])) != c)
+				if str(sel.value) != "erase":
+					(m.starts[str(sel.value)] as Array).append([c.x, c.y])
+				changed_map = true
+			"fog":
+				tb.state.set_fog(c, str(sel.value) == "hide")
+	if changed_map:
+		tb._rebuild_map()
+		tb._draw_zones()
+		tb._recompute_reach()
+	else:
+		tb._rebuild_fog()
+
+
+func _preview(cells: Array) -> void:
+	if tb.has_method("_editor_preview"):
+		tb._editor_preview(cells)
+
+
+# ---------------------------------------------------------------- start squares
+
+func place_on_starts() -> void:
+	var m: BattleMap = tb.state.map
+	for side in ["party", "enemy"]:
+		var spots: Array = (m.starts[side] as Array).duplicate()
+		for t in tb.state.tokens:
+			if str(t.get("side", "")) != side or spots.is_empty() or bool(t.get("dead", false)):
+				continue
+			var p: Array = spots.pop_front()
+			var c := Vector2i(int(p[0]), int(p[1]))
+			if tb.state.can_place(int(t.id), c, BattleMap.size_cells(t.size)):
+				t.cell = [c.x, c.y]
+	tb._rebuild_tokens()
+	tb._log("Tokens placed on the start squares.")
+
+
+# ---------------------------------------------------------------- the library
+
+static func maps_dir() -> String:
+	if OS.has_feature("template"):
+		return preload("res://ui/session.gd").app_dir().path_join("maps")
+	return ProjectSettings.globalize_path("res://saves/maps")
+
+
+func save_map(nm: String) -> String:
+	DirAccess.make_dir_recursive_absolute(maps_dir())
+	var slug := nm.to_lower().strip_edges().replace(" ", "-")
+	var re := RegEx.create_from_string("[^a-z0-9_-]")
+	slug = re.sub(slug, "", true)
+	if slug == "":
+		slug = "map"
+	var path := maps_dir().path_join(slug + ".map.json")
+	var d: Dictionary = tb.state.map.to_dict()
+	d.bg = tb.state.bg
+	d.heights = tb.state.heights
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	return path
+
+
+static func list_maps() -> Array:
+	var out := []
+	var dir := DirAccess.open(maps_dir())
+	if dir == null:
+		return out
+	for fn in dir.get_files():
+		if fn.ends_with(".map.json"):
+			var p := maps_dir().path_join(fn)
+			var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+			if typeof(d) == TYPE_DICTIONARY:
+				out.append({"name": str(d.get("name", fn)), "path": p, "w": int(d.get("width", 0)), "h": int(d.get("height", 0))})
+	out.sort_custom(func(a, b): return str(a.name) < str(b.name))
+	return out
+
+
+## Loads a library map into this table (tokens stay; those that don't fit move to a free square).
+func load_map(path: String) -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	var m := BattleMap.from_dict(d)
+	tb.state.map = m
+	tb.state.bg = str(d.get("bg", ""))
+	tb.state.heights = {}
+	for k in d.get("heights", {}):
+		tb.state.heights[str(k)] = int(d.heights[k])
+	tb.state.fog.clear()
+	tb.state.zones.clear()
+	tb.state.placed.clear()
+	for t in tb.state.tokens:
+		var c := TableState.cell_of(t)
+		if not m.in_bounds(c) or not m.fits(c, BattleMap.size_cells(t.size)) or not tb.state.can_place(int(t.id), c, BattleMap.size_cells(t.size)):
+			c = tb.state.free_cell_near(Vector2i(clampi(c.x, 0, m.width - 1), clampi(c.y, 0, m.height - 1)), BattleMap.size_cells(t.size))
+			t.cell = [c.x, c.y]
+	tb._rebuild_map()
+	tb._rebuild_tokens()
+	tb._recompute_reach()
+	tb._log("[b]GM[/b]: the map is now [b]%s[/b] (%d x %d)." % [m.name, m.width, m.height])

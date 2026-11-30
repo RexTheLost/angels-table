@@ -19,17 +19,50 @@ const COSTLY := [T.DIFFICULT, T.LOW_COVER, T.WATER]   # deep water: difficult te
 
 const SIZE_CELLS := {"Tiny": 1, "Small": 1, "Medium": 1, "Large": 2, "Huge": 3}
 
+const MAX_SIZE := 100               # the largest map side (squares)
+
 var width := 0
 var height := 0
 var tiles := PackedByteArray()
+var ground := PackedByteArray()      # the ground texture per square (0 = the default for its terrain)
+var starts := {"party": [], "enemy": []}   # start squares the editor marks: [[x, y], ...]
 var name := "Untitled map"
 
 
 func _init(w := 20, h := 14) -> void:
-	width = w
-	height = h
-	tiles.resize(w * h)
+	width = clampi(w, 1, MAX_SIZE)
+	height = clampi(h, 1, MAX_SIZE)
+	tiles.resize(width * height)
 	tiles.fill(T.FLOOR)
+	ground.resize(width * height)
+	ground.fill(0)
+
+
+func ground_at(c: Vector2i) -> int:
+	return ground[c.y * width + c.x] if in_bounds(c) else 0
+
+
+func set_ground(c: Vector2i, g: int) -> void:
+	if in_bounds(c):
+		ground[c.y * width + c.x] = g
+
+
+## A copy with squares added (positive) or cut (negative) on each side; what's painted stays put.
+func resized(left: int, right: int, top: int, bottom: int) -> BattleMap:
+	var m := BattleMap.new(width + left + right, height + top + bottom)
+	m.name = name
+	for y in height:
+		for x in width:
+			var nc := Vector2i(x + left, y + top)
+			if m.in_bounds(nc):
+				m.set_terrain(nc, terrain(Vector2i(x, y)))
+				m.set_ground(nc, ground_at(Vector2i(x, y)))
+	for side in starts:
+		for p in starts[side]:
+			var nc := Vector2i(int(p[0]) + left, int(p[1]) + top)
+			if m.in_bounds(nc):
+				(m.starts[side] as Array).append([nc.x, nc.y])
+	return m
 
 
 func in_bounds(c: Vector2i) -> bool:
@@ -79,14 +112,21 @@ func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 ## Returns {cell: {"cost": ft, "from": previous cell}} including start (cost 0).
 func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := []) -> Dictionary:
 	var best := {start: {"cost": 0, "from": start}}
-	var open := [start]
-	while not open.is_empty():
-		# cheapest first (maps are small; a sorted array is plenty)
-		var bi := 0
-		for i in open.size():
-			if best[open[i]].cost < best[open[bi]].cost:
-				bi = i
-		var cur: Vector2i = open.pop_at(bi)
+	# cheapest first: costs are multiples of 5 ft, so buckets by cost (fast on 100x100 maps)
+	var buckets := {0: [start]}
+	var cost_now := 0
+	var done := {}
+	while cost_now <= budget_ft:
+		if not buckets.has(cost_now) or (buckets[cost_now] as Array).is_empty():
+			buckets.erase(cost_now)
+			if buckets.is_empty():
+				break
+			cost_now = int(buckets.keys().min())
+			continue
+		var cur: Vector2i = (buckets[cost_now] as Array).pop_back()
+		if done.has(cur) or int(best[cur].cost) != cost_now:
+			continue
+		done[cur] = true
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 			var nxt: Vector2i = cur + d
@@ -106,8 +146,9 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 				continue
 			if not best.has(nxt) or cost < best[nxt].cost:
 				best[nxt] = {"cost": cost, "from": cur}
-				if not open.has(nxt):
-					open.append(nxt)
+				if not buckets.has(cost):
+					buckets[cost] = []
+				(buckets[cost] as Array).append(nxt)
 	# you may pass through others but not stop on them
 	for c in best.keys():
 		if c == start:
@@ -159,7 +200,8 @@ static func move_actions(feet: int, speed: int) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles)}
+	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles),
+		"ground": Marshalls.raw_to_base64(ground), "starts": starts}
 
 
 static func from_dict(d: Dictionary) -> BattleMap:
@@ -168,6 +210,14 @@ static func from_dict(d: Dictionary) -> BattleMap:
 	var raw := Marshalls.base64_to_raw(str(d.get("tiles", "")))
 	if raw.size() == m.tiles.size():
 		m.tiles = raw
+	var gr := Marshalls.base64_to_raw(str(d.get("ground", "")))
+	if gr.size() == m.ground.size():
+		m.ground = gr
+	var st = d.get("starts", {})
+	if st is Dictionary:
+		for side in ["party", "enemy"]:
+			for p in st.get(side, []):
+				(m.starts[side] as Array).append([int(p[0]), int(p[1])])
 	return m
 
 
