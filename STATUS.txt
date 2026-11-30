@@ -25,7 +25,8 @@ Character creator
 - Maps up to 100 x 100 squares, built in the map editor (Paint): brush 1 / 3 / 5, filled and
   outlined rectangles, lines; walls, cover, difficult terrain, doors, deep water; 15 ground
   textures (grass, dirt, moss, sand, snow, gravel, rocks, cobbles, asphalt, concrete, tiles, wood,
-  marble, flagstones, lava; CC0 from ambientCG); party / enemy start squares; fog; resize any side.
+  marble, flagstones, lava; CC0 from ambientCG); wall looks for walls and pillars (brick, old
+  brick, stone blocks, cliff, planks, plaster, or any ground texture); party / enemy start squares; fog; resize any side.
 - Map library: save a map on its own, load it into any table (solo or online), put the tokens on
   its start squares. Or a picture of your own battle map under the grid (players get it too).
 - Moving: a line from the token to the cursor along the squares, a mark where each Move action
