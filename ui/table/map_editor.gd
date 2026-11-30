@@ -9,7 +9,8 @@ extends RefCounted
 ## lifts. Brush paints as it goes; shapes anchor on the press, preview while dragging and apply on
 ## release (or on a second press when nothing was dragged - the controller's A, a tap).
 
-const TOOLS := {"brush": "Brush", "rect": "Filled rectangle", "box": "Rectangle outline", "line": "Line"}
+const TOOLS := {"brush": "Brush", "rect": "Filled rectangle", "box": "Rectangle outline", "line": "Line",
+	"select": "Select area", "paste": "Paste"}
 
 var tb: Node3D
 var panel: PanelContainer
@@ -27,7 +28,9 @@ var prop_size := 1
 var prop_rule := ""        # "" = the prop's own default rule
 var prop_tint := ""
 var edit_cell := Vector2i(-1, -1)
-var prop_search := ""          # typed into the Props search box: matches across every theme     # "Edit placed prop": the prop being changed
+var prop_search := ""
+var area := Rect2i()           # "Select area": the selected squares (empty = none)
+var clipboard := {}            # a copied area: {w, h, cells: [[dx, dy, terrain, ground, wall]], props: [...]}          # typed into the Props search box: matches across every theme     # "Edit placed prop": the prop being changed
 const RULE_NAMES := {"": "Its default", "none": "Nothing (looks only)", "difficult": "Difficult terrain",
 	"low": "Low cover", "high": "High cover", "block": "Blocks (like a wall)"}
 const TINT_NAMES := {"": "No tint", "toxic": "Toxic green", "hellish": "Hellish red", "angelic": "Angelic gold",
@@ -100,11 +103,15 @@ func refresh() -> void:
 	var tf := _flow()
 	for k in TOOLS:
 		var kk: String = k
+		if k == "paste" and clipboard.is_empty():
+			continue
 		tf.add_child(_pick(TOOLS[k], tool == k, func():
 			tool = kk
 			anchor = Vector2i(-1, -1)
 			_preview([])
 			refresh()))
+	if tool in ["select", "paste"]:
+		_area_box()
 	if tool == "brush":
 		var sf := _flow()
 		for s in [1, 3, 5]:
@@ -457,6 +464,10 @@ func status() -> String:
 			what = {"party": "party start squares", "enemy": "enemy start squares", "erase": "erasing start squares"}[str(sel.value)]
 		"fog":
 			what = "fog (%s)" % str(sel.value)
+	if tool == "select":
+		return "Map editor: drag over an area (or click two corners) to select it, then Copy, Cut or Delete."
+	if tool == "paste":
+		return "Map editor: click where the copied area's top-left corner goes."
 	if tool == "brush":
 		return "Map editor: %s with a %dx%d brush — click or drag." % [what, size, size]
 	return "Map editor: %s, %s — %s." % [what, TOOLS[tool].to_lower(), "drag from corner to corner (or click twice)" if anchor.x < 0 else "release / click the other end"]
@@ -467,7 +478,11 @@ func status() -> String:
 func paint(c: Vector2i, drag: bool) -> void:
 	if not tb.state.map.in_bounds(c):
 		return
-	if str(sel.kind) == "prop_edit":
+	if tool == "paste":
+		if not drag:
+			paste_at(c)
+		return
+	if str(sel.kind) == "prop_edit" and tool != "select":
 		if not drag:
 			apply([c])
 		return
@@ -484,18 +499,147 @@ func paint(c: Vector2i, drag: bool) -> void:
 		_preview(shape(anchor, c))
 		return
 	# a second press without a drag: finish the shape here
-	apply(shape(anchor, c))
+	var a0 := anchor
 	anchor = Vector2i(-1, -1)
 	_preview([])
+	_finish(a0, c)
 
 
 func release(c: Vector2i) -> void:
-	if str(sel.kind) == "prop_edit" or tool == "brush" or anchor.x < 0 or not dragged:
+	if (str(sel.kind) == "prop_edit" and tool != "select") or tool in ["brush", "paste"] or anchor.x < 0 or not dragged:
 		return
-	apply(shape(anchor, c))
+	var a0 := anchor
 	anchor = Vector2i(-1, -1)
 	dragged = false
 	_preview([])
+	_finish(a0, c)
+
+
+func _finish(a: Vector2i, b: Vector2i) -> void:
+	if tool == "select":
+		set_area(a, b)
+	else:
+		apply(shape(a, b))
+
+
+# ---------------------------------------------------------------- select / copy / paste
+
+## The selected area's tools: copy, cut (to move it), delete; paste once something is copied.
+func _area_box() -> void:
+	if area.size != Vector2i.ZERO:
+		body.add_child(tb._rich("Selected: %d x %d squares" % [area.size.x, area.size.y]))
+		var af := _flow()
+		af.add_child(tb._button("Copy", func():
+			copy_area()
+			refresh()))
+		af.add_child(tb._button("Cut (to move it)", func():
+			cut_area()
+			refresh()))
+		af.add_child(tb._button("Delete", func():
+			clear_area()
+			refresh()))
+	elif tool == "select":
+		body.add_child(tb._rich("[color=#9aa0b4]Drag over the map to select an area.[/color]"))
+	if not clipboard.is_empty():
+		body.add_child(tb._rich("Copied: %d x %d squares, %d props.%s" % [int(clipboard.w), int(clipboard.h), (clipboard.props as Array).size(),
+			" Click the map where its top-left corner goes." if tool == "paste" else ""]))
+		if tool != "paste":
+			body.add_child(tb._button("Paste…", func():
+				tool = "paste"
+				refresh()))
+
+
+func set_area(a: Vector2i, b: Vector2i) -> void:
+	var p0 := Vector2i(mini(a.x, b.x), mini(a.y, b.y))
+	area = Rect2i(p0, Vector2i(absi(b.x - a.x) + 1, absi(b.y - a.y) + 1)).intersection(Rect2i(0, 0, tb.state.map.width, tb.state.map.height))
+	_preview(_rect_cells(area))
+	refresh()
+
+
+static func _rect_cells(r: Rect2i) -> Array:
+	var out := []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## The ground as painted, under any prop's rule (so a copied prop doesn't leave its cover behind).
+func _base_terrain(m: BattleMap, c: Vector2i) -> int:
+	var p := m.prop_at(c)
+	for u in p.get("under", []):
+		if Vector2i(int(u[0]), int(u[1])) == c:
+			return int(u[2])
+	return m.terrain(c)
+
+
+func copy_area() -> void:
+	if area.size == Vector2i.ZERO:
+		return
+	var m: BattleMap = tb.state.map
+	var cells := []
+	for c in _rect_cells(area):
+		var d: Vector2i = c - area.position
+		cells.append([d.x, d.y, _base_terrain(m, c), m.ground_at(c), m.wall_at(c)])
+	var props := []
+	for p in m.props:
+		if area.has_point(Vector2i(int(p.x), int(p.y))):
+			props.append({"id": p.id, "dx": int(p.x) - area.position.x, "dy": int(p.y) - area.position.y, "size": int(p.size),
+				"turn": float(p.get("turn", 0.0)), "rule": str(p.get("rule", "none")), "tint": str(p.get("tint", ""))})
+	clipboard = {"w": area.size.x, "h": area.size.y, "cells": cells, "props": props}
+	tb._log("Copied %d x %d squares (%d props)." % [area.size.x, area.size.y, props.size()])
+
+
+## Empties the selected area: props taken away, plain floor, no ground texture or wall look.
+func clear_area() -> void:
+	if area.size == Vector2i.ZERO:
+		return
+	var m: BattleMap = tb.state.map
+	for p in m.props.duplicate():
+		if area.has_point(Vector2i(int(p.x), int(p.y))):
+			m.remove_prop(Vector2i(int(p.x), int(p.y)))
+	for c in _rect_cells(area):
+		if m.prop_at(c).is_empty():
+			m.set_terrain(c, BattleMap.T.FLOOR)
+		m.set_ground(c, 0)
+		m.set_wall(c, 0)
+	_map_changed()
+	_preview(_rect_cells(area))
+
+
+func cut_area() -> void:
+	copy_area()
+	clear_area()
+	if not clipboard.is_empty():
+		tool = "paste"
+
+
+## Puts the copied area down with its top-left corner on `c` (what was there is replaced).
+func paste_at(c: Vector2i) -> void:
+	if clipboard.is_empty():
+		return
+	var m: BattleMap = tb.state.map
+	var target := Rect2i(c, Vector2i(int(clipboard.w), int(clipboard.h)))
+	for p in m.props.duplicate():
+		if target.has_point(Vector2i(int(p.x), int(p.y))):
+			m.remove_prop(Vector2i(int(p.x), int(p.y)))
+	for cell in clipboard.cells:
+		var tc := c + Vector2i(int(cell[0]), int(cell[1]))
+		if not m.in_bounds(tc) or not m.prop_at(tc).is_empty():
+			continue
+		var tv := int(cell[2])
+		if not (tv in BattleMap.BLOCKING and not tb.state.token_at(tc).is_empty()):
+			m.set_terrain(tc, tv)
+		m.set_ground(tc, int(cell[3]))
+		m.set_wall(tc, int(cell[4]))
+	var placed := 0
+	for p in clipboard.props:
+		if m.add_prop(str(p.id), c + Vector2i(int(p.dx), int(p.dy)), int(p.size), str(p.rule), float(p.turn), str(p.tint)):
+			placed += 1
+	_map_changed()
+	area = target.intersection(Rect2i(0, 0, m.width, m.height))
+	_preview(_rect_cells(area))
+	tb._log("Pasted %d x %d squares (%d props)." % [int(clipboard.w), int(clipboard.h), placed])
 
 
 func _brush(c: Vector2i) -> Array:
@@ -515,7 +659,7 @@ func shape(a: Vector2i, b: Vector2i) -> Array:
 	var y0 := mini(a.y, b.y)
 	var y1 := maxi(a.y, b.y)
 	match tool:
-		"rect":
+		"rect", "select":
 			for y in range(y0, y1 + 1):
 				for x in range(x0, x1 + 1):
 					out.append(Vector2i(x, y))

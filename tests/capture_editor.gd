@@ -226,6 +226,46 @@ func _run() -> void:
 	t._update_camera()
 	await shot("editor_prop_edit")
 	ed.prop_size = 1
+	# select / copy / paste: the walled room (with its marble floor, brick walls and props) copied
+	var props_in_room := 0
+	for pp in t.state.map.props:
+		if Rect2i(10, 8, 15, 11).has_point(Vector2i(int(pp.x), int(pp.y))):
+			props_in_room += 1
+	ed._select("terrain", BattleMap.T.WALL)
+	ed.tool = "select"
+	t._paint(Vector2i(10, 8), false)
+	t._paint(Vector2i(24, 18), true)
+	ed.release(Vector2i(24, 18))
+	ok(ed.area == Rect2i(10, 8, 15, 11), "select area by dragging (%s)" % ed.area)
+	ed.copy_area()
+	ok((ed.clipboard.props as Array).size() == props_in_room and props_in_room > 3, "copy takes the room's %d props" % props_in_room)
+	var n0: int = t.state.map.props.size()
+	ed.tool = "paste"
+	t._paint(Vector2i(40, 22), false)
+	var m2: BattleMap = t.state.map
+	ok(m2.terrain(Vector2i(40, 22)) == BattleMap.T.WALL and m2.wall_at(Vector2i(40, 22)) == 1 and m2.ground_at(Vector2i(47, 27)) == 13, "paste: walls, brick look and marble floor land at the new spot")
+	ok(m2.props.size() == n0 + props_in_room and m2.terrain(Vector2i(47, 27)) == m2.terrain(Vector2i(17, 13)), "paste: the props come too (%d -> %d)" % [n0, m2.props.size()])
+	# move: cut the copy and put it down further left
+	ed.tool = "select"
+	t._paint(Vector2i(40, 22), false)
+	t._paint(Vector2i(54, 32), false)
+	ed.cut_area()
+	ok(m2.terrain(Vector2i(40, 22)) == BattleMap.T.FLOOR and m2.ground_at(Vector2i(47, 27)) == 0 and m2.props.size() == n0 and ed.tool == "paste", "cut empties the area and switches to paste")
+	t._paint(Vector2i(42, 23), false)
+	ok(m2.terrain(Vector2i(42, 23)) == BattleMap.T.WALL and m2.props.size() == n0 + props_in_room, "moved: put down one square right and down")
+	t.pitch = 1.2
+	t.yaw = 0.0
+	t.dist = 40.0
+	t.cam_pivot.position = Vector3(34, 0, 22)
+	t._update_camera()
+	await shot("editor_copy")
+	ed.tool = "select"
+	t._paint(Vector2i(42, 23), false)
+	t._paint(Vector2i(56, 33), false)
+	ed.clear_area()
+	ok(m2.terrain(Vector2i(42, 23)) == BattleMap.T.FLOOR and m2.props.size() == n0, "delete empties the area")
+	ed.area = Rect2i()
+	ed.tool = "brush"
 	ed.refresh()
 	t.pitch = 1.55
 	t.yaw = 0.0
