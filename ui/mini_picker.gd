@@ -17,6 +17,8 @@ var preview: TokenMini
 var label: Label
 var _t := 0.0
 var _role_i := 0
+var user_box: VBoxContainer      # rename / animations / delete for one of your own minis
+var shown_id := ""
 
 
 static func catalog() -> Array:
@@ -27,6 +29,8 @@ static func catalog() -> Array:
 
 
 static func info(id: String) -> Dictionary:
+	if id.begins_with("user:"):
+		return UserMinis.info(id)
 	for p in catalog():
 		if str(p.id) == id:
 			return p
@@ -34,7 +38,7 @@ static func info(id: String) -> Dictionary:
 
 
 static func groups() -> Array:
-	var out := ["All"]
+	var out := ["All", "My minis"]
 	for p in catalog():
 		if not out.has(str(p.group)):
 			out.append(str(p.group))
@@ -105,8 +109,15 @@ func _init(cur := "") -> void:
 	vp.add_child(preview_root)
 	label = Label.new()
 	add_child(label)
+	user_box = VBoxContainer.new()
+	add_child(user_box)
 	var row := HBoxContainer.new()
 	add_child(row)
+	var imp := Button.new()
+	imp.text = "Import .glb…"
+	imp.tooltip_text = "Your own mini: a .glb or .gltf (up to 10 MB). Online it's sent to the other players."
+	imp.pressed.connect(_import_dialog)
+	row.add_child(imp)
 	var auto := Button.new()
 	auto.text = "Automatic (match race / type)"
 	auto.pressed.connect(func(): picked.emit(""))
@@ -123,7 +134,7 @@ func _init(cur := "") -> void:
 func _fill() -> void:
 	list.clear()
 	var words := search.to_lower().strip_edges().split(" ", false)
-	for p in catalog():
+	for p in UserMinis.list() + catalog():
 		if group != "All" and str(p.group) != group:
 			continue
 		var hay := ("%s %s %s" % [p.name, p.group, p.get("tags", "")]).to_lower()
@@ -150,18 +161,124 @@ func _show(id: String) -> void:
 	if preview:
 		preview.queue_free()
 		preview = null
+	shown_id = id
 	var inf := info(id)
 	label.text = "%s — %s" % [inf.get("name", "?"), inf.get("group", "")] if not inf.is_empty() else ""
 	if inf.is_empty():
+		_user_tools(id)
 		return
-	var ps: PackedScene = load(str(inf.file))
-	if ps == null:
+	var model: Node3D = null
+	if id.begins_with("user:"):
+		model = UserMinis.instantiate(id)
+	else:
+		var ps: PackedScene = load(str(inf.file))
+		model = ps.instantiate() if ps else null
+	if model == null:
+		_user_tools(id)
 		return
 	preview = TokenMini.new()
 	preview_root.add_child(preview)
-	preview.setup(ps.instantiate(), 1, 0.08, inf.get("anims", {}))
+	preview.setup(model, 1, 0.08, inf.get("anims", {}))
+	_user_tools(id)
 	_t = 0.0
 	_role_i = 0
+
+
+## Your own mini: its name, which of its animations plays for each role, and Delete.
+func _user_tools(id: String) -> void:
+	for c in user_box.get_children():
+		c.queue_free()
+	if not id.begins_with("user:"):
+		return
+	var h := UserMinis.hash_of(id)
+	var m := UserMinis.meta(h)
+	var nr := HBoxContainer.new()
+	user_box.add_child(nr)
+	var nl := Label.new()
+	nl.text = "Name"
+	nr.add_child(nl)
+	var ne := LineEdit.new()
+	ne.text = str(m.get("name", ""))
+	ne.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ne.text_submitted.connect(func(t):
+		m.name = t
+		UserMinis.save_meta(h, m)
+		_fill())
+	ne.focus_exited.connect(func():
+		if ne.text != str(m.get("name", "")):
+			m.name = ne.text
+			UserMinis.save_meta(h, m))
+	nr.add_child(ne)
+	var del := Button.new()
+	del.text = "Delete"
+	del.pressed.connect(func():
+		UserMinis.delete(id)
+		_fill())
+	nr.add_child(del)
+	var names := UserMinis.animations(id)
+	if names.is_empty():
+		var nb := Label.new()
+		nb.text = "No animations in this file: it moves with simple motions."
+		user_box.add_child(nb)
+		return
+	var g := GridContainer.new()
+	g.columns = 5
+	user_box.add_child(g)
+	var cur: Dictionary = preview.clips if preview else {}
+	var anims: Dictionary = m.get("anims", {})
+	for role in ["idle", "walk", "attack", "hit", "down"]:
+		var vb := VBoxContainer.new()
+		g.add_child(vb)
+		var rl := Label.new()
+		rl.text = role.capitalize()
+		vb.add_child(rl)
+		var ob := OptionButton.new()
+		ob.add_item("(simple motion)")
+		ob.fit_to_longest_item = false
+		ob.custom_minimum_size.x = 100
+		var want := str(anims.get(role, cur.get(role, "")))
+		for i in names.size():
+			ob.add_item(str(names[i]).get_slice("|", str(names[i]).get_slice_count("|") - 1))
+			if str(names[i]) == want:
+				ob.select(i + 1)
+		var rr: String = role
+		ob.item_selected.connect(func(i):
+			var a: Dictionary = m.get("anims", {})
+			if i == 0:
+				a[rr] = "-"
+			else:
+				a[rr] = str(names[i - 1])
+			m.anims = a
+			UserMinis.save_meta(h, m)
+			_show(id))
+		vb.add_child(ob)
+
+
+func _import_dialog() -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.filters = PackedStringArray(["*.glb, *.gltf ; 3D models"])
+	fd.use_native_dialog = true
+	add_child(fd)
+	fd.file_selected.connect(func(p):
+		import_path(p)
+		fd.queue_free())
+	fd.canceled.connect(func(): fd.queue_free())
+	fd.popup_centered_ratio(0.6)
+
+
+## Imports a file and selects it (its animations matched; change them below if they're wrong).
+func import_path(p: String) -> String:
+	var r := UserMinis.import_file(p)
+	if r.has("why"):
+		label.text = str(r.why)
+		return ""
+	current = str(r.id)
+	group = "All"
+	search = ""
+	_fill()
+	return current
 
 
 func _process(delta: float) -> void:

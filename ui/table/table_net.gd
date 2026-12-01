@@ -25,6 +25,13 @@ var _next_pid := 1
 var _waiting := {}                # host: pid -> {"peer", "default"}
 var _dice_out: Array = []         # host: [sides, value] rolled since the last send (every player sees them)
 var _bg_sent := {}                # host: peer -> hash of the map image it has
+## Your own minis travel in chunks (the relay takes up to 2 MB a message): host -> players who lack
+## a file a token uses, player -> host when they pick one of theirs. One chunk goes out per frame.
+const MINI_CHUNK := 900 * 1024
+var _mini_in := {}                # hash -> {"n", "parts": {i: bytes}, "name", "anims"}
+var _mini_sent := {}              # host: peer -> {hash: true}
+var _mini_out: Array = []         # [peer, message]
+var _uploaded := {}               # player: hashes already sent to the host
 
 
 func _init(table: Node3D) -> void:
@@ -159,6 +166,13 @@ func _on_msg(from: int, m: Dictionary) -> void:
 			tb.camp_ui.send_to(from)
 		"answer":
 			answered.emit(int(m.get("pid", 0)), str(m.get("id", "")))
+		"mini_part":
+			var got := _take_part(m)
+			if got != "":
+				if not _mini_sent.has(from):
+					_mini_sent[from] = {}
+				_mini_sent[from][got] = true
+				tb.refresh_minis()
 		"intent":
 			tb.remote_intent(from, key_of(from), m)
 		"chat":
@@ -189,7 +203,12 @@ func dice_rolled(sides: int, value: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if role != "host" or not link.open:
+	if link == null or not link.open:
+		return
+	if not _mini_out.is_empty():
+		var o: Array = _mini_out.pop_front()
+		link.send(int(o[0]), o[1])
+	if role != "host":
 		return
 	if not _dice_out.is_empty():
 		var batch := _dice_out.duplicate()
@@ -206,6 +225,7 @@ func _process(delta: float) -> void:
 			_bg_sent[pid] = bgh
 			link.send(int(pid), {"k": "bg", "data": tb.state.bg})
 	_timer = 0.0
+	_send_needed_minis()
 	var h := JSON.stringify(tb.state.to_dict()).hash()
 	if h == _last_hash:
 		return
@@ -287,6 +307,71 @@ func _client_msg(m: Dictionary) -> void:
 		"camp":
 			if typeof(m.get("view")) == TYPE_DICTIONARY:
 				tb.camp_ui.got_view(m.view)
+		"mini_part":
+			if _take_part(m) != "":
+				tb.refresh_minis()
+
+
+# ================================================================ your own minis
+
+## The chunks of one mini file, ready to send to `peer`.
+func _queue_mini(peer: int, h: String) -> void:
+	if not UserMinis.has(h):
+		return
+	var bytes := FileAccess.get_file_as_bytes(UserMinis.path(h))
+	var meta := UserMinis.meta(h)
+	var n := ceili(bytes.size() / float(MINI_CHUNK))
+	for i in n:
+		_mini_out.append([peer, {"k": "mini_part", "h": h, "i": i, "n": n, "name": str(meta.get("name", "")), "anims": meta.get("anims", {}),
+			"data": Marshalls.raw_to_base64(bytes.slice(i * MINI_CHUNK, mini((i + 1) * MINI_CHUNK, bytes.size())))}])
+
+
+## Host: every player gets the files of the minis on the table that they don't have yet.
+func _send_needed_minis() -> void:
+	var hashes := {}
+	for t in tb.state.tokens:
+		var id: String = tb.mini_for(t)
+		if id.begins_with("user:") and UserMinis.has(UserMinis.hash_of(id)):
+			hashes[UserMinis.hash_of(id)] = true
+	for pid in peers:
+		if not _mini_sent.has(pid):
+			_mini_sent[pid] = {}
+		for h in hashes:
+			if not _mini_sent[pid].has(h):
+				_mini_sent[pid][h] = true
+				_queue_mini(int(pid), h)
+
+
+## Player: send one of my minis to the host (once).
+func upload_mini(id: String) -> void:
+	var h := UserMinis.hash_of(id)
+	if _uploaded.has(h) or not UserMinis.has(h):
+		return
+	_uploaded[h] = true
+	_queue_mini(1, h)
+
+
+## Collects a chunk; when the file is whole it's checked against its hash and stored. Returns the
+## hash when a file was completed, else "".
+func _take_part(m: Dictionary) -> String:
+	var h := str(m.get("h", ""))
+	var n := int(m.get("n", 0))
+	var i := int(m.get("i", -1))
+	if h.length() != 16 or not h.is_valid_hex_number() or n < 1 or n > 12 or i < 0 or i >= n or UserMinis.has(h):
+		return ""
+	if not _mini_in.has(h):
+		_mini_in[h] = {"n": n, "parts": {}, "name": str(m.get("name", "")).substr(0, 60), "anims": m.get("anims", {}) if m.get("anims") is Dictionary else {}}
+	var e: Dictionary = _mini_in[h]
+	e.parts[i] = Marshalls.base64_to_raw(str(m.get("data", "")))
+	if (e.parts as Dictionary).size() < int(e.n):
+		return ""
+	var bytes := PackedByteArray()
+	for k in int(e.n):
+		bytes.append_array(e.parts[k])
+	_mini_in.erase(h)
+	if bytes.size() > UserMinis.MAX_BYTES:
+		return ""
+	return UserMinis.save_bytes(bytes, {"name": e.name, "anims": e.anims}, h)
 
 
 func intent(m: Dictionary) -> void:

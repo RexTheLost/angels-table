@@ -150,6 +150,62 @@ func _run() -> void:
 	ok((keep_node.get_node("Mini") as TokenMini).moving, "and it walks to its new square")
 	await frames(60)
 	t.player_view = false
+	# your own minis: import a .glb and a .gltf, fix an animation, use it, send it chunk by chunk
+	var src := ProjectSettings.globalize_path("res://assets/minis/poly/fox.glb")
+	var r: Dictionary = UserMinis.import_file(src)
+	ok(r.has("id") and UserMinis.has(UserMinis.hash_of(str(r.id))), "import a .glb (%s)" % r)
+	var uid: String = str(r.get("id", ""))
+	var gdoc := GLTFDocument.new()
+	var gst := GLTFState.new()
+	gdoc.append_from_file(ProjectSettings.globalize_path("res://assets/minis/poly/goblin.glb"), gst)
+	var gl_dir := ProjectSettings.globalize_path("res://saves/tmp_gltf")
+	DirAccess.make_dir_recursive_absolute(gl_dir)
+	gdoc.write_to_filesystem(gst, gl_dir.path_join("goblin_test.gltf"))
+	var r2: Dictionary = UserMinis.import_file(gl_dir.path_join("goblin_test.gltf"))
+	ok(r2.has("id") and UserMinis.instantiate(str(r2.id)) != null, "import a .gltf (packed into one .glb)")
+	ok(UserMinis.import_file(ProjectSettings.globalize_path("res://data/minis.json")).has("why"), "a non-model file is refused")
+	# the picker shows it in My minis, with the animation mapping
+	t.pick_mini(gob)
+	await frames(3)
+	var pk2: MiniPicker = t.modal.find_children("*", "MiniPicker", true, false)[0]
+	pk2.group = "My minis"
+	pk2.current = uid
+	pk2._fill()
+	await frames(20)
+	var opts: Array = pk2.user_box.find_children("*", "OptionButton", true, false)
+	ok(pk2.list.item_count >= 2 and opts.size() == 5, "My minis lists the imports; 5 animation pickers (%d items)" % pk2.list.item_count)
+	(opts[2] as OptionButton).select(0)
+	(opts[2] as OptionButton).item_selected.emit(0)
+	await frames(3)
+	ok(str(UserMinis.meta(UserMinis.hash_of(uid)).anims.get("attack", "")) == "-", "attack set to simple motion (saved)")
+	await shot("7_my_minis")
+	pk2.picked.emit(uid)
+	await frames(3)
+	var gnode2: Node3D = t.token_nodes[int(gob.id)]
+	ok(gnode2.get_node_or_null("Mini") != null and not (gnode2.get_node("Mini") as TokenMini).clips.has("attack"), "the token shows my mini, with its attack as simple motion")
+	# online: the file in chunks to a player who doesn't have it
+	var tn = load("res://ui/table/table_net.gd").new(t)
+	var h := UserMinis.hash_of(uid)
+	tn._queue_mini(2, h)
+	var parts: Array = tn._mini_out.map(func(o): return o[1])
+	var saved := FileAccess.get_file_as_bytes(UserMinis.path(h))
+	DirAccess.remove_absolute(UserMinis.path(h))
+	ok(not UserMinis.has(h) and parts.size() >= 1, "sent as %d chunk(s)" % parts.size())
+	var done := ""
+	for part in parts:
+		done = tn._take_part(JSON.parse_string(JSON.stringify(part)))
+	ok(done == h and FileAccess.get_file_as_bytes(UserMinis.path(h)) == saved, "the player rebuilds the exact file from the chunks")
+	var bad: Dictionary = JSON.parse_string(JSON.stringify(parts[0]))
+	bad.h = "0123456789abcdef"
+	bad.n = 1
+	ok(tn._take_part(bad) == "", "a damaged / wrong file is refused (hash check)")
+	tn.free()
+	t.set_mini(gob, "")
+	UserMinis.delete(str(r2.id))
+	UserMinis.delete(uid)
+	for f in DirAccess.get_files_at(gl_dir):
+		DirAccess.remove_absolute(gl_dir.path_join(f))
+	DirAccess.remove_absolute(gl_dir)
 	# the toggle: flat standees again
 	session.settings.minis = false
 	t._rebuild_tokens()

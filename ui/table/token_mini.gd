@@ -162,6 +162,8 @@ static func _bone_bounds(top: Node3D) -> AABB:
 func _map_clips(overrides: Dictionary) -> void:
 	var names := anim.get_animation_list()
 	for role in ROLE_WORDS:
+		if str(overrides.get(role, "")) == "-":
+			continue           # the player chose "simple motion" for this role
 		if overrides.has(role) and names.has(StringName(str(overrides[role]))):
 			clips[role] = str(overrides[role])
 			continue

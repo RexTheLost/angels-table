@@ -499,6 +499,8 @@ func mini_catalog() -> Array:
 
 
 func mini_info(id: String) -> Dictionary:
+	if id.begins_with("user:"):
+		return UserMinis.info(id)
 	for p in mini_catalog():
 		if str(p.id) == id:
 			return p
@@ -559,24 +561,34 @@ func auto_mini(words: String, salt := "") -> String:
 func _make_mini(t: Dictionary, n: int) -> TokenMini:
 	if not minis_on():
 		return null
-	var info := mini_info(mini_for(t))
+	var id := mini_for(t)
+	var info := mini_info(id)
 	if info.is_empty():
-		return null
-	var f := str(info.file)
-	if not _mini_scenes.has(f):
-		_mini_scenes[f] = load(f)
-	var ps: PackedScene = _mini_scenes[f]
-	if ps == null:
+		return null      # (your own mini not here yet: the standee until the file arrives)
+	var model: Node3D = null
+	if id.begins_with("user:"):
+		model = UserMinis.instantiate(id)
+	else:
+		var f := str(info.file)
+		if not _mini_scenes.has(f):
+			_mini_scenes[f] = load(f)
+		var ps: PackedScene = _mini_scenes[f]
+		model = ps.instantiate() if ps else null
+	if model == null:
 		return null
 	var mini := TokenMini.new()
 	mini.name = "Mini"
-	mini.setup(ps.instantiate(), n, 0.08, info.get("anims", {}))
+	mini.setup(model, n, 0.08, info.get("anims", {}))
 	return mini
 
 
 ## What a token's node is built from: a change means it's made again (else it's just updated).
 func _token_sig(t: Dictionary) -> String:
-	return "%s|%s|%s|%s|%s" % [mini_for(t) if minis_on() else "", t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp")]
+	var mid := mini_for(t) if minis_on() else ""
+	if mid.begins_with("user:") and not UserMinis.has(UserMinis.hash_of(mid)):
+		mid += "?"      # its file hasn't arrived yet: rebuilt once it has
+	var um := UserMinis.meta(UserMinis.hash_of(mid)) if mid.begins_with("user:") else {}
+	return "%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {}))]
 
 
 ## The Mini... picker for a token (GM: any token; a player: their own). Online, players ask the GM.
@@ -593,6 +605,8 @@ func pick_mini(t: Dictionary) -> void:
 
 func set_mini(t: Dictionary, id: String) -> void:
 	if is_client():
+		if id.begins_with("user:"):
+			net.upload_mini(id)      # the GM (and so everyone) needs the file
 		net.intent({"what": "set_mini", "id": int(t.id), "mini": id})
 		return
 	if id == "":
@@ -603,6 +617,16 @@ func set_mini(t: Dictionary, id: String) -> void:
 	if ch != null and "mini" in ch:
 		ch.mini = id
 	_rebuild_tokens()
+
+
+## Remakes only the tokens whose mini changed (a mini file arrived, a pick, the toggle).
+func refresh_minis() -> void:
+	for t in state.tokens:
+		var node: Node3D = token_nodes.get(int(t.id))
+		if node and str(node.get_meta("sig", "")) != _token_sig(t):
+			node.queue_free()
+			token_nodes.erase(int(t.id))
+			_make_token(t)
 
 
 ## The attacker's mini turns to the target and strikes.
