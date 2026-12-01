@@ -30,6 +30,10 @@ Character creator
   themes (nature, dungeon, town, fantasy, evil, space, hellish, toxic, angelic; Kenney CC0 + Poly
   Pizza CC0 / CC-BY, credits in the editor): size 1-5 squares, random turn, the GM picks each
   prop's rule (nothing / difficult / low / high cover / blocks) and a tint; hidden under fog; party / enemy start squares; fog; resize any side.
+- 3D minis on tokens (or flat standees, a toggle in Move display): 108 free animated minis
+  (CC0), auto-picked by monster type / ancestry, or chosen in the creator and at the table; import
+  your own .glb / .gltf (up to 10 MB, sent to the other players online) and map its animations.
+  Idle, walk, attack, hit and down; a missing clip gets a simple motion.
 - Map library: save a map on its own, load it into any table (solo or online), put the tokens on
   its start squares. Or a picture of your own battle map under the grid (players get it too).
 - Moving: a line from the token to the cursor along the squares, a mark where each Move action
