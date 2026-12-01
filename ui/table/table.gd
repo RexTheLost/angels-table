@@ -381,7 +381,19 @@ func _draw_path_line(t: Dictionary, path: Array[Vector2i], speed: int, costs := 
 	var lm := path_line.multimesh
 	var am := ap_marks.multimesh
 	var n := BattleMap.size_cells(t.size)
-	var off := Vector3(n * 0.5, 0.06, n * 0.5)
+	var off := Vector3(0.5, 0.06, 0.5)
+	if n > 1 and not path.is_empty():
+		# a big token: run the line through square centres, along the square of its body you
+		# pointed at (so it ends on the cursor), and light up every square it will stand on
+		var grip := (hover_cell - path[-1]).clamp(Vector2i.ZERO, Vector2i(n - 1, n - 1))
+		off = Vector3(grip.x + 0.5, 0.06, grip.y + 0.5)
+		var pmm := path_overlay.multimesh
+		pmm.instance_count = n * n
+		var k := 0
+		for dy in n:
+			for dx in n:
+				pmm.set_instance_transform(k, Transform3D(Basis(), Vector3(path[-1].x + dx + 0.5, 0.05, path[-1].y + dy + 0.5)))
+				k += 1
 	var pts: Array = [Vector3(TableState.cell_of(t).x, 0, TableState.cell_of(t).y) + off]
 	for c in path:
 		pts.append(Vector3(c.x, 0, c.y) + off)

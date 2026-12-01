@@ -103,6 +103,16 @@ func _run() -> void:
 	t.hover_cell = Vector2i(9, 6)
 	t._show_hover()
 	ok(t.path_line.multimesh.instance_count > 0, "Large: a path line to the square beside the enemy")
+	ok(t.path_overlay.multimesh.instance_count == 4, "Large: the 4 squares it will stand on are marked")
+	var seg: Transform3D = t.path_line.multimesh.get_instance_transform(t.path_line.multimesh.instance_count - 1)
+	var mid := seg.origin
+	ok(is_equal_approx(fposmod(mid.x, 1.0), 0.5) or is_equal_approx(fposmod(mid.x, 1.0), 0.0), "Large: line runs on square centres (last segment mid %s)" % mid)
+	t.pitch = 1.55
+	t.yaw = 0.0
+	t.dist = 16.0
+	t.cam_pivot.position = Vector3(8, 0, 7)
+	t._update_camera()
+	await shot("large_line")
 	t._left_click(Vector2i(9, 6))
 	for i in 60:
 		await process_frame
