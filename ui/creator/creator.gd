@@ -5,15 +5,17 @@ extends Control
 
 const STEPS := ["Race", "Stats", "Breakthroughs", "Classes", "Proficiencies", "Skills", "Equipment", "Review"]
 const ERR_KEYS := ["race", "stats", "breakthroughs", "classes", "proficiencies", "skills", "equipment", "review"]
-const C_WARN := Color("e6b450")
-
+# parchment look (0.23): ink colours that read on parchment; the sidebar sits on dark wood
+const C_WARN := Color("9a6a10")
 const C_BG := Color("1b1d26")
-const C_PANEL := Color("252836")
-const C_CARD := Color("2e3244")
-const C_ACCENT := Color("e2b55a")
-const C_OK := Color("7fcf8a")
-const C_BAD := Color("ee7a6e")
-const C_DIM := Color("9aa0b4")
+const C_PANEL := Color("efe2c2")      # an unbought class step (lighter strip)
+const C_CARD := Color("e0cb9b")       # a bought class step
+const C_ACCENT := Color("8a5a1e")
+const C_OK := Color("2f6b2a")
+const C_BAD := Color("9c2a1c")
+const C_DIM := Color("7a6446")
+const C_WOOD_GOLD := Color("e2b55a")
+const C_WOOD_DIM := Color("cdb88e")
 
 var b: CharacterBuilder
 var step := 0
@@ -53,39 +55,39 @@ func _ready() -> void:
 # ================================================================ shell
 
 func _make_theme() -> Theme:
-	var t := UiTheme.make(16)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = C_CARD
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(8)
-	t.set_stylebox("panel", "PanelContainer", sb)
+	var t := UiTheme.parchment(17)
+	# cards on the parchment page are inset strips
+	t.set_stylebox("panel", "PanelContainer", t.get_stylebox("panel", "Row"))
 	return t
 
 
 func _build_shell() -> void:
-	var bg := ColorRect.new()
-	bg.color = C_BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	add_child(UiTheme.wood_backdrop())
 	var root := HBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 0)
+	root.add_theme_constant_override("separation", 8)
+	root.offset_left = 8
+	root.offset_top = 8
+	root.offset_right = -8
+	root.offset_bottom = -8
 	add_child(root)
 
-	# sidebar
+	# sidebar (on the wood): the steps as wooden buttons
 	var side_bg := PanelContainer.new()
 	var ssb := StyleBoxFlat.new()
-	ssb.bg_color = C_PANEL
-	ssb.set_content_margin_all(14)
+	ssb.bg_color = Color(0.1, 0.07, 0.04, 0.55)
+	ssb.set_corner_radius_all(8)
+	ssb.set_content_margin_all(12)
 	side_bg.add_theme_stylebox_override("panel", ssb)
 	side_bg.custom_minimum_size.x = 230
 	root.add_child(side_bg)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
 	side_bg.add_child(side)
-	var logo := _label("Angel's Table", 22, C_ACCENT)
+	var logo := _label("Angel's Table", 24, C_WOOD_GOLD)
+	logo.add_theme_font_override("font", UiTheme.font("Cinzel", 700))
 	side.add_child(logo)
-	side.add_child(_label("New character  ·  rules " + b.rd.version, 13, C_DIM))
+	side.add_child(_label("New character  ·  rules " + b.rd.version, 14, C_WOOD_DIM))
 	side.add_child(HSeparator.new())
 	for i in STEPS.size():
 		var btn := Button.new()
@@ -100,6 +102,9 @@ func _build_shell() -> void:
 	side.add_child(spacer)
 	var menu_btn := Button.new()
 	menu_btn.text = "Main menu"
+	menu_btn.icon = UiTheme.icon("return-arrow")
+	menu_btn.expand_icon = true
+	menu_btn.add_theme_constant_override("icon_max_width", 20)
 	menu_btn.pressed.connect(func():
 		if levelup:
 			levelup_done.call({})
@@ -109,10 +114,16 @@ func _build_shell() -> void:
 	menu_btn_ref = menu_btn
 	var load_btn := Button.new()
 	load_btn.text = "Open saved character"
+	load_btn.icon = UiTheme.icon("scroll-unfurled")
+	load_btn.expand_icon = true
+	load_btn.add_theme_constant_override("icon_max_width", 20)
 	load_btn.pressed.connect(_open_load_dialog)
 	side.add_child(load_btn)
 	var new_btn := Button.new()
 	new_btn.text = "Start over"
+	new_btn.icon = UiTheme.icon("cycle")
+	new_btn.expand_icon = true
+	new_btn.add_theme_constant_override("icon_max_width", 20)
 	new_btn.pressed.connect(func():
 		b = CharacterBuilder.new(b.rd)
 		selected_class = ""
@@ -120,16 +131,22 @@ func _build_shell() -> void:
 	side.add_child(new_btn)
 
 	# main column
+	var sheet := PanelContainer.new()
+	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var parch := UiTheme._tex("parchment.png", 40, 18)
+	sheet.add_theme_stylebox_override("panel", parch)
+	root.add_child(sheet)
 	var main := VBoxContainer.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation", 0)
-	root.add_child(main)
+	sheet.add_child(main)
 	var head := MarginContainer.new()
 	for side_name in ["left", "right", "top"]:
 		head.add_theme_constant_override("margin_" + side_name, 20)
 	head.add_theme_constant_override("margin_bottom", 6)
 	main.add_child(head)
-	title_label = _label("", 26, Color.WHITE)
+	title_label = _label("", 28, Color("6e4415"))
+	title_label.add_theme_font_override("font", UiTheme.font("Cinzel", 700))
 	head.add_child(title_label)
 
 	scroll = ScrollContainer.new()
@@ -151,7 +168,9 @@ func _build_shell() -> void:
 	# bottom bar
 	var bar_bg := PanelContainer.new()
 	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = C_PANEL
+	bsb.bg_color = Color(0.55, 0.38, 0.17, 0.14)
+	bsb.border_color = Color(0.55, 0.38, 0.17, 0.45)
+	bsb.border_width_top = 2
 	bsb.set_content_margin_all(12)
 	bar_bg.add_theme_stylebox_override("panel", bsb)
 	main.add_child(bar_bg)
@@ -166,11 +185,20 @@ func _build_shell() -> void:
 	error_label = _rich("")
 	info.add_child(error_label)
 	back_btn = Button.new()
-	back_btn.text = "  Back  "
+	back_btn.text = "Back"
+	back_btn.icon = UiTheme.icon("return-arrow")
+	back_btn.expand_icon = true
+	back_btn.add_theme_constant_override("icon_max_width", 20)
+	back_btn.custom_minimum_size = Vector2(120, 44)
 	back_btn.pressed.connect(func(): _show_step(step - 1))
 	bar.add_child(back_btn)
 	next_btn = Button.new()
-	next_btn.text = "  Next  "
+	next_btn.text = "Next"
+	next_btn.icon = UiTheme.icon("next-button")
+	next_btn.expand_icon = true
+	next_btn.add_theme_constant_override("icon_max_width", 20)
+	next_btn.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	next_btn.custom_minimum_size = Vector2(120, 44)
 	next_btn.pressed.connect(func(): _show_step(step + 1))
 	bar.add_child(next_btn)
 
@@ -297,7 +325,7 @@ func _refresh() -> void:
 		var ok: bool = errs[ERR_KEYS[i]].is_empty()
 		step_buttons[i].text = "%s  %d. %s" % ["✓" if ok else "•", i + 1, STEPS[i]]
 		step_buttons[i].button_pressed = i == step
-		step_buttons[i].add_theme_color_override("font_color", C_OK if ok else Color.WHITE)
+		step_buttons[i].add_theme_color_override("font_color", Color("a8e09a") if ok else UiTheme.PARCH_TEXT)
 	var col := func(v: int, txt: String) -> String:
 		return "[color=#%s]%s[/color]" % [(C_BAD if v < 0 else C_ACCENT).to_html(false), txt]
 	budget_label.text = "Breakthrough EXP %s    Class EXP %s    Interlude Points %s    Skill points %s    Clim %s    Burden %s    Spirit Core %d" % [
@@ -333,7 +361,7 @@ func _refresh() -> void:
 
 ## Short labels never wrap (a wrapping label inside a row collapses to one letter per line);
 ## long hint text (over 80 characters) wraps, and must sit directly in a column.
-func _label(t: String, size := 16, color := Color.WHITE) -> Label:
+func _label(t: String, size := 16, color := UiTheme.INK_BROWN) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_size_override("font_size", size)
@@ -360,7 +388,9 @@ func _rich(bb: String, size := 15, wrap := true) -> RichTextLabel:
 
 
 func _heading(t: String) -> Label:
-	return _label(t, 19, C_ACCENT)
+	var l := _label(t, 20, Color("6e4415"))
+	l.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
+	return l
 
 
 func _card() -> VBoxContainer:
