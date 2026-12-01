@@ -512,7 +512,7 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 	if int(r.mana) > 0:
 		costs.append("%d mana" % r.mana)
 	var xs := (" (X = %d)" % int(ctx.get("x", 0))) if (ab.x_ap or ab.x_mana or ab.x_rp) else ""
-	lines.append("[b]%s[/b] uses [color=#e2b55a]%s[/color]%s%s." % [t.name, ab.name, xs,
+	lines.append("[b]%s[/b] uses [color=#8a5a1e]%s[/color]%s%s." % [t.name, ab.name, xs,
 		(" — " + ", ".join(costs)) if not costs.is_empty() else ""])
 	return lines
 
@@ -905,7 +905,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			if c.profile(target).rank == "grunt" or target.has("summoned_by"):
 				target.hp = mini(0, int(target.get("hp", 0)))
 				target.dead = true
-				lines.append("   [color=#ee7a6e][b]%s is crushed.[/b][/color]" % target.name)
+				lines.append("   [color=#9c2a1c][b]%s is crushed.[/b][/color]" % target.name)
 				continue
 		if ef.has("cond_stack"):
 			var cur := c.cond_value(target, str(ef.cond_stack))
@@ -1067,7 +1067,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			target.hp = mini(0, int(target.get("hp", 0)))
 			target.dead = true
 			target.prone = true
-			lines.append("   [color=#ee7a6e][b]%s drops to 0 HP, unconscious.[/b][/color]" % target.name)
+			lines.append("   [color=#9c2a1c][b]%s drops to 0 HP, unconscious.[/b][/color]" % target.name)
 		if ef.has("dmg"):
 			# direct damage: "light" / "heavy" = the user's basic damage, or an expression ("2d6+focus")
 			var what := str(ef.dmg)
@@ -1130,7 +1130,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			target.hp = mini(0, int(target.get("hp", 0)))
 			target.dead = true
 			target.prone = true
-			lines.append("   [color=#ee7a6e][b]%s is killed.[/b][/color]" % target.name)
+			lines.append("   [color=#9c2a1c][b]%s is killed.[/b][/color]" % target.name)
 		if ef.has("drain_mana"):
 			if int(target.get("mana", 0)) > 0:
 				target.mana = int(target.mana) - 1

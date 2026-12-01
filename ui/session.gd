@@ -35,6 +35,42 @@ func _ready() -> void:
 func _on_node_added(n: Node) -> void:
 	if n is OptionButton or n is MenuButton:
 		(n as BaseButton).action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	if n is Control:
+		_tidy_text.call_deferred(n)
+
+
+## No words cut off mid-way (0.23): buttons and labels that would clip their text wrap it onto
+## more lines instead; a label marked one_line (status lines) ends in "…" with the full text on
+## hover; text boxes wrap long lines; drop-downs that clip end in "…".
+func _tidy_text(n: Node) -> void:
+	if not is_instance_valid(n):
+		return
+	if n is TextEdit:
+		(n as TextEdit).wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	elif n is OptionButton:
+		# a drop-down can't wrap: it no longer widens its panel to its longest choice; a long
+		# pick ends in "…" (full text on hover, and the open list shows everything)
+		var o := n as OptionButton
+		if o.size_flags_horizontal & Control.SIZE_EXPAND:
+			o.fit_to_longest_item = false
+			o.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	elif n is MenuButton:
+		if (n as Button).clip_text:
+			(n as Button).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	elif n is Button:
+		var b := n as Button
+		if b.clip_text or (b.size_flags_horizontal & Control.SIZE_EXPAND and b.icon == null and b.text.length() > 6):
+			# clipped, or stretched to fill its row: long words go onto a second line
+			b.clip_text = false
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	elif n is Label:
+		var l := n as Label
+		if l.clip_text:
+			if l.has_meta("one_line"):
+				l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			else:
+				l.clip_text = false
+				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 ## Phone controls: the Android app, or --phone on the PC (never the Quest app).

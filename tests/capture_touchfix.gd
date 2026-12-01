@@ -135,21 +135,32 @@ func _run() -> void:
 	cr.queue_free()
 	await frames(3)
 
-	# a cut-off button shows its whole text when tapped
+	# 0.23: a button that would cut its text wraps it instead
 	var b := Button.new()
 	b.text = "A very long button label that cannot possibly fit in this narrow button"
 	b.clip_text = true
 	b.size = Vector2(160, 40)
-	b.position = Vector2(100, 200)
+	b.position = Vector2(100, 120)
 	root.add_child(b)
 	await frames(3)
-	await tap(Vector2(140, 220))
+	ok(not b.clip_text and b.autowrap_mode != TextServer.AUTOWRAP_OFF, "a cut-off button wraps its words instead")
+	# a one-line status text ends in "…" and shows its whole text when tapped
+	var l := Label.new()
+	l.text = "A very long status line that cannot possibly fit in this narrow space at all"
+	l.set_meta("one_line", true)
+	l.clip_text = true
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	l.size = Vector2(160, 30)
+	l.position = Vector2(100, 300)
+	root.add_child(l)
+	await frames(3)
+	await tap(Vector2(140, 315))
 	await frames(4)
 	var ht: HoverText = null
 	for c in root.get_node("Session").get_children():
 		if c is HoverText:
 			ht = c
-	ok(ht != null and ht._panel.visible and ht._label.text == b.text, "tapping a cut-off button shows its full text")
+	ok(l.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS and ht != null and ht._panel.visible and ht._label.text == l.text, "tapping a cut-off status line shows its full text")
 	await shot("4_cut_button")
 	print("touchfix capture: %d failed" % fails)
 	quit(1 if fails else 0)

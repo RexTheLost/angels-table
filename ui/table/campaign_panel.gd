@@ -53,12 +53,14 @@ func is_open() -> bool:
 func close() -> void:
 	if is_open():
 		panel.visible = false
+		tb._sync_tools()
 
 
 func toggle() -> void:
 	if panel == null:
 		_build()
 	panel.visible = not panel.visible
+	tb._sync_tools()
 	if panel.visible:
 		var tabs: Array = GM_TABS if is_gm() else PLAYER_TABS
 		if not tabs.has(tab):
@@ -71,7 +73,7 @@ func after_open() -> void:
 	var c := camp()
 	if c == null:
 		return
-	tb._log("[color=#e2b55a]Campaign [b]%s[/b] — scene: %s.%s[/color]" % [c.name, str(c.scene(c.current_scene).get("name", "?")),
+	tb._log("[color=#8a5a1e]Campaign [b]%s[/b] — scene: %s.%s[/color]" % [c.name, str(c.scene(c.current_scene).get("name", "?")),
 		(" Session %d." % c.session) if c.session > 0 else " Start a session from Campaign → Session."])
 
 
@@ -119,7 +121,7 @@ func got_view(v: Dictionary) -> void:
 	if b:
 		b.visible = true
 	if first:
-		tb._log("[color=#e2b55a]This table is the campaign [b]%s[/b]. Campaign (top bar) has the log, journal, quests and interludes.[/color]" % str(v.get("name", "")))
+		tb._log("[color=#8a5a1e]This table is the campaign [b]%s[/b]. Campaign (top bar) has the log, journal, quests and interludes.[/color]" % str(v.get("name", "")))
 	refresh()
 
 
@@ -131,15 +133,15 @@ func _build() -> void:
 	panel.anchor_bottom = 1
 	if tb.touch_ui():
 		panel.anchor_right = 1
-		panel.offset_left = 6
+		panel.offset_left = tb.drawer_left()
 		panel.offset_top = 52
-		panel.offset_right = -306
+		panel.offset_right = -6      # phone: the full width (the token panel hides behind)
 		panel.offset_bottom = -6
 	else:
-		panel.offset_left = 306
+		panel.offset_left = tb.drawer_left()      # beside the toolbar, where the drawers open
 		panel.offset_top = 52
-		panel.offset_right = 900
-		panel.offset_bottom = -280
+		panel.offset_right = tb.drawer_left() + 620
+		panel.offset_bottom = -6
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	var top := HBoxContainer.new()
@@ -172,7 +174,8 @@ func refresh() -> void:
 		c.queue_free()
 	for t in (GM_TABS if is_gm() else PLAYER_TABS):
 		var b: Button = tb._button(t, func(): tab = t; refresh())
-		b.modulate = Color(1, 1, 1) if t == tab else Color(1, 1, 1, 0.6)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(t == tab)      # the open tab is gold
 		tabs.add_child(b)
 	(panel.find_child("Title", true, false) as Label).text = "Campaign — %s" % str(view().get("name", ""))
 	for c in body.get_children():
@@ -234,7 +237,7 @@ static func when(unix: int) -> String:
 
 
 func _dim(s: String) -> String:
-	return "[color=#9aa0b4]%s[/color]" % s
+	return "[color=#7a6446]%s[/color]" % s
 
 
 # ---------------------------------------------------------------- scenes (GM)
@@ -250,7 +253,7 @@ func _scenes_tab() -> void:
 		l.text = ("▶ " if cur else "   ") + str(s.name)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if cur:
-			l.add_theme_color_override("font_color", Color("e2b55a"))
+			l.add_theme_color_override("font_color", Color("8a5a1e"))
 		r.add_child(l)
 		if not cur:
 			r.add_child(tb._button("Switch here", switch_scene.bind(sid)))
@@ -323,7 +326,7 @@ func switch_scene(sid: String) -> void:
 	if c == null or sid == c.current_scene or c.scene(sid).is_empty():
 		return
 	if tb.in_combat():
-		tb._log("[color=#ee7a6e]End the fight before switching scenes.[/color]")
+		tb._log("[color=#9c2a1c]End the fight before switching scenes.[/color]")
 		return
 	var here: Dictionary = tb.state.to_dict()
 	var pcs: Array = (here.tokens as Array).filter(func(t): return str(t.get("kind", "")) == "pc")
@@ -361,7 +364,7 @@ func switch_scene(sid: String) -> void:
 	c.current_scene = sid
 	c.add_log("scene", "The party moved to %s." % str(c.scene(sid).name))
 	c.save()
-	tb._log("[color=#e2b55a]Scene: [b]%s[/b][/color]" % str(c.scene(sid).name))
+	tb._log("[color=#8a5a1e]Scene: [b]%s[/b][/color]" % str(c.scene(sid).name))
 	if tb.vr:
 		tb.vr.tabletop()
 	refresh()
@@ -377,7 +380,7 @@ func _session_tab() -> void:
 			c.start_session()
 			_apply_rest()
 			c.save()
-			tb._log("[color=#e2b55a]Session %d started.[/color]" % c.session)
+			tb._log("[color=#8a5a1e]Session %d started.[/color]" % c.session)
 			refresh()))
 	else:
 		body.add_child(_t("[b]Session %d[/b] is running (started %s)." % [c.session, when(int(c.sessions[-1].started))]))
@@ -480,7 +483,7 @@ func finish_session(summary: String, e: int, cl: int, ip: int, token_ids: Array)
 	if ip > 0:
 		Interlude.start(c, ip, party_tokens().map(func(t): return {"key": key_of_token(t), "name": str(t.name)}))
 	save_now()
-	tb._log("[color=#e2b55a]Session %d ended.%s[/color]" % [c.session, (" Interlude: %d IP each (Campaign, Interlude tab)." % ip) if ip > 0 else ""])
+	tb._log("[color=#8a5a1e]Session %d ended.%s[/color]" % [c.session, (" Interlude: %d IP each (Campaign, Interlude tab)." % ip) if ip > 0 else ""])
 	tab = "Interlude" if ip > 0 else "Session"
 	refresh()
 
@@ -527,9 +530,10 @@ func _interlude_tab() -> void:
 			body.add_child(_t("[b]%s[/b]: %s%s %s" % [str(q.name), str(Interlude.ACTIONS[q.action].name), Interlude._detail_text(q.detail),
 				_dim(str(q.get("roll", "")))]))
 			var rr := _row()
-			var ans := LineEdit.new()
+			var ans := TextEdit.new()       # answers can run long: a wrapping box
 			ans.placeholder_text = "Your answer (what they find, the price, the item's properties...)"
 			ans.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ans.custom_minimum_size.y = 70
 			rr.add_child(ans)
 			var qid := str(q.id)
 			rr.add_child(tb._button("Send", func():
@@ -742,7 +746,7 @@ func do_action(key: String, id: String, detail: Dictionary, peer := 0) -> void:
 		tb.store_sheet(t, res.sheet)
 	if not target.is_empty() and not (res.target_sheet as Dictionary).is_empty():
 		tb.store_sheet(target, res.target_sheet)
-	tb._log("[color=#e2b55a][Interlude][/color] " + str(res.text))
+	tb._log("[color=#8a5a1e][Interlude][/color] " + str(res.text))
 	c.save()
 	if id == "craft" and mode != "tracking":
 		open_crafting(key)
@@ -1047,7 +1051,7 @@ func quick_buy(token_id: int, class_id: String) -> void:
 	b.set_class_steps(class_id, int(b.class_entry(class_id).steps) + 1)
 	var r := LevelUp.apply(tb.rd, sheet, b.to_dict(), new_class_allowed())
 	if not r.ok:
-		tb._log("[color=#ee7a6e]%s — use Level up to make the choices this step needs.[/color]" % str(r.why))
+		tb._log("[color=#9c2a1c]%s — use Level up to make the choices this step needs.[/color]" % str(r.why))
 		return
 	send_purchase(t, b.to_dict())
 
@@ -1071,7 +1075,7 @@ func send_purchase(t: Dictionary, creation: Dictionary) -> void:
 	if is_gm():
 		var why := commit_purchase(t, creation)
 		if why != "":
-			tb._log("[color=#ee7a6e]%s[/color]" % why)
+			tb._log("[color=#9c2a1c]%s[/color]" % why)
 	else:
 		tb.net.intent({"what": "camp_spend", "token": int(t.id), "creation": creation})
 	refresh()
@@ -1285,7 +1289,7 @@ func _craft_pick_dialog(key: String) -> void:
 		po.item_selected.connect(func(i): pick.project = str(projects[i][0]))
 		outer.add_child(po)
 	var msg := Label.new()
-	msg.add_theme_color_override("font_color", Color("ee7a6e"))
+	msg.add_theme_color_override("font_color", Color("9c2a1c"))
 	outer.add_child(msg)
 	var r := HBoxContainer.new()
 	outer.add_child(r)
@@ -1510,7 +1514,7 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 					if peer > 0:
 						tb.net.toast(peer, res.substr(1))
 					else:
-						tb._log("[color=#ee7a6e]%s: %s[/color]" % [a.name, res.substr(1)])
+						tb._log("[color=#9c2a1c]%s: %s[/color]" % [a.name, res.substr(1)])
 				else:
 					_say(t, res)
 					if op == "class_gather" and Crafting.GATHER_ACTIONS.keys().all(func(x): return not Crafting.can_gather(sess, x).ok):
@@ -1573,7 +1577,7 @@ func _session_abilities(key: String, kind: String) -> Array:
 
 
 func _say(t: Dictionary, text: String) -> void:
-	tb._log("[color=#e2b55a][Craft][/color] %s: %s" % [t.name, text])
+	tb._log("[color=#8a5a1e][Craft][/color] %s: %s" % [t.name, text])
 
 
 func _craft_done(t: Dictionary, s: Dictionary) -> void:
@@ -1616,7 +1620,7 @@ func _gather_done(t: Dictionary, g: Dictionary) -> void:
 	if int(g.damage) > 0:
 		t.hp = maxi(0, int(t.hp) - int(g.damage))
 		tb._update_token_label(t)
-	tb._log("[color=#e2b55a][Gather][/color] %s: %s" % [t.name, res.text])
+	tb._log("[color=#8a5a1e][Gather][/color] %s: %s" % [t.name, res.text])
 	c.add_log("gather", "%s: %s" % [t.name, res.text])
 
 
@@ -1637,9 +1641,9 @@ func _story_tab() -> void:
 		rnd = {"declared": tb.ai_gm.ai().declared, "pending": tb.ai_gm.ai().pending}
 	var declared: Dictionary = rnd.get("declared", {})
 	if camp() and tb.ai_gm.thinking:
-		body.add_child(_t("[color=#c9a0ff]The AI GM is thinking...[/color]"))
+		body.add_child(_t("[color=#6a3fa0]The AI GM is thinking...[/color]"))
 	elif camp() and tb.ai_gm.status != "":
-		body.add_child(_t("[color=#ee7a6e]%s[/color]" % tb.ai_gm.status))
+		body.add_child(_t("[color=#9c2a1c]%s[/color]" % tb.ai_gm.status))
 	if tb.in_combat():
 		body.add_child(_t(_dim("A fight is on: use the normal table controls; the AI GM plays the enemies.")))
 	else:
@@ -1800,7 +1804,7 @@ func _ai_tab() -> void:
 			ch.queue_free()
 		var names: Array = await tb.ai_gm.llm.list_models()
 		if names.is_empty():
-			models_box.add_child(_t("[color=#ee7a6e]No models found at that address (is it running? right key?).[/color]"))
+			models_box.add_child(_t("[color=#9c2a1c]No models found at that address (is it running? right key?).[/color]"))
 		for n in names.slice(0, 40):
 			var nm := str(n)
 			models_box.add_child(tb._button(nm, func(): cf.model = nm; save.call(); refresh()))))
@@ -1819,9 +1823,9 @@ func _ai_tab() -> void:
 	var res: RichTextLabel = _t("")
 	tr.add_child(tb._button("Test the connection", func():
 		tb.ai_gm._apply_cfg()
-		res.text = "[color=#9aa0b4]Asking the model...[/color]"
+		res.text = "[color=#7a6446]Asking the model...[/color]"
 		var r2: Dictionary = await tb.ai_gm.llm.chat([{"role": "user", "content": 'Reply with the JSON {"ok": true}'}], true, 30)
-		res.text = ("[color=#7fcf8a]It answers: %s[/color]" % str(r2.text).left(120)) if r2.ok else ("[color=#ee7a6e]%s[/color]" % str(r2.error))))
+		res.text = ("[color=#2f6b2a]It answers: %s[/color]" % str(r2.text).left(120)) if r2.ok else ("[color=#9c2a1c]%s[/color]" % str(r2.error))))
 	body.add_child(res)
 
 
@@ -2098,7 +2102,7 @@ func house_op(op: String, args: Dictionary, peer := 0, key := "") -> void:
 	var owner_tok := func(h: Dictionary) -> Dictionary:
 		return token_of_key(str(h.get("owner", "")))
 	var say := func(text: String) -> void:
-		tb._log("[color=#e2b55a][Housing][/color] " + text)
+		tb._log("[color=#8a5a1e][Housing][/color] " + text)
 		c.add_log("housing", text)
 	match op:
 		"buy":
@@ -2111,7 +2115,7 @@ func house_op(op: String, args: Dictionary, peer := 0, key := "") -> void:
 				if peer > 0:
 					tb.net.toast(peer, "Not enough Clim for that plot.")
 				else:
-					tb._log("[color=#ee7a6e]%s doesn't have %d Clim.[/color]" % [t.name, cost])
+					tb._log("[color=#9c2a1c]%s doesn't have %d Clim.[/color]" % [t.name, cost])
 				return
 			tb.adjust_character(t, 0, 0, -cost, {})
 			var h := Housing.new_house(c.new_id(), str(args.get("name", "House")).left(60), key_of_token(t), str(t.name), str(args.location), str(args.size))
@@ -2125,7 +2129,7 @@ func house_op(op: String, args: Dictionary, peer := 0, key := "") -> void:
 			var proj: Dictionary = h2 if str(args.get("facility", "")) == "" else Housing.facility(h2, str(args.facility))
 			var cat := str(args.get("as", "Lumber"))
 			if proj.is_empty() or not (proj.need as Dictionary).has(cat):
-				tb._log("[color=#ee7a6e]That project doesn't need %s.[/color]" % cat)
+				tb._log("[color=#9c2a1c]That project doesn't need %s.[/color]" % cat)
 				return
 			var want := mini(int(args.get("units", 0)), int(proj.need[cat]) - int(proj.done.get(cat, 0)))
 			var paid := Crafting.pay_material(tb.sheet_of(t2), str(args.get("material", "")), want)
@@ -2141,7 +2145,7 @@ func house_op(op: String, args: Dictionary, peer := 0, key := "") -> void:
 				return
 			var price := int(Housing.HOUSES[h3.size][1])
 			if int(tb.sheet_of(ot).get("clim", 0)) < price:
-				tb._log("[color=#ee7a6e]%s needs %d Clim to hire builders.[/color]" % [ot.name, price])
+				tb._log("[color=#9c2a1c]%s needs %d Clim to hire builders.[/color]" % [ot.name, price])
 				return
 			tb.adjust_character(ot, 0, 0, -price, {})
 			var got := Housing.contribute(h3, "points", int(h3.need.points))
@@ -2161,7 +2165,7 @@ func house_op(op: String, args: Dictionary, peer := 0, key := "") -> void:
 			if h5.is_empty() or ot5.is_empty() or not allowed.call(ot5) or u.is_empty():
 				return
 			if int(tb.sheet_of(ot5).get("clim", 0)) < int(u.plot):
-				tb._log("[color=#ee7a6e]%s needs %d Clim for the bigger plot.[/color]" % [ot5.name, int(u.plot)])
+				tb._log("[color=#9c2a1c]%s needs %d Clim for the bigger plot.[/color]" % [ot5.name, int(u.plot)])
 				return
 			tb.adjust_character(ot5, 0, 0, -int(u.plot), {})
 			Housing.start_upgrade(h5)

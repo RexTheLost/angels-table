@@ -600,7 +600,7 @@ func _tick(id: int, when: String) -> Array[String]:
 			if int(u.count) <= 0:
 				var label := cond_label(n, int(c[n].get("value", 0))).get_slice(" (", 0)
 				remove_condition(t, n)
-				lines.append("   [color=#9aa0b4]%s: %s ends.[/color]" % [t.name, label])
+				lines.append("   [color=#7a6446]%s: %s ends.[/color]" % [t.name, label])
 	return lines
 
 
@@ -833,7 +833,7 @@ func save_roll(t: Dictionary, potency: int) -> Dictionary:
 	var ok := total >= potency
 	return {"rolls": r.rolls, "bonus": bonus, "total": total, "potency": potency, "success": ok,
 		"text": "   %s saves vs Potency %d: 2d10 %s %+d = [b]%d[/b] %s" % [t.name, potency, str(r.rolls), bonus, total,
-			"[color=#7fcf8a]passes[/color]" if ok else "[color=#ee7a6e]fails[/color]"]}
+			"[color=#2f6b2a]passes[/color]" if ok else "[color=#9c2a1c]fails[/color]"]}
 
 
 func potency_of(t: Dictionary) -> int:
@@ -1060,7 +1060,7 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	else:
 		var extra := ""
 		if flag(t, "downed"):
-			extra = "  [color=#ee7a6e](downed: only Crawl, Grit, Play Dead, Throw Rock)[/color]"
+			extra = "  [color=#9c2a1c](downed: only Crawl, Grit, Play Dead, Throw Rock)[/color]"
 		elif flag(t, "prone"):
 			extra = "  (prone: Stand for 1 AP, or Crawl)"
 		lines.append("— [b]%s[/b]'s turn: %d AP, %d RP.%s" % [t.name, int(t.ap), rp_now(t), extra])
@@ -1148,7 +1148,7 @@ func _begin_event_turn(ev: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	lines.append("— Event [b]%s[/b]'s turn (HP %d / %d, hazard %d / %d)." % [ev.name, int(ev.hp), int(ev.max_hp), int(ev.hazard), int(ev.max_hazard)])
 	if str(ev.get("on_turn", "")) != "":
-		lines.append("   [color=#e6b450]On turn: %s[/color]" % ev.on_turn)
+		lines.append("   [color=#9a6a10]On turn: %s[/color]" % ev.on_turn)
 	return lines
 
 
@@ -1167,7 +1167,7 @@ func change_hazard(ev: Dictionary, delta: int) -> Array[String]:
 	lines.append("   %s: hazard counter %d / %d." % [ev.name, int(ev.hazard), int(ev.max_hazard)])
 	if int(ev.hazard) <= 0 and not ev.failed and not ev.cleared:
 		ev.failed = true
-		lines.append("   [color=#ee7a6e][b]%s fails![/b] %s[/color]" % [ev.name, str(ev.get("fail", ""))])
+		lines.append("   [color=#9c2a1c][b]%s fails![/b] %s[/color]" % [ev.name, str(ev.get("fail", ""))])
 	return lines
 
 
@@ -1179,7 +1179,7 @@ func damage_event(ev: Dictionary, n := 1) -> Array[String]:
 	lines.append("   %s takes %d: %d / %d left." % [ev.name, n, int(ev.hp), int(ev.max_hp)])
 	if int(ev.hp) <= 0:
 		ev.cleared = true
-		lines.append("   [color=#7fcf8a][b]%s is cleared![/b][/color]" % ev.name)
+		lines.append("   [color=#2f6b2a][b]%s is cleared![/b][/color]" % ev.name)
 	return lines
 
 
@@ -1236,12 +1236,12 @@ func skill_check_event(t: Dictionary, ev: Dictionary, skill: String) -> Dictiona
 	var lines: Array[String] = []
 	lines.append("[b]%s[/b] %s %s with %s (DC %d): d20 [%d] %+d = [b]%d[/b] %s" % [t.name,
 		"Skill Engages" if in_combat else "uses", ev.name, skill, int(ev.dc), d, b, total,
-		"[color=#7fcf8a]✓[/color]" if ok else "[color=#ee7a6e]✗[/color]"])
+		"[color=#2f6b2a]✓[/color]" if ok else "[color=#9c2a1c]✗[/color]"])
 	if ok:
 		lines.append_array(damage_event(ev, 1))
 	if d == 1:
 		var cf := str(ev.get("crit_fail", ""))
-		lines.append("   [color=#ee7a6e]Critical fail![/color] %s" % cf)
+		lines.append("   [color=#9c2a1c]Critical fail![/color] %s" % cf)
 		if "hazard" in cf.to_lower() and "reduce" in cf.to_lower():
 			lines.append_array(change_hazard(ev, -1))
 	out.ok = true
@@ -1825,11 +1825,11 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 	lines.append("%s — %s vs Evasion %d, damage %s %s = %d; %s %s." % [head, acc_txt, res.evasion,
 		roll.expr, str(roll.dice), roll.damage, def.name, react_txt])
 	if not res.hit:
-		lines.append("   [color=#9aa0b4]Miss.[/color]")
+		lines.append("   [color=#7a6446]Miss.[/color]")
 	else:
-		var crit_txt := "  [color=#e2b55a]CRITICAL — max damage %d, half-pierce[/color]" % res.raw if res.crit else ""
+		var crit_txt := "  [color=#8a5a1e]CRITICAL — max damage %d, half-pierce[/color]" % res.raw if res.crit else ""
 		if res.nat20 and react == "block":
-			crit_txt = "  [color=#e2b55a](natural 20, blocked: no crit)[/color]"
+			crit_txt = "  [color=#8a5a1e](natural 20, blocked: no crit)[/color]"
 		var notes := ""
 		if int(res.absorbed) > 0:
 			notes += ", barrier absorbs %d" % res.absorbed
@@ -1860,7 +1860,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		lines.append("   %s: shield %d, %d / %d HP." % [t.name, int(t.shield), int(t.hp), int(t.get("max_hp", t.hp))])
 		if bool(a.crashed):
 			t.dead = true
-			lines.append("   [color=#ee7a6e][b]%s can't fly any more and crashes![/b][/color]" % t.name)
+			lines.append("   [color=#9c2a1c][b]%s can't fly any more and crashes![/b][/color]" % t.name)
 		return lines
 	if t.has("staff") and int(t.staff.get("shield_left", 0)) > 0:
 		var soak := mini(int(t.staff.shield_left), dmg)
@@ -1904,7 +1904,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 	if not can_be_downed:
 		t.dead = true
 		t.prone = true
-		lines.append("   [color=#ee7a6e][b]%s dies.[/b][/color]" % t.name)
+		lines.append("   [color=#9c2a1c][b]%s dies.[/b][/color]" % t.name)
 		if t.has("rescuing"):
 			t.erase("rescuing")
 		if t.has("summoned_by"):
@@ -1930,7 +1930,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 			t.feigned = true
 			t.play_dead = true       # Feign Death: Play Dead for free (+10)
 			lines.append("   %s plays dead (Feign Death, +10)." % t.name)
-		lines.append("   [color=#ee7a6e][b]%s is downed[/b] and falls prone.[/color]" % t.name)
+		lines.append("   [color=#9c2a1c][b]%s is downed[/b] and falls prone.[/color]" % t.name)
 		# Concentration ends when downed, and upkeep can't be paid while downed
 		for ef in (t.get("effects", []) as Array).duplicate():
 			if str(ef.get("kind", "")) == "concentration" or not (ef.get("upkeep", {}) as Dictionary).is_empty():
@@ -1938,7 +1938,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 				lines.append("   %s's %s ends." % [t.name, ef.get("name", "effect")])
 	if int(t.hp) <= -max_hp and not flag(t, "mortal"):
 		t.mortal = true
-		lines.append("   [color=#ee7a6e][b]%s is mortally wounded[/b] — dies at the end of the encounter unless healed.[/color]" % t.name)
+		lines.append("   [color=#9c2a1c][b]%s is mortally wounded[/b] — dies at the end of the encounter unless healed.[/color]" % t.name)
 	return lines
 
 
@@ -2327,7 +2327,7 @@ func use_attachment(t: Dictionary, id: String, weapon: String) -> Array[String]:
 	if act.is_empty():
 		return []
 	if active() and (not is_current(t) or int(t.get("ap", 0)) < int(act.cost)):
-		return ["[color=#ee7a6e]%s needs %d AP on its turn.[/color]" % [act.name, int(act.cost)]] as Array[String]
+		return ["[color=#9c2a1c]%s needs %d AP on its turn.[/color]" % [act.name, int(act.cost)]] as Array[String]
 	var spent: Dictionary = t.get("shell_spent", {})
 	if id == "reload":
 		spend_ap(t, int(act.cost))
@@ -2853,13 +2853,13 @@ func _zone_apply(z: Dictionary, t: Dictionary) -> Array[String]:
 	var src := owner if not owner.is_empty() else t
 	var lines: Array[String] = ["   %s is in %s:" % [t.name, z.name]] as Array[String]
 	if bool(z.get("alarm", false)):
-		lines.append("   [color=#ee7a6e][b]The Alarm Ward rings out[/b] — %s passed through it.[/color]" % t.name)
+		lines.append("   [color=#9c2a1c][b]The Alarm Ward rings out[/b] — %s passed through it.[/color]" % t.name)
 		z.hidden_ward = false
 		return lines
 	if int(z.get("burst", 0)) > 0:
 		# Explosive Ward: everyone within the burst takes it
 		z.hidden_ward = false
-		lines.append("   [color=#ee7a6e]The ward explodes![/color]")
+		lines.append("   [color=#9c2a1c]The ward explodes![/color]")
 		for o in state.tokens.duplicate():
 			if alive(o) and distance_ft(o, t) <= int(z.burst):
 				lines.append_array(Abilities.new(self).apply_effects(src, o, z.get("effects", []), {}))
@@ -3085,7 +3085,7 @@ func finish_conclusion() -> Array[String]:
 			continue
 		if flag(t, "mortal"):
 			t.dead = true
-			lines.append("[color=#ee7a6e][b]%s dies[/b] of their mortal wound.[/color]" % t.name)
+			lines.append("[color=#9c2a1c][b]%s dies[/b] of their mortal wound.[/color]" % t.name)
 			continue
 		if flag(t, "downed"):
 			t.hp = 1

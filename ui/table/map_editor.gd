@@ -73,10 +73,10 @@ func _build() -> void:
 	var root: Control = tb.ui.get_child(0)
 	panel = tb._panel(root)
 	panel.anchor_bottom = 1
-	panel.offset_left = 6
+	panel.offset_left = tb.drawer_left()
 	panel.offset_top = 52
-	panel.offset_right = 300
-	panel.offset_bottom = -6 if tb.touch_ui() else -280      # (the roll log stays visible under it)
+	panel.offset_right = tb.drawer_left() + 320
+	panel.offset_bottom = -6
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	v.add_child(tb._heading("Map editor"))
@@ -156,7 +156,7 @@ func refresh() -> void:
 	var wnames: Array = tb.wall_names() if tb.has_method("wall_names") else []
 	if not wnames.is_empty():
 		body.add_child(tb._heading("Wall look"))
-		body.add_child(tb._rich("[color=#9aa0b4]Paint it over walls and pillars; new walls and pillars you paint get it too.[/color]"))
+		body.add_child(tb._rich("[color=#7a6446]Paint it over walls and pillars; new walls and pillars you paint get it too.[/color]"))
 		var wf := _flow()
 		for i in wnames.size():
 			var wi: int = i
@@ -171,7 +171,7 @@ func refresh() -> void:
 		xf.add_child(_pick(o[2], sel.kind == ok_ and str(sel.value) == ov, func(): _select(ok_, ov)))
 	# size
 	body.add_child(tb._heading("Map size"))
-	body.add_child(tb._rich("[color=#9aa0b4]Add (+) or cut (-) squares on each side; what's painted stays where it is (max %d).[/color]" % BattleMap.MAX_SIZE))
+	body.add_child(tb._rich("[color=#7a6446]Add (+) or cut (-) squares on each side; what's painted stays where it is (max %d).[/color]" % BattleMap.MAX_SIZE))
 	for side in ["left", "right", "top", "bottom"]:
 		var sd: String = side
 		var r := HBoxContainer.new()
@@ -190,7 +190,7 @@ func refresh() -> void:
 		var nw: int = m.width + int(resize.left) + int(resize.right)
 		var nh: int = m.height + int(resize.top) + int(resize.bottom)
 		if nw < 6 or nh < 6 or nw > BattleMap.MAX_SIZE or nh > BattleMap.MAX_SIZE:
-			tb._log("[color=#ee7a6e]A map is 6 to %d squares on each side (that would be %d x %d).[/color]" % [BattleMap.MAX_SIZE, nw, nh])
+			tb._log("[color=#9c2a1c]A map is 6 to %d squares on each side (that would be %d x %d).[/color]" % [BattleMap.MAX_SIZE, nw, nh])
 			return
 		tb.resize_map(int(resize.left), int(resize.right), int(resize.top), int(resize.bottom))
 		resize = {"left": 0, "right": 0, "top": 0, "bottom": 0}
@@ -348,7 +348,7 @@ func _prop_edit_box() -> void:
 	var m: BattleMap = tb.state.map
 	var p := m.prop_at(edit_cell) if edit_cell.x >= 0 else {}
 	if p.is_empty():
-		body.add_child(tb._rich("[color=#9aa0b4]Click a prop on the map to change it.[/color]"))
+		body.add_child(tb._rich("[color=#7a6446]Click a prop on the map to change it.[/color]"))
 		_preview([])
 		return
 	_preview(BattleMap.prop_cells(p))
@@ -400,7 +400,7 @@ func change_edited(changes: Dictionary) -> bool:
 		probe.merge(changes, true)
 		for pc in BattleMap.prop_cells(probe):
 			if not tb.state.token_at(pc).is_empty():
-				tb._log("[color=#ee7a6e]A token stands there — move it first.[/color]")
+				tb._log("[color=#9c2a1c]A token stands there — move it first.[/color]")
 				refresh()
 				return false
 	var before := _snap()
@@ -408,7 +408,7 @@ func change_edited(changes: Dictionary) -> bool:
 	if not q.is_empty():
 		_push(before)
 	if q.is_empty():
-		tb._log("[color=#ee7a6e]That doesn't fit there.[/color]")
+		tb._log("[color=#9c2a1c]That doesn't fit there.[/color]")
 		refresh()
 		return false
 	edit_cell = Vector2i(int(q.x), int(q.y))
@@ -682,7 +682,7 @@ func _area_box() -> void:
 			clear_area()
 			refresh()))
 	elif tool == "select":
-		body.add_child(tb._rich("[color=#9aa0b4]Drag over the map to select an area.[/color]"))
+		body.add_child(tb._rich("[color=#7a6446]Drag over the map to select an area.[/color]"))
 	if not clipboard.is_empty():
 		var npr := (clipboard.props as Array).size()
 		body.add_child(tb._rich("Copied: %d x %d squares, %d prop%s.%s" % [int(clipboard.w), int(clipboard.h), npr, "" if npr == 1 else "s",

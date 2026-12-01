@@ -82,7 +82,7 @@ func ai() -> Dictionary:
 
 
 func _log(bb: String) -> void:
-	tb._log("[color=#c9a0ff][AI GM][/color] " + bb)
+	tb._log("[color=#6a3fa0][AI GM][/color] " + bb)
 
 
 # ---------------------------------------------------------------- rounds
@@ -171,7 +171,7 @@ func run_round(extra := "") -> void:
 	thinking = false
 	if not r.ok:
 		status = str(r.error)
-		_log("[color=#ee7a6e]%s[/color]" % str(r.error))
+		_log("[color=#9c2a1c]%s[/color]" % str(r.error))
 		return
 	status = ""
 	(a.history as Array).append({"role": "user", "content": AiGm.round_text(a.declared, a.results, extra)})
@@ -181,7 +181,7 @@ func run_round(extra := "") -> void:
 	a.declared = {}
 	a.results = []
 	if str(parsed.narration) != "":
-		tb._log("[color=#c9a0ff][b]GM:[/b][/color] " + str(parsed.narration))
+		tb._log("[color=#6a3fa0][b]GM:[/b][/color] " + str(parsed.narration))
 		c.add_log("story", str(parsed.narration).left(400))
 	for act in parsed.actions:
 		if AiGm.check_action(act, tb, c) != "":
@@ -264,7 +264,7 @@ func decide(pid: String, accept: bool) -> void:
 			elif accept and AiGm.check_action(p.action, tb, camp()) == "":
 				apply_action(p.action)
 			else:
-				_log("[color=#9aa0b4]Skipped: %s[/color]" % AiGm.describe(p.action))
+				_log("[color=#7a6446]Skipped: %s[/color]" % AiGm.describe(p.action))
 			break
 	camp().save()
 	tb.camp_ui.refresh()
@@ -386,7 +386,7 @@ func enemy_turn(t: Dictionary) -> void:
 		pick.index = 0          # the model's answer didn't fit: the first option (the rules list it first)
 	var opt: Dictionary = opts[int(pick.index)]
 	if str(pick.narration) != "":
-		tb._log("[color=#c9a0ff][b]GM:[/b][/color] " + str(pick.narration))
+		tb._log("[color=#6a3fa0][b]GM:[/b][/color] " + str(pick.narration))
 	if str(cfg().mode) == "co":
 		var a := ai()
 		(a.proposals as Array).append({"id": camp().new_id(), "action": {"type": "enemy", "token": int(t.id), "option": opt}})

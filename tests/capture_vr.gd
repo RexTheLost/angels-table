@@ -203,7 +203,9 @@ func _run() -> void:
 	t.gm.toggle()
 	await frames(3)
 
-	# keyboard: click the roll box, type 1d6, Enter
+	# keyboard: open the Rolls drawer, click the roll box, type 1d6, Enter
+	t.open_drawer("rolls")
+	await frames(4)
 	ok(await click_control(t.roll_input), "laser on the roll box")
 	await frames(3)
 	ok(rig.keyboard.visible, "the VR keyboard pops up for a text box")

@@ -71,7 +71,7 @@ func start_join(code: String, sheet_path: String) -> void:
 
 func _status(s: String) -> void:
 	status_text = s
-	tb._log("[color=#9aa0b4][Online] %s[/color]" % s)
+	tb._log("[color=#7a6446][Online] %s[/color]" % s)
 	tb._update_net_label()
 
 
@@ -107,7 +107,7 @@ func _on_ended(reason: String) -> void:
 
 func _on_joined(id: int) -> void:
 	if role == "host":
-		tb._log("[color=#9aa0b4][Online] Someone is connecting (peer %d)…[/color]" % id)
+		tb._log("[color=#7a6446][Online] Someone is connecting (peer %d)…[/color]" % id)
 
 
 func _on_left(id: int) -> void:
@@ -115,7 +115,7 @@ func _on_left(id: int) -> void:
 		return
 	var p: Dictionary = peers.get(id, {})
 	peers.erase(id)
-	tb._log("[color=#9aa0b4][Online] %s left.[/color]" % p.get("name", "Peer %d" % id))
+	tb._log("[color=#7a6446][Online] %s left.[/color]" % p.get("name", "Peer %d" % id))
 	for pid in _waiting.keys():
 		if int(_waiting[pid].peer) == id:
 			answered.emit(pid, str(_waiting[pid].default))
@@ -266,7 +266,7 @@ func ask_remote(peer: int, title: String, body: String, options: Array) -> Strin
 			break
 	_waiting[pid] = {"peer": peer, "default": default}
 	link.send(peer, {"k": "ask", "pid": pid, "title": title, "body": body, "options": options})
-	tb._log("[color=#9aa0b4]Waiting for %s to answer: %s…[/color]" % [peers.get(peer, {}).get("name", "a player"), title])
+	tb._log("[color=#7a6446]Waiting for %s to answer: %s…[/color]" % [peers.get(peer, {}).get("name", "a player"), title])
 	while true:
 		var r: Array = await answered
 		if int(r[0]) == pid:
@@ -294,7 +294,7 @@ func _client_msg(m: Dictionary) -> void:
 			var r: String = await tb._ask(str(m.get("title", "")), str(m.get("body", "")), m.get("options", []))
 			link.send(1, {"k": "answer", "pid": int(m.get("pid", 0)), "id": r})
 		"toast":
-			tb._log("[color=#ee7a6e]%s[/color]" % str(m.get("text", "")))
+			tb._log("[color=#9c2a1c]%s[/color]" % str(m.get("text", "")))
 		"bg":
 			tb.net_bg = str(m.get("data", ""))
 			tb._rebuild_map()
@@ -403,4 +403,4 @@ func _save_my_sheet(s: Dictionary) -> void:
 	var f := FileAccess.open(Session.sheet_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(s, "\t"))
 	f.close()
-	tb._log("[color=#7fcf8a][Online] Your character sheet was updated and saved.[/color]")
+	tb._log("[color=#2f6b2a][Online] Your character sheet was updated and saved.[/color]")

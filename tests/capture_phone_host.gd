@@ -73,18 +73,15 @@ func _run() -> void:
 	await shot("1_host_table")
 	# top bar: everything on screen
 	var layout_w: float = root.get_visible_rect().size.x
-	var bar: Control = t.ui.get_child(0).get_child(0).get_child(0)
+	var bar: Control = (t.ui.get_child(0).find_child("TopStrip", true, false) as Control).get_child(0)
 	var off := []
 	for c in bar.get_children():
 		if c is Control and (c as Control).visible and (c as Control).get_global_rect().end.x > layout_w + 1:
 			off.append(c.text if "text" in c else c.name)
 	ok(off.is_empty(), "top bar fits the phone (%.0f wide; off screen: %s)" % [bar.get_combined_minimum_size().x, off])
 	# the folded Menu: a tap opens it, a tap on "Top view" turns the camera
-	var more: MenuButton = null
-	for c in bar.get_children():
-		if c is MenuButton:
-			more = c
-	ok(more != null and more.get_popup().item_count == 9, "phone bar has the folded Menu (9 items, with Map image and Move display)")
+	var more: MenuButton = t.ui.get_child(0).find_child("MenuButton", true, false)
+	ok(more != null and more.get_popup().item_count == 10, "the toolbar's Menu (10 items on a phone, with Map image, Move display and Hide panels)")
 	await tap_layout(more.get_global_rect().get_center())
 	await frames(4)
 	var pm := more.get_popup()
@@ -116,8 +113,8 @@ func _run() -> void:
 	# a finger paints walls
 	t.set_paint_brush(BattleMap.NAMES.find("Wall") if BattleMap.NAMES.has("Wall") else 1)
 	var brush: int = t.paint_terrain
-	var a := Vector2i(3, 3)
-	var b := Vector2i(7, 3)
+	var a := Vector2i(11, 3)
+	var b := Vector2i(15, 3)
 	var e := InputEventScreenTouch.new()
 	e.position = cell_px(t, a)
 	e.pressed = true
@@ -135,7 +132,7 @@ func _run() -> void:
 	Input.parse_input_event(e)
 	await frames(3)
 	var painted := 0
-	for x in range(3, 8):
+	for x in range(11, 16):
 		if t.state.map.terrain(Vector2i(x, 3)) == brush:
 			painted += 1
 	ok(painted == 5, "a finger drag paints a line (%d / 5 squares)" % painted)

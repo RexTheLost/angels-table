@@ -151,11 +151,20 @@ func _check_updates() -> void:
 	var b := Button.new()
 	b.text = "Reinstall it (tests the updater)" if reinstall else "Update now"
 	b.custom_minimum_size = Vector2(0, 44)
-	b.pressed.connect(func():
+	var go := func():
 		b.disabled = true
+		b.text = "Updating…"
 		updater.progress.connect(func(t): l.text = t)
 		var err := await updater.install(info)
 		if err != "":
 			l.text = err
-			b.disabled = false)
+			b.text = "Try again"
+			b.disabled = false
+	b.pressed.connect(go)
 	update_box.add_child(b)
+	# automatic: a newer version starts downloading on its own (Windows restarts into it; Android
+	# and Quest open the system installer, where you press Install). settings "auto_update": false
+	# turns this off and leaves the button.
+	if not reinstall and bool(Session.settings.get("auto_update", true)):
+		l.text = "Version %s is out: downloading it now (you have %s)." % [info.version, Updater.current_version()]
+		go.call()

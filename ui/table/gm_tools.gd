@@ -44,6 +44,7 @@ func toggle() -> void:
 	if panel == null:
 		_build()
 	panel.visible = not panel.visible
+	tb._sync_tools()
 	if panel.visible:
 		refresh()
 		var first: Control = tb._first_focusable(body)
@@ -58,15 +59,15 @@ func _build() -> void:
 	if tb.touch_ui():
 		# phone: the whole space left of the side panel (Close or Panels gives the map back)
 		panel.anchor_right = 1
-		panel.offset_left = 6
+		panel.offset_left = tb.drawer_left()
 		panel.offset_top = 52
-		panel.offset_right = -306
+		panel.offset_right = -6      # phone: the full width (the token panel hides behind)
 		panel.offset_bottom = -6
 	else:
-		panel.offset_left = 306
+		panel.offset_left = tb.drawer_left()      # beside the toolbar, where the drawers open
 		panel.offset_top = 52
-		panel.offset_right = 900
-		panel.offset_bottom = -280
+		panel.offset_right = tb.drawer_left() + 620
+		panel.offset_bottom = -6
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	var top := HBoxContainer.new()
@@ -99,7 +100,8 @@ func refresh() -> void:
 		return
 	for b in (panel.get_meta("tabs") as Control).get_children():
 		(b as Button).button_pressed = false
-		b.modulate = Color(1, 1, 1) if b.get_meta("tab") == tab else Color(1, 1, 1, 0.6)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(b.get_meta("tab") == tab)      # the open tab is gold
 	for c in body.get_children():
 		c.queue_free()
 	match tab:
@@ -128,7 +130,7 @@ func _t(bb: String) -> RichTextLabel:
 
 
 func _dim(s: String) -> String:
-	return "[color=#9aa0b4]%s[/color]" % s
+	return "[color=#7a6446]%s[/color]" % s
 
 
 func _party() -> Array:
@@ -346,7 +348,7 @@ func _events_tab() -> void:
 	var c: Combat = tb.cmb()
 	_t(_dim("Events take turns in the initiative order. A Skill Check (or Skill Engage, 2 AP in combat) that meets the DC deals 1 damage; each skill can be used once per character per event. The hazard counter drops at the end of the event's turn; at 0 the event fails."))
 	for ev in tb.state.events:
-		var state_txt := " [color=#7fcf8a]cleared[/color]" if ev.cleared else (" [color=#ee7a6e]failed[/color]" if ev.failed else "")
+		var state_txt := " [color=#2f6b2a]cleared[/color]" if ev.cleared else (" [color=#9c2a1c]failed[/color]" if ev.failed else "")
 		_t("[b]%s[/b]%s — HP %d / %d · hazard %d / %d · DC %d · initiative %d" % [ev.name, state_txt, int(ev.hp), int(ev.max_hp), int(ev.hazard), int(ev.max_hazard), int(ev.dc), int(ev.initiative)])
 		for k in ["description", "on_turn", "fail", "crit_fail"]:
 			if str(ev.get(k, "")) != "":
@@ -493,7 +495,7 @@ func _give() -> void:
 		if not picked.get(int(t.id), false):
 			continue
 		if not tb.adjust_character(t, int(aw.exp), int(aw.ip), int(aw.clim), aw_items):
-			tb._log("[color=#ee7a6e]%s has no character sheet.[/color]" % t.name)
+			tb._log("[color=#9c2a1c]%s has no character sheet.[/color]" % t.name)
 			continue
 		var out: Dictionary = tb.characters[int(t.id)].to_dict()
 		var loot := ", ".join(aw_items.keys().map(func(k): return "%d× %s" % [int(aw_items[k]), tb.rd.find("items", "itemId", k).get("name", k)]))
@@ -612,7 +614,7 @@ func _rest_tab() -> void:
 		var hl := Label.new()
 		hl.text = h[0]
 		hl.custom_minimum_size.x = h[1]
-		hl.add_theme_color_override("font_color", Color("e2b55a"))
+		hl.add_theme_color_override("font_color", Color("8a5a1e"))
 		head.add_child(hl)
 	for t in _party():
 		var p: Dictionary = rest_plan.get(int(t.id), {"action": "none", "target": str(t.name), "food": "ration"})
@@ -651,7 +653,7 @@ func _rest_tab() -> void:
 		fo.custom_minimum_size.x = 170
 		row.add_child(fo)
 		if int(sh.get("starvation", 0)) > 0:
-			_t("   [color=#ee7a6e]%s is starving (level %d: -%d to every stat).[/color]" % [t.name, int(sh.starvation), int(sh.starvation)])
+			_t("   [color=#9c2a1c]%s is starving (level %d: -%d to every stat).[/color]" % [t.name, int(sh.starvation), int(sh.starvation)])
 	if _party().is_empty():
 		_t(_dim("No player characters on the table."))
 		return
@@ -777,7 +779,7 @@ func _do_rest() -> void:
 		if mana > 0:
 			var mx := int(c.profile(t).max_mana)
 			t.mana = mini(mx, int(t.get("mana", 0)) + mana)
-		tb._log("   %s: +%d HP%s%s." % [t.name, hp, (", +%d mana" % mana) if mana > 0 else (", ate" if ate else ", [color=#ee7a6e]didn't eat[/color]"),
+		tb._log("   %s: +%d HP%s%s." % [t.name, hp, (", +%d mana" % mana) if mana > 0 else (", ate" if ate else ", [color=#9c2a1c]didn't eat[/color]"),
 			(" — starvation %d" % int(de.starvation)) if int(de.starvation) > 0 else ""])
 	for t in _party():
 		c.remove_condition(t, "oracle_used")       # Receive Oracle comes back after a rest
@@ -850,7 +852,7 @@ func _shop_tab() -> void:
 		var price := Rest.buy_price(cost, shop_n, bulk, disc)
 		var bb: Button = tb._button("Buy %d for %d" % [shop_n, price], func():
 			if ch == null or ch.clim < price:
-				tb._log("[color=#ee7a6e]%s can't afford it.[/color]" % t.name)
+				tb._log("[color=#9c2a1c]%s can't afford it.[/color]" % t.name)
 				return
 			tb.adjust_character(t, 0, 0, -price, {iid: shop_n})
 			tb._log("%s buys %d x %s for %d Clim." % [t.name, shop_n, it.name, price])

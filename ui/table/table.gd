@@ -9,9 +9,9 @@ const C_PARTY := Color("4f8fe0")
 const C_ENEMY := Color("d9534f")
 const C_NEUTRAL := Color("9aa0b4")
 const C_ACCENT := Color("e2b55a")
-const C_DIM := Color("9aa0b4")
-const C_BAD := Color("ee7a6e")
-const C_OK := Color("7fcf8a")
+const C_DIM := Color("7a6446")      # (ink: text sits on parchment since 0.23)
+const C_BAD := Color("9c2a1c")
+const C_OK := Color("2f6b2a")
 const TERRAIN_COLORS := [Color("8d8370"), Color("3a3631"), Color("5a4630"), Color("8d8370"), Color("8d8370"), Color("5e4a36"), Color("7a6448"), Color("2f5f9a")]
 const MOVE_BAND_COLORS := [Color(0.25, 0.6, 1.0, 0.45), Color(0.2, 0.85, 0.75, 0.38),
 	Color(1.0, 0.7, 0.25, 0.34), Color(1.0, 0.4, 0.35, 0.3)]
@@ -739,7 +739,7 @@ func swarm_dialog(t: Dictionary) -> void:
 	row.add_child(pv)
 	row.add_child(g)
 	v.add_child(row)
-	v.add_child(_rich("[color=#9aa0b4]A look only: the monster's rules stay the same. Split it into groups or merge groups back from its token.[/color]"))
+	v.add_child(_rich("[color=#7a6446]A look only: the monster's rules stay the same. Split it into groups or merge groups back from its token.[/color]"))
 	var br := HBoxContainer.new()
 	v.add_child(br)
 	br.add_child(_button("Use this swarm", func():
@@ -1454,7 +1454,7 @@ func _update_token_label(t: Dictionary) -> void:
 	var hidden := state.hidden_from_players(t)
 	node.visible = not (player_view and hidden)
 	label.text = str(t.name) + (" (hidden)" if hidden else "") + hp + ("\n" + ", ".join(tags) if not tags.is_empty() else "")
-	label.modulate = C_BAD if t.has("hp") and int(t.hp) <= 0 else Color.WHITE
+	label.modulate = Color("ee7a6e") if t.has("hp") and int(t.hp) <= 0 else Color.WHITE
 	node.get_node("TurnRing").visible = in_combat() and int(t.id) == cmb().current_id()
 	# prone / downed standees lean back, the dead lie flat and fade
 	var face: Node3D = node.get_node("Face")
@@ -2338,85 +2338,143 @@ func _after_granted_move(t: Dictionary, fm: Dictionary) -> void:
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
-	var th := UiTheme.make(15)
+	var th := UiTheme.parchment(15)
+	th.set_stylebox("panel", "PanelContainer", UiTheme._tex("parchment.png", 40, 16))   # HUD panels: less padding
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = th
 	ui.add_child(root)
 
-	# top bar
-	var top := _panel(root)
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_bottom = 46
+	# ---- left: the toolbar (dark wood). Each tool opens its drawer beside it (Tokens, Combat,
+	# Rolls) or its own panel in the same spot (GM, Campaign, Map); the drawer stays open until
+	# closed or another tool is picked.
 	var in_vr := Session.vr != null
-	var fold := touch_ui() or in_vr       # phone + Quest: less-used buttons fold into "Menu"
-	if in_vr:
-		top.set_anchors_preset(Control.PRESET_TOP_LEFT)   # Quest: a compact bar (own floating panel)
-		top.offset_bottom = 46
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 8)
-	top.add_child(bar)
-	var title := Label.new()
-	title.text = "Angel's Table"
-	title.add_theme_color_override("font_color", C_ACCENT)
-	title.add_theme_font_size_override("font_size", 19)
-	# phone: the less-used buttons fold into one "Menu" dropdown so the bar fits the screen
-	var menu_items := []
-	var bar_button := func(label: String, cb: Callable) -> void:
-		if fold:
-			menu_items.append([label, cb])
-		else:
-			bar.add_child(_button(label, cb))
-	var more: MenuButton = null
-	if fold:
-		more = MenuButton.new()
-		more.text = "Menu ▾"
-		more.flat = false
-		bar.add_child(more)
-	else:
-		bar.add_child(title)
-	bar_button.call("Main menu", func():
-		if net:
-			net.link.close()
-		Session.mode = ""
-		camp_ui.save_now()
-		Session.campaign = null
-		Session.go("res://ui/menu/menu.tscn"))
-	bar_button.call("Save table", _save_table)
-	bar_button.call("Load table", _load_table_dialog)
-	bar_button.call("New map", _new_map_dialog)
-	bar_button.call("Map image", _map_image_dialog)
-	var gmb := _button("GM tools", func(): camp_ui.close(); gm.toggle())
+	var tbp := PanelContainer.new()
+	tbp.theme_type_variation = "WoodBar"
+	tbp.name = "Toolbar"
+	root.add_child(tbp)
+	tbp.anchor_bottom = 1
+	tbp.offset_left = 6
+	tbp.offset_top = 6
+	tbp.offset_right = 6 + toolbar_w()
+	tbp.offset_bottom = -6
+	var tsc := ScrollContainer.new()
+	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tsc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	tbp.add_child(tsc)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tsc.add_child(tv)
+	var wings := TextureRect.new()
+	wings.texture = UiTheme.icon("angel-wings")
+	wings.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wings.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	wings.custom_minimum_size = Vector2(0, 30)
+	wings.modulate = C_ACCENT
+	wings.tooltip_text = "Angel's Table"
+	tv.add_child(wings)
+	_tool(tv, "tokens", "Tokens", "meeple", func(): toggle_drawer("tokens"))
+	_tool(tv, "combat", "Combat", "crossed-swords", func(): toggle_drawer("combat"))
+	_tool(tv, "rolls", "Rolls", "perspective-dice-six-faces-random", func(): toggle_drawer("rolls"))
+	var gmb := _tool(tv, "gm", "GM", "crown", func():
+		close_drawer()
+		camp_ui.close()
+		gm.toggle()
+		_sync_tools())
 	gmb.name = "GmButton"
-	bar.add_child(gmb)
-	var cpb := _button("Campaign", _open_campaign_panel)
+	gmb.tooltip_text = "GM tools"
+	var cpb := _tool(tv, "campaign", "Campaign", "scroll-quill", func():
+		close_drawer()
+		_open_campaign_panel()
+		_sync_tools())
 	cpb.name = "CampaignButton"
 	cpb.visible = Session.campaign != null
-	bar.add_child(cpb)
-	bar_button.call("Move display", _move_style_dialog)
-	bar_button.call("Report", func(): ReportBox.open(ui.get_child(0), "table"))
+	var mapb := _tool(tv, "map", "Map", "treasure-map", func():
+		close_drawer()
+		paint_btn.button_pressed = not paint_btn.button_pressed
+		_sync_tools())
+	mapb.tooltip_text = "Paint the map: terrain, walls, props, fog (the map editor)"
+	_tool(tv, "display", "Display", "eye", _move_style_dialog).toggle_mode = false
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tv.add_child(sp)
+	var menu_items := [["Main menu", func():
+			if net:
+				net.link.close()
+			Session.mode = ""
+			camp_ui.save_now()
+			Session.campaign = null
+			Session.go("res://ui/menu/menu.tscn")],
+		["Save table", _save_table], ["Load table", _load_table_dialog], ["New map", _new_map_dialog],
+		["Map image", _map_image_dialog], ["Move display", _move_style_dialog],
+		["Report", func(): ReportBox.open(ui.get_child(0), "table")]]
+	if not in_vr:     # Quest: the wrist menu's Tabletop / Life size replace the camera views
+		menu_items.append(["Top view", func(): pitch = 1.55; yaw = 0; _update_camera()])
+		menu_items.append(["Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera()])
 	if touch_ui():
-		bar.add_child(_button("Panels", _toggle_panels))
+		menu_items.append(["Hide / show panels", _toggle_panels])
+	var more := MenuButton.new()      # the popup lives on a MenuButton so taps / lasers open it
+	more.text = "Menu"
+	more.icon = UiTheme.icon("hamburger-menu")
+	more.expand_icon = true
+	more.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	more.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	more.add_theme_constant_override("icon_max_width", 30)
+	more.add_theme_font_size_override("font_size", 12)
+	more.custom_minimum_size = Vector2(toolbar_w() - 16, 60)
+	more.name = "MenuButton"
+	more.flat = false
+	more.tooltip_text = "Save, load, new map, camera views, report, main menu"
+	tv.add_child(more)
+	var pm := more.get_popup()
+	for i in menu_items.size():
+		pm.add_item(menu_items[i][0], i)
+	pm.id_pressed.connect(func(id): (menu_items[id][1] as Callable).call())
+
+	# ---- top strip (wood): room code / connection, Paint + terrain, status line
+	var top := PanelContainer.new()
+	top.theme_type_variation = "WoodBar"
+	top.name = "TopStrip"
+	root.add_child(top)
+	top.anchor_right = 1
+	top.offset_left = drawer_left()
+	top.offset_top = 6
+	top.offset_right = -6
+	top.offset_bottom = 46
+	if in_vr:
+		top.anchor_right = 0
+		top.offset_right = drawer_left() + 900
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 10)
+	top.add_child(bar)
 	net_label = Label.new()
+	net_label.theme_type_variation = "OnWood"
 	net_label.add_theme_color_override("font_color", C_ACCENT)
 	bar.add_child(net_label)
-	if not fold:
-		bar.add_child(VSeparator.new())
 	var paint := CheckButton.new()
 	paint.text = "Paint"
+	paint.add_theme_color_override("font_color", UiTheme.PARCH_TEXT)
+	paint.add_theme_color_override("font_pressed_color", C_ACCENT)
+	paint.add_theme_color_override("font_hover_color", Color.WHITE)
+	paint.add_theme_color_override("font_hover_pressed_color", C_ACCENT)
 	paint.toggled.connect(func(on):
 		painting = on
 		if editor:
 			editor.open(on and not is_client())
 			_draw_zones()
-			if combat_box:
-				combat_box.get_parent().visible = not (on and not is_client())
+		if on:
+			close_drawer()
+		paint_opt.visible = on
 		_recompute_reach()
+		_sync_tools()
 		if pad_hint:
 			_update_pad_hint())
 	bar.add_child(paint)
 	paint_btn = paint
+	paint.visible = false      # the toolbar's Map button turns painting on and off
 	var po := OptionButton.new()
 	for i in BattleMap.NAMES.size():
 		po.add_item(BattleMap.NAMES[i], i)
@@ -2426,114 +2484,187 @@ func _build_ui() -> void:
 	po.item_selected.connect(func(i): paint_terrain = i; _show_hover())
 	bar.add_child(po)
 	paint_opt = po
-	if not fold:
-		bar.add_child(VSeparator.new())
-	if not in_vr:     # Quest: the wrist menu's Tabletop / Life size replace the camera views
-		bar_button.call("Top view", func(): pitch = 1.55; yaw = 0; _update_camera())
-		bar_button.call("Angled view", func(): pitch = 0.95; yaw = -0.5; _update_camera())
-	if more:
-		var pm := more.get_popup()
-		for i in menu_items.size():
-			pm.add_item(menu_items[i][0], i)
-		pm.id_pressed.connect(func(id): (menu_items[id][1] as Callable).call())
+	po.visible = false         # shown while painting
 	status_label = Label.new()
-	status_label.add_theme_color_override("font_color", C_DIM)
+	status_label.theme_type_variation = "OnWood"
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_label.clip_text = true
+	status_label.set_meta("one_line", true)
 	if in_vr:
 		status_label.custom_minimum_size.x = 320
 	bar.add_child(status_label)
 
-	# controller hints (shown while a controller is in use)
-	var hp := _panel(root)
-	hp.anchor_left = 0
-	hp.anchor_top = 1
-	hp.anchor_bottom = 1
-	hp.offset_left = 436 if touch_ui() else 566
-	hp.offset_right = -310 if touch_ui() else -370
-	hp.anchor_right = 1
-	hp.offset_top = -62
-	hp.offset_bottom = -6
-	pad_hint = Label.new()
-	pad_hint.add_theme_font_size_override("font_size", 13)
-	pad_hint.add_theme_color_override("font_color", C_DIM)
-	pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hp.add_child(pad_hint)
-	hp.visible = false
-	pad_hint.set_meta("panel", hp)
+	# ---- combat turn order: a strip of names along the top while a fight runs
+	var ts := PanelContainer.new()
+	ts.theme_type_variation = "WoodBar"
+	ts.name = "TurnStrip"
+	root.add_child(ts)
+	ts.offset_top = 52
+	ts.offset_bottom = 88
+	var tsh := HBoxContainer.new()
+	tsh.add_theme_constant_override("separation", 6)
+	ts.add_child(tsh)
+	turn_strip = tsh
+	ts.visible = false
 
-	_build_combat_panel(root)
-	_build_move_bar(root)
+	# ---- the drawer (parchment) next to the toolbar
+	drawer = PanelContainer.new()
+	drawer.name = "Drawer"
+	root.add_child(drawer)
+	drawer.anchor_bottom = 1
+	drawer.offset_left = drawer_left()
+	drawer.offset_top = 52
+	drawer.offset_right = drawer_left() + drawer_w()
+	drawer.offset_bottom = -6
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 6)
+	drawer.add_child(dv)
+	var dh := HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 8)
+	dv.add_child(dh)
+	drawer_icon = TextureRect.new()
+	drawer_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	drawer_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	drawer_icon.custom_minimum_size = Vector2(28, 28)
+	drawer_icon.modulate = Color("8a5a1e")
+	dh.add_child(drawer_icon)
+	drawer_title = Label.new()
+	drawer_title.theme_type_variation = "Heading"
+	drawer_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dh.add_child(drawer_title)
+	var dx := UiTheme.button("Close", "", close_drawer, 34)
+	dx.tooltip_text = "Close"
+	dh.add_child(dx)
+	dv.add_child(HSeparator.new())
 
-	# right: tokens + info
-	var right := _panel(root)
-	right.anchor_left = 1
-	right.anchor_right = 1
-	right.anchor_bottom = 1
-	right.offset_left = -300 if touch_ui() else -360
-	right.clip_contents = true
-	right.offset_top = 52
-	right.offset_bottom = -6
-	right.offset_right = -6
-	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 6)
-	right.add_child(rv)
-	rv.add_child(_heading("Tokens"))
+	# Tokens page
+	var tp := VBoxContainer.new()
+	tp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tp.add_theme_constant_override("separation", 6)
+	dv.add_child(tp)
+	drawer_pages["tokens"] = tp
 	token_list = ItemList.new()
-	token_list.custom_minimum_size.y = 170
+	token_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	token_list.item_selected.connect(func(i): _select(int(token_list.get_item_metadata(i))))
-	rv.add_child(token_list)
-	var addrow := HBoxContainer.new()
-	rv.add_child(addrow)
-	addrow.add_child(_button("Add character…", _add_character_dialog))
-	addrow.add_child(_button("Add monster…", _add_monster_dialog))
-	var air_btn := _button("Airship…", _airship_dialog)
+	tp.add_child(token_list)
+	var addrow := HFlowContainer.new()
+	tp.add_child(addrow)
+	addrow.add_child(UiTheme.button("Character…", "swordman", _add_character_dialog))
+	addrow.add_child(UiTheme.button("Monster…", "wolf-head", _add_monster_dialog))
+	var air_btn := UiTheme.button("Airship…", "compass", _airship_dialog)
 	air_btn.tooltip_text = "Add a big airship (numbers from official material)"
 	addrow.add_child(air_btn)
-	var sc := ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rv.add_child(sc)
-	info_box = VBoxContainer.new()
-	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(info_box)
 
-	# bottom-left: roll log
-	var lp := _panel(root)
-	lp.anchor_top = 1
-	lp.anchor_bottom = 1
-	lp.offset_left = 6
-	lp.offset_top = -180 if touch_ui() else -270
-	lp.offset_right = 430 if touch_ui() else 560
-	lp.offset_bottom = -6
+	# Combat page
+	var cpg := ScrollContainer.new()
+	cpg.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cpg.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dv.add_child(cpg)
+	drawer_pages["combat"] = cpg
+	combat_box = VBoxContainer.new()
+	combat_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combat_box.add_theme_constant_override("separation", 4)
+	cpg.add_child(combat_box)
+
+	# Rolls page: the roll / story log, chat and dice
 	var lv := VBoxContainer.new()
-	lp.add_child(lv)
-	lv.add_child(_heading("Rolls"))
+	lv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dv.add_child(lv)
+	drawer_pages["rolls"] = lv
 	log_label = RichTextLabel.new()
 	log_label.bbcode_enabled = true
 	log_label.scroll_following = true
 	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_label.add_theme_font_size_override("normal_font_size", 14)
-	log_label.add_theme_font_size_override("bold_font_size", 14)
+	log_label.add_theme_font_size_override("normal_font_size", 15)
+	log_label.add_theme_font_size_override("bold_font_size", 15)
 	lv.add_child(log_label)
 	var rr := HBoxContainer.new()
 	lv.add_child(rr)
 	roll_input = LineEdit.new()
-	roll_input.placeholder_text = "Roll, e.g. 2d4+3"
+	roll_input.placeholder_text = "Roll (2d4+3) or chat"
 	roll_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roll_input.text_submitted.connect(func(t): _submit_line(t); roll_input.clear())
 	chat_to = OptionButton.new()
 	chat_to.visible = false
 	chat_to.fit_to_longest_item = false
-	chat_to.custom_minimum_size.x = 150
+	chat_to.custom_minimum_size.x = 120
 	chat_to.clip_text = true
 	chat_to.tooltip_text = "Who reads what you type: everyone, or a private whisper"
 	rr.add_child(chat_to)
-	rr.move_child(chat_to, 0)
 	rr.add_child(roll_input)
+	var dr := HBoxContainer.new()
+	dr.add_theme_constant_override("separation", 4)
+	lv.add_child(dr)
 	for d in [4, 6, 8, 10, 12, 20]:
-		rr.add_child(_button("d%d" % d, _roll_expr.bind("1d%d" % d)))
+		var db := _button("d%d" % d, _roll_expr.bind("1d%d" % d))
+		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dr.add_child(db)
+
+	# the last roll pops up here for a few seconds while the Rolls drawer is closed
+	roll_toast = PanelContainer.new()
+	roll_toast.name = "RollToast"
+	root.add_child(roll_toast)
+	roll_toast.anchor_top = 1
+	roll_toast.anchor_bottom = 1
+	roll_toast.offset_left = drawer_left()
+	roll_toast.offset_right = drawer_left() + drawer_w()
+	roll_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	roll_toast.offset_bottom = -6
+	roll_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rtl := RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rtl.add_theme_font_size_override("normal_font_size", 15)
+	rtl.add_theme_font_size_override("bold_font_size", 15)
+	roll_toast.add_child(rtl)
+	roll_toast.visible = false
+
+	# controller hints (shown while a controller is in use)
+	var hp := _panel(root)
+	hp.theme_type_variation = "WoodBar"
+	hp.anchor_left = 0.5
+	hp.anchor_right = 0.5
+	hp.anchor_top = 1
+	hp.anchor_bottom = 1
+	hp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hp.offset_left = -360
+	hp.offset_right = 360
+	hp.offset_bottom = -6
+	pad_hint = Label.new()
+	pad_hint.theme_type_variation = "OnWood"
+	pad_hint.add_theme_font_size_override("font_size", 13)
+	pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hp.add_child(pad_hint)
+	hp.visible = false
+	pad_hint.set_meta("panel", hp)
+
+	_refresh_combat_panel()
+	_build_move_bar(root)
+
+	# ---- right: the selected token (only while one is selected)
+	right_panel = _panel(root)
+	right_panel.name = "TokenPanel"
+	right_panel.anchor_left = 1
+	right_panel.anchor_right = 1
+	right_panel.anchor_bottom = 1
+	right_panel.offset_left = -right_w() - 6
+	right_panel.clip_contents = true
+	right_panel.offset_top = 52
+	right_panel.offset_bottom = -6
+	right_panel.offset_right = -6
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(sc)
+	info_box = VBoxContainer.new()
+	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(info_box)
+	right_panel.visible = false
+	open_drawer("rolls" if not touch_ui() else "")
 
 
 func _open_campaign_panel() -> void:
@@ -2543,12 +2674,7 @@ func _open_campaign_panel() -> void:
 
 
 func _panel(parent: Control) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.13, 0.14, 0.18, 0.92)
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(8)
-	p.add_theme_stylebox_override("panel", sb)
+	var p := PanelContainer.new()      # parchment (the theme's PanelContainer)
 	parent.add_child(p)
 	return p
 
@@ -2563,8 +2689,8 @@ func _button(text: String, cb: Callable) -> Button:
 func _heading(t: String) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_color_override("font_color", C_ACCENT)
-	l.add_theme_font_size_override("font_size", 17)
+	l.theme_type_variation = "Heading"
+	l.add_theme_font_size_override("font_size", 18)
 	return l
 
 
@@ -2600,6 +2726,9 @@ func _refresh_token_list() -> void:
 func _show_info() -> void:
 	for c in info_box.get_children():
 		c.queue_free()
+	if right_panel:
+		right_panel.visible = selected >= 0 and not panels_hidden
+		_layout_turn_strip()
 	if selected < 0:
 		info_box.add_child(_rich("[color=#%s]No token selected.[/color]" % C_DIM.to_html(false)))
 		return
@@ -2868,6 +2997,7 @@ func _mark(ok: bool) -> String:
 func _log(bb: String) -> void:
 	state.add_log(bb)
 	log_label.append_text(bb + "\n")
+	_show_roll_toast(bb)
 
 
 func _roll_expr(expr: String) -> void:
@@ -3287,22 +3417,10 @@ func _conditions(t: Dictionary) -> Array:
 
 # ---------------------------------------------------------------- tracker panel
 
-func _build_combat_panel(root: Control) -> void:
-	var cp := _panel(root)
-	cp.offset_left = 6
-	cp.offset_top = 52
-	cp.offset_right = 250 if touch_ui() else 300
-	cp.offset_bottom = 52
-	cp.grow_vertical = Control.GROW_DIRECTION_END
-	combat_box = VBoxContainer.new()
-	combat_box.add_theme_constant_override("separation", 4)
-	cp.add_child(combat_box)
-	_refresh_combat_panel()
-
-
 func _refresh_combat_panel() -> void:
 	if combat_box == null:
 		return
+	_refresh_turn_strip()
 	for c in combat_box.get_children():
 		c.queue_free()
 	var c := cmb()
@@ -3360,7 +3478,7 @@ func _refresh_combat_panel() -> void:
 		combat_box.add_child(_rich("%sRound [b]%d[/b]" % [mode_txt, int(state.combat.round)]))
 	var cev := c.current_event()
 	if not cev.is_empty():
-		combat_box.add_child(_rich("[color=#e6b450]Event turn: %s. Resolve its On Turn effect, then End turn (the hazard counter drops then).[/color]" % cev.name))
+		combat_box.add_child(_rich("[color=#9a6a10]Event turn: %s. Resolve its On Turn effect, then End turn (the hazard counter drops then).[/color]" % cev.name))
 	for id in state.combat.order:
 		if int(id) <= Combat.EVENT_ID_BASE:
 			var ev := c.event_by_order_id(int(id))
@@ -3603,10 +3721,10 @@ func _combat_tools(t: Dictionary) -> void:
 		return
 	if c.interrupting() == int(t.id):
 		if t.has("acting_out"):
-			info_box.add_child(_rich("[color=#e2b55a]%s: act now (%d AP%s), then press End turn to hand back.[/color]" % [str(t.acting_out), int(t.get("ap", 0)),
+			info_box.add_child(_rich("[color=#8a5a1e]%s: act now (%d AP%s), then press End turn to hand back.[/color]" % [str(t.acting_out), int(t.get("ap", 0)),
 				(", free move %d ft" % int(t.free_move.get("feet", 0))) if t.has("free_move") else ""]))
 		else:
-			info_box.add_child(_rich("[color=#e2b55a]Prepared action: act now with your %d AP, then press Done.[/color]" % int(t.get("ap", 0))))
+			info_box.add_child(_rich("[color=#8a5a1e]Prepared action: act now with your %d AP, then press Done.[/color]" % int(t.get("ap", 0))))
 	if bool(t.get("mortal", false)):
 		info_box.add_child(_rich("Mortally wounded: no actions."))
 		info_box.add_child(_button("End turn", _end_turn))
@@ -4168,7 +4286,7 @@ func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: S
 			var r2 := c.roll_attack(o.user, "precise", _weapon_of(o.user))
 			var ok := int(r2.accuracy) >= int(roll.accuracy)
 			_log("   %s: %s shoots at the incoming attack — d20 [%d] %+d = [b]%d[/b] vs %d: %s" % [nm, o.user.name, r2.d20, r2.acc_bonus, r2.accuracy, roll.accuracy,
-				"[color=#7fcf8a]shot down, the attack is negated[/color]" if ok else "[color=#ee7a6e]missed[/color]"])
+				"[color=#2f6b2a]shot down, the attack is negated[/color]" if ok else "[color=#9c2a1c]missed[/color]"])
 			if ok:
 				out.negated = true
 	return out
@@ -4265,7 +4383,7 @@ func _save_with_tricks(src: Dictionary, tgt: Dictionary, pot: int) -> Dictionary
 			var r := c.roll_attack(tgt, "precise", _weapon_of(tgt))
 			var ok := int(r.accuracy) > pot
 			_log("   %s: %s's Precise attack d20 [%d] %+d = [b]%d[/b] vs Potency %d — %s" % [o.ab.name, tgt.name, r.d20, r.acc_bonus, r.accuracy, pot,
-				"[color=#7fcf8a]passes[/color]" if ok else "[color=#ee7a6e]fails[/color]"])
+				"[color=#2f6b2a]passes[/color]" if ok else "[color=#9c2a1c]fails[/color]"])
 			return {"success": ok, "potency": pot, "total": int(r.accuracy)}
 	var s := c.save_roll(tgt, pot)
 	_log(s.text)
@@ -4321,8 +4439,8 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 	if str(roll.get("name", "")) != "":
 		aname = "%s (%s)" % [roll.name, aname]
 	var lines := ["[b]%s[/b] attacks [b]%s[/b] with %s%s." % [att.name, def.name, aname,
-		"  [color=#e2b55a]Trick Attack: reactions cost double RP[/color]" if roll.get("trick", false) else ""],
-		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#e2b55a]natural 20![/color]" if int(roll.d20) == 20 else ""],
+		"  [color=#8a5a1e]Trick Attack: reactions cost double RP[/color]" if roll.get("trick", false) else ""],
+		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#8a5a1e]natural 20![/color]" if int(roll.d20) == 20 else ""],
 		"Damage: %s %s = [b]%d[/b]" % [roll.expr, str(roll.dice), roll.damage]]
 	if cover != "none":
 		lines.append("%s has %s cover." % [def.name, cover])
@@ -7492,7 +7610,7 @@ var _trade_sig := ""
 
 ## A private line (whisper) shown only here; never stored in the table or sent on.
 func private_line(text: String) -> void:
-	var e := {"text": "[color=#c9a0ff]%s[/color]" % text, "time": int(Time.get_unix_time_from_system())}
+	var e := {"text": "[color=#6a3fa0]%s[/color]" % text, "time": int(Time.get_unix_time_from_system())}
 	whispers.append(e)
 	log_label.append_text(str(e.text) + "\n")
 
@@ -7727,7 +7845,7 @@ func _trade_column(tr: Dictionary, side: int) -> Control:
 	var ch: Character = characters.get(side)
 	var mine := can_control(state.token(side))
 	var g: Dictionary = tr.give[str(side)]
-	col.add_child(_rich("[b]%s[/b] gives:%s" % [state.token(side).get("name", "?"), "  [color=#7fcf8a]✓ accepted[/color]" if tr.ok[str(side)] else ""]))
+	col.add_child(_rich("[b]%s[/b] gives:%s" % [state.token(side).get("name", "?"), "  [color=#2f6b2a]✓ accepted[/color]" if tr.ok[str(side)] else ""]))
 	var clim := SpinBox.new()
 	clim.max_value = ch.clim if ch else 0
 	clim.value = int(g.clim)
@@ -7858,11 +7976,16 @@ func _toggle_panels() -> void:
 	panels_hidden = not panels_hidden
 	var root: Control = ui.get_child(0)
 	for p in root.get_children():
-		if p is PanelContainer and p != modal and not (p.get_child_count() > 0 and p.get_child(0) is HBoxContainer and p.offset_bottom == 46):
+		if p is PanelContainer and p != modal and not (str(p.name) in ["Toolbar", "TopStrip"]) and p != move_bar:
 			if p == trade_box and not panels_hidden:
 				_refresh_trades(true)
 				continue
+			if p == drawer or p == right_panel or p == roll_toast or str(p.name) == "TurnStrip":
+				continue
 			p.visible = not panels_hidden
+	open_drawer(drawer_tool)
+	_show_info()
+	_refresh_turn_strip()
 	if pad_hint:
 		(pad_hint.get_meta("panel") as Control).visible = pad_active and not panels_hidden
 
@@ -8853,6 +8976,7 @@ func _build_move_bar(root: Control) -> void:
 	manual_on = bool(Session.settings.get("manual_path", false))
 	danger_marks = _flat_multimesh(0.92, Color.WHITE, true)
 	move_bar = _panel(root)
+	move_bar.theme_type_variation = "WoodBar"
 	move_bar.anchor_left = 0.5
 	move_bar.anchor_right = 0.5
 	move_bar.anchor_top = 1
@@ -8867,6 +8991,8 @@ func _build_move_bar(root: Control) -> void:
 	manual_chk.text = "Draw path"
 	manual_chk.tooltip_text = "Lay out each move by hand: click squares along the way or drag over them, then click the last square again."
 	manual_chk.button_pressed = manual_on
+	for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		manual_chk.add_theme_color_override(fc, UiTheme.PARCH_TEXT)
 	manual_chk.toggled.connect(func(on):
 		manual_on = on
 		Session.settings.manual_path = on
@@ -8896,3 +9022,160 @@ func _update_move_bar() -> void:
 	if has:
 		var cx := _manual_ctx(t)
 		move_bar_label.text = "%d ft" % _manual_cost(cx, drawn)
+
+
+# ================================================================ toolbar + drawer (0.23 layout)
+
+var drawer: PanelContainer
+var drawer_title: Label
+var drawer_icon: TextureRect
+var drawer_pages := {}           # tool id -> its page in the drawer
+var drawer_tool := ""            # the open drawer page ("" = closed)
+var tool_btns := {}              # tool id -> toolbar button
+var turn_strip: HBoxContainer
+var roll_toast: PanelContainer
+var _toast_until := 0
+var right_panel: PanelContainer
+const DRAWERS := {"tokens": ["Tokens", "meeple"], "combat": ["Combat", "crossed-swords"], "rolls": ["Rolls & chat", "perspective-dice-six-faces-random"]}
+
+
+func toolbar_w() -> int:
+	return 70 if touch_ui() else 78
+
+
+func drawer_left() -> int:
+	return toolbar_w() + 12
+
+
+func drawer_w() -> int:
+	return 300 if touch_ui() else 380
+
+
+func right_w() -> int:
+	return 300 if touch_ui() else 360
+
+
+func _tool(box: Control, id: String, word: String, icon_name: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = word
+	b.icon = UiTheme.icon(icon_name)
+	b.expand_icon = true
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 30)
+	b.add_theme_font_size_override("font_size", 12)
+	b.custom_minimum_size = Vector2(toolbar_w() - 16, 60)
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(cb)
+	box.add_child(b)
+	tool_btns[id] = b
+	return b
+
+
+func open_drawer(id: String) -> void:
+	drawer_tool = id if DRAWERS.has(id) else ""
+	if drawer == null:
+		return
+	if drawer_tool != "":
+		if painting and paint_btn:
+			paint_btn.button_pressed = false
+		if gm.is_open():
+			gm.toggle()
+		camp_ui.close()
+		drawer_title.text = DRAWERS[id][0]
+		drawer_icon.texture = UiTheme.icon(DRAWERS[id][1])
+		for k in drawer_pages:
+			(drawer_pages[k] as Control).visible = k == id
+		if id == "combat":
+			_refresh_combat_panel()
+		if id == "tokens":
+			_refresh_token_list()
+	drawer.visible = drawer_tool != "" and not panels_hidden
+	if drawer_tool == "rolls" and roll_toast:
+		roll_toast.visible = false
+	_sync_tools()
+
+
+func close_drawer() -> void:
+	open_drawer("")
+
+
+func toggle_drawer(id: String) -> void:
+	open_drawer("" if drawer_tool == id else id)
+
+
+## Toolbar buttons light up for what is open; the turn strip and toast move beside the drawer.
+func _sync_tools() -> void:
+	if tool_btns.is_empty():
+		return
+	for k in tool_btns:
+		var b: Button = tool_btns[k]
+		if not is_instance_valid(b) or not b.toggle_mode:
+			continue
+		var on := false
+		match k:
+			"gm": on = gm.is_open()
+			"campaign": on = camp_ui.is_open()
+			"map": on = painting
+			_: on = drawer_tool == k
+		b.set_pressed_no_signal(on)
+	_layout_turn_strip()
+
+
+func _layout_turn_strip() -> void:
+	if turn_strip == null:
+		return
+	var ts: Control = turn_strip.get_parent()
+	var left := drawer_left()
+	if drawer and drawer.visible:
+		left += drawer_w() + 8
+	elif (gm.is_open() or camp_ui.is_open() or painting):
+		left += 620
+	ts.offset_left = left
+	ts.anchor_right = 1
+	ts.offset_right = -(right_w() + 14) if right_panel and right_panel.visible else -6
+
+
+## The turn order as a row of names (current one gold); a click picks that token.
+func _refresh_turn_strip() -> void:
+	if turn_strip == null:
+		return
+	for ch in turn_strip.get_children():
+		ch.queue_free()
+	var c := cmb()
+	var ts: Control = turn_strip.get_parent()
+	ts.visible = c.active() and not panels_hidden
+	if not ts.visible:
+		return
+	var lab := Label.new()
+	lab.theme_type_variation = "OnWood"
+	lab.text = "Round %d" % int(state.combat.get("round", 0)) if c.phase() == "turns" else str(c.phase()).capitalize()
+	turn_strip.add_child(lab)
+	for id in state.combat.order:
+		var t := state.token(int(id))
+		if t.is_empty():
+			continue
+		var b := Button.new()
+		var cur := int(id) == c.current_id()
+		b.text = ("▶ " if cur else "") + str(t.name)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(cur)
+		b.custom_minimum_size = Vector2(0, 30)
+		b.add_theme_font_size_override("font_size", 13)
+		if not cur:
+			b.add_theme_color_override("font_color", _side_color(t.side).lightened(0.45) if c.alive(t) else Color(0.6, 0.55, 0.5))
+		b.pressed.connect(_focus_token.bind(int(id)))
+		turn_strip.add_child(b)
+	_layout_turn_strip()
+
+
+func _show_roll_toast(bb: String) -> void:
+	if roll_toast == null or drawer_tool == "rolls" or panels_hidden:
+		return
+	(roll_toast.get_child(0) as RichTextLabel).text = bb
+	roll_toast.visible = true
+	_toast_until = Time.get_ticks_msec() + 6000
+	get_tree().create_timer(6.1).timeout.connect(func():
+		if is_instance_valid(roll_toast) and Time.get_ticks_msec() >= _toast_until:
+			roll_toast.visible = false)
