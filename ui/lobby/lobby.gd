@@ -9,24 +9,8 @@ var msg: Label
 
 
 func _ready() -> void:
-	theme = UiTheme.make(16)
-	var bg := ColorRect.new()
-	bg.color = Color("1b1d26")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	v.custom_minimum_size.x = 520
-	center.add_child(v)
-	var title := Label.new()
-	title.text = "Play online"
-	title.add_theme_font_size_override("font_size", 38)
-	title.add_theme_color_override("font_color", Color("e2b55a"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
+	theme = UiTheme.parchment(18)
+	var v := UiTheme.screen(self, "Play online", "globe", 600)
 
 	var nr := HBoxContainer.new()
 	v.add_child(nr)
@@ -41,11 +25,17 @@ func _ready() -> void:
 
 	var host: Button = null
 	v.add_child(_section("Run the game (you are the GM)"))
-	host = _button("Host a new table", _host_new)
-	v.add_child(host)
+	var hr := HBoxContainer.new()
+	hr.add_theme_constant_override("separation", 10)
+	v.add_child(hr)
+	host = UiTheme.button("Host a new table", "crown", _host_new)
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hr.add_child(host)
 	var last: Dictionary = Session.settings.get("last_host", {})
 	if not last.is_empty():
-		v.add_child(_button("Reopen my last room (%s)" % last.get("code", "?"), func(): _host(str(last.code), str(last.key))))
+		var re := UiTheme.button("Reopen room %s" % last.get("code", "?"), "cycle", func(): _host(str(last.code), str(last.key)))
+		re.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hr.add_child(re)
 
 	v.add_child(_section("Join a table (you are a player)"))
 	var cr := HBoxContainer.new()
@@ -60,16 +50,15 @@ func _ready() -> void:
 	char_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(char_pick)
 	_fill_characters()
-	v.add_child(_button("Join", _join))
+	v.add_child(UiTheme.button("Join", "entry-door", _join))
 	msg = Label.new()
-	msg.add_theme_color_override("font_color", Color("ee7a6e"))
+	msg.theme_type_variation = "Error"
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(msg)
-	v.add_child(_button("Back", func(): Session.go("res://ui/menu/menu.tscn")))
+	v.add_child(UiTheme.button("Back", "return-arrow", func(): Session.go("res://ui/menu/menu.tscn")))
 	var hint := Label.new()
 	hint.text = "Rejoining with the same PC gives you your character back. Typing needs a keyboard (or Steam's on-screen one)."
-	hint.add_theme_color_override("font_color", Color("6c7186"))
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.theme_type_variation = "Hint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(hint)
 	if host:
@@ -79,10 +68,7 @@ func _ready() -> void:
 
 
 func _section(t: String) -> Label:
-	var l := Label.new()
-	l.text = t
-	l.add_theme_color_override("font_color", Color("9aa0b4"))
-	return l
+	return UiTheme.heading(t)
 
 
 func _button(t: String, cb: Callable) -> Button:

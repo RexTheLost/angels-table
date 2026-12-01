@@ -132,6 +132,7 @@ static func parchment(font_size := 18) -> Theme:
 		t.set_color("icon_hover_pressed_color", type, INK_BROWN)
 		t.set_color("icon_disabled_color", type, Color("6e604a"))
 		t.set_constant("h_separation", type, 10)
+	_parchment_widgets(t)
 	t.set_stylebox("panel", "PanelContainer", _tex("parchment.png", 40, 34))
 	t.set_color("font_color", "Label", INK_BROWN)
 	t.set_type_variation("Title", "Label")
@@ -179,3 +180,175 @@ static func wood_backdrop() -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(v)
 	return root
+
+
+const PAPER := Color("f0e2bf")      # fields and list wells on parchment
+const PAPER_EDGE := Color("8c622d")
+const WOOD := Color("2a1d12")       # popups, tooltips and overlay bars
+const GOLD_SEL := Color("d6a850")
+
+
+static func _flat(bg: Color, border: Color, width := 1, radius := 5, margin := 8) -> StyleBoxFlat:
+	var s := _box(bg, border, width, radius)
+	s.set_content_margin_all(margin)
+	return s
+
+
+static func _parchment_widgets(t: Theme) -> void:
+	# text fields / spin boxes
+	t.set_stylebox("normal", "LineEdit", _flat(PAPER, PAPER_EDGE, 1, 5, 8))
+	t.set_stylebox("focus", "LineEdit", _flat(PAPER, Color("b07a26"), 3, 5, 8))
+	t.set_stylebox("read_only", "LineEdit", _flat(PAPER.darkened(0.06), PAPER_EDGE, 1, 5, 8))
+	for type in ["LineEdit", "TextEdit"]:
+		t.set_color("font_color", type, INK_BROWN)
+		t.set_color("font_placeholder_color", type, Color("8f7a58"))
+		t.set_color("caret_color", type, INK_BROWN)
+		t.set_color("selection_color", type, Color(GOLD_SEL, 0.45))
+		t.set_color("font_uneditable_color", type, Color("6b5a40"))
+	t.set_stylebox("normal", "TextEdit", _flat(PAPER, PAPER_EDGE, 1, 5, 8))
+	t.set_stylebox("focus", "TextEdit", _flat(PAPER, Color("b07a26"), 3, 5, 8))
+	# check boxes, radio buttons, switches: ink text on parchment, our own drawn boxes
+	for type in ["CheckBox", "CheckButton"]:
+		t.set_stylebox("normal", type, _box(Color(0, 0, 0, 0)))
+		t.set_stylebox("pressed", type, _box(Color(0, 0, 0, 0)))
+		t.set_stylebox("hover", type, _box(Color(0.55, 0.38, 0.17, 0.12)))
+		t.set_stylebox("hover_pressed", type, _box(Color(0.55, 0.38, 0.17, 0.12)))
+		t.set_stylebox("disabled", type, _box(Color(0, 0, 0, 0)))
+		t.set_stylebox("focus", type, _box(Color(0, 0, 0, 0), Color("b07a26"), 2))
+		for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+			t.set_color(c, type, INK_BROWN)
+		t.set_color("font_disabled_color", type, Color("9a8a6c"))
+		t.set_constant("h_separation", type, 8)
+	t.set_icon("checked", "CheckBox", load(UI + "tex/check_on.png"))
+	t.set_icon("unchecked", "CheckBox", load(UI + "tex/check_off.png"))
+	t.set_icon("radio_checked", "CheckBox", load(UI + "tex/radio_on.png"))
+	t.set_icon("radio_unchecked", "CheckBox", load(UI + "tex/radio_off.png"))
+	t.set_icon("checked", "CheckButton", load(UI + "tex/switch_on.png"))
+	t.set_icon("unchecked", "CheckButton", load(UI + "tex/switch_off.png"))
+	# drop-down lists and right-click menus: dark wood with gold hover
+	t.set_stylebox("panel", "PopupMenu", _flat(WOOD, TRIM, 2, 6, 6))
+	t.set_stylebox("hover", "PopupMenu", _flat(GOLD_SEL, Color(0, 0, 0, 0), 0, 4, 4))
+	t.set_color("font_color", "PopupMenu", PARCH_TEXT)
+	t.set_color("font_hover_color", "PopupMenu", INK_BROWN)
+	t.set_color("font_disabled_color", "PopupMenu", Color("7a6a50"))
+	t.set_color("font_separator_color", "PopupMenu", Color("cdb88e"))
+	t.set_constant("v_separation", "PopupMenu", 8)
+	# lists
+	t.set_stylebox("panel", "ItemList", _flat(PAPER, PAPER_EDGE, 1, 5, 4))
+	t.set_stylebox("focus", "ItemList", _flat(Color(0, 0, 0, 0), Color("b07a26"), 2, 5, 4))
+	t.set_stylebox("selected", "ItemList", _flat(GOLD_SEL, Color(0, 0, 0, 0), 0, 4, 2))
+	t.set_stylebox("selected_focus", "ItemList", _flat(GOLD_SEL, INK_BROWN, 1, 4, 2))
+	t.set_stylebox("hovered", "ItemList", _flat(Color(0.55, 0.38, 0.17, 0.15), Color(0, 0, 0, 0), 0, 4, 2))
+	t.set_stylebox("cursor", "ItemList", _flat(Color(0, 0, 0, 0), Color("b07a26"), 1, 4, 2))
+	t.set_stylebox("cursor_unfocused", "ItemList", _flat(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, 2))
+	t.set_color("font_color", "ItemList", INK_BROWN)
+	t.set_color("font_hovered_color", "ItemList", INK_BROWN)
+	t.set_color("font_selected_color", "ItemList", INK_BROWN)
+	t.set_color("guide_color", "ItemList", Color(0.55, 0.38, 0.17, 0.2))
+	# trees (file dialogs)
+	t.set_stylebox("panel", "Tree", _flat(PAPER, PAPER_EDGE, 1, 5, 4))
+	t.set_stylebox("selected", "Tree", _flat(GOLD_SEL, Color(0, 0, 0, 0), 0, 3, 2))
+	t.set_stylebox("selected_focus", "Tree", _flat(GOLD_SEL, INK_BROWN, 1, 3, 2))
+	t.set_color("font_color", "Tree", INK_BROWN)
+	t.set_color("font_selected_color", "Tree", INK_BROWN)
+	# scroll bars: thin brown
+	for type in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", type, _flat(Color(0.35, 0.22, 0.1, 0.18), Color(0, 0, 0, 0), 0, 5, 3))
+		t.set_stylebox("grabber", type, _flat(Color("9a6c32"), Color(0, 0, 0, 0), 0, 5, 3))
+		t.set_stylebox("grabber_highlight", type, _flat(Color("b88a44"), Color(0, 0, 0, 0), 0, 5, 3))
+		t.set_stylebox("grabber_pressed", type, _flat(GOLD_SEL, Color(0, 0, 0, 0), 0, 5, 3))
+	# sliders and bars
+	t.set_stylebox("slider", "HSlider", _flat(Color("c9b083"), PAPER_EDGE, 1, 4, 2))
+	t.set_stylebox("grabber_area", "HSlider", _flat(GOLD_SEL, PAPER_EDGE, 1, 4, 2))
+	t.set_stylebox("grabber_area_highlight", "HSlider", _flat(GOLD_SEL.lightened(0.1), PAPER_EDGE, 1, 4, 2))
+	t.set_stylebox("background", "ProgressBar", _flat(Color("c9b083"), PAPER_EDGE, 1, 4, 0))
+	t.set_stylebox("fill", "ProgressBar", _flat(GOLD_SEL, Color(0, 0, 0, 0), 0, 4, 0))
+	t.set_color("font_color", "ProgressBar", INK_BROWN)
+	# tabs
+	t.set_stylebox("panel", "TabContainer", _flat(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 6))
+	t.set_stylebox("tab_selected", "TabContainer", _flat(GOLD_SEL, PAPER_EDGE, 1, 5, 8))
+	t.set_stylebox("tab_unselected", "TabContainer", _flat(Color("d9c394"), PAPER_EDGE, 1, 5, 8))
+	t.set_stylebox("tab_hovered", "TabContainer", _flat(Color("e6d2a6"), PAPER_EDGE, 1, 5, 8))
+	t.set_stylebox("tab_focus", "TabContainer", _flat(Color(0, 0, 0, 0), Color("b07a26"), 2, 5, 8))
+	for c in ["font_selected_color", "font_unselected_color", "font_hovered_color"]:
+		t.set_color(c, "TabContainer", INK_BROWN)
+		t.set_color(c, "TabBar", INK_BROWN)
+	# rich text, tooltips, popups, plain panels
+	t.set_color("default_color", "RichTextLabel", INK_BROWN)
+	t.set_font("italics_font", "RichTextLabel", font("Alegreya-Italic", 500))
+	t.set_font("bold_font", "RichTextLabel", font("Alegreya", 800))
+	t.set_stylebox("panel", "TooltipPanel", _flat(WOOD, TRIM, 1, 5, 8))
+	t.set_color("font_color", "TooltipLabel", PARCH_TEXT)
+	t.set_stylebox("panel", "PopupPanel", _tex("parchment.png", 40, 26))
+	t.set_stylebox("panel", "Panel", _tex("parchment.png", 40, 26))
+	t.set_stylebox("panel", "AcceptDialog", _tex("parchment.png", 40, 26))
+	t.set_color("title_color", "Window", PARCH_TEXT)
+	t.set_stylebox("embedded_border", "Window", _flat(WOOD, TRIM, 2, 6, 6))
+	t.set_stylebox("separator", "HSeparator", _flat(Color(0.55, 0.38, 0.17, 0.45), Color(0, 0, 0, 0), 0, 0, 0))
+	t.set_constant("separation", "HSeparator", 10)
+	# panel variations: "Row" = an inset strip on parchment (list rows); "WoodBar" = dark bar over
+	# the 3D table (toolbars, drawer edges); labels on it should use "OnWood".
+	t.set_type_variation("Row", "PanelContainer")
+	t.set_stylebox("panel", "Row", _flat(Color(0.55, 0.38, 0.17, 0.12), Color(0.55, 0.38, 0.17, 0.35), 1, 6, 8))
+	t.set_type_variation("WoodBar", "PanelContainer")
+	t.set_stylebox("panel", "WoodBar", _flat(Color(WOOD, 0.94), TRIM, 2, 8, 6))
+	t.set_type_variation("Error", "Label")
+	t.set_color("font_color", "Error", Color("9c2a1c"))
+	t.set_type_variation("Hint", "Label")
+	t.set_color("font_color", "Hint", Color("7a6446"))
+	t.set_font_size("font_size", "Hint", 14)
+
+
+## A button with a game icon in front of its word(s).
+static func button(text: String, icon_name: String, cb: Callable, min_h := 44) -> Button:
+	var b := Button.new()
+	b.text = text
+	if icon_name != "":
+		b.icon = icon(icon_name)
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 22)
+	b.custom_minimum_size.y = min_h
+	b.pressed.connect(cb)
+	return b
+
+
+## The standard full screen: wood backdrop, one centred parchment panel with an icon + Cinzel
+## heading. Returns the panel's content box (fill it with the screen's controls).
+static func screen(host: Control, title: String, icon_name: String, width := 560) -> VBoxContainer:
+	host.add_child(wood_backdrop())
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = width
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 12)
+	v.add_child(head)
+	if icon_name != "":
+		var ic := TextureRect.new()
+		ic.texture = icon(icon_name)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(40, 40)
+		ic.modulate = Color("8a5a1e")
+		head.add_child(ic)
+	var l := Label.new()
+	l.theme_type_variation = "Title"
+	l.add_theme_font_size_override("font_size", 36)
+	l.text = title
+	head.add_child(l)
+	v.add_child(HSeparator.new())
+	return v
+
+
+## A small section heading inside a panel.
+static func heading(text: String) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = "Heading"
+	l.text = text
+	return l

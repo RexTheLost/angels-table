@@ -8,27 +8,11 @@ var msg: Label
 
 
 func _ready() -> void:
-	theme = UiTheme.make(16)
-	var bg := ColorRect.new()
-	bg.color = Color("1b1d26")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	v.custom_minimum_size.x = 640
-	center.add_child(v)
-	var title := Label.new()
-	title.text = "Campaigns"
-	title.add_theme_font_size_override("font_size", 38)
-	title.add_theme_color_override("font_color", Color("e2b55a"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
+	theme = UiTheme.parchment(18)
+	var v := UiTheme.screen(self, "Campaigns", "scroll-quill", 720)
 	var sub := Label.new()
 	sub.text = "You are the GM. The campaign keeps its maps, the party's sheets, the story log, quests and notes on this device."
-	sub.add_theme_color_override("font_color", Color("9aa0b4"))
+	sub.theme_type_variation = "Subtitle"
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(sub)
 	var nr := HBoxContainer.new()
@@ -38,7 +22,7 @@ func _ready() -> void:
 	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_edit.text_submitted.connect(func(_t): _create())
 	nr.add_child(name_edit)
-	nr.add_child(_button("Start new campaign", _create))
+	nr.add_child(UiTheme.button("Start new campaign", "plus", _create))
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size.y = 360
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -48,10 +32,10 @@ func _ready() -> void:
 	list_box.add_theme_constant_override("separation", 8)
 	sc.add_child(list_box)
 	msg = Label.new()
-	msg.add_theme_color_override("font_color", Color("ee7a6e"))
+	msg.theme_type_variation = "Error"
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(msg)
-	var back := _button("Back", func(): Session.go("res://ui/menu/menu.tscn"))
+	var back := UiTheme.button("Back", "return-arrow", func(): Session.go("res://ui/menu/menu.tscn"))
 	v.add_child(back)
 	_fill()
 	var first := list_box.find_children("*", "Button", true, false)
@@ -76,11 +60,12 @@ func _fill() -> void:
 	if all.is_empty():
 		var l := Label.new()
 		l.text = "No campaigns yet. Give one a name above and start it."
-		l.add_theme_color_override("font_color", Color("9aa0b4"))
+		l.theme_type_variation = "Hint"
 		list_box.add_child(l)
 		return
 	for c in all:
 		var row := PanelContainer.new()
+		row.theme_type_variation = "Row"
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		row.add_child(h)
@@ -89,8 +74,8 @@ func _fill() -> void:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.clip_text = true
 		h.add_child(l)
-		h.add_child(_button("Play here", _open.bind(str(c.dir), false)))
-		h.add_child(_button("Host online", _open.bind(str(c.dir), true)))
+		h.add_child(UiTheme.button("Play here", "round-table", _open.bind(str(c.dir), false)))
+		h.add_child(UiTheme.button("Host online", "globe", _open.bind(str(c.dir), true)))
 		list_box.add_child(row)
 
 

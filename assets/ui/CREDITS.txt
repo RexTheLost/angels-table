@@ -1,8 +1,16 @@
 Angel's Table interface art
 
-Icons: game-icons.net, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
-  by Lorc (globe, quill-ink, cog, angel-wings), Delapouite (scroll-quill, round-table,
-  exit-door, rolling-dices), Cathelineau (swordman). Recoloured (background removed).
+Icons: game-icons.net, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/),
+  recoloured (background removed). By author:
+  Cathelineau: swordman
+  Delapouite: anticlockwise-rotation, backpack, brick-wall, chat-bubble, check-mark, checklist, chest, clockwise-rotation, contract, cube, entry-door, exit-door, expand, flag-objective, fog, hamburger-menu, horizontal-flip, house, id-card, info, meeple, move, next-button, notebook, open-gate, paint-roller, pencil, person, perspective-dice-six-faces-random, pin, resize, rolling-dices, round-table, save, scroll-quill, settings-knobs, spell-book, stone-wall, team-idea, trash-can, vertical-flip, village, walk, wizard-face
+  game-icons.net "badges" set: cloud, eye, minus, plus, skull
+  Faithtoken: card-draw
+  Guard13007: pause-button, play-button
+  Lorc: angel-wings, anvil, archery-target, beer-stein, book-aura, book-cover, bookmark, broadsword, castle, cog, compass, conversation, cowled, cross-mark, crossed-swords, crown, crowned-skull, cycle, dragon-head, fist, footprint, globe, hammer-drop, hand, hourglass, key, magic-portal, magnifying-glass, minions, mountains, padlock, papers, pine-tree, pointing, quill, quill-ink, return-arrow, sands-of-time, scroll-unfurled, stopwatch, sun, sundial, swap-bag, sword-clash, sword-wound, tick, treasure-map, wax-seal, wolf-head, wolf-howl
+  Sbed: cancel, help, shield
+  Skoll: chess-knight, halt, talk
+  Zeromancer: heart-plus
 
 Fonts: Cinzel by Natanael Gama, Alegreya by Juan Pablo del Peral (Huerta Tipografica),
   SIL Open Font License 1.1 (fonts/OFL-*.txt).
