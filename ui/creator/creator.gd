@@ -1321,6 +1321,18 @@ func _step_review() -> void:
 		OS.shell_open(save_dir()))
 	nrow.add_child(folder)
 
+	# the 3D mini this character uses on the table ("" = matched to the race)
+	var mrow := HBoxContainer.new()
+	nc.add_child(mrow)
+	var mid := str(keep.get("mini", ""))
+	var minfo := MiniPicker.info(mid)
+	mrow.add_child(_label("3D mini  ", 18))
+	mrow.add_child(_label(str(minfo.get("name", "")) if mid != "" else "Automatic (matches the race)", 16))
+	var mbtn := Button.new()
+	mbtn.text = "Choose…"
+	mbtn.pressed.connect(_choose_mini)
+	mrow.add_child(mbtn)
+
 	var errs := b.all_errors()
 	var problems := []
 	for i in STEPS.size():
@@ -1371,6 +1383,26 @@ func _step_review() -> void:
 	ab.add_child(_heading("Abilities (%d)" % ch.abilities.size()))
 	for id in ch.abilities:
 		ab.add_child(_rich(_ability_text(id), 14))
+
+
+## Pick the character's 3D mini (kept with the campaign keys, so it's saved and survives edits).
+func _choose_mini() -> void:
+	var pop := PopupPanel.new()
+	add_child(pop)
+	var v := VBoxContainer.new()
+	pop.add_child(v)
+	v.add_child(_heading("Choose a 3D mini"))
+	var pk := MiniPicker.new(str(keep.get("mini", "")))
+	v.add_child(pk)
+	pk.picked.connect(func(id: String):
+		if id == "":
+			keep.erase("mini")
+		else:
+			keep["mini"] = id
+		pop.queue_free()
+		_rebuild())
+	pop.popup_hide.connect(func(): pop.queue_free())
+	pop.popup_centered()
 
 
 # ================================================================ save / load

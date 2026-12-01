@@ -21,6 +21,7 @@ var height := 1.0          # how tall it stands (squares), for the HP bar
 var moving := false
 var down := false
 var _busy := false         # an attack / hit is playing
+var fresh := true          # just made: a down state shows at once (no fall replayed)
 var _fake: Tween
 
 
@@ -232,7 +233,11 @@ func set_down(on: bool) -> void:
 	_busy = false
 	if on:
 		if anim and clips.has("down"):
-			anim.play(clips.down, 0.1)
+			anim.play(clips.down, 0.0 if fresh else 0.1)
+			if fresh:
+				anim.seek(anim.current_animation_length, true)
+		elif fresh:
+			model.rotation.x = -1.45
 		else:
 			_tween_fake(func(tw: Tween): tw.tween_property(model, "rotation:x", -1.45, 0.35))
 	else:

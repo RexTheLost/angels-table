@@ -574,6 +574,37 @@ func _make_mini(t: Dictionary, n: int) -> TokenMini:
 	return mini
 
 
+## What a token's node is built from: a change means it's made again (else it's just updated).
+func _token_sig(t: Dictionary) -> String:
+	return "%s|%s|%s|%s|%s" % [mini_for(t) if minis_on() else "", t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp")]
+
+
+## The Mini... picker for a token (GM: any token; a player: their own). Online, players ask the GM.
+func pick_mini(t: Dictionary) -> void:
+	var v := _open_modal("Mini for %s" % t.name)
+	var pk := MiniPicker.new(str(t.get("mini", "")))
+	v.add_child(pk)
+	var cancel := _button("Cancel", _close_modal)
+	v.add_child(cancel)
+	pk.picked.connect(func(id: String):
+		_close_modal()
+		set_mini(t, id))
+
+
+func set_mini(t: Dictionary, id: String) -> void:
+	if is_client():
+		net.intent({"what": "set_mini", "id": int(t.id), "mini": id})
+		return
+	if id == "":
+		t.erase("mini")
+	else:
+		t.mini = id
+	var ch = characters.get(int(t.id))
+	if ch != null and "mini" in ch:
+		ch.mini = id
+	_rebuild_tokens()
+
+
 ## The attacker's mini turns to the target and strikes.
 func mini_attack(att: Dictionary, def: Dictionary) -> void:
 	var an: Node3D = token_nodes.get(int(att.id))
@@ -1103,7 +1134,10 @@ func _make_token(t: Dictionary) -> void:
 	flat.outline_size = 0
 	flat.modulate = Color(1, 1, 1, 0.85)
 	root.add_child(flat)
+	root.set_meta("sig", _token_sig(t))
 	_update_token_label(t)
+	if mini:
+		mini.fresh = false
 
 
 func _update_token_label(t: Dictionary) -> void:
@@ -2233,6 +2267,15 @@ func _show_info() -> void:
 		else:
 			_log("[color=#%s]No room for %s at that size.[/color]" % [C_BAD.to_html(false), t.name]))
 	row.add_child(zo)
+	if minis_on() and (not is_client() or my_tokens.has(int(t.id))):
+		var mrow := HBoxContainer.new()
+		info_box.add_child(mrow)
+		var mi := MiniPicker.info(mini_for(t))
+		var ml := Label.new()
+		ml.text = "Mini: %s%s" % [mi.get("name", "none"), "" if str(t.get("mini", "")) != "" else " (auto)"]
+		ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mrow.add_child(ml)
+		mrow.add_child(_button("Mini…", func(): pick_mini(t)))
 	if t.has("hp"):
 		var hrow := HBoxContainer.new()
 		info_box.add_child(hrow)
@@ -6840,11 +6883,26 @@ func apply_snapshot(m: Dictionary) -> void:
 		_rebuild_map()
 	else:
 		_rebuild_fog()
-	for id in token_nodes.keys():
-		token_nodes[id].queue_free()
-	token_nodes.clear()
+	var old := token_nodes
+	token_nodes = {}
 	for t in state.tokens:
-		_make_token(t)
+		var tid := int(t.id)
+		var node: Node3D = old.get(tid)
+		if node and str(node.get_meta("sig", "")) == _token_sig(t):
+			old.erase(tid)
+			token_nodes[tid] = node
+			var to := _token_pos(t)
+			if node.position.distance_to(to) > 0.01:
+				var tw := create_tween()
+				tw.tween_property(node, "position", to, clampf(node.position.distance_to(to) * 0.12, 0.12, 0.8))
+			_update_token_label(t)
+		else:
+			if node:
+				old.erase(tid)
+				node.queue_free()
+			_make_token(t)
+	for id in old:
+		old[id].queue_free()
 	_redraw_log()
 	selected = keep if not state.token(keep).is_empty() else (my_tokens[0] if not my_tokens.is_empty() else -1)
 	_refresh_chat_to()
@@ -6878,6 +6936,9 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 	var t := state.token(int(m.get("id", -1)))
 	if t.is_empty() or not mine.has(int(t.id)):
 		net.toast(peer, "That isn't your character.")
+		return
+	if what == "set_mini":
+		set_mini(t, str(m.get("mini", "")))
 		return
 	if busy or moving or modal != null:
 		net.toast(peer, "Wait a moment — something is still being resolved.")

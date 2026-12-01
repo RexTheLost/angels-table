@@ -117,6 +117,39 @@ func _run() -> void:
 	t.dist = 7.0
 	t._update_camera()
 	await shot("4_down_close")
+	# the picker: a token's Mini... dialog with the live preview
+	t._select(int(gob.id))
+	await frames(2)
+	t.pick_mini(gob)
+	await frames(4)
+	var pk: MiniPicker = t.modal.find_children("*", "MiniPicker", true, false)[0]
+	pk.search = "knight"
+	pk._fill()
+	await frames(30)
+	ok(pk.list.item_count >= 1 and pk.preview != null, "picker: search 'knight' finds %d, preview shows" % pk.list.item_count)
+	await shot("6_picker")
+	pk.picked.emit("kenney/character-knight")
+	await frames(3)
+	ok(str(gob.get("mini", "")) == "kenney/character-knight" and t.modal == null, "picking a mini sets it on the token")
+	var gnode: Node3D = t.token_nodes[int(gob.id)]
+	ok(gnode.get_node_or_null("Mini") != null and str(gnode.get_meta("sig")).begins_with("kenney/character-knight"), "the token now shows the knight")
+	t.set_mini(gob, "")
+	ok(not gob.has("mini") and t.mini_for(gob) != "kenney/character-knight", "Automatic puts the matched mini back")
+	# the character keeps its mini in its file
+	var ch: Character = t.characters[int(pc.id)]
+	t.set_mini(pc, "poly/fox")
+	ok(ch.mini == "poly/fox" and Character.from_dict(ch.to_dict()).mini == "poly/fox" and Character.CAMPAIGN_KEYS.has("mini"), "a character's mini is saved with the sheet")
+	# a client snapshot keeps the existing mini node (no restart) and slides it when the token moves
+	var keep_node: Node3D = t.token_nodes[int(toks[2].id)]
+	var snap := {"state": t.state.to_dict(), "sheets": {}, "you": {"tokens": []}}
+	(snap.state.tokens as Array).filter(func(x): return int(x.id) == int(toks[2].id))[0].cell = [10, 8]
+	t.apply_snapshot(snap)
+	await frames(2)
+	ok(t.token_nodes[int(toks[2].id)] == keep_node, "client snapshot reuses the token's mini")
+	await frames(8)
+	ok((keep_node.get_node("Mini") as TokenMini).moving, "and it walks to its new square")
+	await frames(60)
+	t.player_view = false
 	# the toggle: flat standees again
 	session.settings.minis = false
 	t._rebuild_tokens()

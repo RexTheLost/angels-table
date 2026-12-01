@@ -37,6 +37,7 @@ var items := {}               # itemId -> quantity
 var clim := 0
 var exp_unspent := 0
 var ip := 0
+var mini := ""                # the 3D mini picked for this character ("" = match the race)
 var creation := {}            # CharacterBuilder.to_dict(), so the wizard can reopen it
 ## Flat extras from breakthroughs etc.: {"mana": n, "initiative": n, "speed": n}
 var extra := {}
@@ -62,7 +63,7 @@ var ate := true               # ate today (40 food units or a ration)
 var hungry_days := 0          # (Ruminant Metabolism: the first day without food is free)
 var armory := {}              # Dimensional Armory: itemId -> count (no burden)
 var soulmate := ""            # Soulmate (Lifesense, Faithful Shield): their name
-const CAMPAIGN_KEYS := ["injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans", "procurement",
+const CAMPAIGN_KEYS := ["mini", "injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans", "procurement",
 	"respec_credits", "genes", "glove", "farm", "food_bonus", "starvation", "ate", "hungry_days", "armory", "soulmate"]
 
 
@@ -183,7 +184,7 @@ func to_dict() -> Dictionary:
 		"size": size, "burden_limit": burden_limit, "extra": extra,
 		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin, "talismans": talismans, "procurement": procurement,
 		"respec_credits": respec_credits, "genes": genes, "glove": glove, "farm": farm, "food_bonus": food_bonus, "starvation": starvation,
-		"ate": ate, "hungry_days": hungry_days, "armory": armory, "soulmate": soulmate}
+		"ate": ate, "hungry_days": hungry_days, "armory": armory, "soulmate": soulmate, "mini": mini}
 
 
 static func from_dict(d: Dictionary) -> Character:
