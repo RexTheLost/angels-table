@@ -90,5 +90,22 @@ func _run() -> void:
 		ses.settings.erase("move_style")
 	else:
 		ses.settings.move_style = keep
+	# report #4: a Large character can step up beside an enemy on its left / top side too
+	# (the pointed square is any square the big token would cover, not only its top-left one)
+	pc.size = "Large"
+	pc.cell = [5, 6]
+	foe.cell = [10, 6]
+	pc.ap = 4
+	t._rebuild_tokens()
+	t._select(int(pc.id))
+	await frames(2)
+	ok(t.move_dest(Vector2i(9, 6)) == Vector2i(8, 6), "Large: pointing left of the enemy -> stands at 8,6 (got %s)" % t.move_dest(Vector2i(9, 6)))
+	t.hover_cell = Vector2i(9, 6)
+	t._show_hover()
+	ok(t.path_line.multimesh.instance_count > 0, "Large: a path line to the square beside the enemy")
+	t._left_click(Vector2i(9, 6))
+	for i in 60:
+		await process_frame
+	ok(TableState.cell_of(pc) == Vector2i(8, 6), "Large: clicked beside the enemy and moved there (at %s)" % TableState.cell_of(pc))
 	print("moveline capture: %d failed" % fails)
 	quit()

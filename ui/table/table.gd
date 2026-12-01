@@ -1646,12 +1646,45 @@ func _left_click(c: Vector2i) -> void:
 	if not t.is_empty():
 		_select(int(t.id))
 		return
-	if selected >= 0 and reach.has(c):
-		var path := BattleMap.path_to(reach, c)
+	var dc := move_dest(c)
+	if selected >= 0 and reach.has(dc):
+		var path := BattleMap.path_to(reach, dc)
 		if not path.is_empty():
 			_move_selected(path)
 			return
 	_select(-1)
+
+
+## Where the selected token goes when you point at square `c`. A big token (Large and up) covers
+## several squares from its top-left one; pointing at any square it would cover counts, so it can
+## step up beside an enemy on every side. Picks the cheapest placement that covers `c` and is a
+## legal stop (ties: the one centred nearest `c`).
+func move_dest(c: Vector2i) -> Vector2i:
+	var t := state.token(selected)
+	if t.is_empty() or reach.is_empty():
+		return c
+	var n := BattleMap.size_cells(t.size)
+	var mnt := state.mount_of(t)
+	if not mnt.is_empty():
+		n = BattleMap.size_cells(mnt.size)
+	if n <= 1:
+		return c
+	var best := c
+	var best_cost := 1 << 30
+	var best_d := INF
+	for dy in n:
+		for dx in n:
+			var tl := c - Vector2i(dx, dy)
+			if not reach.has(tl) or bool(reach[tl].get("pass_only", false)):
+				continue
+			var cost := int(reach[tl].cost)
+			var ctr := Vector2(tl) + Vector2(n, n) * 0.5
+			var d := ctr.distance_squared_to(Vector2(c) + Vector2(0.5, 0.5))
+			if cost < best_cost or (cost == best_cost and d < best_d):
+				best = tl
+				best_cost = cost
+				best_d = d
+	return best
 
 
 func _paint(c: Vector2i, drag := false) -> void:
@@ -1938,8 +1971,9 @@ func _show_hover() -> void:
 	if in_combat() and reach.is_empty():
 		status_label.text = "%s: %s" % [t.name, "not their turn" if not cmb().is_current(t) else ("can't move (prone: Stand or Crawl)" if bool(t.get("prone", false)) else "no AP left to move")]
 		return
-	if reach.has(hover_cell) and hover_cell != TableState.cell_of(t):
-		var path := BattleMap.path_to(reach, hover_cell)
+	var hc := move_dest(hover_cell)
+	if reach.has(hc) and hc != TableState.cell_of(t):
+		var path := BattleMap.path_to(reach, hc)
 		if path.is_empty():
 			status_label.text = "Can't stop on another creature."
 			return
@@ -1947,14 +1981,14 @@ func _show_hover() -> void:
 		var rb := reach_budget(t, move_mode, gm_move)
 		var spd := int(rb.speed)
 		_draw_path_line(t, path, spd)
-		var ft: int = reach[hover_cell].cost
+		var ft: int = reach[hc].cost
 		var moves := BattleMap.move_actions(ft, spd)
 		var left := maxi(0, int(rb.budget) - ft)
 		if in_combat() and not gm_move:
 			move_label.text = "%d ft  ·  %d AP\n%d ft left" % [ft, moves, left]
 		else:
 			move_label.text = "%d ft" % ft
-		move_label.position = Vector3(hover_cell.x + n * 0.5, 1.7, hover_cell.y + n * 0.5)
+		move_label.position = Vector3(hc.x + n * 0.5, 1.7, hc.y + n * 0.5)
 		move_label.visible = true
 		status_label.text = "%s: %d ft  ·  %d Move action%s (%d AP)  ·  speed %d ft" % [t.name, ft, moves, "" if moves == 1 else "s", moves, spd]
 	elif not reach.is_empty() and state.map.in_bounds(hover_cell) and hover_cell != TableState.cell_of(t):
@@ -3488,6 +3522,12 @@ func _combat_tools(t: Dictionary) -> void:
 		return
 	var p := c.profile(t)
 	info_box.add_child(_heading("Turn" if c.is_current(t) else "Waiting"))
+	if c.is_current(t) and can_control(t) and not bool(t.get("mortal", false)):
+		# End turn up top, big and gold, so it's easy to find (it used to sit under the action list)
+		var et := _button("End my turn" if is_client() else "End turn", _end_turn)
+		et.custom_minimum_size.y = 44
+		et.add_theme_color_override("font_color", C_TURN)
+		info_box.add_child(et)
 	var mana_txt := "-" if int(p.max_mana) < 0 else "[b]%d[/b] / %d" % [int(t.get("mana", p.max_mana)), int(p.max_mana)]
 	info_box.add_child(_rich("AP [b]%d[/b] / %d   RP [b]%d[/b] / %d   Mana %s" % [int(t.get("ap", 0)), int(p.max_ap),
 		c.rp_now(t), int(p.max_rp), mana_txt]))
@@ -3605,8 +3645,6 @@ func _combat_tools(t: Dictionary) -> void:
 		b.tooltip_text = str(a.why)
 		ag.add_child(_fit(b))
 	_event_tools(t)
-	var eb := _button("End turn", _end_turn)
-	info_box.add_child(eb)
 
 
 ## Grid buttons share the panel width and clip long labels instead of widening the panel.
@@ -7746,7 +7784,7 @@ func _touch_tap(pos: Vector2) -> void:
 		return
 	var t := state.token_at(c)
 	# moving or targeting: the first tap shows what would happen, the second does it
-	var needs_confirm := (target_mode != "" and not t.is_empty()) or (target_mode == "" and selected >= 0 and t.is_empty() and reach.has(c))
+	var needs_confirm := (target_mode != "" and not t.is_empty()) or (target_mode == "" and selected >= 0 and t.is_empty() and reach.has(move_dest(c)))
 	if needs_confirm and c != hover_cell:
 		hover_cell = c
 		_show_hover()
