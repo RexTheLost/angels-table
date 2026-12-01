@@ -377,7 +377,7 @@ func _draw_reach_outline(t: Dictionary) -> void:
 
 
 ## The path line from the token to `goal` with a mark at the end of each Move action.
-func _draw_path_line(t: Dictionary, path: Array[Vector2i], speed: int) -> void:
+func _draw_path_line(t: Dictionary, path: Array[Vector2i], speed: int, costs := {}) -> void:
 	var lm := path_line.multimesh
 	var am := ap_marks.multimesh
 	var n := BattleMap.size_cells(t.size)
@@ -398,7 +398,7 @@ func _draw_path_line(t: Dictionary, path: Array[Vector2i], speed: int) -> void:
 	if speed > 0 and in_combat():
 		var last := 0
 		for c in path:
-			var cost := int(reach.get(c, {}).get("cost", 0))
+			var cost := int(costs.get(c, reach.get(c, {}).get("cost", 0)))
 			var band := (cost - 1) / speed if cost > 0 else 0
 			if band > last:
 				marks.append(c)
@@ -429,6 +429,8 @@ func _clear_move_display() -> void:
 	if path_line:
 		path_line.multimesh.instance_count = 0
 		ap_marks.multimesh.instance_count = 0
+		if danger_marks:
+			danger_marks.multimesh.instance_count = 0
 		move_label.visible = false
 
 
@@ -1583,6 +1585,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 			editor.redo()
 			get_viewport().set_input_as_handled()
 			return
+	if ev is InputEventKey and ev.pressed and manual_active() and not drawn.is_empty():
+		var k := (ev as InputEventKey).keycode
+		if k in [KEY_BACKSPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
+			if k == KEY_BACKSPACE:
+				manual_undo()
+			elif k == KEY_ESCAPE:
+				manual_clear()
+				_show_hover()
+			else:
+				manual_go()
+			get_viewport().set_input_as_handled()
+			return
 	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and target_mode != "":
 		_cancel_target()
 		return
@@ -1600,12 +1614,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_update_camera()
 			MOUSE_BUTTON_RIGHT:
 				dragging_orbit = mb.pressed
+				if mb.pressed:
+					_rpress = mb.position
+				elif manual_active() and not drawn.is_empty() and mb.position.distance_to(_rpress) < 5.0:
+					manual_undo()      # a right-click tap (not a camera turn) takes back a step
 			MOUSE_BUTTON_MIDDLE:
 				dragging_pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
 				if mb.pressed:
 					_left_click(_mouse_cell(mb.position))
-				elif painting and paint_down and editor:
+				elif drawn_dragging:
+					_manual_drag_end()
+				if not mb.pressed and painting and paint_down and editor:
 					editor.release(_mouse_cell(mb.position))
 				paint_down = mb.pressed and painting
 	elif ev is InputEventMouseMotion:
@@ -1624,6 +1644,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			hover_cell = c
 			if paint_down:
 				_paint(c, true)
+			if drawn_dragging and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) and manual_active() and state.map.in_bounds(c):
+				_manual_drag(c)
 			_show_hover()
 
 
@@ -1641,6 +1663,9 @@ func _left_click(c: Vector2i) -> void:
 		return
 	if target_mode != "":
 		_target_click(c)
+		return
+	if manual_active() and _manual_click(c):
+		drawn_dragging = true
 		return
 	var t := state.token_at(c)
 	if not t.is_empty():
@@ -1667,8 +1692,8 @@ func move_dest(c: Vector2i) -> Vector2i:
 	var mnt := state.mount_of(t)
 	if not mnt.is_empty():
 		n = BattleMap.size_cells(mnt.size)
-	if n <= 1:
-		return c
+	if n <= 1 or (reach.has(c) and not bool(reach[c].get("pass_only", false))):
+		return c      # the pointed square works as the top-left one: keep it
 	var best := c
 	var best_cost := 1 << 30
 	var best_d := INF
@@ -1762,7 +1787,9 @@ func _input(ev: InputEvent) -> void:
 		JOY_BUTTON_A:
 			_left_click(hover_cell)
 		JOY_BUTTON_B:
-			if painting:
+			if manual_active() and not drawn.is_empty():
+				manual_undo()
+			elif painting:
 				paint_btn.button_pressed = false
 			elif target_mode != "":
 				_cancel_target()
@@ -1899,6 +1926,8 @@ func _pad_axes(delta: float) -> void:
 # ================================================================ selection + movement
 
 func _select(id: int) -> void:
+	if id != selected:
+		manual_clear()
 	selected = id
 	for t in state.tokens:
 		_update_token_label(t)
@@ -1954,6 +1983,7 @@ func _show_hover() -> void:
 	var pmm := path_overlay.multimesh
 	pmm.instance_count = 0
 	_clear_move_display()
+	_update_move_bar()
 	if painting:
 		status_label.text = (editor.status() if editor else "Painting %s — click or drag on the map." % paint_opt.get_item_text(paint_opt.get_item_index(paint_terrain))) + " Turn Paint off to move tokens."
 		return
@@ -1970,6 +2000,9 @@ func _show_hover() -> void:
 		return
 	if in_combat() and reach.is_empty():
 		status_label.text = "%s: %s" % [t.name, "not their turn" if not cmb().is_current(t) else ("can't move (prone: Stand or Crawl)" if bool(t.get("prone", false)) else "no AP left to move")]
+		return
+	if manual_active():
+		_show_manual(t)
 		return
 	var hc := move_dest(hover_cell)
 	if reach.has(hc) and hc != TableState.cell_of(t):
@@ -2419,6 +2452,7 @@ func _build_ui() -> void:
 	pad_hint.set_meta("panel", hp)
 
 	_build_combat_panel(root)
+	_build_move_bar(root)
 
 	# right: tokens + info
 	var right := _panel(root)
@@ -7287,6 +7321,20 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			if int(rb.budget) <= 0:
 				net.toast(peer, "%s can't move right now." % t.name)
 				return
+			if m.get("path") is Array and not (m.path as Array).is_empty():
+				# a path drawn by hand: same checks as at the player's end
+				var cells: Array[Vector2i] = []
+				for v in m.path:
+					cells.append(Vector2i(int(v[0]), int(v[1])))
+				var bl := state.blockers_for(t)
+				var ck := state.map.check_path(TableState.cell_of(t), cells, BattleMap.size_cells(t.size), bl.enemies, bl.others, state._ignore(t))
+				if not ck.ok or int(ck.cost) > int(rb.budget) or not state.mount_of(t).is_empty() or t.has("staff"):
+					net.toast(peer, "%s can't take that path (%s)." % [t.name, ck.why if not ck.ok else "too far"])
+					return
+				var mp: Array[Vector2i] = [TableState.cell_of(t)]
+				mp.append_array(cells)
+				await _move_token(t, mp, path_reach(mp, ck.costs), str(rb.mode), false)
+				return
 			var rch := state.move_reach(t, int(rb.budget), str(rb.mode))
 			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
 			if path.is_empty():
@@ -7784,7 +7832,7 @@ func _touch_tap(pos: Vector2) -> void:
 		return
 	var t := state.token_at(c)
 	# moving or targeting: the first tap shows what would happen, the second does it
-	var needs_confirm := (target_mode != "" and not t.is_empty()) or (target_mode == "" and selected >= 0 and t.is_empty() and reach.has(move_dest(c)))
+	var needs_confirm := (target_mode != "" and not t.is_empty()) or (target_mode == "" and selected >= 0 and t.is_empty() and reach.has(move_dest(c)) and not manual_active())
 	if needs_confirm and c != hover_cell:
 		hover_cell = c
 		_show_hover()
@@ -8529,3 +8577,310 @@ func _toggle_in(arr: Array, v, on: bool) -> void:
 		arr.append(v)
 	elif not on:
 		arr.erase(v)
+
+
+# ================================================================ manual movement (draw the path)
+# With "Draw path" on, a move is laid out by hand: click squares as waypoints (the shortest
+# stretch joins each to the last) and/or drag over squares one by one. Click the last square again
+# or press Move to go; Undo step (right-click tap, Backspace, controller B) takes back the last
+# waypoint; Clear (Esc) drops the path. Squares that provoke an opportunity attack (red) and
+# difficult squares (orange) are marked along it. Online, the drawn path is sent to the GM, who
+# checks it with the same rules (BattleMap.check_path).
+
+var manual_on := false
+var drawn: Array[Vector2i] = []        # the squares after the token's own, in order
+var drawn_steps: Array[int] = []       # drawn.size() after each waypoint (for Undo step)
+var drawn_for := -1                    # the token the path belongs to
+var drawn_dragging := false
+var danger_marks: MultiMeshInstance3D
+var move_bar: PanelContainer
+var move_bar_label: Label
+var manual_chk: CheckBox
+var move_bar_btns: Array[Button] = []
+var _rpress := Vector2.ZERO
+
+
+func manual_active() -> bool:
+	if not manual_on or selected < 0 or painting or target_mode != "" or gm_move or moving:
+		return false
+	var t := state.token(selected)
+	if not can_control(t) or reach.is_empty():
+		return false
+	if not state.mount_of(t).is_empty() or t.has("staff"):
+		return false
+	var fm: Dictionary = t.get("free_move", {})
+	if move_mode == "free" and (bool(fm.get("teleport", false)) or str(fm.get("piece", "")) != ""):
+		return false
+	return true
+
+
+func _manual_ctx(t: Dictionary) -> Dictionary:
+	var bl := state.blockers_for(t)
+	return {"start": TableState.cell_of(t), "n": BattleMap.size_cells(t.size), "en": bl.enemies, "ot": bl.others,
+		"ign": state._ignore(t), "budget": int(reach_budget(t, move_mode, gm_move).budget)}
+
+
+## Feet spent walking `cells` from the token's square (no stop check: the end may be a waypoint).
+func _manual_cost(cx: Dictionary, cells: Array) -> int:
+	if cells.is_empty():
+		return 0
+	var ck := state.map.check_path(cx.start, cells, cx.n, cx.en, {}, cx.ign)
+	return int(ck.cost) if ck.ok else 1 << 20
+
+
+func manual_clear() -> void:
+	drawn.clear()
+	drawn_steps.clear()
+	drawn_dragging = false
+	if danger_marks:
+		danger_marks.multimesh.instance_count = 0
+
+
+func manual_undo() -> void:
+	if drawn_steps.is_empty():
+		return
+	drawn_steps.pop_back()
+	drawn.resize(drawn_steps[-1] if not drawn_steps.is_empty() else 0)
+	_show_hover()
+
+
+## The square a big token stands on (its top-left) when you point at `c`: the reachable
+## placement covering `c` that is cheapest to get to from the end of the path.
+func _manual_goal(cx: Dictionary, c: Vector2i) -> Vector2i:
+	if int(cx.n) <= 1:
+		return c
+	var tail: Vector2i = drawn[-1] if not drawn.is_empty() else cx.start
+	var left: int = int(cx.budget) - _manual_cost(cx, drawn)
+	var best := c
+	var best_len := 1 << 30
+	for dy in int(cx.n):
+		for dx in int(cx.n):
+			var tl := c - Vector2i(dx, dy)
+			if tl == tail:
+				return tl
+			var seg := state.map.segment(tail, tl, left, cx.n, cx.en, cx.ot, cx.ign)
+			if not seg.is_empty() and seg.size() < best_len:
+				best = tl
+				best_len = seg.size()
+	return best
+
+
+## The path shown while hovering `c`: what's drawn plus the stretch to `c` (or cut back to `c`).
+func _manual_preview(cx: Dictionary, c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = drawn.duplicate()
+	if not state.map.in_bounds(c):
+		return out
+	var g := _manual_goal(cx, c)
+	var i := drawn.find(g)
+	if i >= 0:
+		out.resize(i + 1)
+		return out
+	if g == cx.start:
+		return [] as Array[Vector2i]
+	var tail: Vector2i = drawn[-1] if not drawn.is_empty() else cx.start
+	out.append_array(state.map.segment(tail, g, int(cx.budget) - _manual_cost(cx, drawn), cx.n, cx.en, cx.ot, cx.ign))
+	return out
+
+
+## A click with Draw path on. Returns false if it wasn't a path click (then it selects as usual).
+func _manual_click(c: Vector2i) -> bool:
+	var t := state.token(selected)
+	var cx := _manual_ctx(t)
+	if drawn_for != selected:
+		manual_clear()
+		drawn_for = selected
+	var g := _manual_goal(cx, c)
+	if not drawn.is_empty() and g == drawn[-1]:
+		manual_go()
+		return true
+	var i := drawn.find(g)
+	if i >= 0:
+		drawn.resize(i + 1)
+		while not drawn_steps.is_empty() and drawn_steps[-1] > drawn.size():
+			drawn_steps.pop_back()
+		drawn_steps.append(drawn.size())
+		_show_hover()
+		return true
+	if g == cx.start:
+		if drawn.is_empty():
+			return false
+		manual_clear()
+		_show_hover()
+		return true
+	var tail: Vector2i = drawn[-1] if not drawn.is_empty() else cx.start
+	var seg := state.map.segment(tail, g, int(cx.budget) - _manual_cost(cx, drawn), cx.n, cx.en, cx.ot, cx.ign)
+	if seg.is_empty():
+		if not state.token_at(c).is_empty() or drawn.is_empty():
+			return false     # select that token / deselect, as without Draw path
+		status_label.text = "Out of reach from the end of the path."
+		return true
+	drawn.append_array(seg)
+	drawn_steps.append(drawn.size())
+	_show_hover()
+	return true
+
+
+## Dragging with the button held: each square entered extends the path; going back shortens it.
+func _manual_drag(c: Vector2i) -> void:
+	var t := state.token(selected)
+	var cx := _manual_ctx(t)
+	var g := _manual_goal(cx, c)
+	var tail: Vector2i = drawn[-1] if not drawn.is_empty() else cx.start
+	if g == tail:
+		return
+	if drawn.size() >= 2 and g == drawn[-2] or (drawn.size() == 1 and g == cx.start):
+		drawn.pop_back()
+	elif not drawn.has(g):
+		var d := g - tail
+		var step: Array[Vector2i] = []
+		if maxi(absi(d.x), absi(d.y)) == 1:
+			step = [g]
+		else:
+			step = state.map.segment(tail, g, int(cx.budget) - _manual_cost(cx, drawn), cx.n, cx.en, cx.ot, cx.ign)
+		var trial: Array = drawn + step
+		if step.is_empty() or _manual_cost(cx, trial) > int(cx.budget):
+			return
+		drawn.append_array(step)
+	while not drawn_steps.is_empty() and drawn_steps[-1] > drawn.size():
+		drawn_steps.pop_back()
+	_show_hover()
+
+
+func _manual_drag_end() -> void:
+	drawn_dragging = false
+	if not drawn.is_empty() and (drawn_steps.is_empty() or drawn_steps[-1] != drawn.size()):
+		drawn_steps.append(drawn.size())
+
+
+## Walk the drawn path (online: send it to the GM, who checks it again).
+func manual_go() -> void:
+	var t := state.token(selected)
+	if t.is_empty() or drawn.is_empty():
+		return
+	var cx := _manual_ctx(t)
+	var ck := state.map.check_path(cx.start, drawn, cx.n, cx.en, cx.ot, cx.ign)
+	if not ck.ok:
+		status_label.text = "Can't move there: %s." % ck.why
+		return
+	if int(ck.cost) > int(cx.budget):
+		status_label.text = "That path is %d ft; only %d ft of movement is left." % [int(ck.cost), int(cx.budget)]
+		return
+	var path: Array[Vector2i] = [cx.start]
+	path.append_array(drawn)
+	var cells := drawn.map(func(v): return [v.x, v.y])
+	manual_clear()
+	if is_client():
+		net.intent({"what": "move", "id": int(t.id), "cell": cells[-1], "mode": move_mode, "path": cells})
+		return
+	await _move_token(t, path, path_reach(path, ck.costs), move_mode, gm_move)
+
+
+## A reach-style dictionary for a fixed path (what _move_token reads: the end square's cost).
+static func path_reach(path: Array[Vector2i], costs: Array) -> Dictionary:
+	var r := {path[0]: {"cost": 0, "from": path[0]}}
+	for i in range(1, path.size()):
+		r[path[i]] = {"cost": int(costs[i - 1]), "from": path[i - 1]}
+	return r
+
+
+## Hover with Draw path on: the drawn path (+ the stretch to the cursor), its cost and dangers.
+func _show_manual(t: Dictionary) -> void:
+	var cx := _manual_ctx(t)
+	if drawn_for != int(t.id):
+		manual_clear()
+		drawn_for = int(t.id)
+	if not drawn.is_empty() and _manual_cost(cx, drawn) > int(cx.budget):
+		manual_clear()      # the board changed under the path (a creature moved into it, AP spent)
+	var pv := _manual_preview(cx, hover_cell)
+	if pv.is_empty():
+		status_label.text = "Draw path: click squares along the way (or drag), then click the last one again."
+		_update_move_bar()
+		return
+	var ck := state.map.check_path(cx.start, pv, cx.n, cx.en, cx.ot, cx.ign)
+	var costs := {}
+	for i in (ck.costs as Array).size():
+		costs[pv[i]] = int(ck.costs[i])
+	var rb := reach_budget(t, move_mode, gm_move)
+	_draw_path_line(t, pv, int(rb.speed), costs)
+	_draw_dangers(t, cx, pv)
+	var ft := int(ck.cost)
+	var left := maxi(0, int(cx.budget) - ft)
+	if in_combat():
+		move_label.text = "%d ft  ·  %d AP\n%d ft left" % [ft, BattleMap.move_actions(ft, int(rb.speed)), left]
+	else:
+		move_label.text = "%d ft" % ft
+	var end: Vector2i = pv[-1]
+	move_label.position = Vector3(end.x + cx.n * 0.5, 1.7, end.y + cx.n * 0.5)
+	move_label.visible = true
+	status_label.text = ("Path: %d ft. Click the last square again (or Move) to go." % ft) if ck.ok else "Path: %s." % ck.why
+	_update_move_bar()
+
+
+## Red: leaving that square provokes an opportunity attack. Orange: difficult going.
+func _draw_dangers(t: Dictionary, cx: Dictionary, pv: Array[Vector2i]) -> void:
+	var mm := danger_marks.multimesh
+	var marks := []
+	var prev: Vector2i = cx.start
+	for c in pv:
+		if in_combat() and not cmb().opportunity_attackers(t, prev, c).is_empty():
+			marks.append([prev, Color(0.95, 0.15, 0.1, 0.8)])
+		if state.map.enter_cost(c, cx.n, cx.ign) > BattleMap.FEET:
+			marks.append([c, Color(1.0, 0.55, 0.1, 0.65)])
+		prev = c
+	mm.instance_count = marks.size()
+	var n := int(cx.n)
+	for i in marks.size():
+		var c: Vector2i = marks[i][0]
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(n, 1, n)), Vector3(c.x + n * 0.5, 0.045, c.y + n * 0.5)))
+		mm.set_instance_color(i, marks[i][1])
+
+
+## The move bar (bottom centre): the Draw path switch, and while a path is drawn its cost with
+## Move / Undo step / Clear.
+func _build_move_bar(root: Control) -> void:
+	manual_on = bool(Session.settings.get("manual_path", false))
+	danger_marks = _flat_multimesh(0.92, Color.WHITE, true)
+	move_bar = _panel(root)
+	move_bar.anchor_left = 0.5
+	move_bar.anchor_right = 0.5
+	move_bar.anchor_top = 1
+	move_bar.anchor_bottom = 1
+	move_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	move_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	move_bar.offset_bottom = -70 if Session.vr == null else -6
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	move_bar.add_child(h)
+	manual_chk = CheckBox.new()
+	manual_chk.text = "Draw path"
+	manual_chk.tooltip_text = "Lay out each move by hand: click squares along the way or drag over them, then click the last square again."
+	manual_chk.button_pressed = manual_on
+	manual_chk.toggled.connect(func(on):
+		manual_on = on
+		Session.settings.manual_path = on
+		Session.save_settings()
+		manual_clear()
+		_show_hover())
+	h.add_child(manual_chk)
+	move_bar_label = Label.new()
+	move_bar_label.add_theme_color_override("font_color", C_ACCENT)
+	h.add_child(move_bar_label)
+	for b in [["Move", func(): manual_go()], ["Undo step", manual_undo], ["Clear", func(): manual_clear(); _show_hover()]]:
+		var bt := _button(b[0], b[1])
+		h.add_child(bt)
+		move_bar_btns.append(bt)
+	move_bar.visible = false
+
+
+func _update_move_bar() -> void:
+	if move_bar == null:
+		return
+	var t := state.token(selected)
+	move_bar.visible = selected >= 0 and can_control(t) and not reach.is_empty() and not painting and target_mode == "" and not gm_move
+	var has := manual_on and not drawn.is_empty() and drawn_for == selected
+	for b in move_bar_btns:
+		b.visible = has
+	move_bar_label.visible = has
+	if has:
+		var cx := _manual_ctx(t)
+		move_bar_label.text = "%d ft" % _manual_cost(cx, drawn)

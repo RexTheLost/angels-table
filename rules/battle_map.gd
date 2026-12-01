@@ -289,6 +289,51 @@ static func path_to(reach: Dictionary, goal: Vector2i) -> Array[Vector2i]:
 	return out
 
 
+## Checks a hand-drawn path (manual movement): `cells` are the squares after `start`, each one
+## step (8 directions) from the last, no corner cutting past blocked squares, never into an enemy,
+## and the last square a legal stop. Returns {ok, why, cost, costs} (costs[i] = ft spent up to cells[i]).
+func check_path(start: Vector2i, cells: Array, n := 1, enemy_cells := {}, other_cells := {}, ignore := []) -> Dictionary:
+	var costs: Array[int] = []
+	var cur := start
+	var total := 0
+	for v in cells:
+		var nxt: Vector2i = v
+		var d := nxt - cur
+		if maxi(absi(d.x), absi(d.y)) != 1:
+			return {"ok": false, "why": "the path skips a square", "cost": total, "costs": costs}
+		if not fits(nxt, n):
+			return {"ok": false, "why": "something blocks the way", "cost": total, "costs": costs}
+		if d.x != 0 and d.y != 0 and (not fits(cur + Vector2i(d.x, 0), n) or not fits(cur + Vector2i(0, d.y), n)):
+			return {"ok": false, "why": "can't cut the corner there", "cost": total, "costs": costs}
+		for f in footprint(nxt, n):
+			if enemy_cells.has(f):
+				return {"ok": false, "why": "an enemy is in the way", "cost": total, "costs": costs}
+		total += enter_cost(nxt, n, ignore)
+		costs.append(total)
+		cur = nxt
+	if not cells.is_empty():
+		for f in footprint(cur, n):
+			if other_cells.has(f) or enemy_cells.has(f):
+				return {"ok": false, "why": "can't stop on another creature", "cost": total, "costs": costs}
+	return {"ok": true, "why": "", "cost": total, "costs": costs}
+
+
+## Cheapest stretch from `start` to `goal` within `budget_ft` (squares after `start`; [] if none).
+## Unlike path_to the goal may be a square you can only pass through (a waypoint on an ally).
+func segment(start: Vector2i, goal: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := []) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if goal == start or budget_ft <= 0:
+		return out
+	var r := reachable(start, budget_ft, n, enemy_cells, other_cells, ignore)
+	if not r.has(goal):
+		return out
+	var c := goal
+	while c != start:
+		out.push_front(c)
+		c = r[c].from
+	return out
+
+
 ## Move actions (1 AP each) needed to cover `feet` at `speed`.
 static func move_actions(feet: int, speed: int) -> int:
 	return 0 if feet <= 0 else int(ceil(float(feet) / maxi(1, speed)))

@@ -42,6 +42,8 @@ Character creator
 - Moving: a line from the token to the cursor along the squares, a mark where each Move action
   (AP) ends, the feet used and left above the cursor, a thin outline of how far it can go.
   Colours, opacity, thickness, mark shape and label size are your own (Move display).
+- Draw path (switch on the move bar, bottom centre, remembered): lay each move out by hand
+  click squares as waypoints (the shortest stretch joins them) and/or drag over squares; click the last square again or Move to go; Undo step = right-click tap / Backspace / controller B; Clear = Esc. Red = leaving that square provokes an opportunity attack, orange = difficult. Online the GM re-checks the drawn path (BattleMap.check_path). Big tokens: pointing at any square they would cover counts (0.22.1 fix for stepping beside enemies).
 - The scene's light shows on the map (dim / dark shading; unseen squares dark for players).
 - Tokens for characters, monsters and mounts; 3D dice that land on the result the rules rolled,
   on every player's table.
