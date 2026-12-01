@@ -561,6 +561,11 @@ func auto_mini(words: String, salt := "") -> String:
 func _make_mini(t: Dictionary, n: int) -> TokenMini:
 	if not minis_on():
 		return null
+	if t.get("swarm") is Dictionary:
+		var sw := SwarmMini.new()
+		sw.name = "Mini"
+		sw.setup_swarm(t.swarm, n)
+		return sw
 	var id := mini_for(t)
 	var info := mini_info(id)
 	if info.is_empty():
@@ -588,7 +593,7 @@ func _token_sig(t: Dictionary) -> String:
 	if mid.begins_with("user:") and not UserMinis.has(UserMinis.hash_of(mid)):
 		mid += "?"      # its file hasn't arrived yet: rebuilt once it has
 	var um := UserMinis.meta(UserMinis.hash_of(mid)) if mid.begins_with("user:") else {}
-	return "%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {}))]
+	return "%s|%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {})), JSON.stringify(t.get("swarm", {}))]
 
 
 ## The Mini... picker for a token (GM: any token; a player: their own). Online, players ask the GM.
@@ -617,6 +622,265 @@ func set_mini(t: Dictionary, id: String) -> void:
 	if ch != null and "mini" in ch:
 		ch.mini = id
 	_rebuild_tokens()
+
+
+## The swarm look for a token (GM): kind, how many, colour, material, with a live preview.
+func swarm_dialog(t: Dictionary) -> void:
+	var v := _open_modal("Swarm look for %s" % t.name)
+	var cfg: Dictionary = (t.swarm as Dictionary).duplicate() if t.get("swarm") is Dictionary else SwarmMini.defaults("nanite")
+	var pv := SubViewportContainer.new()
+	pv.custom_minimum_size = Vector2(320, 240)
+	pv.stretch = true
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	pv.add_child(vp)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.12, 0.13, 0.17)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.7, 0.7, 0.75)
+	env.environment = e
+	vp.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 35, 0)
+	vp.add_child(sun)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.1, 1.9)
+	cam.rotation_degrees.x = -24
+	cam.fov = 45
+	vp.add_child(cam)
+	var base := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.44
+	cyl.bottom_radius = 0.46
+	cyl.height = 0.06
+	base.mesh = cyl
+	vp.add_child(base)
+	var holder := Node3D.new()
+	vp.add_child(holder)
+	var redraw := func():
+		for c in holder.get_children():
+			c.queue_free()
+		var sw := SwarmMini.new()
+		holder.add_child(sw)
+		sw.setup_swarm(cfg, 1)
+	var g := GridContainer.new()
+	g.columns = 2
+	var lk := Label.new()
+	lk.text = "Kind"
+	g.add_child(lk)
+	var ko := OptionButton.new()
+	var keys: Array = SwarmMini.KINDS.keys()
+	for i in keys.size():
+		ko.add_item(str(SwarmMini.KINDS[keys[i]]))
+		if keys[i] == str(cfg.kind):
+			ko.select(i)
+	g.add_child(ko)
+	var lc := Label.new()
+	lc.text = "Count"
+	g.add_child(lc)
+	var cs := SpinBox.new()
+	cs.min_value = 1
+	cs.max_value = SwarmMini.MAX_COUNT
+	cs.value = int(cfg.count)
+	g.add_child(cs)
+	var lco := Label.new()
+	lco.text = "Colour"
+	g.add_child(lco)
+	var cp := ColorPickerButton.new()
+	cp.color = Color.from_string(str(cfg.color), Color.WHITE)
+	cp.custom_minimum_size = Vector2(120, 30)
+	g.add_child(cp)
+	var lm := Label.new()
+	lm.text = "Material"
+	g.add_child(lm)
+	var mo := OptionButton.new()
+	var mats: Array = SwarmMini.MATERIALS.keys()
+	for i in mats.size():
+		mo.add_item(str(mats[i]).capitalize())
+		if mats[i] == str(cfg.material):
+			mo.select(i)
+	g.add_child(mo)
+	ko.item_selected.connect(func(i):
+		var d := SwarmMini.defaults(str(keys[i]))
+		cfg.kind = d.kind
+		cfg.count = d.count
+		cfg.color = d.color
+		cfg.material = d.material
+		cs.set_value_no_signal(int(d.count))
+		cp.color = Color.from_string(str(d.color), Color.WHITE)
+		mo.select(mats.find(d.material))
+		redraw.call())
+	cs.value_changed.connect(func(x):
+		cfg.count = int(x)
+		redraw.call())
+	cp.color_changed.connect(func(c):
+		cfg.color = c.to_html(false)
+		redraw.call())
+	mo.item_selected.connect(func(i):
+		cfg.material = str(mats[i])
+		redraw.call())
+	var row := HBoxContainer.new()
+	row.add_child(pv)
+	row.add_child(g)
+	v.add_child(row)
+	v.add_child(_rich("[color=#9aa0b4]A look only: the monster's rules stay the same. Split it into groups or merge groups back from its token.[/color]"))
+	var br := HBoxContainer.new()
+	v.add_child(br)
+	br.add_child(_button("Use this swarm", func():
+		t.swarm = cfg.duplicate()
+		_close_modal()
+		refresh_minis()
+		_show_info()))
+	if t.get("swarm") is Dictionary:
+		br.add_child(_button("Remove swarm look", func():
+			t.erase("swarm")
+			_close_modal()
+			refresh_minis()
+			_show_info()))
+	br.add_child(_button("Cancel", _close_modal))
+	redraw.call()
+
+
+## GM: split a swarm into 2-6 groups; each group's HP and count are set here (the first stays the
+## original token, the others are new tokens next to it, joining the fight if one is running).
+func split_dialog(t: Dictionary) -> void:
+	var v := _open_modal("Split %s" % t.name)
+	var rows := VBoxContainer.new()
+	var groups := [2]
+	var spins: Array = []
+	var build := func():
+		for c in rows.get_children():
+			c.queue_free()
+		spins.clear()
+		var n: int = groups[0]
+		var hp_total := int(t.get("hp", 0))
+		var cnt_total := int(t.swarm.get("count", 1))
+		var hdr := HBoxContainer.new()
+		rows.add_child(hdr)
+		for h in ["Group", "HP", "Count"]:
+			var l := Label.new()
+			l.text = h
+			l.custom_minimum_size.x = 110
+			hdr.add_child(l)
+		for i in n:
+			var r := HBoxContainer.new()
+			rows.add_child(r)
+			var gl := Label.new()
+			gl.text = "%d%s" % [i + 1, " (this token)" if i == 0 else ""]
+			gl.custom_minimum_size.x = 110
+			r.add_child(gl)
+			var hs := SpinBox.new()
+			hs.min_value = 1
+			hs.max_value = maxi(1, int(t.get("max_hp", hp_total)) * 2)
+			hs.value = maxi(1, hp_total / n + (hp_total % n if i == 0 else 0))
+			r.add_child(hs)
+			var csn := SpinBox.new()
+			csn.min_value = 1
+			csn.max_value = SwarmMini.MAX_COUNT
+			csn.value = maxi(1, cnt_total / n)
+			r.add_child(csn)
+			spins.append([hs, csn])
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var tl := Label.new()
+	tl.text = "Groups"
+	top.add_child(tl)
+	var gs := SpinBox.new()
+	gs.min_value = 2
+	gs.max_value = 6
+	gs.value = 2
+	gs.value_changed.connect(func(x):
+		groups[0] = int(x)
+		build.call())
+	top.add_child(gs)
+	v.add_child(rows)
+	build.call()
+	var br := HBoxContainer.new()
+	v.add_child(br)
+	br.add_child(_button("Split", func():
+		var vals := spins.map(func(s): return [int(s[0].value), int(s[1].value)])
+		_close_modal()
+		split_swarm(t, vals)))
+	br.add_child(_button("Cancel", _close_modal))
+
+
+## vals = [[hp, count], ...]: the first for this token, one new token per further entry.
+func split_swarm(t: Dictionary, vals: Array) -> Array:
+	var made := []
+	if vals.is_empty():
+		return made
+	var base_name := str(t.name)
+	t.hp = int(vals[0][0])
+	t.swarm.count = int(vals[0][1])
+	var n := BattleMap.size_cells(t.size)
+	for i in range(1, vals.size()):
+		var c := t.duplicate(true)
+		c.erase("id")
+		c.hp = int(vals[i][0])
+		c.swarm = (t.swarm as Dictionary).duplicate()
+		c.swarm.count = int(vals[i][1])
+		c.name = "%s (%d)" % [base_name, i + 1]
+		var cell := state.free_cell_near(TableState.cell_of(t), n)
+		c.cell = [cell.x, cell.y]
+		var nt := state.add_token(c)
+		if in_combat():
+			for line in cmb().add_to_order(nt, int(t.get("initiative", 0))):
+				_log(line)
+		made.append(nt)
+	_log("[b]%s[/b] splits into %d groups." % [base_name, vals.size()])
+	_rebuild_tokens()
+	_recompute_reach()
+	_refresh_combat_panel()
+	return made
+
+
+## GM: merge another group of the same swarm look (within 2 squares) into this one.
+func merge_dialog(t: Dictionary) -> void:
+	var v := _open_modal("Merge into %s" % t.name)
+	var near := merge_candidates(t)
+	if near.is_empty():
+		v.add_child(_rich("No other swarm group of the same kind within 2 squares."))
+	for o in near:
+		var oo: Dictionary = o
+		v.add_child(_button("%s  (%d HP, %d)" % [oo.name, int(oo.get("hp", 0)), int(oo.swarm.get("count", 0))], func():
+			_close_modal()
+			merge_swarm(t, oo)))
+	v.add_child(_button("Cancel", _close_modal))
+
+
+func merge_candidates(t: Dictionary) -> Array:
+	var out := []
+	var c := TableState.cell_of(t)
+	for o in state.tokens:
+		if int(o.id) == int(t.id) or not (o.get("swarm") is Dictionary):
+			continue
+		if str(o.swarm.get("kind", "")) != str(t.swarm.get("kind", "")):
+			continue
+		var d := TableState.cell_of(o) - c
+		if maxi(absi(d.x), absi(d.y)) <= 2:
+			out.append(o)
+	return out
+
+
+func merge_swarm(t: Dictionary, o: Dictionary) -> void:
+	t.hp = int(t.get("hp", 0)) + int(o.get("hp", 0))
+	t.max_hp = maxi(int(t.get("max_hp", 0)), int(t.hp))
+	t.swarm.count = mini(SwarmMini.MAX_COUNT, int(t.swarm.get("count", 0)) + int(o.swarm.get("count", 0)))
+	if in_combat():
+		var oi: int = (state.combat.order as Array).find(int(o.id))
+		if oi >= 0:
+			state.combat.order.remove_at(oi)
+			if oi < int(state.combat.turn):
+				state.combat.turn = int(state.combat.turn) - 1
+	state.remove_token(int(o.id))
+	_log("[b]%s[/b] merges into [b]%s[/b]." % [o.name, t.name])
+	if selected == int(o.id):
+		selected = int(t.id)
+	_rebuild_tokens()
+	_recompute_reach()
+	_refresh_combat_panel()
 
 
 ## Remakes only the tokens whose mini changed (a mini file arrived, a pick, the toggle).
@@ -2292,14 +2556,23 @@ func _show_info() -> void:
 			_log("[color=#%s]No room for %s at that size.[/color]" % [C_BAD.to_html(false), t.name]))
 	row.add_child(zo)
 	if minis_on() and (not is_client() or my_tokens.has(int(t.id))):
-		var mrow := HBoxContainer.new()
-		info_box.add_child(mrow)
 		var mi := MiniPicker.info(mini_for(t))
 		var ml := Label.new()
 		ml.text = "Mini: %s%s" % [mi.get("name", "none"), "" if str(t.get("mini", "")) != "" else " (auto)"]
-		ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mrow.add_child(ml)
+		info_box.add_child(ml)
+		var mrow := HFlowContainer.new()
+		info_box.add_child(mrow)
 		mrow.add_child(_button("Mini…", func(): pick_mini(t)))
+		if not is_client():
+			mrow.add_child(_button("Swarm…", func(): swarm_dialog(t)))
+	if not is_client() and t.get("swarm") is Dictionary:
+		var sl := Label.new()
+		sl.text = "Swarm: %s, %d" % [SwarmMini.KINDS.get(str(t.swarm.get("kind", "")), "Swarm"), int(t.swarm.get("count", 0))]
+		info_box.add_child(sl)
+		var srow := HFlowContainer.new()
+		info_box.add_child(srow)
+		srow.add_child(_button("Split…", func(): split_dialog(t)))
+		srow.add_child(_button("Merge…", func(): merge_dialog(t)))
 	if t.has("hp"):
 		var hrow := HBoxContainer.new()
 		info_box.add_child(hrow)

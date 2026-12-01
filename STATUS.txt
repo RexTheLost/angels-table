@@ -34,6 +34,9 @@ Character creator
   (CC0), auto-picked by monster type / ancestry, or chosen in the creator and at the table; import
   your own .glb / .gltf (up to 10 MB, sent to the other players online) and map its animations.
   Idle, walk, attack, hit and down; a missing clip gets a simple motion.
+- Swarm looks for any monster (GM): nanites, fairy cloud, fairy with glitter, small slimes, slime
+  jelly; count (up to 400), colour, material (metal, chrome, gold, glow, crystal, goo, stone, matte).
+  The GM splits a swarm into 2-6 groups (setting each group's HP and count) and merges groups back.
 - Map library: save a map on its own, load it into any table (solo or online), put the tokens on
   its start squares. Or a picture of your own battle map under the grid (players get it too).
 - Moving: a line from the token to the cursor along the squares, a mark where each Move action
