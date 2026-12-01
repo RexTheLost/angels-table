@@ -1,6 +1,6 @@
 ANGEL'S TABLE - design doc (source of truth)
 ============================================
-Started 2026-11-24. Personal use until the user decides it is ready to release.
+Started 2026-11-24. Personal use at first; the source repo went public 2026-12-01.
 
 WHAT IT IS
 ----------
