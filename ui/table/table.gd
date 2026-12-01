@@ -252,6 +252,15 @@ func _apply_move_style() -> void:
 
 func _move_style_dialog() -> void:
 	var v: VBoxContainer = _open_modal("Move display")
+	v.add_child(_heading("Tokens"))
+	var mc := CheckBox.new()
+	mc.text = "3D minis (off: flat standees)"
+	mc.button_pressed = minis_on()
+	mc.toggled.connect(func(on):
+		Session.settings.minis = on
+		Session.save_settings()
+		_rebuild_tokens())
+	v.add_child(mc)
 	v.add_child(_rich("How the path line, the reach outline and the Move-action marks look (only on this device)."))
 	var st := _move_style()
 	var mine: Dictionary = (Session.settings.get("move_style", {}) as Dictionary).duplicate() if Session.settings.get("move_style", {}) is Dictionary else {}
@@ -470,6 +479,112 @@ func _wall_texture(look: int) -> Texture2D:
 		return load("res://assets/walls/%s.jpg" % WALL_LOOKS[look - 1])
 	var gi := look - WALL_LOOKS.size() - 1
 	return load("res://assets/ground/%s.jpg" % GROUNDS[gi]) if gi < GROUNDS.size() else null
+
+
+## 3D minis for tokens (data/minis.json; models in assets/minis and assets/props, CC0, see
+## assets/minis/CREDITS.txt). Settings "minis" off = the flat standees.
+var _mini_catalog: Array = []
+var _mini_scenes := {}
+
+
+func minis_on() -> bool:
+	return bool(Session.settings.get("minis", true))
+
+
+func mini_catalog() -> Array:
+	if _mini_catalog.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/minis.json"))
+		_mini_catalog = j if j is Array else []
+	return _mini_catalog
+
+
+func mini_info(id: String) -> Dictionary:
+	for p in mini_catalog():
+		if str(p.id) == id:
+			return p
+	return {}
+
+
+## The words a token is known by (monster type and name, or the character's race / ancestry).
+func _token_words(t: Dictionary) -> String:
+	var w := str(t.get("name", ""))
+	if t.has("monster"):
+		var m := rd.find("monsters", "monsterId", str(t.monster))
+		w += " %s %s" % [m.get("type", ""), m.get("name", "")]
+	elif t.has("custom"):
+		w += " %s %s" % [t.custom.get("type", ""), t.custom.get("name", "")]
+	var ch = characters.get(int(t.get("id", -1)))
+	if ch != null:
+		w += " %s %s %s human" % [ch.race_name, ch.subrace_name, ch.clan_name]
+	return w.to_lower()
+
+
+## The mini a token shows: its own pick, else one matched to its type / ancestry.
+func mini_for(t: Dictionary) -> String:
+	if str(t.get("mini", "")) != "":
+		return str(t.mini)
+	var ch = characters.get(int(t.get("id", -1)))
+	if ch != null and "mini" in ch and str(ch.mini) != "":
+		return str(ch.mini)
+	return auto_mini(_token_words(t), str(t.get("name", "")))
+
+
+## Best catalog match for some words (tags found in them score; ties picked by the name).
+func auto_mini(words: String, salt := "") -> String:
+	var have := {}
+	var rx := RegEx.create_from_string("[a-z-]+")
+	for m in rx.search_all(words.to_lower()):
+		have[m.get_string()] = true
+	var best := []
+	var top := 0
+	for p in mini_catalog():
+		var score := 0
+		for tag in str(p.get("tags", "")).split(" ", false):
+			if have.has(tag):
+				score += 1 if tag in ["human", "humanoid"] else 2
+		if score > top:
+			top = score
+			best = [p]
+		elif score == top and score > 0:
+			best.append(p)
+	if best.is_empty():
+		for p in mini_catalog():
+			if str(p.group) == "People":
+				best.append(p)
+	if best.is_empty():
+		return ""
+	return str(best[abs(hash(salt)) % best.size()].id)
+
+
+func _make_mini(t: Dictionary, n: int) -> TokenMini:
+	if not minis_on():
+		return null
+	var info := mini_info(mini_for(t))
+	if info.is_empty():
+		return null
+	var f := str(info.file)
+	if not _mini_scenes.has(f):
+		_mini_scenes[f] = load(f)
+	var ps: PackedScene = _mini_scenes[f]
+	if ps == null:
+		return null
+	var mini := TokenMini.new()
+	mini.name = "Mini"
+	mini.setup(ps.instantiate(), n, 0.08, info.get("anims", {}))
+	return mini
+
+
+## The attacker's mini turns to the target and strikes.
+func mini_attack(att: Dictionary, def: Dictionary) -> void:
+	var an: Node3D = token_nodes.get(int(att.id))
+	var dn: Node3D = token_nodes.get(int(def.id))
+	if an == null:
+		return
+	var mini: TokenMini = an.get_node_or_null("Mini")
+	if mini:
+		if dn:
+			mini.face(dn.position - an.position)
+		mini.attack()
 
 
 ## Map props (data/props.json; models in assets/props, CC0 Kenney / Poly Pizza, see its CREDITS.txt).
@@ -906,6 +1021,9 @@ func _make_token(t: Dictionary) -> void:
 	var face := Node3D.new()
 	face.name = "Face"
 	root.add_child(face)
+	var card_root := Node3D.new()
+	card_root.name = "Card"
+	face.add_child(card_root)
 	var card := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.72, 0.95) * n
@@ -915,7 +1033,7 @@ func _make_token(t: Dictionary) -> void:
 	cmat.albedo_color = col.darkened(0.45)
 	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	card.material_override = cmat
-	face.add_child(card)
+	card_root.add_child(card)
 	var border := MeshInstance3D.new()
 	var bq := QuadMesh.new()
 	bq.size = Vector2(0.8, 1.03) * n
@@ -925,16 +1043,21 @@ func _make_token(t: Dictionary) -> void:
 	bomat.albedo_color = col
 	bomat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	border.material_override = bomat
-	face.add_child(border)
+	card_root.add_child(border)
 	var ini := Label3D.new()
 	ini.text = _initials(str(t.name))
 	ini.font_size = 96
 	ini.pixel_size = 0.004 * n
 	ini.position = Vector3(0, card.position.y + 0.05 * n, 0.01)
 	ini.outline_size = 0
-	face.add_child(ini)
-	# HP bar above the card (world-sized, so neighbours never overlap)
-	var bar_y := 0.08 + 1.03 * n + 0.1
+	card_root.add_child(ini)
+	# a 3D mini instead of the card (when minis are on and one fits this token)
+	var mini := _make_mini(t, n)
+	if mini:
+		root.add_child(mini)
+		card_root.visible = false
+	# HP bar above the card / mini (world-sized, so neighbours never overlap)
+	var bar_y := maxf(0.08 + 1.03 * n + 0.1, (mini.height + 0.15) if mini else 0.0)
 	var bar_bg := MeshInstance3D.new()
 	var bgq := QuadMesh.new()
 	bgq.size = Vector2(0.76 * n, 0.1)
@@ -1004,7 +1127,16 @@ func _update_token_label(t: Dictionary) -> void:
 		lean = 1.45
 	elif bool(t.get("prone", false)) or bool(t.get("downed", false)):
 		lean = 0.9
-	face.rotation.x = -lean
+	var mini: TokenMini = node.get_node_or_null("Mini")
+	if mini:
+		# minis play their fall; a lost HP plays the hit
+		mini.set_down(bool(t.get("dead", false)) or bool(t.get("downed", false)) or (t.has("hp") and int(t.hp) <= 0))
+		if t.has("hp"):
+			if node.has_meta("hp") and int(t.hp) < int(node.get_meta("hp")):
+				mini.hit()
+			node.set_meta("hp", int(t.hp))
+	else:
+		face.rotation.x = -lean
 	label.visible = int(t.id) == selected or (state.map.in_bounds(hover_cell) and int(state.token_at(hover_cell).get("id", -1)) == int(t.id))
 	node.get_node("Ring").visible = int(t.id) == selected
 	if t.has("hp"):
@@ -1034,6 +1166,15 @@ func _process(_delta: float) -> void:
 		var face: Node3D = node.get_node("Face")
 		var d := cp - node.global_position
 		face.rotation.y = atan2(d.x, d.z)
+		var mini: TokenMini = node.get_node_or_null("Mini")
+		if mini:
+			# walking while the token slides along its path, facing the way it goes
+			var prev: Vector3 = node.get_meta("pp", node.position)
+			var step: Vector3 = node.position - prev
+			mini.set_moving(step.length() > 0.0005)
+			if step.length() > 0.0005:
+				mini.face(step)
+			node.set_meta("pp", node.position)
 	var pan := Vector2.ZERO
 	if not _typing():
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -3386,6 +3527,7 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	if is_client():
 		net.intent({"what": "attack", "id": int(att.id), "target": int(def.id), "kind": kind, "weapon": int(weapon_choice.get(int(att.id), 0))})
 		return
+	mini_attack(att, def)
 	if cmb().active() and cmb().is_current(att):
 		_rewind_snapshot(att)
 	busy = true

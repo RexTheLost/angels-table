@@ -1,0 +1,73 @@
+3D minis. CC0 1.0 (public domain) unless noted.
+
+Poly Pizza (poly.pizza):
+  Adventurer: "Adventurer" by Quaternius, https://poly.pizza/m/5EGWBMpuXq
+  Adventurer (2): "Adventurer" by Quaternius, https://poly.pizza/m/ZwF0K7WBmu
+  Hooded adventurer: "Hooded Adventurer" by Quaternius, https://poly.pizza/m/y9KWOVG21R
+  Traveller: "Character Animated" by Quaternius, https://poly.pizza/m/DgOCW9ZCRJ
+  Townsman: "Characters Matt" by Quaternius, https://poly.pizza/m/66kQ4dBBC7
+  Townswoman: "Characters Sam" by Quaternius, https://poly.pizza/m/UcLErL2W37
+  Fighter: "Characters Shaun" by Quaternius, https://poly.pizza/m/eJFT9MxzOM
+  Scout: "Lis" by Quaternius, https://poly.pizza/m/gjuwleUT1U
+  King: "King" by Quaternius, https://poly.pizza/m/I1gTjmuK2m
+  Wizard: "Wizard" by Quaternius, https://poly.pizza/m/o87Upt5uHX
+  Ninja: "Ninja" by Quaternius, https://poly.pizza/m/xGYmeDpfTu
+  Ninja (2): "Ninja" by Quaternius, https://poly.pizza/m/mCNoqcqpvC
+  Pirate captain: "Pirate Captain" by Quaternius, https://poly.pizza/m/sN18LyyHAU
+  Adventurer woman: "Animated Woman" by Quaternius, https://poly.pizza/m/nIItLV9nxS
+  Woman: "Animated Woman" by Quaternius, https://poly.pizza/m/9kF7eTDbhO
+  Mako: "Mako" by Quaternius, https://poly.pizza/m/2urczqZ9Xf
+  Anne: "Anne" by Quaternius, https://poly.pizza/m/tZYaOQ4l94
+  Fox: "Fox" by Quaternius, https://poly.pizza/m/Bc97C66HKi
+  Cat: "Cat" by Quaternius, https://poly.pizza/m/qKICY6xla2
+  Shiba dog: "Shiba Inu" by Quaternius, https://poly.pizza/m/y4wdQpg767
+  Rabbit: "Rabbit" by Quaternius, https://poly.pizza/m/mKev485XTR
+  Wolf: "Wolf" by Quaternius, https://poly.pizza/m/P1gU3Qkr9r
+  Grey wolf: "Wolf" by Quaternius, https://poly.pizza/m/XU7oNeKShV
+  Husky: "Husky" by Quaternius, https://poly.pizza/m/wcWiuEqwzq
+  Cow: "Cow" by Quaternius, https://poly.pizza/m/26zM1outCr
+  Bull: "Bull" by Quaternius, https://poly.pizza/m/a8PIIYwF7r
+  Horse: "Horse" by Quaternius, https://poly.pizza/m/qvTrSG9pZF
+  Pony: "Horse" by Quaternius, https://poly.pizza/m/F8HAAcLeBL
+  Rat: "Rat" by Quaternius, https://poly.pizza/m/iltq5bVNaV
+  Chicken: "Chicken" by Quaternius, https://poly.pizza/m/Z3RCoCYss4
+  Goblin: "Goblin" by Quaternius, https://poly.pizza/m/OdCOFSmEhl
+  Orc: "Orc" by Quaternius, https://poly.pizza/m/5vO2YJsPEf
+  Orc brute: "Orc Enemy" by Quaternius, https://poly.pizza/m/Q3z8ZX4kUy
+  Yeti: "Yeti" by Quaternius, https://poly.pizza/m/S1E7idPFhe
+  Yeti (2): "Yeti" by Quaternius, https://poly.pizza/m/ceRHrn8HHE
+  Yeti (3): "Yeti" by Quaternius, https://poly.pizza/m/xtMYEVzyw0
+  Giant: "Giant" by Quaternius, https://poly.pizza/m/BldaiPtyJa
+  Zombie: "Zombie" by Quaternius, https://poly.pizza/m/VlXjG0N8Eg
+  Skeleton: "Skeleton" by Quaternius, https://poly.pizza/m/DM4QScSmbS
+  Skeleton warrior: "Skeleton" by Quaternius, https://poly.pizza/m/1XZD9GK6Kj
+  Skeleton mage: "Skeleton" by Quaternius, https://poly.pizza/m/yq5ATpujSt
+  Imp: "Demon" by Quaternius, https://poly.pizza/m/Mo2ky6vkf8
+  Dragon: "Dragon" by Quaternius, https://poly.pizza/m/VBvzjFIYws
+  Great dragon: "Dragon Evolved" by Quaternius, https://poly.pizza/m/LlwD0QNUPj
+  Dragon (2): "Dragon" by Quaternius, https://poly.pizza/m/3rUm1cN3yp
+  T-Rex: "T-Rex" by Quaternius, https://poly.pizza/m/UYtneO5FpF
+  Raptor: "Velociraptor" by Quaternius, https://poly.pizza/m/cnlGH2UcDd
+  Triceratops: "Triceratops" by Quaternius, https://poly.pizza/m/IGvrUqGrRM
+  Stegosaurus: "Stegosaurus" by Quaternius, https://poly.pizza/m/eFcNbOlpvl
+  Bat: "Bat" by Quaternius, https://poly.pizza/m/hNO9XvjlKa
+  Bee: "Bee Enemy" by Quaternius, https://poly.pizza/m/6HsU6GQt3a
+  Armoured bee: "Armabee" by Quaternius, https://poly.pizza/m/42djT5zJnx
+  Queen bee: "Armabee Evolved" by Quaternius, https://poly.pizza/m/GcttdvsqsQ
+  Wasp: "Wasp" by Quaternius, https://poly.pizza/m/3aQgc75sUR
+  Crab: "Crab Enemy" by Quaternius, https://poly.pizza/m/Gs3yfsV5lB
+  Robot: "Robot Enemy" by Quaternius, https://poly.pizza/m/1gNo5ezvmr
+  Flying drone: "Robot Enemy Flying" by Quaternius, https://poly.pizza/m/lF3jeRJwiH
+  Mech: "Mech" by Quaternius, https://poly.pizza/m/4UvIHxnoSR
+  Mech (2): "Mech" by Quaternius, https://poly.pizza/m/tLs9mFVCSU
+  Gun robot: "Robot Enemy Large Gun" by Quaternius, https://poly.pizza/m/mWojM4i2IH
+  Mushroom folk: "Mushnub" by Quaternius, https://poly.pizza/m/LWKmS30Xxl
+  Blob: "Enemy Small" by Quaternius, https://poly.pizza/m/4LjT020LQh
+  Big blob: "Enemy Large" by Quaternius, https://poly.pizza/m/UgBmRVnQ9h
+  Pink slime: "Pink Slime" by Quaternius, https://poly.pizza/m/AyP8sQmDLh
+  Squidle: "Squidle" by Quaternius, https://poly.pizza/m/54QyRcsogk
+  Glub: "Glub" by Quaternius, https://poly.pizza/m/x59pqJscry
+  Alien: "Alien" by Quaternius, https://poly.pizza/m/HYUUkdugoP
+
+Kenney (www.kenney.nl): Mini Characters, Graveyard Kit characters.
+Reused from the props: Quaternius / Kay Lousberg models listed in assets/props/CREDITS.txt.

@@ -1,0 +1,758 @@
+[
+ {
+  "id": "poly/adventurer_a",
+  "name": "Adventurer",
+  "group": "People",
+  "file": "res://assets/minis/poly/adventurer_a.glb",
+  "tags": "human humanoid hero"
+ },
+ {
+  "id": "poly/adventurer_b",
+  "name": "Adventurer (2)",
+  "group": "People",
+  "file": "res://assets/minis/poly/adventurer_b.glb",
+  "tags": "human humanoid hero"
+ },
+ {
+  "id": "poly/hooded",
+  "name": "Hooded adventurer",
+  "group": "People",
+  "file": "res://assets/minis/poly/hooded.glb",
+  "tags": "human humanoid rogue hooded"
+ },
+ {
+  "id": "poly/char_a",
+  "name": "Traveller",
+  "group": "People",
+  "file": "res://assets/minis/poly/char_a.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/matt",
+  "name": "Townsman",
+  "group": "People",
+  "file": "res://assets/minis/poly/matt.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/sam",
+  "name": "Townswoman",
+  "group": "People",
+  "file": "res://assets/minis/poly/sam.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/shaun",
+  "name": "Fighter",
+  "group": "People",
+  "file": "res://assets/minis/poly/shaun.glb",
+  "tags": "human humanoid fighter"
+ },
+ {
+  "id": "poly/lis",
+  "name": "Scout",
+  "group": "People",
+  "file": "res://assets/minis/poly/lis.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/king",
+  "name": "King",
+  "group": "People",
+  "file": "res://assets/minis/poly/king.glb",
+  "tags": "human humanoid king noble"
+ },
+ {
+  "id": "poly/wizard",
+  "name": "Wizard",
+  "group": "People",
+  "file": "res://assets/minis/poly/wizard.glb",
+  "tags": "human humanoid wizard mage caster"
+ },
+ {
+  "id": "poly/ninja_a",
+  "name": "Ninja",
+  "group": "People",
+  "file": "res://assets/minis/poly/ninja_a.glb",
+  "tags": "human humanoid ninja assassin"
+ },
+ {
+  "id": "poly/ninja_b",
+  "name": "Ninja (2)",
+  "group": "People",
+  "file": "res://assets/minis/poly/ninja_b.glb",
+  "tags": "human humanoid ninja"
+ },
+ {
+  "id": "poly/pirate_captain",
+  "name": "Pirate captain",
+  "group": "People",
+  "file": "res://assets/minis/poly/pirate_captain.glb",
+  "tags": "human humanoid pirate bandit"
+ },
+ {
+  "id": "poly/woman_a",
+  "name": "Adventurer woman",
+  "group": "People",
+  "file": "res://assets/minis/poly/woman_a.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/woman_b",
+  "name": "Woman",
+  "group": "People",
+  "file": "res://assets/minis/poly/woman_b.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/mako",
+  "name": "Mako",
+  "group": "People",
+  "file": "res://assets/minis/poly/mako.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/anne",
+  "name": "Anne",
+  "group": "People",
+  "file": "res://assets/minis/poly/anne.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "poly/fox",
+  "name": "Fox",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/fox.glb",
+  "tags": "fox kitsune"
+ },
+ {
+  "id": "poly/cat",
+  "name": "Cat",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/cat.glb",
+  "tags": "cat catfolk nekomata cait sith"
+ },
+ {
+  "id": "poly/shiba",
+  "name": "Shiba dog",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/shiba.glb",
+  "tags": "dog dogfolk cu sith"
+ },
+ {
+  "id": "poly/rabbit",
+  "name": "Rabbit",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/rabbit.glb",
+  "tags": "rabbit rabbitfolk"
+ },
+ {
+  "id": "poly/wolf",
+  "name": "Wolf",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/wolf.glb",
+  "tags": "wolf wolf-folk beast hound"
+ },
+ {
+  "id": "poly/wolf_b",
+  "name": "Grey wolf",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/wolf_b.glb",
+  "tags": "wolf beast"
+ },
+ {
+  "id": "poly/husky",
+  "name": "Husky",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/husky.glb",
+  "tags": "dog wolf"
+ },
+ {
+  "id": "poly/cow",
+  "name": "Cow",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/cow.glb",
+  "tags": "cow cowfolk"
+ },
+ {
+  "id": "poly/bull",
+  "name": "Bull",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/bull.glb",
+  "tags": "bull bullfolk minotaur"
+ },
+ {
+  "id": "poly/horse",
+  "name": "Horse",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/horse.glb",
+  "tags": "horse horse-folk centaur mount"
+ },
+ {
+  "id": "poly/horse_b",
+  "name": "Pony",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/horse_b.glb",
+  "tags": "horse"
+ },
+ {
+  "id": "poly/rat",
+  "name": "Rat",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/rat.glb",
+  "tags": "rat ratfolk"
+ },
+ {
+  "id": "poly/chicken",
+  "name": "Chicken",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/minis/poly/chicken.glb",
+  "tags": "bird chicken"
+ },
+ {
+  "id": "poly/goblin",
+  "name": "Goblin",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/goblin.glb",
+  "tags": "goblin"
+ },
+ {
+  "id": "poly/orc",
+  "name": "Orc",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/orc.glb",
+  "tags": "orc oni brute"
+ },
+ {
+  "id": "poly/orc_b",
+  "name": "Orc brute",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/orc_b.glb",
+  "tags": "orc"
+ },
+ {
+  "id": "poly/yeti_a",
+  "name": "Yeti",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/yeti_a.glb",
+  "tags": "yeti snow beast"
+ },
+ {
+  "id": "poly/yeti_b",
+  "name": "Yeti (2)",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/yeti_b.glb",
+  "tags": "yeti bear bearfolk"
+ },
+ {
+  "id": "poly/yeti_c",
+  "name": "Yeti (3)",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/yeti_c.glb",
+  "tags": "yeti"
+ },
+ {
+  "id": "poly/giant",
+  "name": "Giant",
+  "group": "Humanoid monsters",
+  "file": "res://assets/minis/poly/giant.glb",
+  "tags": "giant ogre troll boss"
+ },
+ {
+  "id": "poly/zombie",
+  "name": "Zombie",
+  "group": "Undead",
+  "file": "res://assets/minis/poly/zombie.glb",
+  "tags": "zombie undead ghoul jiangshi"
+ },
+ {
+  "id": "poly/skeleton_a",
+  "name": "Skeleton",
+  "group": "Undead",
+  "file": "res://assets/minis/poly/skeleton_a.glb",
+  "tags": "skeleton undead"
+ },
+ {
+  "id": "poly/skeleton_b",
+  "name": "Skeleton warrior",
+  "group": "Undead",
+  "file": "res://assets/minis/poly/skeleton_b.glb",
+  "tags": "skeleton undead warrior"
+ },
+ {
+  "id": "poly/skeleton_c",
+  "name": "Skeleton mage",
+  "group": "Undead",
+  "file": "res://assets/minis/poly/skeleton_c.glb",
+  "tags": "skeleton undead mage lich"
+ },
+ {
+  "id": "poly/demon_c",
+  "name": "Imp",
+  "group": "Fiends",
+  "file": "res://assets/minis/poly/demon_c.glb",
+  "tags": "demon fiend imp"
+ },
+ {
+  "id": "poly/dragon_a",
+  "name": "Dragon",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/dragon_a.glb",
+  "tags": "dragon drake wyvern"
+ },
+ {
+  "id": "poly/dragon_b",
+  "name": "Great dragon",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/dragon_b.glb",
+  "tags": "dragon boss"
+ },
+ {
+  "id": "poly/dragon_c",
+  "name": "Dragon (2)",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/dragon_c.glb",
+  "tags": "dragon"
+ },
+ {
+  "id": "poly/trex",
+  "name": "T-Rex",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/trex.glb",
+  "tags": "dinosaur beast boss"
+ },
+ {
+  "id": "poly/raptor",
+  "name": "Raptor",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/raptor.glb",
+  "tags": "dinosaur lizard lizardfolk beast"
+ },
+ {
+  "id": "poly/triceratops",
+  "name": "Triceratops",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/triceratops.glb",
+  "tags": "dinosaur beast"
+ },
+ {
+  "id": "poly/stegosaurus",
+  "name": "Stegosaurus",
+  "group": "Dragons & dinosaurs",
+  "file": "res://assets/minis/poly/stegosaurus.glb",
+  "tags": "dinosaur beast"
+ },
+ {
+  "id": "poly/bat",
+  "name": "Bat",
+  "group": "Insects & critters",
+  "file": "res://assets/minis/poly/bat.glb",
+  "tags": "bat beast flying"
+ },
+ {
+  "id": "poly/bee",
+  "name": "Bee",
+  "group": "Insects & critters",
+  "file": "res://assets/minis/poly/bee.glb",
+  "tags": "bee insect"
+ },
+ {
+  "id": "poly/armabee",
+  "name": "Armoured bee",
+  "group": "Insects & critters",
+  "file": "res://assets/minis/poly/armabee.glb",
+  "tags": "bee wasp insect"
+ },
+ {
+  "id": "poly/armabee_b",
+  "name": "Queen bee",
+  "group": "Insects & critters",
+  "file": "res://assets/minis/poly/armabee_b.glb",
+  "tags": "bee insect boss"
+ },
+ {
+  "id": "poly/wasp",
+  "name": "Wasp",
+  "group": "Insects & critters",
+  "file": "res://assets/minis/poly/wasp.glb",
+  "tags": "wasp insect mothfolk"
+ },
+ {
+  "id": "poly/crab",
+  "name": "Crab",
+  "group": "Insects & critters",
+  "file": "res://assets/minis/poly/crab.glb",
+  "tags": "crab insect"
+ },
+ {
+  "id": "poly/robot_enemy",
+  "name": "Robot",
+  "group": "Constructs",
+  "file": "res://assets/minis/poly/robot_enemy.glb",
+  "tags": "construct robot golem marionette"
+ },
+ {
+  "id": "poly/robot_flying",
+  "name": "Flying drone",
+  "group": "Constructs",
+  "file": "res://assets/minis/poly/robot_flying.glb",
+  "tags": "construct drone"
+ },
+ {
+  "id": "poly/mech_a",
+  "name": "Mech",
+  "group": "Constructs",
+  "file": "res://assets/minis/poly/mech_a.glb",
+  "tags": "construct mech golem boss"
+ },
+ {
+  "id": "poly/mech_b",
+  "name": "Mech (2)",
+  "group": "Constructs",
+  "file": "res://assets/minis/poly/mech_b.glb",
+  "tags": "construct mech"
+ },
+ {
+  "id": "poly/robot_gun",
+  "name": "Gun robot",
+  "group": "Constructs",
+  "file": "res://assets/minis/poly/robot_gun.glb",
+  "tags": "construct robot"
+ },
+ {
+  "id": "poly/mushnub",
+  "name": "Mushroom folk",
+  "group": "Slimes & blobs",
+  "file": "res://assets/minis/poly/mushnub.glb",
+  "tags": "plant mushroom fungus dryad"
+ },
+ {
+  "id": "poly/enemy_small",
+  "name": "Blob",
+  "group": "Slimes & blobs",
+  "file": "res://assets/minis/poly/enemy_small.glb",
+  "tags": "slime blob"
+ },
+ {
+  "id": "poly/enemy_large",
+  "name": "Big blob",
+  "group": "Slimes & blobs",
+  "file": "res://assets/minis/poly/enemy_large.glb",
+  "tags": "slime blob boss"
+ },
+ {
+  "id": "poly/pink_slime",
+  "name": "Pink slime",
+  "group": "Slimes & blobs",
+  "file": "res://assets/minis/poly/pink_slime.glb",
+  "tags": "slime slimefolk"
+ },
+ {
+  "id": "poly/squidle",
+  "name": "Squidle",
+  "group": "Aberrations",
+  "file": "res://assets/minis/poly/squidle.glb",
+  "tags": "aberration squid tentacle selkie"
+ },
+ {
+  "id": "poly/glub_b",
+  "name": "Glub",
+  "group": "Aberrations",
+  "file": "res://assets/minis/poly/glub_b.glb",
+  "tags": "aberration fish"
+ },
+ {
+  "id": "poly/alien_b",
+  "name": "Alien",
+  "group": "Aberrations",
+  "file": "res://assets/minis/poly/alien_b.glb",
+  "tags": "aberration alien"
+ },
+ {
+  "id": "prop:poly/demon_a",
+  "name": "Demon",
+  "group": "Fiends",
+  "file": "res://assets/props/poly/demon_a.glb",
+  "tags": "demon fiend boss"
+ },
+ {
+  "id": "prop:poly/demon_b",
+  "name": "Horned demon",
+  "group": "Fiends",
+  "file": "res://assets/props/poly/demon_b.glb",
+  "tags": "demon fiend oni"
+ },
+ {
+  "id": "prop:poly/blue_demon",
+  "name": "Blue demon",
+  "group": "Fiends",
+  "file": "res://assets/props/poly/blue_demon.glb",
+  "tags": "demon fiend"
+ },
+ {
+  "id": "prop:poly/slime",
+  "name": "Slime",
+  "group": "Slimes & blobs",
+  "file": "res://assets/props/poly/slime.glb",
+  "tags": "slime"
+ },
+ {
+  "id": "prop:poly/green_blob",
+  "name": "Green blob",
+  "group": "Slimes & blobs",
+  "file": "res://assets/props/poly/green_blob.glb",
+  "tags": "slime blob plant"
+ },
+ {
+  "id": "prop:poly/skeleton",
+  "name": "Skeleton (3)",
+  "group": "Undead",
+  "file": "res://assets/props/poly/skeleton.glb",
+  "tags": "skeleton undead"
+ },
+ {
+  "id": "prop:poly/spider",
+  "name": "Giant spider",
+  "group": "Insects & critters",
+  "file": "res://assets/props/poly/spider.glb",
+  "tags": "spider spiderfolk insect"
+ },
+ {
+  "id": "prop:poly/ghost",
+  "name": "Ghost",
+  "group": "Undead",
+  "file": "res://assets/props/poly/ghost.glb",
+  "tags": "ghost undead spirit willo wisp elemental yuki-onna"
+ },
+ {
+  "id": "prop:poly/glub",
+  "name": "Flying glub",
+  "group": "Aberrations",
+  "file": "res://assets/props/poly/glub.glb",
+  "tags": "aberration flying"
+ },
+ {
+  "id": "prop:poly/robot",
+  "name": "Robot (2)",
+  "group": "Constructs",
+  "file": "res://assets/props/poly/robot.glb",
+  "tags": "construct robot"
+ },
+ {
+  "id": "prop:poly/mech",
+  "name": "Mech (3)",
+  "group": "Constructs",
+  "file": "res://assets/props/poly/mech.glb",
+  "tags": "construct mech"
+ },
+ {
+  "id": "prop:poly/alien",
+  "name": "Alien (2)",
+  "group": "Aberrations",
+  "file": "res://assets/props/poly/alien.glb",
+  "tags": "aberration alien"
+ },
+ {
+  "id": "prop:poly/frog",
+  "name": "Frog",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/props/poly/frog.glb",
+  "tags": "frog beast"
+ },
+ {
+  "id": "prop:poly/stag",
+  "name": "Stag",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/props/poly/stag.glb",
+  "tags": "deer beast"
+ },
+ {
+  "id": "prop:poly/deer",
+  "name": "Deer",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/props/poly/deer.glb",
+  "tags": "deer beast"
+ },
+ {
+  "id": "prop:poly/white_horse",
+  "name": "White horse",
+  "group": "Beastfolk & animals",
+  "file": "res://assets/props/poly/white_horse.glb",
+  "tags": "horse unicorn mount"
+ },
+ {
+  "id": "kenney/character-female-a",
+  "name": "Woman A",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-female-a.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-female-b",
+  "name": "Woman B",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-female-b.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-female-c",
+  "name": "Woman C",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-female-c.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-female-d",
+  "name": "Woman D",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-female-d.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-female-e",
+  "name": "Woman E",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-female-e.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-female-f",
+  "name": "Woman F",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-female-f.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-a",
+  "name": "Man A",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-a.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-b",
+  "name": "Man B",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-b.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-c",
+  "name": "Man C",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-c.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-d",
+  "name": "Man D",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-d.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-e",
+  "name": "Man E",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-e.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-f",
+  "name": "Man F",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-f.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-male-g",
+  "name": "Man G",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-male-g.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-knight",
+  "name": "Knight",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-knight.glb",
+  "tags": "human humanoid knight paladin"
+ },
+ {
+  "id": "kenney/character-raider",
+  "name": "Raider",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-raider.glb",
+  "tags": "human bandit raider"
+ },
+ {
+  "id": "kenney/character-soldier",
+  "name": "Soldier",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-soldier.glb",
+  "tags": "human humanoid soldier guard"
+ },
+ {
+  "id": "kenney/character-worker",
+  "name": "Worker",
+  "group": "People",
+  "file": "res://assets/minis/kenney/character-worker.glb",
+  "tags": "human humanoid"
+ },
+ {
+  "id": "kenney/character-robot",
+  "name": "Little robot",
+  "group": "Constructs",
+  "file": "res://assets/minis/kenney/character-robot.glb",
+  "tags": "construct robot"
+ },
+ {
+  "id": "kenney/character-zombie",
+  "name": "Little zombie",
+  "group": "Undead",
+  "file": "res://assets/minis/kenney/character-zombie.glb",
+  "tags": "zombie undead"
+ },
+ {
+  "id": "kenney/character-alien",
+  "name": "Little alien",
+  "group": "Aberrations",
+  "file": "res://assets/minis/kenney/character-alien.glb",
+  "tags": "aberration alien"
+ },
+ {
+  "id": "grave/character-ghost",
+  "name": "Graveyard ghost",
+  "group": "Undead",
+  "file": "res://assets/minis/grave/character-ghost.glb",
+  "tags": "ghost undead"
+ },
+ {
+  "id": "grave/character-skeleton",
+  "name": "Graveyard skeleton",
+  "group": "Undead",
+  "file": "res://assets/minis/grave/character-skeleton.glb",
+  "tags": "skeleton undead"
+ },
+ {
+  "id": "grave/character-vampire",
+  "name": "Vampire",
+  "group": "Undead",
+  "file": "res://assets/minis/grave/character-vampire.glb",
+  "tags": "vampire undead"
+ },
+ {
+  "id": "grave/character-zombie",
+  "name": "Graveyard zombie",
+  "group": "Undead",
+  "file": "res://assets/minis/grave/character-zombie.glb",
+  "tags": "zombie undead"
+ },
+ {
+  "id": "grave/character-keeper",
+  "name": "Gravekeeper",
+  "group": "People",
+  "file": "res://assets/minis/grave/character-keeper.glb",
+  "tags": "human humanoid"
+ }
+]
