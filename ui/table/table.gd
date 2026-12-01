@@ -7212,7 +7212,10 @@ func _condition_tools(t: Dictionary) -> void:
 	# falling (rulebook: 1d6 true damage per 10 ft, prone at 30 ft+; jumping down counts 30 ft less)
 	var fall := HBoxContainer.new()
 	info_box.add_child(fall)
-	fall.add_child(_rich("Fall"))
+	var fall_lab := Label.new()
+	fall_lab.text = "Fall"
+	fall_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fall.add_child(fall_lab)
 	var fft := SpinBox.new()
 	fft.min_value = 10
 	fft.max_value = 1000
@@ -7225,7 +7228,7 @@ func _condition_tools(t: Dictionary) -> void:
 	jumped.text = "jumped"
 	jumped.tooltip_text = "Jumping down on purpose counts the fall as 30 ft lower."
 	fall.add_child(jumped)
-	fall.add_child(_button("Take fall damage", func():
+	info_box.add_child(_button("Take fall damage", func():
 		var fl := c.fall_damage(t, int(fft.value), jumped.button_pressed)
 		_log("[b]%s[/b] falls %d ft%s." % [t.name, int(fft.value), " (jumped)" if jumped.button_pressed else ""])
 		for ln in fl:

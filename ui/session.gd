@@ -42,7 +42,7 @@ func _on_node_added(n: Node) -> void:
 ## No words cut off mid-way (0.23): buttons and labels that would clip their text wrap it onto
 ## more lines instead; a label marked one_line (status lines) ends in "…" with the full text on
 ## hover; text boxes wrap long lines; drop-downs that clip end in "…".
-func _tidy_text(n: Node) -> void:
+func _tidy_text(n) -> void:   # untyped: the node may be freed before this deferred call
 	if not is_instance_valid(n):
 		return
 	if n is TextEdit:
