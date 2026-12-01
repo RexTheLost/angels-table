@@ -1,0 +1,10 @@
+Angel's Table interface art
+
+Icons: game-icons.net, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+  by Lorc (globe, quill-ink, cog, angel-wings), Delapouite (scroll-quill, round-table,
+  exit-door, rolling-dices), Cathelineau (swordman). Recoloured (background removed).
+
+Fonts: Cinzel by Natanael Gama, Alegreya by Juan Pablo del Peral (Huerta Tipografica),
+  SIL Open Font License 1.1 (fonts/OFL-*.txt).
+
+Textures: ambientCG.com, CC0 (Paper006, Wood051, Wood067), recoloured and cut into panels.
