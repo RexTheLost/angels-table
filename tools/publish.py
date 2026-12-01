@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = r"D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
 RELAY = "https://angels-table-relay.pinball-leaderboard.workers.dev"
-REPO = "RexTheLost/angels-table"            # private: code + versioned files
+REPO = "RexTheLost/angels-table"            # public: code + versioned files
 PUBLIC = "RexTheLost/angels-table-builds"    # public: download page + builds only
 SITE = Path("D:/AI/angels-table-site")
 PART = 20 * 1024 * 1024       # KV values are limited to 25 MiB

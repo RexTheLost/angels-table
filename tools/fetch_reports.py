@@ -4,7 +4,7 @@
   python tools/fetch_reports.py --no-file  only save them
 
 Each report waiting in the relay's inbox is saved as reports/<id>.json, filed as an issue in the
-private repo (labels bug / suggestion, from-app) and marked filed. Test reports are only saved.
+PRIVATE reports repo RexTheLost/angels-table-reports (labels bug / suggestion, from-app) and marked filed. Test reports are only saved.
 The relay admin key is ANGELS_TABLE_ADMIN_KEY in D:/AI/.env (never printed).
 """
 import json, subprocess, sys, time, urllib.request
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RELAY = "https://angels-table-relay.pinball-leaderboard.workers.dev"
-REPO = "RexTheLost/angels-table"
+REPO = "RexTheLost/angels-table-reports"   # PRIVATE: reports can hold personal details (source repo is public)
 UA = {"User-Agent": "angels-table-tools"}
 
 

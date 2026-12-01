@@ -352,7 +352,7 @@ ONLINE PLAY (step 8, done 2026-11-24)
 
 REPORTS, UPDATES, CHAT, WHISPERS, TRADES, ANDROID (added 2026-11-24, version 0.9.0)
 -----------------------------------------------------------------------------------
-User choices: reports + builds in a PRIVATE GitHub repo (RexTheLost/angels-table), whispers fully
+User choices: reports in a PRIVATE GitHub repo (RexTheLost/angels-table-reports; the source repo RexTheLost/angels-table is public since 0.22), whispers fully
 private, trades need both sides to accept, Android = player app only (changed 2026-11-24: the phone
 can host too, see below).
 - Reports: "Report a bug / suggestion" (main menu) and "Report" (table) open ui/report_box.gd.
