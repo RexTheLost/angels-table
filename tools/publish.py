@@ -1,6 +1,6 @@
 """Ship a new version of Angel's Table.
 
-  python tools/publish.py "short notes for the update"          (Windows only since 0.24.0)
+  python tools/publish.py "short notes for the update"          (Windows only since 0.24.0, + the Sheet Maker zip)
   python tools/publish.py "notes" --only windows                 (or android, quest)
   python tools/publish.py "notes" --no-build                     (reuse build/ files)
 
@@ -44,6 +44,16 @@ def build_windows() -> Path:
     z = ROOT / "build" / f"AngelsTable-{version()}-windows.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as f:
         f.write(exe, "Angels Table.exe")
+    return z
+
+
+def build_sheetmaker() -> Path:
+    """Angel's Sheet Maker (the creator on its own, printable PDF sheets): a zip for the releases."""
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build_sheetmaker.py")], check=True)
+    exe = ROOT / "build" / "Angels Sheet Maker.exe"
+    z = ROOT / "build" / f"AngelsSheetMaker-{version()}-windows.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as f:
+        f.write(exe, "Angels Sheet Maker.exe")
     return z
 
 
@@ -113,6 +123,10 @@ def main() -> None:
         f = ROOT / "build" / pattern.format(version()) if "--no-build" in args else builder()
         upload(platform, f, notes)
         files.append(str(f))
+    if only == "windows" and "--no-sheetmaker" not in args:
+        # the Sheet Maker rides along with every Windows release (download page only, no relay)
+        sm = ROOT / "build" / f"AngelsSheetMaker-{version()}-windows.zip"
+        files.append(str(sm if "--no-build" in args and sm.exists() else build_sheetmaker()))
     subprocess.run(["git", "-C", str(ROOT), "push", "origin", "main"], check=True)
     tag = "v" + version()
     exists = subprocess.run(["gh", "release", "view", tag, "--repo", REPO], capture_output=True).returncode == 0
@@ -124,7 +138,7 @@ def main() -> None:
     # public builds repo: fixed names, newest marked latest
     pub = []
     for f in files:
-        fixed = ROOT / "build" / ("AngelsTable-windows.zip" if f.endswith(".zip") else
+        fixed = ROOT / "build" / ("AngelsSheetMaker-windows.zip" if "SheetMaker" in f else "AngelsTable-windows.zip" if f.endswith(".zip") else
                                   "AngelsTable-quest.apk" if f.endswith("-quest.apk") else "AngelsTable-android.apk")
         shutil.copyfile(f, fixed)
         pub.append(str(fixed))

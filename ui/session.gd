@@ -11,11 +11,15 @@ var relay_override := ""  # tests / --relay=: a different relay for this run onl
 var campaign: Campaign = null   # the open campaign (step 9), or null for a one-off table
 
 
+var sheet_maker := false   # running as Angel's Sheet Maker (its own exe: feature tag 'sheetmaker', or --sheetmaker)
 var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or --vrsim
 
 
 func _ready() -> void:
 	load_settings()
+	sheet_maker = OS.has_feature("sheetmaker") or OS.get_cmdline_user_args().has("--sheetmaker")
+	if sheet_maker:
+		get_window().title = "Angel's Sheet Maker"
 	vr = VrRig.start(self)
 	if touch_ui():
 		add_child(TouchScroll.new())   # finger-drag scrolling for every menu and list

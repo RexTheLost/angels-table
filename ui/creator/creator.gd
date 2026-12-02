@@ -84,7 +84,7 @@ func _build_shell() -> void:
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
 	side_bg.add_child(side)
-	var logo := _label("Angel's Table", 24, C_WOOD_GOLD)
+	var logo := _label("Angel's Sheet Maker" if Session.sheet_maker else "Angel's Table", 24, C_WOOD_GOLD)
 	logo.add_theme_font_override("font", UiTheme.font("Cinzel", 700))
 	side.add_child(logo)
 	side.add_child(_label("New character  ·  rules " + b.rd.version, 14, C_WOOD_DIM))
@@ -105,9 +105,13 @@ func _build_shell() -> void:
 	menu_btn.icon = UiTheme.icon("return-arrow")
 	menu_btn.expand_icon = true
 	menu_btn.add_theme_constant_override("icon_max_width", 20)
+	if Session.sheet_maker:
+		menu_btn.text = "Quit"
 	menu_btn.pressed.connect(func():
 		if levelup:
 			levelup_done.call({})
+		elif Session.sheet_maker:
+			get_tree().quit()
 		else:
 			Session.go("res://ui/menu/menu.tscn"))
 	side.add_child(menu_btn)
@@ -129,6 +133,15 @@ func _build_shell() -> void:
 		selected_class = ""
 		_show_step(0))
 	side.add_child(new_btn)
+	if not levelup:
+		var blank_btn := Button.new()
+		blank_btn.name = "PrintBlank"
+		blank_btn.text = "Print a blank sheet"
+		blank_btn.icon = UiTheme.icon("scroll-unfurled")
+		blank_btn.expand_icon = true
+		blank_btn.add_theme_constant_override("icon_max_width", 20)
+		blank_btn.pressed.connect(func(): _print_dialog(true))
+		side.add_child(blank_btn)
 
 	# main column
 	var sheet := PanelContainer.new()
@@ -1351,9 +1364,21 @@ func _step_review() -> void:
 		OS.shell_open(save_dir()))
 	nrow.add_child(folder)
 
+	# printable sheet (PDF)
+	if not levelup:
+		var prow := HBoxContainer.new()
+		nc.add_child(prow)
+		prow.add_child(_label("Print  ", 18))
+		var pb := Button.new()
+		pb.name = "PrintSheet"
+		pb.text = "Print sheet (PDF)…"
+		pb.pressed.connect(func(): _print_dialog(false))
+		prow.add_child(pb)
+		prow.add_child(_label("  %s · %s · %s" % ["Parchment" if str(print_opts.style) == "parchment" else "Ink-saving", "Summary + ability pages" if bool(print_opts.long) else "One page", str(print_opts.paper).capitalize() if print_opts.paper == "letter" else "A4"], 15, C_DIM))
 	# the 3D mini this character uses on the table ("" = matched to the race)
 	var mrow := HBoxContainer.new()
 	nc.add_child(mrow)
+	mrow.visible = not Session.sheet_maker      # no table minis in the Sheet Maker
 	var mid := str(keep.get("mini", ""))
 	var minfo := MiniPicker.info(mid)
 	mrow.add_child(_label("3D mini  ", 18))
@@ -1529,3 +1554,75 @@ func _levelup_finish() -> void:
 		error_label.text = "[color=#%s]%s[/color]" % [C_BAD.to_html(false), str(r.why)]
 		return
 	levelup_done.call(r.sheet)
+
+
+# ================================================================ printable sheets (Sheet Maker)
+
+var print_opts := {"style": "parchment", "long": true, "paper": "letter"}
+
+
+## Pick the layout, length and paper, then where to save the PDF; it opens when done.
+func _print_dialog(blank: bool) -> void:
+	var pop := AcceptDialog.new()
+	pop.title = "Print a blank sheet" if blank else "Print %s" % (b.name if b.name.strip_edges() != "" else "this character")
+	pop.ok_button_text = "Save PDF…"
+	pop.add_cancel_button("Cancel")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size.x = 460
+	pop.add_child(v)
+	var groups := [["Layout", "style", [["parchment", "Parchment (the game's look)"], ["ink", "Ink-saving (black on white)"]]],
+		["Length", "long", [[true, "Summary + full ability and item pages"], [false, "One page"]]],
+		["Paper", "paper", [["letter", "US Letter"], ["a4", "A4"]]]]
+	for g in groups:
+		v.add_child(_label(g[0], 17))
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		var bg := ButtonGroup.new()
+		for o in g[2]:
+			var cb := CheckBox.new()
+			cb.button_group = bg
+			cb.text = o[1]
+			cb.button_pressed = print_opts[g[1]] == o[0]
+			var key: String = g[1]
+			var val = o[0]
+			cb.pressed.connect(func(): print_opts[key] = val)
+			row.add_child(cb)
+	add_child(pop)
+	pop.confirmed.connect(func():
+		pop.queue_free()
+		_print_save(blank))
+	pop.canceled.connect(pop.queue_free)
+	pop.popup_centered()
+
+
+func _print_save(blank: bool) -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	DirAccess.make_dir_recursive_absolute(save_dir())
+	fd.current_dir = save_dir()
+	fd.current_file = ("blank-sheet" if blank else (_slug(b.name) if b.name.strip_edges() != "" else "character")) + ".pdf"
+	fd.filters = PackedStringArray(["*.pdf ; PDF"])
+	fd.size = Vector2i(800, 500)
+	fd.file_selected.connect(func(p):
+		fd.queue_free()
+		await print_pdf(p, blank))
+	fd.canceled.connect(fd.queue_free)
+	add_child(fd)
+	fd.popup_centered()
+
+
+## Draw the sheet with the current options and save it to `path` (then open it for printing).
+func print_pdf(path: String, blank := false, open_after := true) -> String:
+	if not path.to_lower().ends_with(".pdf"):
+		path += ".pdf"
+	status_msg = "Drawing the sheet…"
+	error_label.text = status_msg
+	var sp := SheetPages.new(str(print_opts.style), bool(print_opts.long), str(print_opts.paper))
+	var err := await sp.save_pdf(self, SheetPages.sheet_data(null if blank else b, keep), path)
+	status_msg = err if err != "" else "Sheet saved → %s" % path
+	_refresh()
+	if err == "" and open_after:
+		OS.shell_open(path)
+	return err

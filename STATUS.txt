@@ -247,3 +247,13 @@ Before a public release
 - Licence: find a written Open Game Licence notice or ask Angel's Sword Studios, and keep
   Product Identity (names, lore, logos) out of a public build if needed.
 - Decide token art and the maximum players per session (plan: 1 GM + up to 6 players).
+
+Angel's Sheet Maker (0.25, separate exe)
+- build/Angels Sheet Maker.exe (tools/build_sheetmaker.py; export preset "Sheet Maker", feature tag
+  sheetmaker, or --sheetmaker): opens straight in the character creator; Quit instead of Main menu.
+- Print sheet (PDF) on Review, Print a blank sheet in the sidebar. Options: Parchment or Ink-saving,
+  Summary + full ability/item pages or One page, US Letter or A4. ui/sheet/sheet_pages.gd draws the
+  pages at 200 dpi with the game's fonts; rules/pdf_writer.gd stores each page as a JPEG in a PDF.
+- Save character still writes the same .json the table loads. No official sheet exists (checked
+  rpg.angelssword.com, clio.angelssword.com, rulebook, web search; 2026-12-01).
+- Tests: capture_sheet.gd (renders all layouts), capture_sheetmaker.gd (-- --sheetmaker).
