@@ -1,6 +1,6 @@
 """Ship a new version of Angel's Table.
 
-  python tools/publish.py "short notes for the update"          (Windows + Android + Quest)
+  python tools/publish.py "short notes for the update"          (Windows only since 0.24.0)
   python tools/publish.py "notes" --only windows                 (or android, quest)
   python tools/publish.py "notes" --no-build                     (reuse build/ files)
 
@@ -103,7 +103,8 @@ def main() -> None:
     if not args or args[0].startswith("--"):
         sys.exit(__doc__)
     notes = args[0]
-    only = args[args.index("--only") + 1] if "--only" in args else ""
+    # Windows only since 0.24.0 (Quest and Android paused until the user resumes them)
+    only = args[args.index("--only") + 1] if "--only" in args else "windows"
     files = []
     for platform, builder, pattern in [("windows", build_windows, "AngelsTable-{}-windows.zip"), ("android", build_android, "AngelsTable-{}.apk"),
                                        ("quest", build_quest, "AngelsTable-{}-quest.apk")]:
