@@ -84,6 +84,8 @@ func _send() -> void:
 		"online": _session().mode, "window": str(DisplayServer.window_get_size())}
 	if OS.has_feature("quest"):
 		info.platform = "Quest"
+	elif Updater.platform() == "sheetmaker":
+		info.platform = "Sheet Maker (Windows)"
 	# online: where the connection stands (so a report says whether it ever connected)
 	var n: Node = self
 	while n and not ("net" in n):

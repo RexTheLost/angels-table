@@ -46,6 +46,20 @@ func _run() -> void:
 		return
 	ok(cr.menu_btn_ref.text == "Quit", "the side button says Quit")
 	ok(cr.find_child("PrintBlank", true, false) != null, "Print a blank sheet button")
+	var rb: Button = cr.find_child("ReportBtn", true, false)
+	ok(rb != null, "Report a bug / suggest button")
+	if rb:
+		rb.pressed.emit()
+		await frames(3)
+		var box: Node = null
+		for n in cr.find_children("*", "PanelContainer", true, false):
+			if n is ReportBox:
+				box = n
+		ok(box != null and box.where == "sheet maker", "the report box opens, marked \"sheet maker\"")
+		if box:
+			root.get_texture().get_image().save_png(OUT + "/report.png")
+			box.get_parent().get_parent().queue_free()
+			await frames(2)
 	cr.load_file(ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json"))
 	await frames(4)
 	ok(cr.find_child("PrintSheet", true, false) != null, "Print sheet button on Review")

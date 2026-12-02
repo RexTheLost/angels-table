@@ -144,6 +144,17 @@ func _build_shell() -> void:
 		blank_btn.add_theme_constant_override("icon_max_width", 20)
 		blank_btn.pressed.connect(func(): _print_dialog(true))
 		side.add_child(blank_btn)
+	if Session.sheet_maker:
+		# the Sheet Maker has no main menu, so its bug report / suggestion box lives here
+		var rep_btn := Button.new()
+		rep_btn.name = "ReportBtn"
+		rep_btn.text = "Report a bug / suggest"
+		rep_btn.icon = UiTheme.icon("quill-ink")
+		rep_btn.tooltip_text = "Send a bug report or a suggestion"
+		rep_btn.expand_icon = true
+		rep_btn.add_theme_constant_override("icon_max_width", 20)
+		rep_btn.pressed.connect(func(): ReportBox.open(self, "sheet maker"))
+		side.add_child(rep_btn)
 
 	# main column
 	var sheet := PanelContainer.new()

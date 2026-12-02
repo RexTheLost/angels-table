@@ -441,6 +441,7 @@ func _map_changed() -> void:
 
 func _credits() -> void:
 	var v: VBoxContainer = tb._open_modal("Credits")
+	tb.modal.set_meta("closable", true)
 	var txt := ""
 	for f in ["res://assets/props/CREDITS.txt", "res://assets/ground/CREDITS.txt", "res://assets/walls/CREDITS.txt"]:
 		txt += FileAccess.get_file_as_string(f) + "
@@ -450,6 +451,10 @@ func _credits() -> void:
 	r.scroll_active = true
 	r.fit_content = false
 	v.add_child(r)
+	var close: Button = tb._button("Close", tb._close_modal)
+	close.name = "CloseCredits"
+	v.add_child(close)
+	close.grab_focus.call_deferred()      # Enter / pad A closes it too
 
 
 ## Places the selected prop (random turn) or takes one away. True when the map changed.

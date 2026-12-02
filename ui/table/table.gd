@@ -1079,6 +1079,9 @@ func _ground_array() -> Texture2DArray:
 	return _ground_arr
 
 
+var _cam_map_key := ""      # size + name of the map the camera was last centred for
+
+
 func _rebuild_map() -> void:
 	var m := state.map
 	if dice3d and vr == null:
@@ -1170,7 +1173,12 @@ func _rebuild_map() -> void:
 		mmi.material_override = _wall_material(kinds[k][1], gk.y)
 		map_root.add_child(mmi)
 		block_meshes.append(mmi)
-	cam_pivot.position = Vector3(m.width * 0.5, 0, m.height * 0.5)
+	# centre the view only on another map (size or name); redraws (doors, ground, props, a host's
+	# map sync) keep it
+	var mkey := "%dx%d %s" % [m.width, m.height, m.name]
+	if mkey != _cam_map_key:
+		_cam_map_key = mkey
+		cam_pivot.position = Vector3(m.width * 0.5, 0, m.height * 0.5)
 	_rebuild_props()
 	_rebuild_fog()
 	_draw_zones()
@@ -1585,8 +1593,24 @@ func cell_from_ray(o: Vector3, d: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x), floori(p.z))
 
 
+## Is the mouse over a panel, menu or button (not the open map)? The wheel then belongs to the
+## UI: a list scrolled to its end, or a panel that doesn't scroll, must not zoom the camera.
+func mouse_over_ui() -> bool:
+	var c: Control = get_viewport().gui_get_hovered_control()
+	while c != null:
+		if c.visible and (c is PanelContainer or c is Panel or c is ScrollContainer or c is BaseButton
+				or c is ItemList or c is Tree or c is TextEdit or c is LineEdit or c is RichTextLabel or c is Range):
+			return true
+		c = c.get_parent() as Control
+	return false
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if modal:
+		# info windows (meta "closable": no answer waited on) close with Esc / pad B
+		if modal.has_meta("closable") and ev.is_action_pressed("ui_cancel"):
+			_close_modal()
+			get_viewport().set_input_as_handled()
 		return
 	if vr and ev is InputEventMouse:
 		return     # Quest: the lasers work the map directly (vr/vr_rig.gd)
@@ -1627,11 +1651,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				dist *= 0.9
-				_update_camera()
+				if not mouse_over_ui():
+					dist *= 0.9
+					_update_camera()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				dist *= 1.1
-				_update_camera()
+				if not mouse_over_ui():
+					dist *= 1.1
+					_update_camera()
 			MOUSE_BUTTON_RIGHT:
 				dragging_orbit = mb.pressed
 				if mb.pressed:
