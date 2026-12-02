@@ -45,6 +45,11 @@ func cfg() -> Dictionary:
 	return c.settings.ai
 
 
+## No model: the scripted GM (Quick Play runs only).
+func scripted() -> bool:
+	return str(cfg().get("provider", "")) == "scripted"
+
+
 func enabled() -> bool:
 	return camp() != null and bool(cfg().get("enabled", false))
 
@@ -148,29 +153,35 @@ func run_round(extra := "") -> void:
 	var c := camp()
 	var a := ai()
 	var cf := cfg()
-	var sys := AiGm.system_prompt(tb.rd, str(cf.mode), str(cf.tone), AiGm.monster_menu(tb.rd), not AiGm.quick_of(c).is_empty())
-	var user := AiGm.state_text(tb, c, str(cf.get("outline", ""))) + "\n\n" + AiGm.round_text(a.declared, a.results, extra)
-	var msgs: Array = [{"role": "system", "content": sys}]
-	msgs.append_array((a.history as Array).slice(maxi(0, (a.history as Array).size() - AiGm.HISTORY * 2)))
-	msgs.append({"role": "user", "content": user})
-	var r: Dictionary = await llm.chat(msgs)
+	var r: Dictionary = {"ok": true, "text": "", "error": ""}
 	var parsed := {}
 	var errors: Array = []
-	if r.ok:
-		parsed = AiGm.parse(str(r.text))
-		errors = _check_all(parsed.actions)
-		if parsed.error != "" or not errors.is_empty():
-			# ask again once, telling it what was wrong
-			var fix := msgs.duplicate()
-			fix.append({"role": "assistant", "content": str(r.text)})
-			fix.append({"role": "user", "content": "That answer had problems: %s. Answer again with ONE valid JSON object." % "; ".join(errors + ([parsed.error] if parsed.error != "" else []))})
-			var r2: Dictionary = await llm.chat(fix)
-			if r2.ok:
-				var p2 := AiGm.parse(str(r2.text))
-				if p2.error == "":
-					parsed = p2
-					r = r2
-					errors = _check_all(parsed.actions)
+	if scripted():
+		# no model: the scripted GM answers from the run plan (rules/scripted_gm.gd)
+		await tb.get_tree().process_frame
+		parsed = ScriptedGm.answer(tb, c, a.declared, a.results, extra)
+	else:
+		var sys := AiGm.system_prompt(tb.rd, str(cf.mode), str(cf.tone), AiGm.monster_menu(tb.rd), not AiGm.quick_of(c).is_empty())
+		var user := AiGm.state_text(tb, c, str(cf.get("outline", ""))) + "\n\n" + AiGm.round_text(a.declared, a.results, extra)
+		var msgs: Array = [{"role": "system", "content": sys}]
+		msgs.append_array((a.history as Array).slice(maxi(0, (a.history as Array).size() - AiGm.HISTORY * 2)))
+		msgs.append({"role": "user", "content": user})
+		r = await llm.chat(msgs)
+		if r.ok:
+			parsed = AiGm.parse(str(r.text))
+			errors = _check_all(parsed.actions)
+			if parsed.error != "" or not errors.is_empty():
+				# ask again once, telling it what was wrong
+				var fix := msgs.duplicate()
+				fix.append({"role": "assistant", "content": str(r.text)})
+				fix.append({"role": "user", "content": "That answer had problems: %s. Answer again with ONE valid JSON object." % "; ".join(errors + ([parsed.error] if parsed.error != "" else []))})
+				var r2: Dictionary = await llm.chat(fix)
+				if r2.ok:
+					var p2 := AiGm.parse(str(r2.text))
+					if p2.error == "":
+						parsed = p2
+						r = r2
+						errors = _check_all(parsed.actions)
 	thinking = false
 	if not r.ok:
 		status = str(r.error)
@@ -383,6 +394,16 @@ func enemy_turn(t: Dictionary) -> void:
 	thinking = true
 	_apply_cfg()
 	var opts := enemy_options(t)
+	if scripted():
+		await tb.get_tree().process_frame
+		thinking = false
+		var pi := ScriptedGm.enemy_pick(opts, tb, t)
+		if str(cfg().mode) == "co":
+			(ai().proposals as Array).append({"id": camp().new_id(), "action": {"type": "enemy", "token": int(t.id), "option": opts[pi]}})
+			tb.camp_ui.refresh()
+			return
+		await do_enemy(t, opts[pi])
+		return
 	var r: Dictionary = await llm.chat([{"role": "system", "content": "You control the enemies in a tabletop RPG fight. Answer only with JSON."},
 		{"role": "user", "content": AiGm.enemy_prompt(t, opts, str(cfg().tone))}], true, 200)
 	thinking = false

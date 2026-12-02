@@ -38,7 +38,12 @@ Quick Play (AI GM)
 - The AI GM runs it in Full GM mode with the plan in its prompt, plus two actions: "fight"
   (places the scene's planned enemies and starts combat) and "finish" (run-complete box). A
   party wipe ends the fight; GM's mercy puts everyone back on 1 HP and the AI tells the setback.
-- Part 2 (next): endless runs, adaptive difficulty, the scripted no-AI GM, downtime choice.
+- No-AI scripted GM (rules/scripted_gm.gd): pick "No AI: scripted GM" as the model, or take it
+  from the "No model set up" question when starting without a model. It runs the plan with
+  template text (by premise, map kind and tone): the hook and a social check, an obstacle and
+  1-2 checks, each planned fight, aftermath awards (100 EXP, 150 for the final fight), the
+  ending; enemies pick by simple rules (hardest hit on the weakest foe, else close in).
+- Part 2 (next): endless runs, adaptive difficulty, downtime choice.
 
 3D table
 - Maps up to 100 x 100 squares, built in the map editor (Paint): brush 1 / 3 / 5, filled and

@@ -1754,17 +1754,20 @@ func _ai_tab() -> void:
 	body.add_child(tb._heading("Model"))
 	var pr := _row()
 	var po := OptionButton.new()
-	var provs := ["ollama", "openai", "anthropic"]
-	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API"]:
+	var provs := ["ollama", "openai", "anthropic", "scripted"]
+	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API", "No AI: scripted GM (Quick Play runs)"]:
 		po.add_item(p)
 	po.select(maxi(0, provs.find(str(cf.get("provider", "ollama")))))
 	po.item_selected.connect(func(i):
 		cf.provider = provs[i]
-		cf.url = LlmClient.default_url(provs[i])
+		cf.url = LlmClient.default_url(provs[i]) if provs[i] != "scripted" else ""
 		cf.model = ""
 		save.call()
 		refresh())
 	pr.add_child(po)
+	if str(cf.get("provider", "")) == "scripted":
+		body.add_child(_t(_dim("No model: the scripted GM runs a Quick Play run from its plan (scenes, checks, the planned fights, the ending). It can't run an ordinary campaign: pick a model for that.")))
+		return
 	var ur := _row()
 	var ul := Label.new()
 	ul.text = "Address "

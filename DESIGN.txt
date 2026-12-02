@@ -622,6 +622,16 @@ QUICK PLAY (AI GM RUNS) (user's answers 2026-12-02)
   Awarded Clim now counts in the creation Clim budget (the sheet's Clim is the same either way).
   Tests: capture_quickplay.gd (scripted model: plan, setup, table, fight, mercy wipe, finish),
   capture_randomchar.gd.
+- Scripted GM built 2026-12-02 (rules/scripted_gm.gd, provider "scripted"): answers like the model
+  ({"narration", "actions"}) through the same AiDirector checks. Per scene, stages in
+  plan.script: talk = hook + one social check (Insight / Negotiation / Perception), explore =
+  obstacle by map kind + 1-2 checks, fight / boss = "fight", then the aftermath + award (100 /
+  150 EXP). Moving on folds the next scene's arrival into the same answer, so nobody has to type;
+  a player's chat line gets a short reply in the narration. DC by difficulty: easy 10, normal and
+  hard 15, deadly 20. Failure is narration only (no HP cost). Mercy wipe: a setback, then on to
+  the next scene (after the final fight: a bittersweet ending). Enemy turns: ScriptedGm.enemy_pick
+  over AiDirector.enemy_options. Listed in the Quick Play setup and the campaign AI GM tab (where
+  it only runs Quick Play runs). Tests: capture_scripted_gm.gd (a whole run), run_tests.gd.
 
 STEP 12 CONTENT (user's answers 2026-11-25)
 -------------------------------------------

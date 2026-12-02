@@ -2417,3 +2417,38 @@ func test_auto_builder_and_earned_spirit_core() -> void:
 	eq(e.spirit_core(), e.class_exp_spent() + mini(e.breakthrough_overspend(), maxi(0, 2000 - e.class_overspend())), "earned EXP spent counts in spirit core")
 	check(e.spirit_core() > 2000, "established spirit core above a new character's")
 	eq(e.clim_budget(), RulesConst.START_CLIM + int(e.bt_totals().clim) + 4000, "earned Clim counts for gear")
+
+
+## Scripted GM (no model): walks a Quick Play plan scene by scene - the hook with a social check,
+## an obstacle's checks, the planned fight, its aftermath with an award, then the ending.
+func test_scripted_gm_walks_a_run() -> void:
+	var q := {"title": "T", "hook": "h", "premise": "rescue", "place": "Ashford", "seed": 4,
+		"opts": {"difficulty": "easy", "tone": "grim", "wipe": "mercy"},
+		"scenes": [{"name": "A", "kind": "village", "purpose": "talk", "enemies": [], "fought": false},
+			{"name": "B", "kind": "forest", "purpose": "explore", "enemies": [], "fought": false},
+			{"name": "C", "kind": "cave", "purpose": "boss", "enemies": [{"monster": "acolyte", "count": 2, "rank": "grunt"}], "fought": false}]}
+	var names := ["Kael", "Lira"]
+	var r := ScriptedGm.step(q, "A", names, {}, [], "Begin")
+	check(str(r.narration).length() > 40, "scripted: an opening narration")
+	eq(r.actions.size(), 1, "scripted: the hook asks one check")
+	eq(str(r.actions[0].type), "check", "scripted: a check")
+	eq(int(r.actions[0].dc), 10, "scripted: easy runs use DC 10")
+	check(ScriptedGm.SOCIAL.has(str(r.actions[0].skill)), "scripted: a social skill")
+	var again := ScriptedGm.step(q, "A", names, {}, [], "")
+	eq(again.actions.size(), 0, "scripted: no new actions until the check is rolled")
+	r = ScriptedGm.step(q, "A", names, {"Kael": "I ask about the tracks"}, ["Kael Insight: 14 vs DC 10, success"], "")
+	check("Kael" in str(r.narration), "scripted: a player's line is answered")
+	var types: Array = r.actions.map(func(x): return str(x.type))
+	eq(types.slice(0, 1), ["scene"], "scripted: then on to the next scene")
+	eq(types.filter(func(x): return x == "check").size(), 2, "scripted: the obstacle asks two checks")
+	r = ScriptedGm.step(q, "B", names, {}, ["Kael Survival: 5 vs DC 10, failure", "Lira Perception: 4 vs DC 10, failure"], "")
+	types = r.actions.map(func(x): return str(x.type))
+	eq(types, ["scene", "fight"], "scripted: on to the boss, and the fight starts")
+	q.scenes[2].fought = true
+	r = ScriptedGm.step(q, "C", names, {}, [], "The fight is over. Describe the aftermath.")
+	types = r.actions.map(func(x): return str(x.type))
+	eq(types, ["award", "award", "finish"], "scripted: aftermath award, ending award, finish")
+	eq(int(r.actions[0].exp), ScriptedGm.EXP_BOSS, "scripted: boss fights pay more")
+	var r2 := ScriptedGm.step(q, "C", names, {}, [], "")
+	var r3 := ScriptedGm.step(q, "C", names, {}, [], "")
+	eq(str(r2.narration), str(r3.narration), "scripted: the same run reads the same (seeded)")

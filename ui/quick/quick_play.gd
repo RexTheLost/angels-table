@@ -364,17 +364,24 @@ func _fill_ai() -> void:
 	ai_box.add_child(hint)
 	var po := OptionButton.new()
 	po.name = "Provider"
-	var provs := ["ollama", "openai", "anthropic"]
-	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API"]:
+	var provs := ["ollama", "openai", "anthropic", "scripted"]
+	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API", "No AI: scripted GM (built in, no model needed)"]:
 		po.add_item(p)
 	po.select(maxi(0, provs.find(str(cf.get("provider", "ollama")))))
 	po.item_selected.connect(func(i):
 		cf.provider = provs[i]
-		cf.url = LlmClient.default_url(provs[i])
+		cf.url = LlmClient.default_url(provs[i]) if provs[i] != "scripted" else ""
 		cf.model = ""
 		_save_ai()
 		_fill_ai())
 	ai_box.add_child(po)
+	if str(cf.get("provider", "")) == "scripted":
+		var sl := Label.new()
+		sl.name = "ScriptedNote"
+		sl.text = "The scripted GM runs the run from the game's own plan: set scenes, hooks, obstacles and checks, the planned fights and the ending, with enemies played by simple rules. No typing needed, nothing to install. Less surprising than a real model."
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ai_box.add_child(sl)
+		return
 	var ur := HBoxContainer.new()
 	ai_box.add_child(ur)
 	var ul := Label.new()
@@ -445,8 +452,8 @@ func start(host: bool, root := "") -> Campaign:
 		msg.text = "Add at least one hero to the party (or host online and let friends bring theirs)."
 		return null
 	var cf := ai_cfg()
-	if str(cf.get("model", "")).strip_edges() == "":
-		msg.text = "Pick a model for the AI GM first (Find models)."
+	if str(cf.get("provider", "")) != "scripted" and str(cf.get("model", "")).strip_edges() == "":
+		_no_model_dialog(host)
 		return null
 	_save_opts()
 	var sheets := party.map(func(p): return p.sheet)
@@ -464,3 +471,35 @@ func start(host: bool, root := "") -> Campaign:
 		Session.code = ""
 	Session.go("res://ui/table/table.tscn")
 	return c
+
+
+## Start pressed with no model: set one up, or play with the scripted GM.
+func _no_model_dialog(host: bool) -> void:
+	var pop := ConfirmationDialog.new()
+	pop.name = "NoModel"
+	pop.title = "No model set up"
+	pop.dialog_text = "The AI GM needs a model (Ollama on this PC, or an API with your key).
+Or play now with the built-in scripted GM: no model needed."
+	pop.ok_button_text = "Play with the scripted GM"
+	pop.cancel_button_text = "Set one up"
+	add_child(pop)
+	pop.confirmed.connect(func():
+		pop.queue_free()
+		use_scripted()
+		start(host))
+	pop.canceled.connect(func():
+		pop.queue_free()
+		msg.text = "Pick a model below (Find models), then start."
+		var me := ai_box.find_child("Model", true, false)
+		if me:
+			me.grab_focus())
+	pop.popup_centered()
+
+
+func use_scripted() -> void:
+	var cf := ai_cfg()
+	cf.provider = "scripted"
+	cf.url = ""
+	cf.model = ""
+	_save_ai()
+	_fill_ai()
