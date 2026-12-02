@@ -126,7 +126,9 @@ def main() -> None:
     if only == "windows" and "--no-sheetmaker" not in args:
         # the Sheet Maker rides along with every Windows release (download page only, no relay)
         sm = ROOT / "build" / f"AngelsSheetMaker-{version()}-windows.zip"
-        files.append(str(sm if "--no-build" in args and sm.exists() else build_sheetmaker()))
+        sm = sm if "--no-build" in args and sm.exists() else build_sheetmaker()
+        upload("sheetmaker", sm, notes)      # the Sheet Maker's own update channel on the relay
+        files.append(str(sm))
     subprocess.run(["git", "-C", str(ROOT), "push", "origin", "main"], check=True)
     tag = "v" + version()
     exists = subprocess.run(["gh", "release", "view", tag, "--repo", REPO], capture_output=True).returncode == 0

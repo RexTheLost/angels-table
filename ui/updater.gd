@@ -13,7 +13,19 @@ static func current_version() -> String:
 static func platform() -> String:
 	if OS.has_feature("quest"):
 		return "quest"
+	if OS.has_feature("sheetmaker") or bool(_session().get("sheet_maker")):
+		return "sheetmaker"      # Angel's Sheet Maker: its own builds on the relay
 	return "android" if OS.get_name() == "Android" else "windows"
+
+
+## Windows builds (the game and the Sheet Maker) swap their exe; Android / Quest use an APK.
+static func desktop() -> bool:
+	return platform() in ["windows", "sheetmaker"]
+
+
+## The exe's name (without .exe) inside the update zip and next to the running app.
+static func app_name() -> String:
+	return "Angels Sheet Maker" if platform() == "sheetmaker" else "Angels Table"
 
 
 ## "0.10.1" > "0.9.3"
@@ -32,13 +44,13 @@ static func newer(a: String, b: String) -> bool:
 static func cleanup() -> void:
 	if not OS.has_feature("template"):
 		return
-	if platform() != "windows":
+	if not desktop():
 		var apk := OS.get_user_data_dir().path_join("update.apk")
 		if FileAccess.file_exists(apk):
 			DirAccess.remove_absolute(apk)
 		return
 	var dir := OS.get_executable_path().get_base_dir()
-	for f in ["Angels Table.old.exe", "update.zip", "Angels Table.new.exe"]:
+	for f in [app_name() + ".old.exe", "update.zip", app_name() + ".new.exe"]:
 		if FileAccess.file_exists(dir.path_join(f)):
 			DirAccess.remove_absolute(dir.path_join(f))
 
@@ -73,7 +85,7 @@ func install(info: Dictionary) -> String:
 	var url: String = _session().relay() + "/download?platform=" + platform()
 	if not OS.has_feature("template"):
 		return "Updates install only in the exported app."
-	var android := platform() != "windows"
+	var android := not desktop()
 	var dir := OS.get_user_data_dir() if android else OS.get_executable_path().get_base_dir()
 	var file_path := dir.path_join("update.apk" if android else "update.zip")
 	var err := await _download(url, file_path, int(info.get("size", 0)))
@@ -88,18 +100,18 @@ func install(info: Dictionary) -> String:
 	var zr := ZIPReader.new()
 	if zr.open(file_path) != OK:
 		return "The download is damaged."
-	var data := zr.read_file("Angels Table.exe")
+	var data := zr.read_file(app_name() + ".exe")
 	zr.close()
 	if data.is_empty():
 		return "The download has no app in it."
 	var exe := OS.get_executable_path()
-	var new_exe := dir.path_join("Angels Table.new.exe")
+	var new_exe := dir.path_join(app_name() + ".new.exe")
 	var f := FileAccess.open(new_exe, FileAccess.WRITE)
 	if f == null:
 		return "Can't write next to the app (is the folder read-only?)."
 	f.store_buffer(data)
 	f.close()
-	var old := dir.path_join("Angels Table.old.exe")
+	var old := dir.path_join(app_name() + ".old.exe")
 	if FileAccess.file_exists(old):
 		DirAccess.remove_absolute(old)
 	if DirAccess.rename_absolute(exe, old) != OK:

@@ -50,6 +50,8 @@ func _ready() -> void:
 	theme = _make_theme()
 	_build_shell()
 	_show_step(0)
+	if Session.sheet_maker:
+		_sheet_maker_update.call_deferred()
 
 
 # ================================================================ shell
@@ -1626,3 +1628,35 @@ func print_pdf(path: String, blank := false, open_after := true) -> String:
 	if err == "" and open_after:
 		OS.shell_open(path)
 	return err
+
+
+# ================================================================ Sheet Maker updates
+
+static var sm_checked := false
+
+
+## Angel's Sheet Maker updates itself like the game: a newer build on the relay downloads, the exe
+## is swapped and it restarts. Settings "auto_update": false leaves an Update now button instead.
+func _sheet_maker_update() -> void:
+	if sm_checked or OS.get_cmdline_user_args().has("--no-update-check") or not OS.has_feature("template"):
+		return
+	sm_checked = true
+	Updater.cleanup()
+	var up := Updater.new()
+	add_child(up)
+	var info := await up.check()
+	if info.is_empty() or not is_instance_valid(error_label):
+		return
+	var go := func():
+		up.progress.connect(func(t): error_label.text = "[color=#%s]%s[/color]" % [C_OK.to_html(false), t])
+		var err := await up.install(info)
+		if err != "":
+			error_label.text = "[color=#%s]Update failed: %s[/color]" % [C_BAD.to_html(false), err]
+	if bool(Session.settings.get("auto_update", true)):
+		error_label.text = "[color=#%s]Version %s is out: downloading it now (you have %s). The Sheet Maker restarts when it's done.[/color]" % [C_OK.to_html(false), info.version, Updater.current_version()]
+		go.call()
+	else:
+		var ub := Button.new()
+		ub.text = "Update to %s" % info.version
+		ub.pressed.connect(func(): ub.disabled = true; go.call())
+		menu_btn_ref.get_parent().add_child(ub)

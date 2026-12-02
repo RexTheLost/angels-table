@@ -138,7 +138,7 @@ func _check_updates() -> void:
 	var reinstall := false
 	if info.is_empty():
 		# phone / Quest: a quiet "Reinstall" lets you check the in-app installer works (or repair the app)
-		if Updater.platform() == "windows" or updater.latest.is_empty() or not OS.has_feature("template"):
+		if Updater.desktop() or updater.latest.is_empty() or not OS.has_feature("template"):
 			return
 		info = updater.latest
 		reinstall = true
