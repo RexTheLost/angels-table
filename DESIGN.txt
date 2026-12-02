@@ -612,6 +612,16 @@ QUICK PLAY (AI GM RUNS) (user's answers 2026-12-02)
 - The run is saved as a normal campaign: it can be continued, or opened later with a human GM.
 - Build order: 1) setup screen + one-shot + pregens; 2) endless campaign + adaptive difficulty
   + scripted GM fallback + downtime choice.
+- Also (user, 2026-12-02): the auto-builder is in the character creator too ("Random character"),
+  and the creator takes Earned EXP / IP / Clim for established characters from the real game.
+- Part 1 built 2026-12-02: rules/auto_builder.gd (roles, seeded, validated choices), rules/pregens.gd
+  (24 heroes, power levels), rules/quick_run.gd (premises, scenes, encounters, campaign, plan text
+  for the prompt), ui/quick/quick_play.gd (setup screen), AiGm actions "fight" / "finish",
+  AiDirector quick_fight / quick_wipe / quick_finish, table _quick_begin / quick_done.
+  The setup screen needs a model; without one the scripted GM (part 2) will take over.
+  Awarded Clim now counts in the creation Clim budget (the sheet's Clim is the same either way).
+  Tests: capture_quickplay.gd (scripted model: plan, setup, table, fight, mercy wipe, finish),
+  capture_randomchar.gd.
 
 STEP 12 CONTENT (user's answers 2026-11-25)
 -------------------------------------------

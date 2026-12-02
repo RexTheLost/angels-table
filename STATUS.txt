@@ -20,6 +20,25 @@ Character creator
 - Every step is checked against the rules; gear you're proficient with is listed first; anything
   you can't afford is dimmed.
 - Level-up mode for spending EXP and IP later in a campaign.
+- Random character: pick a role (fighter, rogue, ranger, mage, healer, brawler, bard / face) and
+  a race or Any; rules/auto_builder.gd builds a complete, valid character (every choice checked
+  with the builder's own validation).
+- Established characters: Earned EXP / IP / Clim on the Race step, on top of the creation budgets,
+  for rebuilding a character from an ongoing game. Spent on more class steps, classes,
+  breakthroughs and gear; the rest stays on the sheet. Spirit Core now counts all EXP spent
+  (rulebook), including EXP earned after creation.
+
+Quick Play (AI GM)
+- Main menu "Quick Play (AI GM)": pick length (one-shot), focus (mix / mostly fights),
+  difficulty (Easy..Deadly), wipe rule (GM's mercy / game over), tone, power level (New, +1000,
+  +3000, +6000 EXP), the party (24 ready-made heroes in rules/pregens.gd, random heroes, or your
+  own sheet) and the AI GM's model; then Play here or Host online.
+- rules/quick_run.gd builds the run: one of 6 premises, 4 scenes (random maps with party / enemy
+  start squares), planned fights sized with the encounter rating; saved as a normal campaign.
+- The AI GM runs it in Full GM mode with the plan in its prompt, plus two actions: "fight"
+  (places the scene's planned enemies and starts combat) and "finish" (run-complete box). A
+  party wipe ends the fight; GM's mercy puts everyone back on 1 HP and the AI tells the setback.
+- Part 2 (next): endless runs, adaptive difficulty, the scripted no-AI GM, downtime choice.
 
 3D table
 - Maps up to 100 x 100 squares, built in the map editor (Paint): brush 1 / 3 / 5, filled and

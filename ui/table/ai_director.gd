@@ -108,6 +108,9 @@ func _process(_delta: float) -> void:
 		return
 	var a := ai()
 	if tb.in_combat():
+		if not AiGm.quick_of(camp()).is_empty() and party_down():
+			quick_wipe()
+			return
 		var ph: String = tb.cmb().phase()
 		if str(cfg().mode) == "full" and ph == "start":
 			_log("The fight begins!")
@@ -145,7 +148,7 @@ func run_round(extra := "") -> void:
 	var c := camp()
 	var a := ai()
 	var cf := cfg()
-	var sys := AiGm.system_prompt(tb.rd, str(cf.mode), str(cf.tone), AiGm.monster_menu(tb.rd))
+	var sys := AiGm.system_prompt(tb.rd, str(cf.mode), str(cf.tone), AiGm.monster_menu(tb.rd), not AiGm.quick_of(c).is_empty())
 	var user := AiGm.state_text(tb, c, str(cf.get("outline", ""))) + "\n\n" + AiGm.round_text(a.declared, a.results, extra)
 	var msgs: Array = [{"role": "system", "content": sys}]
 	msgs.append_array((a.history as Array).slice(maxi(0, (a.history as Array).size() - AiGm.HISTORY * 2)))
@@ -243,6 +246,10 @@ func apply_action(act: Dictionary) -> void:
 			for s in c.scenes:
 				if str(s.name).to_lower() == str(act.get("name", "")).strip_edges().to_lower():
 					tb.camp_ui.switch_scene(str(s.id))
+		"fight":
+			quick_fight()
+		"finish":
+			quick_finish(false)
 	if str(act.type) != "check" and str(act.type) != "save" and str(act.type) != "note":
 		_log(AiGm.describe(act))
 
@@ -430,3 +437,73 @@ func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 		await tb.attack(t, target, str(opt.kind))
 	if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
 		tb._end_turn()
+
+
+# ---------------------------------------------------------------- Quick Play (rules/quick_run.gd)
+
+## The current scene's planned enemies on their start squares, then the fight starts.
+func quick_fight() -> void:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	var s := QuickRun.current(q, str(c.scene(c.current_scene).get("name", "")))
+	if s.is_empty() or bool(s.get("fought", false)):
+		return
+	var spots: Array = (tb.state.map.starts.get("enemy", []) as Array).duplicate()
+	for e in s.enemies:
+		for i in clampi(int(e.count), 1, 8):
+			var t: Dictionary = tb.add_monster(str(e.monster), "enemy")
+			if t.is_empty():
+				continue
+			while not spots.is_empty():
+				var p: Array = spots.pop_front()
+				var cell := Vector2i(int(p[0]), int(p[1]))
+				if tb.state.token_at(cell).is_empty():
+					t.cell = [cell.x, cell.y]
+					break
+	tb._rebuild_tokens()
+	s.fought = true
+	c.save()
+	if not tb.in_combat():
+		tb.start_combat()
+
+
+func party_down() -> bool:
+	var pcs: Array = tb.state.tokens.filter(func(t): return str(t.get("kind", "")) == "pc")
+	return not pcs.is_empty() and pcs.all(func(t): return int(t.get("hp", 0)) <= 0)
+
+
+## The whole party fell. Mercy: the fight ends, everyone is back on their feet at 1 HP and the
+## AI tells what it cost them. Game over: the run ends.
+func quick_wipe() -> void:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	tb.finish_encounter()
+	if str(q.opts.get("wipe", "mercy")) == "gameover":
+		quick_finish(true)
+		return
+	for t in tb.state.tokens:
+		if str(t.get("kind", "")) == "pc":
+			t.erase("dead")              # mercy: nobody dies of a mortal wound in this wipe
+			t.erase("downed")
+			t.hp = maxi(1, int(t.hp))
+	for t in tb.state.tokens.duplicate():
+		if str(t.get("side", "")) == "enemy":
+			tb.state.remove_token(int(t.id))
+	tb._rebuild_tokens()
+	tb._refresh_token_list()
+	c.add_log("wipe", "The party fell, and lived to tell of it.")
+	run_round("The whole party was defeated. They survive by the GM's mercy: describe how they wake up (captured, robbed, rescued...) with a setback, and how the story goes on.")
+
+
+## The run is over (the AI ended it, or the party wiped on game over).
+func quick_finish(wiped: bool) -> void:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	if q.is_empty() or bool(q.get("done", false)):
+		return
+	q.done = true
+	q.wiped = wiped
+	c.add_log("campaign", "Quick Play run \"%s\" %s." % [q.title, "ended in defeat" if wiped else "complete"])
+	c.save()
+	_log("[b]%s[/b]" % ("The party has fallen. The run is over." if wiped else "The run is complete!"))
+	tb.quick_done(wiped)

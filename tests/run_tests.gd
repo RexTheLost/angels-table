@@ -2403,3 +2403,17 @@ func test_tier1_ability_batch() -> void:
 	check(int(g.np) == 35 and int(g.lp) > 0, "Efficient Strike: NP topped up, the rest spills into LP (LP %d)" % int(g.lp))
 	Crafting.class_gather(g, "Verdant Instinct", eff["verdant-instinct"].gather, dice)
 	check((g.preroll as Array).size() == 2 and int(g.preroll[1]) >= 5 or int(g.preroll[0]) >= 5, "Verdant Instinct pre-rolls the next 2 strike dice (one at least 5)")
+
+
+## Spirit Core = all EXP spent (rulebook), including EXP earned after creation; AutoBuilder makes
+## complete characters for every role, at creation and as established characters.
+func test_auto_builder_and_earned_spirit_core() -> void:
+	var rd := RulesData.open()
+	for role in AutoBuilder.ROLES:
+		var b := AutoBuilder.make(rd, role, 11, "", "", {})
+		check(b.is_complete(), "auto-built %s is complete" % role)
+	var e := AutoBuilder.make(rd, "fighter", 3, "demon", "", {"exp": 2000, "ip": 2, "clim": 4000})
+	check(e.is_complete(), "established auto-built fighter is complete")
+	eq(e.spirit_core(), e.class_exp_spent() + mini(e.breakthrough_overspend(), maxi(0, 2000 - e.class_overspend())), "earned EXP spent counts in spirit core")
+	check(e.spirit_core() > 2000, "established spirit core above a new character's")
+	eq(e.clim_budget(), RulesConst.START_CLIM + int(e.bt_totals().clim) + 4000, "earned Clim counts for gear")

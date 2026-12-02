@@ -102,6 +102,7 @@ func _ready() -> void:
 		if not sd.is_empty():
 			apply_state_dict(sd)
 		camp_ui.after_open()
+		_quick_begin.call_deferred()
 	if Session.mode != "":
 		net = TableNet.new(self)
 		add_child(net)
@@ -9294,3 +9295,51 @@ func _climb_check(t: Dictionary, path: Array[Vector2i]) -> Dictionary:
 			return {"path": down, "fall": ft}
 	_log("   %s stops at the foot of the climb." % t.name)
 	return {"path": foot, "fall": 0}
+
+
+# ================================================================ Quick Play (rules/quick_run.gd)
+
+## A fresh Quick Play run: the party (Session.quick_party sheets) joins the first scene on the party
+## start squares and the AI GM opens the story.
+func _quick_begin() -> void:
+	var c: Campaign = Session.campaign
+	var q := AiGm.quick_of(c)
+	if q.is_empty() or bool(q.get("started", false)) or is_client():
+		return
+	q.started = true
+	var spots: Array = (state.map.starts.get("party", []) as Array).duplicate()
+	for sh in Session.quick_party:
+		var t := add_character_sheet(sh, "")
+		if t.is_empty():
+			continue
+		if not spots.is_empty():
+			var p: Array = spots.pop_front()
+			t.cell = [int(p[0]), int(p[1])]
+	Session.quick_party = []
+	_rebuild_tokens()
+	_refresh_token_list()
+	c.start_session()
+	c.save()
+	if ai_gm.enabled():
+		ai_gm.run_round("Begin the run: set the scene in %s, introduce the hook through an NPC and give the party a reason to act. Keep it short." % str(q.scenes[0].name))
+	else:
+		_log("[color=#9c2a1c]No AI GM is set up for this run: open Campaign, AI GM to pick a model.[/color]")
+
+
+## The run ended (QuickRun "finish", or a wipe on game over).
+func quick_done(wiped: bool) -> void:
+	var q := AiGm.quick_of(Session.campaign)
+	var v := _open_modal("The party has fallen" if wiped else "Run complete")
+	v.name = "QuickDone"
+	var why := "The run is over. It's saved under Campaigns: open it there to look back, or keep playing it with a GM." if wiped 		else "Well played! The run is saved under Campaigns, with the party's sheets and the story log."
+	v.add_child(_rich("[b]%s[/b]
+%s" % [str(q.get("title", "")), why]))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	row.add_child(_button("Back to the menu", func():
+		camp_ui.save_now()
+		Session.campaign = null
+		Session.mode = ""
+		Session.go("res://ui/menu/menu.tscn")))
+	row.add_child(_button("Stay at the table", _close_modal))

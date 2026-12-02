@@ -11,6 +11,7 @@ var relay_override := ""  # tests / --relay=: a different relay for this run onl
 var campaign: Campaign = null   # the open campaign (step 9), or null for a one-off table
 
 
+var quick_party: Array = []   # Quick Play: the party's sheets, added to the table when the run opens
 var sheet_maker := false   # running as Angel's Sheet Maker (its own exe: feature tag 'sheetmaker', or --sheetmaker)
 var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or --vrsim
 

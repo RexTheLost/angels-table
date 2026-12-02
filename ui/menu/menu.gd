@@ -70,7 +70,21 @@ func _ready() -> void:
 			["Campaigns", "scroll-quill", "Saved games and parties", "res://ui/campaign/campaign_menu.tscn"],
 			["Open the table", "round-table", "Play here on this device", "res://ui/table/table.tscn"],
 			["Play online", "globe", "Host or join friends", "res://ui/lobby/lobby.tscn"]]
-	var first: Button = null
+	# Quick Play: one wide button over the grid - a game the AI GM runs, straight away
+	var qp := Button.new()
+	qp.name = "QuickPlay"
+	qp.text = "Quick Play (AI GM)"
+	qp.icon = UiTheme.icon("perspective-dice-six-faces-random")
+	qp.tooltip_text = "Jump into a game the AI GM runs: the adventure is built for you"
+	qp.expand_icon = true
+	qp.custom_minimum_size = Vector2(0, 64)
+	qp.add_theme_font_size_override("font_size", 22)
+	qp.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
+	qp.add_theme_constant_override("icon_max_width", 40)
+	qp.pressed.connect(func(): Session.go("res://ui/quick/quick_play.tscn"))
+	v.add_child(qp)
+	v.move_child(qp, grid.get_index())
+	var first: Button = qp
 	for item in items:
 		var b := Button.new()
 		b.text = item[0]
@@ -86,8 +100,6 @@ func _ready() -> void:
 		var path: String = item[3]
 		b.pressed.connect(func(): Session.go(path))
 		grid.add_child(b)
-		if first == null:
-			first = b
 	var small := HBoxContainer.new()
 	small.add_theme_constant_override("separation", 14)
 	small.alignment = BoxContainer.ALIGNMENT_CENTER

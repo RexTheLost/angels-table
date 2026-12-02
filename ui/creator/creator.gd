@@ -136,6 +136,14 @@ func _build_shell() -> void:
 		_show_step(0))
 	side.add_child(new_btn)
 	if not levelup:
+		var rnd_btn := Button.new()
+		rnd_btn.name = "RandomChar"
+		rnd_btn.text = "Random character"
+		rnd_btn.icon = UiTheme.icon("perspective-dice-six-faces-random")
+		rnd_btn.expand_icon = true
+		rnd_btn.add_theme_constant_override("icon_max_width", 20)
+		rnd_btn.pressed.connect(_random_dialog)
+		side.add_child(rnd_btn)
 		var blank_btn := Button.new()
 		blank_btn.name = "PrintBlank"
 		blank_btn.text = "Print a blank sheet"
@@ -362,6 +370,15 @@ func _refresh() -> void:
 		col.call(b.clim_left(), str(b.clim_left())),
 		col.call(b.burden_limit() - b.burden(), "%d / %d" % [b.burden(), b.burden_limit()]),
 		b.spirit_core()]
+	if not levelup and has_extras():
+		budget_label.text = "Breakthrough EXP %s    Class EXP %s    Earned EXP left %s    Interlude Points %s    Skill points %s    Clim %s    Burden %s    Spirit Core %d" % [
+			str(b.breakthrough_exp_left()), "%d / %d" % [b.class_exp_left(), b.class_exp_budget()],
+			col.call(b.earned_exp_left(), str(b.earned_exp_left())),
+			col.call(b.ip_left() + int(b.awards.get("ip", 0)), str(b.ip_left() + int(b.awards.get("ip", 0)))),
+			col.call(10 - b.free_skill_points_spent(), str(10 - b.free_skill_points_spent())),
+			col.call(b.clim_left(), str(b.clim_left())),
+			col.call(b.burden_limit() - b.burden(), "%d / %d" % [b.burden(), b.burden_limit()]),
+			b.spirit_core()]
 	if levelup:
 		var ip_have := b.ip_left() + int(b.awards.get("ip", 0))
 		budget_label.text = "Level up %s:  EXP to spend %s    Interlude Points %s    Spirit Core %d" % [b.name,
@@ -515,6 +532,8 @@ func _ability_text(index_id: String) -> String:
 # ================================================================ 1. race
 
 func _step_race() -> void:
+	if not levelup:
+		_established_row()
 	var races: Array = b.rd.get_list("primary_races")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -1671,3 +1690,92 @@ func _sheet_maker_update() -> void:
 		ub.text = "Update to %s" % info.version
 		ub.pressed.connect(func(): ub.disabled = true; go.call())
 		menu_btn_ref.get_parent().add_child(ub)
+
+
+# ================================================================ established characters, random characters
+
+func has_extras() -> bool:
+	return int(b.awards.get("exp", 0)) != 0 or int(b.awards.get("ip", 0)) != 0 or int(b.awards.get("clim", 0)) != 0
+
+
+## A character from an ongoing game: the EXP, IP and Clim they earned since creation, on top of
+## the creation budgets. Spent like the creation budgets (more class steps, classes, breakthroughs,
+## gear); whatever is left stays on the sheet as unspent EXP / IP / Clim.
+func _established_row() -> void:
+	var box := PanelContainer.new()
+	box.theme_type_variation = "Row"
+	content.add_child(box)
+	var v := VBoxContainer.new()
+	box.add_child(v)
+	v.add_child(_rich("[b]Established character?[/b]  [color=#%s]For a character from an ongoing game: what they earned since creation. Leave at 0 for a new character.[/color]" % C_DIM.to_html(false), 15))
+	var row := HBoxContainer.new()
+	row.name = "Established"
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	for f in [["exp", "Earned EXP", 50, 100000], ["ip", "Earned IP", 1, 100], ["clim", "Earned Clim", 100, 10000000]]:
+		row.add_child(_label(f[1], 15))
+		var sp := SpinBox.new()
+		sp.name = "Extra_" + f[0]
+		sp.min_value = 0
+		sp.max_value = f[3]
+		sp.step = f[2]
+		sp.value = int(b.awards.get(f[0], 0))
+		var key: String = f[0]
+		sp.value_changed.connect(func(val):
+			b.awards[key] = int(val)
+			_refresh())
+		row.add_child(sp)
+
+
+var random_opts := {"role": "fighter", "race": ""}
+
+
+## Pick a role and race (or Any), then the whole character is built for you (and can be changed).
+func _random_dialog() -> void:
+	var pop := AcceptDialog.new()
+	pop.title = "Random character"
+	pop.ok_button_text = "Make it"
+	pop.add_cancel_button("Cancel")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size.x = 440
+	pop.add_child(v)
+	v.add_child(_label("Role", 17))
+	var ro := OptionButton.new()
+	for k in AutoBuilder.ROLES:
+		ro.add_item(AutoBuilder.ROLES[k].label)
+		ro.set_item_metadata(ro.item_count - 1, k)
+		if k == random_opts.role:
+			ro.select(ro.item_count - 1)
+	ro.item_selected.connect(func(i): random_opts.role = ro.get_item_metadata(i))
+	v.add_child(ro)
+	v.add_child(_label("Race", 17))
+	var ra := OptionButton.new()
+	ra.add_item("Any")
+	ra.set_item_metadata(0, "")
+	for r in b.rd.get_list("primary_races"):
+		ra.add_item(str(r.name))
+		ra.set_item_metadata(ra.item_count - 1, str(r.primaryRaceId))
+		if str(r.primaryRaceId) == random_opts.race:
+			ra.select(ra.item_count - 1)
+	ra.item_selected.connect(func(i): random_opts.race = ra.get_item_metadata(i))
+	v.add_child(ra)
+	var ex := "Uses the earned EXP / IP / Clim set on the Race step (%d / %d / %d)." % [int(b.awards.get("exp", 0)), int(b.awards.get("ip", 0)), int(b.awards.get("clim", 0))]
+	v.add_child(_label(ex, 14, C_DIM))
+	add_child(pop)
+	pop.confirmed.connect(func():
+		pop.queue_free()
+		make_random(str(random_opts.role), str(random_opts.race)))
+	pop.canceled.connect(pop.queue_free)
+	pop.popup_centered()
+
+
+## Replaces the character with a freshly built one (same earned EXP / IP / Clim) and shows Review.
+func make_random(role: String, race := "", seed_value := -1) -> void:
+	var extra := {"exp": int(b.awards.get("exp", 0)), "ip": int(b.awards.get("ip", 0)), "clim": int(b.awards.get("clim", 0))}
+	if seed_value < 0:
+		seed_value = randi()
+	b = AutoBuilder.make(b.rd, role, seed_value, race, "", extra)
+	selected_class = ""
+	status_msg = "Made %s, a %s %s. Change anything you like, then save." % [b.name, str(b.race().get("name", "")), AutoBuilder.ROLES[role].label.to_lower()]
+	_show_step(STEPS.size() - 1)

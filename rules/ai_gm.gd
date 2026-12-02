@@ -9,12 +9,12 @@ const TONES := {"heroic": "heroic adventure: bold, hopeful, exciting",
 	"grim": "grim and dangerous: tense, costly choices, a dark world",
 	"comedic": "light and funny: absurd situations, banter, but real stakes",
 	"mystery": "mystery and intrigue: clues, secrets, suspicious NPCs"}
-const ACTION_TYPES := ["check", "save", "spawn", "combat", "award", "quest", "note", "scene"]
+const ACTION_TYPES := ["check", "save", "spawn", "combat", "award", "quest", "note", "scene", "fight", "finish"]   # fight / finish: Quick Play runs
 const MAX_MONSTERS := 30
 const HISTORY := 6                   # past exchanges kept in the prompt
 
 
-static func system_prompt(rd: RulesData, mode: String, tone: String, monsters: Array) -> String:
+static func system_prompt(rd: RulesData, mode: String, tone: String, monsters: Array, quick := false) -> String:
 	var role := "You are the Game Master and run the whole game: the world, the NPCs, the enemies and the story." if mode == "full" \
 		else "You are a co-GM helping a human Game Master: describe scenes, voice NPCs and suggest what happens; the human GM approves anything with rules effects."
 	return """%s The game is the Angel's Sword RPG, set in the world of Lyr. Tone: %s.
@@ -32,9 +32,10 @@ Each action is one of:
 {"type": "scene", "name": "<scene name>"}
 Skills: %s.
 Monsters you may use (id: name, danger): %s.
-Use few actions. Ask for a check when the outcome of something a character tries is uncertain. Start combat only when a fight really begins (spawn the enemies first).""" % [
+Use few actions. Ask for a check when the outcome of something a character tries is uncertain. Start combat only when a fight really begins (spawn the enemies first).%s""" % [
 		role, TONES.get(tone, TONES.heroic), ", ".join(RulesConst.SKILLS.keys()),
-		"; ".join(monsters.map(func(m): return "%s: %s, %s" % [m.monsterId, m.name, m.get("dangerLevel", "?")]))]
+		"; ".join(monsters.map(func(m): return "%s: %s, %s" % [m.monsterId, m.name, m.get("dangerLevel", "?")])),
+		QUICK_ACTIONS if quick else ""]
 
 
 ## Bestiary entries the model may spawn: the lower danger grades first.
@@ -54,6 +55,8 @@ static func state_text(table: Node, c: Campaign, outline: String) -> String:
 		lines.append("Scenes you can move the party to: %s." % ", ".join(scenes))
 	if outline.strip_edges() != "":
 		lines.append("The GM's outline: %s" % outline.strip_edges())
+	if c and typeof(c.settings.get("quick")) == TYPE_DICTIONARY:
+		lines.append(QuickRun.plan_text(c.settings.quick, str(c.scene(c.current_scene).get("name", ""))))
 	lines.append("Party:")
 	for t in table.state.tokens:
 		if str(t.get("kind", "")) != "pc":
@@ -185,9 +188,26 @@ static func check_action(a: Dictionary, table: Node, c: Campaign) -> String:
 					found = true
 			if not found:
 				return "scene: there is no scene called %s" % str(a.get("name", ""))
+		"fight":
+			var q := quick_of(c)
+			if q.is_empty():
+				return "fight: only in a Quick Play run (use spawn + combat)"
+			if table.in_combat():
+				return "fight: a fight is already running"
+			var s := QuickRun.current(q, str(c.scene(c.current_scene).get("name", "")))
+			if (s.get("enemies", []) as Array).is_empty() or bool(s.get("fought", false)):
+				return "fight: this scene has no planned fight left (move on with scene, or spawn + combat)"
+		"finish":
+			if quick_of(c).is_empty():
+				return "finish: only in a Quick Play run"
 		_:
 			return "unknown action type %s" % t
 	return ""
+
+
+## The Quick Play plan (QuickRun.plan) of a campaign, or {}.
+static func quick_of(c: Campaign) -> Dictionary:
+	return c.settings.quick if c != null and typeof(c.settings.get("quick")) == TYPE_DICTIONARY else {}
 
 
 ## Human-readable line for an action (log and co-GM proposals).
@@ -209,6 +229,10 @@ static func describe(a: Dictionary) -> String:
 			return "Note: %s" % a.get("text", "")
 		"scene":
 			return "Move to the scene: %s" % a.get("name", "?")
+		"fight":
+			return "The scene's enemies attack"
+		"finish":
+			return "The run is over"
 	return str(a)
 
 
@@ -240,3 +264,9 @@ static func parse_option(text: String, count: int) -> Dictionary:
 		if typeof(d) == TYPE_DICTIONARY:
 			n = int(d.get("option", -1)) - 1
 	return {"index": n if n >= 0 and n < count else -1, "narration": str(p.narration)}
+
+
+const QUICK_ACTIONS := """
+Quick Play actions (this is a planned run):
+{"type": "fight"}   (the current scene's planned enemies appear and the fight starts)
+{"type": "finish"}  (the run is over: use after the ending)"""

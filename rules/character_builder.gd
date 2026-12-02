@@ -276,10 +276,14 @@ func ip_left() -> int:
 	return RulesConst.START_IP - used
 
 
+## Rulebook: Spirit Core = total EXP spent. The creation-only 300 breakthrough EXP doesn't count;
+## EXP earned later (awards) does, on classes and on breakthroughs past the 300. Ambition EXP counts
+## once: unspent it still adds, spent on classes it's already in the class total.
 func spirit_core() -> int:
 	var spent := class_exp_spent()
 	var amb := ambition_exp()
-	return spent + amb - maxi(0, spent - RulesConst.START_CLASS_EXP)
+	var bt_earned := mini(breakthrough_overspend(), maxi(0, int(awards.get("exp", 0)) - class_overspend()))
+	return spent + bt_earned + maxi(0, amb - maxi(0, spent - RulesConst.START_CLASS_EXP))
 
 
 func free_skill_points_spent() -> int:
@@ -347,9 +351,10 @@ func clim_spent() -> int:
 		t += maxi(0, item_price(id)) * int(items[id])
 	return t
 
-## 3000, plus breakthroughs like Rich Parents (+3000).
+## 3000, plus breakthroughs like Rich Parents (+3000), plus Clim earned since (awards: an
+## established character spends it on gear here; what's left stays on the sheet).
 func clim_budget() -> int:
-	return RulesConst.START_CLIM + int(bt_totals().clim)
+	return RulesConst.START_CLIM + int(bt_totals().clim) + int(awards.get("clim", 0))
 
 func clim_left() -> int:
 	return clim_budget() - clim_spent()
@@ -1103,7 +1108,7 @@ func build() -> Character:
 		ch.items[k] = int(ch.items.get(k, 0)) + int(awards.items[k])
 		if int(ch.items[k]) <= 0:
 			ch.items.erase(k)
-	ch.clim = clim_left() + int(awards.get("clim", 0))
+	ch.clim = clim_left()             # awarded Clim is in the budget already
 	ch.exp_unspent = class_exp_left() + int(awards.get("exp", 0)) - breakthrough_overspend()
 	ch.ip = ip_left() + int(awards.get("ip", 0))
 	ch.creation = to_dict()

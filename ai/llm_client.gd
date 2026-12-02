@@ -15,6 +15,7 @@ var url := "http://127.0.0.1:11434"
 var model := ""
 var api_key := ""
 var scripted: Array = []             # "script" provider: canned replies, used in order
+static var queued: Array = []        # "script" provider: replies for clients made later (a test fills it before a screen opens)
 var calls: Array = []                # "script" provider: the messages each call got (tests read them)
 var busy := false
 
@@ -40,6 +41,8 @@ func chat(messages: Array, want_json := true, max_tokens := 900) -> Dictionary:
 	if provider == "script":
 		calls.append(messages.duplicate(true))
 		await get_tree().process_frame
+		if scripted.is_empty() and not queued.is_empty():
+			scripted.append(queued.pop_front())
 		if scripted.is_empty():
 			return {"ok": false, "text": "", "error": "no scripted reply left"}
 		return {"ok": true, "text": str(scripted.pop_front()), "error": ""}
