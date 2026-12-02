@@ -161,6 +161,22 @@ func refresh() -> void:
 		for i in wnames.size():
 			var wi: int = i
 			wf.add_child(_pick(str(wnames[i]), sel.kind == "wall" and int(sel.value) == i, func(): _select("wall", wi)))
+	# how high walls are for the Climb move (the GM sets it per map)
+	var whr := HBoxContainer.new()
+	body.add_child(whr)
+	var whl := Label.new()
+	whl.text = "Wall height for climbing"
+	whl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	whr.add_child(whl)
+	var whs := SpinBox.new()
+	whs.name = "WallHeight"
+	whs.min_value = 10
+	whs.max_value = 100
+	whs.step = 5
+	whs.suffix = "ft"
+	whs.value = m.wall_ft
+	whs.value_changed.connect(func(x): m.wall_ft = int(x))
+	whr.add_child(whs)
 	_props_section()
 	body.add_child(tb._heading("Start squares and fog"))
 	var xf := _flow()

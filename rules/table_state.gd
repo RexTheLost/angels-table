@@ -140,17 +140,26 @@ func teleport_reach(t: Dictionary, feet: int) -> Dictionary:
 
 
 ## Squares a token may move to: a teleporting ability move, or walking within `feet`.
-func move_reach(t: Dictionary, feet: int, mode := "move") -> Dictionary:
+func move_reach(t: Dictionary, feet: int, mode := "move", free_climb := false) -> Dictionary:
 	if mode == "free" and bool(t.get("free_move", {}).get("teleport", false)):
 		return teleport_reach(t, feet)
 	if mode == "free" and str(t.get("free_move", {}).get("piece", "")) != "":
 		return piece_reach(t, str(t.free_move.piece))
+	if mode == "climb":
+		return climb_reach(t, feet, free_climb)
 	return reach_for(t, feet)
+
+
+## The Climb move: up and down raised ground and onto walls; half speed on each climb step
+## unless the token climbs freely (the Climbing condition or a climber such as Spider Climb).
+func climb_reach(t: Dictionary, feet: int, free := false) -> Dictionary:
+	var bl := blockers_for(t)
+	return map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t), {"h": heights, "free": free})
 
 
 ## Ground height of a square (raised / sunken by abilities), and a token's height (+ any jump).
 func height_at(c: Vector2i) -> int:
-	return int(heights.get("%d,%d" % [c.x, c.y], 0))
+	return int(heights.get("%d,%d" % [c.x, c.y], 0)) + (map.wall_ft if map.terrain(c) == BattleMap.T.WALL else 0)
 
 
 func height_of(t: Dictionary) -> int:

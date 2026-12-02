@@ -84,6 +84,11 @@ Abilities
   Quick Revive, Empower Beast).
 - Raised and sunken ground (Terracing, Fissure, Destroy Ground): climbing, falls, Bow high ground;
   Spirit Jump, Glide, Graceful Landing, Gnome Claws, Black Hole, Weight of the World.
+- Climb move (0.24, house rule): pick Climb in the token's Move list to go up / down rises of
+  10 ft+ and onto walls (wall height per map in the editor, default 10 ft) at half speed. The GM
+  picks the DC each climb (10/15/20/25), Athletics is rolled; on a fail the GM picks: stop at the
+  foot (AP spent), make it anyway, or fall. AI GM: DC 15, fail = stop. Climbing condition /
+  climbers: no check, full speed. Walk still jumps down (fall damage). Tests: capture_climb.gd.
 - Trample, Cavalry Charge, Rescue, Shared Defense, Dullahan's Mount, Mythical Awakening.
 - Chess puppets move like chess pieces, attack what they run into and get promoted; Eidolons
   are attuned, channelled, summoned and unsummoned.

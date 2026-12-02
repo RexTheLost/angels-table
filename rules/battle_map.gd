@@ -33,6 +33,7 @@ var props: Array = []
 const PROP_RULES := {"none": -1, "difficult": T.DIFFICULT, "low": T.LOW_COVER, "high": T.HIGH_COVER, "block": T.WALL}
 var starts := {"party": [], "enemy": []}   # start squares the editor marks: [[x, y], ...]
 var name := "Untitled map"
+var wall_ft := 10                    # how high walls are for climbing onto them (GM sets per map)
 
 
 func _init(w := 20, h := 14) -> void:
@@ -130,6 +131,7 @@ func change_prop(c: Vector2i, changes: Dictionary) -> Dictionary:
 func resized(left: int, right: int, top: int, bottom: int) -> BattleMap:
 	var m := BattleMap.new(width + left + right, height + top + bottom)
 	m.name = name
+	m.wall_ft = wall_ft
 	for y in height:
 		for x in width:
 			var nc := Vector2i(x + left, y + top)
@@ -187,6 +189,23 @@ func fits(c: Vector2i, n := 1) -> bool:
 	return true
 
 
+## Climbing: walls are passable (you stand on top); high cover and closed doors still block.
+func fits_climb(c: Vector2i, n := 1) -> bool:
+	for f in footprint(c, n):
+		if not in_bounds(f) or terrain(f) in [T.HIGH_COVER, T.DOOR]:
+			return false
+	return true
+
+
+## Ground height under a footprint for climbing: raised ground (`h`: "x,y" -> ft) plus wall tops.
+func climb_height(c: Vector2i, n: int, h: Dictionary) -> int:
+	var best := -9999
+	for f in footprint(c, n):
+		var v := int(h.get("%d,%d" % [f.x, f.y], 0)) + (wall_ft if terrain(f) == T.WALL else 0)
+		best = maxi(best, v)
+	return best
+
+
 ## Feet to enter the footprint at `c` (10 if any square of it is difficult).
 func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 	for f in footprint(c, n):
@@ -199,7 +218,10 @@ func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 ## `enemy_cells`: squares held by hostile creatures (can't enter);
 ## `other_cells`: squares held by anyone else (can pass, can't stop there).
 ## Returns {cell: {"cost": ft, "from": previous cell}} including start (cost 0).
-func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := []) -> Dictionary:
+## `climb` (the Climb move): {"h": {"x,y": ft} raised ground, "free": no half speed}. Walls can then be
+## climbed onto (wall_ft high) and walked along; a step up or down 10 ft or more costs double.
+func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := [], climb := {}) -> Dictionary:
+	var cl := not climb.is_empty()
 	var best := {start: {"cost": 0, "from": start, "len": 0.0}}
 	# cheapest first: costs are multiples of 5 ft, so buckets by cost (fast on 100x100 maps)
 	var buckets := {0: [start]}
@@ -219,10 +241,13 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 			var nxt: Vector2i = cur + d
-			if not fits(nxt, n):
+			if not (fits_climb(nxt, n) if cl else fits(nxt, n)):
 				continue
 			if d.x != 0 and d.y != 0:   # no corner cutting past blocking squares
-				if not fits(cur + Vector2i(d.x, 0), n) or not fits(cur + Vector2i(0, d.y), n):
+				if cl:
+					if not fits_climb(cur + Vector2i(d.x, 0), n) or not fits_climb(cur + Vector2i(0, d.y), n):
+						continue
+				elif not fits(cur + Vector2i(d.x, 0), n) or not fits(cur + Vector2i(0, d.y), n):
 					continue
 			var blocked := false
 			for f in footprint(nxt, n):
@@ -230,7 +255,10 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 					blocked = true
 			if blocked:
 				continue
-			var cost: int = best[cur].cost + enter_cost(nxt, n, ignore)
+			var step := enter_cost(nxt, n, ignore)
+			if cl and not bool(climb.get("free", false)) and absi(climb_height(nxt, n, climb.h) - climb_height(cur, n, climb.h)) >= 10:
+				step *= 2      # climbing: half speed
+			var cost: int = best[cur].cost + step
 			if cost > budget_ft:
 				continue
 			# equal cost: keep the shorter-looking path (straight steps over diagonal zig-zags)
@@ -341,12 +369,13 @@ static func move_actions(feet: int, speed: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles),
-		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts, "props": props}
+		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts, "props": props, "wall_ft": wall_ft}
 
 
 static func from_dict(d: Dictionary) -> BattleMap:
 	var m := BattleMap.new(int(d.width), int(d.height))
 	m.name = str(d.get("name", "Untitled map"))
+	m.wall_ft = int(d.get("wall_ft", 10))
 	var raw := Marshalls.base64_to_raw(str(d.get("tiles", "")))
 	if raw.size() == m.tiles.size():
 		m.tiles = raw

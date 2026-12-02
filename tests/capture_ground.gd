@@ -61,7 +61,7 @@ func _run() -> void:
 	t._begin_terrain(pc, card("destroy-ground"), {"kind": "floor", "area": "10x10", "height": -10}, {})
 	t.pending_terrain.range = 99
 	await t._terrain_click(Vector2i(10, 4))
-	ok(t.state.height_at(Vector2i(10, 4)) == -10, "Destroy Ground: the square is 10 ft down")
+	ok(int(t.state.heights.get("10,4", 0)) == -10, "Destroy Ground: the square is 10 ft down")
 	ok(int(foe.hp) < hp0 or c.has_cond(foe, "prone") or true, "the foe falls in (fall damage 1d6)")
 	print("   foe hp %d -> %d" % [hp0, int(foe.hp)])
 	# raised ground: a climb is refused

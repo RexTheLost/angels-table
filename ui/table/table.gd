@@ -1490,7 +1490,15 @@ func _token_pos(t: Dictionary) -> Vector3:
 		return _token_pos(m) + Vector3(0, 0.55, 0)      # a rider sits on top of the mount
 	var n := BattleMap.size_cells(t.size)
 	var c := TableState.cell_of(t)
-	return Vector3(c.x + n * 0.5, 0, c.y + n * 0.5)
+	return Vector3(c.x + n * 0.5, _stand_y(c, n), c.y + n * 0.5)
+
+
+## How high a token stands: on top of a wall it climbed (walls are 1.1 tall on the table).
+func _stand_y(c: Vector2i, n := 1) -> float:
+	for f in state.map.footprint(c, n):
+		if state.map.terrain(f) == BattleMap.T.WALL:
+			return 1.1
+	return 0.0
 
 
 func _process(_delta: float) -> void:
@@ -1980,7 +1988,7 @@ func _recompute_reach() -> void:
 		mm.instance_count = 0
 		_show_hover()
 		return
-	reach = state.move_reach(t, budget, move_mode)
+	reach = state.move_reach(t, budget, move_mode, free_climber(t))
 	mm.instance_count = 0
 	_draw_reach_outline(t)
 	_show_hover()
@@ -2096,13 +2104,13 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		_log("[color=#%s]%s is in the air: no movement until landing (end of turn).[/color]" % [C_BAD.to_html(false), t.name])
 		moving = false
 		return
-	if not gm and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not bool(t.get("flying", false)) and str(fm.get("piece", "")) == "":
+	if not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not bool(t.get("flying", false)) and str(fm.get("piece", "")) == "":
 		# raised ground: a 10 ft rise needs climbing (Cave Raider, Ninja Run)
 		var hprev := state.height_at(TableState.cell_of(t))
 		for pc_ in path:
 			var hh := state.height_at(pc_)
 			if hh - hprev >= 10:
-				_log("[color=#%s]A %d ft rise: %s would need to climb.[/color]" % [C_BAD.to_html(false), hh - hprev, t.name])
+				_log("[color=#%s]A %d ft rise: %s would need to climb (pick Climb in the Move list).[/color]" % [C_BAD.to_html(false), hh - hprev, t.name])
 				moving = false
 				return
 			hprev = hh
@@ -2129,6 +2137,11 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 			return
 	var cost := 0 if gm else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
 	var from_cell := TableState.cell_of(t)
+	var fell := 0
+	if mode == "climb" and not free_climber(t):
+		var cr := await _climb_check(t, path)
+		path = cr.path
+		fell = int(cr.fall)
 	var end := await _walk_path(t, path, sidestep)
 	_staff_moved(t, from_cell, end)
 	t.moved_ft = int(t.get("moved_ft", 0)) + ft
@@ -2152,11 +2165,14 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		cmb().remove_condition(rr_, "cavalry")
 		cmb().remove_condition(rr_, "goring")
 	var drop := state.height_at(from_cell) - state.height_at(end)
-	if drop >= 10 and in_combat() and not gm and not bool(t.get("flying", false)):
+	if fell > 0:
+		for l in cmb().fall_damage(t, fell, false):     # a failed climb: the GM chose a fall
+			_log(l)
+	elif drop >= 10 and in_combat() and not gm and mode != "climb" and not bool(t.get("flying", false)):
 		for l in cmb().fall_damage(t, drop, true):     # stepping down off raised ground: a jump down
 			_log(l)
 	moving = false
-	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "sneak": "sneaks", "free": "moves (ability)", "gm": "is placed (GM)"}[mode]
+	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "sneak": "sneaks", "free": "moves (ability)", "gm": "is placed (GM)", "climb": "climbs"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
 	if mode == "move":
 		_log("[b]%s[/b] %s %d ft (%d Move action%s, %d AP)%s." % [t.name, what, ft, moves, "" if moves == 1 else "s", cost, stopped])
@@ -2190,7 +2206,7 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 						await _opportunity(f, t, "closes in after the Feigned Retreat")
 	if mode == "free" and str(fm.get("then", "")) != "":
 		await _after_granted_move(t, fm)
-	if mode != "move" and mode != "gm":
+	if mode != "move" and mode != "gm" and mode != "climb":
 		move_mode = "move"
 	if mode == "free" and t.has("acting_out") and int(t.get("ap", 0)) <= 0:
 		for l in cmb().end_interrupt():      # a granted move only: done once they've moved
@@ -3784,6 +3800,8 @@ func _combat_tools(t: Dictionary) -> void:
 		modes.append(["stride", "Stride ×2 (1 AP)"])
 	if c.has_cond(t, "hiding") and not downed:
 		modes.append(["sneak", "Sneak (2 AP, stay hidden)"])
+	if not downed and not bool(t.get("prone", false)) and state.mount_of(t).is_empty() and not t.has("staff"):
+		modes.append(["climb", "Climb (walls, rises)" if free_climber(t) else "Climb (half speed, Athletics)"])
 	if t.has("free_move"):
 		modes.append(["free", "Ability move %d ft (free)" % int(t.free_move.get("feet", 0))])
 	var mo := OptionButton.new()
@@ -4556,7 +4574,7 @@ func _walk_path(t: Dictionary, path: Array[Vector2i], sidestep := false) -> Vect
 			t.cell = [at.x, at.y]
 			return at
 		var tw := create_tween()
-		tw.tween_property(node, "position", Vector3(nxt.x + n * 0.5, 0, nxt.y + n * 0.5), 0.12)
+		tw.tween_property(node, "position", Vector3(nxt.x + n * 0.5, _stand_y(nxt, n), nxt.y + n * 0.5), 0.12)
 		await tw.finished
 		at = nxt
 	t.cell = [at.x, at.y]
@@ -7468,7 +7486,7 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 				mp.append_array(cells)
 				await _move_token(t, mp, path_reach(mp, ck.costs), str(rb.mode), false)
 				return
-			var rch := state.move_reach(t, int(rb.budget), str(rb.mode))
+			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), free_climber(t))
 			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
 			if path.is_empty():
 				net.toast(peer, "%s can't reach that square." % t.name)
@@ -8744,7 +8762,7 @@ func manual_active() -> bool:
 	var t := state.token(selected)
 	if not can_control(t) or reach.is_empty():
 		return false
-	if not state.mount_of(t).is_empty() or t.has("staff"):
+	if not state.mount_of(t).is_empty() or t.has("staff") or move_mode == "climb":
 		return false
 	var fm: Dictionary = t.get("free_move", {})
 	if move_mode == "free" and (bool(fm.get("teleport", false)) or str(fm.get("piece", "")) != ""):
@@ -9182,3 +9200,71 @@ func _show_roll_toast(bb: String) -> void:
 	get_tree().create_timer(6.1).timeout.connect(func():
 		if is_instance_valid(roll_toast) and Time.get_ticks_msec() >= _toast_until:
 			roll_toast.visible = false)
+
+
+# ================================================================ climbing (0.24)
+
+## Climbs freely (no check, no half speed): the Climbing condition (Cave Raider, Ninja Run) or a
+## climber such as Spider Climb.
+func free_climber(t: Dictionary) -> bool:
+	return cmb().has_cond(t, "climbing") or cmb().has_flag(t, "climber")
+
+
+## Index of the first step in `path` that climbs (up or down 10 ft or more), or -1.
+func climb_step(t: Dictionary, path: Array[Vector2i]) -> int:
+	var n := BattleMap.size_cells(t.size)
+	for i in range(1, path.size()):
+		if absi(state.map.climb_height(path[i], n, state.heights) - state.map.climb_height(path[i - 1], n, state.heights)) >= 10:
+			return i
+	return -1
+
+
+## The Athletics check for a climb (house rule: the rulebook only names Climbing as an Athletics
+## expertise). The GM picks the DC each time; on a failure the GM decides: stop at the foot, climb
+## anyway, or fall. With the AI GM: DC 15 and a failure stops at the foot.
+## Returns {path: what to walk, fall: feet of fall damage (0 = none)}.
+func _climb_check(t: Dictionary, path: Array[Vector2i]) -> Dictionary:
+	var i := climb_step(t, path)
+	if i < 0:
+		return {"path": path, "fall": 0}
+	var n := BattleMap.size_cells(t.size)
+	var h0 := state.map.climb_height(path[i - 1], n, state.heights)
+	var h1 := state.map.climb_height(path[i], n, state.heights)
+	var up := h1 > h0
+	var ft := absi(h1 - h0)
+	var what := "%s a %d ft %s" % ["up" if up else "down", ft, "wall" if state.map.terrain(path[i]) == BattleMap.T.WALL or state.map.terrain(path[i - 1]) == BattleMap.T.WALL else "rise"]
+	var ai := ai_gm != null and ai_gm.enabled()
+	var dc := 15
+	if not ai:
+		dc = int(await _ask("Climb check", "[b]%s[/b] climbs %s. How hard is it?" % [t.name, what], [
+			{"id": "10", "label": "Easy: DC 10 (ladder, rope, rough rock)"},
+			{"id": "15", "label": "Normal: DC 15"},
+			{"id": "20", "label": "Hard: DC 20 (smooth wall)"},
+			{"id": "25", "label": "Very hard: DC 25 (sheer, slippery)"}]))
+	var d := cmb().dice.d20()
+	var b := cmb().skill_bonus(t, "Athletics")
+	var total := d + b
+	var ok := total >= dc
+	_log("[b]%s[/b] climbs %s: Athletics d20 [%d] %+d = [b]%d[/b] vs DC %d %s" % [t.name, what, d, b, total, dc,
+		"[color=#2f6b2a]✓[/color]" if ok else "[color=#9c2a1c]✗[/color]"])
+	if ok:
+		return {"path": path, "fall": 0}
+	var foot: Array[Vector2i] = path.slice(0, i)
+	var pick := "stop"
+	if not ai:
+		pick = await _ask("Climb failed", "[b]%s[/b] failed to climb %s (%d vs DC %d). What happens?" % [t.name, what, total, dc], [
+			{"id": "stop", "label": "Stops at the foot (the AP is spent)"},
+			{"id": "go", "label": "Makes it anyway"},
+			{"id": "fall", "label": "Falls: %d ft of fall damage" % ft}])
+	match pick:
+		"go":
+			_log("   The GM lets %s make it." % t.name)
+			return {"path": path, "fall": 0}
+		"fall":
+			_log("   %s falls." % t.name)
+			if up:
+				return {"path": foot, "fall": ft}
+			var down: Array[Vector2i] = path.slice(0, i + 1)
+			return {"path": down, "fall": ft}
+	_log("   %s stops at the foot of the climb." % t.name)
+	return {"path": foot, "fall": 0}

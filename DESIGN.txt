@@ -693,7 +693,7 @@ Spec keys added to data/ability_effects.json (see the code comment next to each)
   table._item_cards / _item_list / _use_item_ability (spec use_item {kinds, on, catalog, max_cost,
   max_cost_per_x, target_pays_mana, free, ap_as_rp}); _poison_hit. Extra weapons on the token
   (extra_weapons: improvised, proficient, wand_form). Talismans: Character.talismans.
-- Ground: state.heights ("x,y" -> ft), token elev; terrain {height, overcharge}; climbing / climber;
+- Ground: state.heights ("x,y" -> ft), token elev; terrain {height, overcharge}; climbing / climber; Climb move mode (BattleMap.reachable climb param, wall_ft, table._climb_check);
   falls when stepping down 10+ ft; Bow high ground. Trample (blockers_for lets the mount through
   smaller enemies; table._trample_path), cavalry, heavy_trample, rescue, shared_defense, own_mount.
 - Chess puppets: TableState.piece_reach; table._move_piece_to (attack, promotion, Killing Blow).
