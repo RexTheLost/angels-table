@@ -584,6 +584,35 @@ AI GM
   answered in ~55 s cold with a sensible narration and a Negotiation check.
   Not yet: enemy abilities (only basic attacks + moves), voice.
 
+QUICK PLAY (AI GM RUNS) (user's answers 2026-12-02)
+---------------------------------------------------
+- Goal: jump straight into a computer-run game. One main-menu button "Quick Play (AI GM)":
+  pick the options, pick characters, and be at the table in under a minute.
+- Players: solo, or the host opens a room and friends join with the code. Friends can drop in
+  at any time: they appear at the next scene and fights rebalance to the new party size.
+- Setup options (picked each run):
+  - Length: one-shot (3-5 scenes, ends with a wrap-up) or endless campaign (keeps generating
+    new arcs).
+  - Focus: mix (story, talking, checks between fights) or mostly fights.
+  - Difficulty: a fixed level (Easy / Normal / Hard / Deadly, the encounter builder's rating)
+    or adaptive (harder after easy wins, softer after a near wipe). Both are setup options.
+  - Wipe: GM's mercy (captured / rescued, a setback, the story goes on) or game over.
+- Characters: ready-made pregens (20+, across races and classes, built at whatever EXP the run
+  starts at), a random character rolled at that EXP, or the player's own saved sheet.
+- Outline: the GAME builds the skeleton from templates (premise: rescue, clear the ruin,
+  escort, hunt the beast...; 3-5 scenes, each a random map of a fitting type plus a balanced
+  encounter from the bestiary sized to the party's EXP). The AI GM (Full GM mode) adds names,
+  the intro, NPCs, checks, enemy turns, scene changes and awards. Fast and always valid, even
+  with a small local model.
+- No model set up: a setup helper (Ollama on this PC or an API key) first; if they skip it, a
+  scripted GM runs it without AI (template narration; the game runs fights and checks).
+- Downtime between scenes in longer runs: picked at the start of each interlude, either quick
+  (awards, a short screen to spend EXP and one interlude action) or the full interlude /
+  crafting / housing flow.
+- The run is saved as a normal campaign: it can be continued, or opened later with a human GM.
+- Build order: 1) setup screen + one-shot + pregens; 2) endless campaign + adaptive difficulty
+  + scripted GM fallback + downtime choice.
+
 STEP 12 CONTENT (user's answers 2026-11-25)
 -------------------------------------------
 - Abilities: ALL of them, in batches, by class: every tier 1 class's whole kit first, then tier 2,
