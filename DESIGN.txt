@@ -632,6 +632,15 @@ QUICK PLAY (AI GM RUNS) (user's answers 2026-12-02)
   the next scene (after the final fight: a bittersweet ending). Enemy turns: ScriptedGm.enemy_pick
   over AiDirector.enemy_options. Listed in the Quick Play setup and the campaign AI GM tab (where
   it only runs Quick Play runs). Tests: capture_scripted_gm.gd (a whole run), run_tests.gd.
+- Watch mode (AI vs AI, 2026-12-02): AI GM setting "heroes" (Quick Play setup "Watch mode: the AI
+  plays the heroes too"; campaign AI GM tab "Also plays the heroes"). The heroes' turns use the
+  same enemy_options/enemy_turn as the enemies (from their side), their checks are rolled for
+  them, and their pop-up choices are auto-picked (table.auto_party). Picker scores: attacks
+  80-100, damaging abilities 90, healing a badly hurt ally 95 (else 25), buffs/scans 8, closing
+  in 10, hold 0; downed tokens stay down; with no foe in sight they move toward a hidden one.
+  Full GM mode now ends a fight itself once no enemy is standing (it used to wait for End combat).
+  Run planner skips monsters over 2x the median HP of their rank + danger (250 HP Heroic F slime).
+  Test: tests/capture_ai_vs_ai.gd (args provider=, model=, mins=, seed=) writes game_log.txt + shots.
 
 AI GM MODEL (user's answers 2026-12-02)
 --------------------------------------

@@ -109,6 +109,8 @@ func party_names() -> Array:
 
 
 func _process(_delta: float) -> void:
+	if enabled() and bool(cfg().get("heroes", false)):
+		tb.auto_party = true      # watch mode: the heroes' reactions and pop-up choices are picked for them too
 	if not enabled() or thinking or tb.busy or tb.moving or tb.modal != null:
 		return
 	var a := ai()
@@ -117,6 +119,12 @@ func _process(_delta: float) -> void:
 			quick_wipe()
 			return
 		var ph: String = tb.cmb().phase()
+		if str(cfg().mode) == "full" and ph == "turns" and not _foes_left():
+			# full GM: the last enemy is down, so the fight wraps up (nobody presses End combat)
+			for l in tb.cmb().begin_conclusion():
+				tb._log(l)
+			tb._after_combat_change()
+			return
 		if str(cfg().mode) == "full" and ph == "start":
 			_log("The fight begins!")
 			tb.begin_round()      # full GM: nobody presses Begin, it does
@@ -128,10 +136,12 @@ func _process(_delta: float) -> void:
 				_conclusion_at = 0
 				tb.finish_encounter()
 				run_round("The fight is over. Describe the aftermath.")
-		elif bool(cfg().get("enemies", true)):
+		elif bool(cfg().get("enemies", true)) or bool(cfg().get("heroes", false)):
 			_maybe_enemy_turn()
 		return
 	_conclusion_at = 0
+	if bool(cfg().get("heroes", false)) and _hero_roll():
+		return
 	var declared: Dictionary = a.declared
 	if declared.is_empty():
 		return
@@ -316,7 +326,10 @@ func _maybe_enemy_turn() -> void:
 	var c: Combat = tb.cmb()
 	var cur := int(c.current_id())
 	var t: Dictionary = tb.state.token(cur)
-	if t.is_empty() or str(t.get("side", "")) != "enemy" or c.phase() != "turns":
+	if t.is_empty() or c.phase() != "turns":
+		return
+	var side := str(t.get("side", ""))
+	if not ((side == "enemy" and bool(cfg().get("enemies", true))) or (side == "party" and bool(cfg().get("heroes", false)))):
 		return
 	var turn := "%d:%d" % [int(tb.state.combat.get("round", 0)), cur]
 	if turn == _enemy_turn:
@@ -325,18 +338,26 @@ func _maybe_enemy_turn() -> void:
 	enemy_turn(t)
 
 
-## The moves the rules allow this enemy right now: [{label, kind, target, move}].
+## The moves the rules allow this token right now: [{label, kind, target, move}]. Enemies, and
+## the heroes too when "AI plays the heroes" is on (cfg().heroes: watch a run, or test one).
 func enemy_options(t: Dictionary) -> Array:
 	var opts: Array = []
 	var c: Combat = tb.cmb()
-	var foes: Array = tb.state.tokens.filter(func(x): return str(x.get("side", "")) == "party" and c.alive(x) and not bool(x.get("downed", false)))
+	if bool(t.get("downed", false)):
+		# downed: crawling only draws free attacks; it waits for help (or its own recovery)
+		return [{"label": "Stay down and wait for help (end its turn)", "kind": "", "target": -1, "move": false}]
+	var foes: Array = tb.state.tokens.filter(func(x): return x != t and Combat.hostile(t, x) and c.alive(x) and not bool(x.get("downed", false)) and not bool(x.get("hidden", false)))
 	for f in foes:
 		for kind in ["light", "heavy"]:
 			if bool(c.attack_check(t, f, kind, tb._weapon_of(t)).ok):
 				opts.append({"label": "%s attack on %s (HP %d/%d)" % [kind.capitalize(), f.name, int(f.hp), int(f.max_hp)], "kind": kind, "target": int(f.id), "move": false})
 	opts.append_array(_ability_options(t, foes))
-	if opts.is_empty():
-		for f in foes:
+	if not opts.any(func(o): return float(o.get("score", 80)) >= 60):
+		# nothing that hurts or heals reaches: closing in is on the menu (a buff alone isn't a turn).
+		# No foe in sight (all hidden)? It goes looking toward the nearest one, so two hidden sides
+		# never just wait each other out.
+		var seek: Array = foes if not foes.is_empty() else tb.state.tokens.filter(func(x): return Combat.hostile(t, x) and c.alive(x) and not bool(x.get("downed", false)))
+		for f in seek:
 			opts.append({"label": "Move toward %s and attack if it reaches" % f.name, "kind": "light", "target": int(f.id), "move": true})
 	opts.append({"label": "Hold back (end its turn)", "kind": "", "target": -1, "move": false})
 	return opts
@@ -348,6 +369,8 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 	var a: Abilities = tb.abl()
 	var c: Combat = tb.cmb()
 	var w: Dictionary = tb._weapon_of(t)
+	var hurt := func(o: Dictionary) -> float:
+		return 95.0 if int(o.hp) * 2 < int(o.max_hp) else 25.0
 	for cd in a.list_for(t):
 		if not a.automated(cd) or str(cd.kind) in ["passive", "interlude", "reaction"]:
 			continue
@@ -357,6 +380,12 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 		var sp := a.spec(cd)
 		if sp.has("reaction"):
 			continue
+		# how much the scripted picker wants it (ScriptedGm.enemy_pick): harm 90, heal a badly
+		# hurt ally 95 (25 otherwise); buffs, scans and zones 8: only when nothing else is left
+		# (closing in scores 10, holding back 0)
+		var js := JSON.stringify(sp)
+		var harm := 90.0 if ('"attack"' in js or '"damage"' in js) else 8.0
+		var n0 := out.size()
 		match a.target_kind(cd):
 			"enemy", "any":
 				for f in foes:
@@ -382,11 +411,14 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 			"self":
 				var heals := (sp.get("effects", []) as Array).any(func(e): return e.has("heal")) or (sp.get("self", []) as Array).any(func(e): return e.has("heal"))
 				if (heals and int(t.hp) < int(t.max_hp)) or (not heals and (sp.has("effect") or sp.has("self"))):
-					out.append({"label": "%s (on itself)" % cd.name, "ability": str(cd.id), "targets": [int(t.id)], "x": x})
+					out.append({"label": "%s (on itself)" % cd.name, "ability": str(cd.id), "targets": [int(t.id)], "x": x, "score": hurt.call(t) if heals else harm})
 			"ally", "ally_or_self", "allies_in_range":
 				for o in tb.state.tokens:
 					if str(o.get("side", "")) == str(t.side) and c.alive(o) and int(o.hp) < int(o.max_hp) and a.valid_target(t, o, cd, w).ok:
-						out.append({"label": "%s on %s (HP %d/%d)" % [cd.name, o.name, int(o.hp), int(o.max_hp)], "ability": str(cd.id), "targets": [int(o.id)], "x": x})
+						out.append({"label": "%s on %s (HP %d/%d)" % [cd.name, o.name, int(o.hp), int(o.max_hp)], "ability": str(cd.id), "targets": [int(o.id)], "x": x, "score": hurt.call(o) if '"heal"' in js else harm})
+		for i in range(n0, out.size()):
+			if not out[i].has("score"):
+				out[i].score = harm
 	return out
 
 
@@ -397,6 +429,8 @@ func enemy_turn(t: Dictionary) -> void:
 	if scripted():
 		await tb.get_tree().process_frame
 		thinking = false
+		if camp() == null:
+			return
 		var pi := ScriptedGm.enemy_pick(opts, tb, t)
 		if str(cfg().mode) == "co":
 			(ai().proposals as Array).append({"id": camp().new_id(), "action": {"type": "enemy", "token": int(t.id), "option": opts[pi]}})
@@ -404,7 +438,8 @@ func enemy_turn(t: Dictionary) -> void:
 			return
 		await do_enemy(t, opts[pi])
 		return
-	var r: Dictionary = await llm.chat([{"role": "system", "content": "You control the enemies in a tabletop RPG fight. Answer only with JSON."},
+	var who := "the heroes" if str(t.get("side", "")) == "party" else "the enemies"
+	var r: Dictionary = await llm.chat([{"role": "system", "content": "You control %s in a tabletop RPG fight. Answer only with JSON." % who},
 		{"role": "user", "content": AiGm.enemy_prompt(t, opts, str(cfg().tone))}], true, 200)
 	thinking = false
 	var pick := {"index": -1, "narration": ""}
@@ -415,11 +450,13 @@ func enemy_turn(t: Dictionary) -> void:
 	var opt: Dictionary = opts[int(pick.index)]
 	if str(pick.narration) != "":
 		tb._log("[color=#6a3fa0][b]GM:[/b][/color] " + str(pick.narration))
-	if str(cfg().mode) == "co":
+	if str(cfg().mode) == "co" and str(t.get("side", "")) == "enemy":
 		var a := ai()
 		(a.proposals as Array).append({"id": camp().new_id(), "action": {"type": "enemy", "token": int(t.id), "option": opt}})
 		tb.camp_ui.refresh()
 		return
+	if camp() == null:
+		return       # the table closed while the model was thinking
 	await do_enemy(t, opt)
 
 
@@ -460,6 +497,25 @@ func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 		tb._end_turn()
 
 
+## "AI plays the heroes": rolls the next check the GM asked a hero for. True while one is rolling.
+func _hero_roll() -> bool:
+	var waiting: Array = (ai().pending as Array).filter(func(p): return not bool(p.get("done", false)))
+	if waiting.is_empty():
+		return false
+	if not _hero_rolling:
+		_hero_roll_one(str(waiting[0].id))
+	return true
+
+
+var _hero_rolling := false
+
+
+func _hero_roll_one(pid: String) -> void:
+	_hero_rolling = true      # not "thinking": the last roll starts the GM's next round itself
+	await roll_pending(pid)
+	_hero_rolling = false
+
+
 # ---------------------------------------------------------------- Quick Play (rules/quick_run.gd)
 
 ## The current scene's planned enemies on their start squares, then the fight starts.
@@ -486,6 +542,12 @@ func quick_fight() -> void:
 	c.save()
 	if not tb.in_combat():
 		tb.start_combat()
+
+
+## Any enemy still standing (alive and not downed) on the table.
+func _foes_left() -> bool:
+	var c: Combat = tb.cmb()
+	return tb.state.tokens.any(func(x): return str(x.get("side", "")) == "enemy" and c.alive(x) and not bool(x.get("downed", false)))
 
 
 func party_down() -> bool:

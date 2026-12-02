@@ -1,0 +1,163 @@
+extends SceneTree
+## Watch mode: a whole Quick Play run with the AI on both sides (heroes and enemies), nobody
+## touching anything. Saves the game log (game_log.txt) and screenshots along the way.
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_ai_vs_ai.gd
+## User args (after --): provider=scripted|ollama  model=<name>  mins=<time limit>  seed=<n>
+
+var out_dir := "D:/AI/scratch/tmp/at_aivsai"
+var fails := 0
+
+
+func ok(cond: bool, label: String) -> void:
+	print(("PASS  " if cond else "FAIL  ") + label)
+	if not cond:
+		fails += 1
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func shot(name: String) -> void:
+	await frames(3)
+	root.get_texture().get_image().save_png("%s/%s.png" % [out_dir, name])
+
+
+func rm_dir(d: String) -> void:
+	if not DirAccess.dir_exists_absolute(d):
+		return
+	for sub in DirAccess.get_directories_at(d):
+		rm_dir(d.path_join(sub))
+	for f in DirAccess.get_files_at(d):
+		DirAccess.remove_absolute(d.path_join(f))
+	DirAccess.remove_absolute(d)
+
+
+func _initialize() -> void:
+	rm_dir(out_dir)
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	root.size = Vector2i(1600, 900)
+	_run.call_deferred()
+
+
+func arg(k: String, def: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(k + "="):
+			return a.trim_prefix(k + "=")
+	return def
+
+
+func _run() -> void:
+	var session: Node = root.get_node("Session")
+	var test_root := ProjectSettings.globalize_path("res://saves/test-campaigns-aivsai")
+	rm_dir(test_root)
+	var keep_ai = session.settings.get("quick_ai")
+	var keep_q = session.settings.get("quick")
+	var provider := arg("provider", "scripted")
+	var cf := {"provider": provider, "url": LlmClient.default_url(provider) if provider != "scripted" else "",
+		"model": arg("model", ""), "heroes": true}
+	session.settings.quick_ai = cf
+	var mins := float(arg("mins", "20"))
+
+	var qp: Control = load("res://ui/quick/quick_play.tscn").instantiate()
+	root.add_child(qp)
+	await frames(4)
+	var seed := int(arg("seed", "4"))
+	qp.add_pregen(seed % 24)
+	qp.add_pregen((seed + 7) % 24)
+	qp.add_random("healer", "", 100 + seed)
+	qp.add_random("mage", "", 200 + seed)
+	qp.opts.difficulty = "normal"
+	qp.opts.focus = "mix"
+	qp.opts.wipe = "mercy"
+	await frames(2)
+	var c: Campaign = qp.start(false, test_root)
+	ok(c != null, "the run is built")
+	qp.queue_free()
+	await frames(6)
+	var t: Node3D = null
+	var t0 := Time.get_ticks_msec()
+	while t == null and Time.get_ticks_msec() - t0 < 15000:
+		for n in root.get_children():
+			if n is Node3D and n.has_method("quick_done"):
+				t = n
+		await process_frame
+	ok(t != null, "the table opens")
+	if t == null:
+		quit()
+		return
+	var q: Dictionary = c.settings.quick
+	print("RUN: %s (%s), %d scenes, provider %s" % [q.title, q.premise, q.scenes.size(), provider])
+	var party: Array = []
+	await frames(30)
+	for x in t.state.tokens:
+		if str(x.get("kind", "")) == "pc":
+			party.append("%s (%s)" % [x.name, x.get("max_hp", "?")])
+	print("PARTY: " + ", ".join(party))
+	await shot("01_start")
+	# play until the run ends (or the time limit): nobody presses anything
+	var shots := 1
+	var last_scene := ""
+	var was_combat := false
+	var last_round := -1
+	var last_status := 0
+	var last_note := ""
+	var deadline := Time.get_ticks_msec() + int(mins * 60000)
+	while not bool(q.get("done", false)) and Time.get_ticks_msec() < deadline:
+		await frames(10)
+		if Time.get_ticks_msec() - last_status > 15000:
+			last_status = Time.get_ticks_msec()
+			var a: Dictionary = t.ai_gm.ai()
+			print("STATUS scene=%s combat=%s phase=%s cur=%s thinking=%s busy=%s moving=%s modal=%s pending=%d declared=%d rolling=%s en=%s heroes=%s" % [str(c.scene(c.current_scene).get("name", "")), t.in_combat(),
+				t.cmb().phase() if t.in_combat() else "-", str(t.state.token(int(t.cmb().current_id())).get("name", "")) if t.in_combat() else "-",
+				t.ai_gm.thinking, t.busy, t.moving, str(t.modal.name) if t.modal else "-", (a.pending as Array).size(), (a.declared as Dictionary).size(), t.ai_gm._hero_rolling, t.ai_gm.enabled(), t.ai_gm.cfg().get("heroes")])
+		var sname := str(c.scene(c.current_scene).get("name", ""))
+		var rnd := int(t.state.combat.get("round", 0)) if t.in_combat() else -1
+		if sname != last_scene or t.in_combat() != was_combat or (rnd != last_round and rnd % 3 == 1):
+			last_scene = sname
+			was_combat = t.in_combat()
+			last_round = rnd
+			shots += 1
+			await shot("%02d_%s%s" % [shots, sname.to_snake_case().left(20), ("_fight_r%d" % rnd) if rnd >= 0 else ""])
+		if t.modal != null and t.modal.find_child("QuickDone", true, false) == null and not t.ai_gm.thinking:
+			# a box the rules opened for a player choice (e.g. a reaction): take the default
+			var txt := ""
+			for l in t.modal.find_children("*", "RichTextLabel", true, false) + t.modal.find_children("*", "Label", true, false):
+				txt += l.text.left(120) + " | "
+			if txt != last_note:
+				last_note = txt
+				print("NOTE: a box is open: %s" % txt)
+	await frames(10)
+	shots += 1
+	await shot("%02d_end" % shots)
+	var done := bool(q.get("done", false))
+	ok(done, "the run finished on its own (%.1f min)" % ((Time.get_ticks_msec() - t0) / 60000.0))
+	var lines: Array = []
+	lines.append("AI vs AI Quick Play run: %s" % q.title)
+	lines.append("Provider: %s %s" % [provider, cf.model])
+	lines.append("Party: " + ", ".join(party))
+	lines.append("")
+	for e in t.state.roll_log:
+		var txt := str(e.get("text", e)) if typeof(e) == TYPE_DICTIONARY else str(e)
+		var rx := RegEx.create_from_string("\\[[^\\]]*\\]")
+		lines.append(rx.sub(txt, "", true))
+	lines.append("")
+	lines.append("Result: %s" % ("finished" if done else "timed out"))
+	for x in t.state.tokens:
+		if str(x.get("kind", "")) == "pc":
+			lines.append("  %s HP %d/%d" % [x.name, int(x.hp), int(x.max_hp)])
+	var f := FileAccess.open(out_dir + "/game_log.txt", FileAccess.WRITE)
+	f.store_string("\n".join(lines))
+	f.close()
+	print("LOG lines: %d" % lines.size())
+	session.settings.quick_ai = keep_ai if keep_ai != null else {}
+	if keep_q != null:
+		session.settings.quick = keep_q
+	session.save_settings()
+	t.queue_free()
+	session.campaign = null
+	await frames(2)
+	rm_dir(test_root)
+	print("ai_vs_ai capture: %d failed" % fails)
+	quit()

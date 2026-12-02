@@ -375,6 +375,13 @@ func _fill_ai() -> void:
 		_save_ai()
 		_fill_ai())
 	ai_box.add_child(po)
+	var hc := CheckBox.new()
+	hc.name = "AiHeroes"
+	hc.text = "Watch mode: the AI plays the heroes too"
+	hc.tooltip_text = "Nobody needs to touch anything: the AI takes the heroes' turns and rolls their checks while the GM side plays the enemies."
+	hc.button_pressed = bool(cf.get("heroes", false))
+	hc.toggled.connect(func(on): cf.heroes = on; _save_ai())
+	ai_box.add_child(hc)
 	if str(cf.get("provider", "")) == "scripted":
 		var sl := Label.new()
 		sl.name = "ScriptedNote"
@@ -459,7 +466,7 @@ func start(host: bool, root := "") -> Campaign:
 	var sheets := party.map(func(p): return p.sheet)
 	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/props.json"))
 	var plan := QuickRun.plan(rd, sheets if not sheets.is_empty() else [{"spirit_core": 1000}], opts, randi())
-	var c := QuickRun.create_campaign(plan, catalog if catalog is Array else [], {"provider": cf.provider, "url": cf.url, "model": cf.model}, root)
+	var c := QuickRun.create_campaign(plan, catalog if catalog is Array else [], {"provider": cf.provider, "url": cf.url, "model": cf.model, "heroes": bool(cf.get("heroes", false))}, root)
 	Session.campaign = c
 	Session.quick_party = sheets
 	if host:

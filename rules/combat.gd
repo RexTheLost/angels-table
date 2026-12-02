@@ -338,11 +338,19 @@ static func weapons_for(ch: Character, data: RulesData) -> Array:
 	if data:
 		for id in ch.items:
 			var it := data.find("items", "itemId", str(id))
-			if it.is_empty() or str(it.get("subType", "")) != "Weapon":
+			if it.is_empty() or not is_weapon(it):
 				continue
 			out.append(weapon_info(it))
 	out.append({"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false})
 	return out
+
+
+## Any weapon item: plain, Channeling (staffs, wands), Specialized (guns, whips, lances) and
+## Artisan (scythes, pickaxes...); not weapon attachments. (Before 0.26.1 only plain "Weapon"
+## counted, so a mage with a staff fought unarmed.)
+static func is_weapon(it: Dictionary) -> bool:
+	var st := str(it.get("subType", ""))
+	return "Weapon" in st and not "Attachment" in st
 
 
 static func weapon_info(it: Dictionary) -> Dictionary:

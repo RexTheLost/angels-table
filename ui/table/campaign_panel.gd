@@ -1751,6 +1751,12 @@ func _ai_tab() -> void:
 	ec.button_pressed = bool(cf.get("enemies", true))
 	ec.toggled.connect(func(on): cf.enemies = on; save.call())
 	body.add_child(ec)
+	var hc := CheckBox.new()
+	hc.name = "AiHeroes"
+	hc.text = "Also plays the heroes (watch the AI play both sides)"
+	hc.button_pressed = bool(cf.get("heroes", false))
+	hc.toggled.connect(func(on): cf.heroes = on; save.call())
+	body.add_child(hc)
 	body.add_child(tb._heading("Model"))
 	var pr := _row()
 	var po := OptionButton.new()

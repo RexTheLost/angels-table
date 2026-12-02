@@ -6648,7 +6648,7 @@ func _add_weapon(user: Dictionary, kind: String) -> void:
 			var ch: Character = characters.get(int(user.id))
 			for it in rd.get_list("items"):
 				var need := Proficiency.needed_for_item(rd, it)
-				if str(it.get("subType", "")) == "Weapon" and (ch == null or need == "" or ch.proficiencies.has(need)):
+				if Combat.is_weapon(it) and (ch == null or need == "" or ch.proficiencies.has(need)):
 					opts.append(it)
 			if opts.is_empty():
 				return
@@ -8502,7 +8502,7 @@ func _attachment_dialog(t: Dictionary) -> void:
 	var weapons: Array = []
 	for id in ch.items:
 		var it := rd.find("items", "itemId", str(id))
-		if str(it.get("subType", "")) == "Weapon" and str(it.get("craftingType", "")) != "Artificing" and str(it.get("type", "")) != "Astra Relic":
+		if Combat.is_weapon(it) and str(it.get("craftingType", "")) != "Artificing" and str(it.get("type", "")) != "Astra Relic":
 			weapons.append(str(it.name))
 	var owned := ch.items.keys().filter(func(k): return Combat.ATTACHMENTS.has(str(k)))
 	if weapons.is_empty() or owned.is_empty():

@@ -43,6 +43,12 @@ Quick Play (AI GM)
   template text (by premise, map kind and tone): the hook and a social check, an obstacle and
   1-2 checks, each planned fight, aftermath awards (100 EXP, 150 for the final fight), the
   ending; enemies pick by simple rules (hardest hit on the weakest foe, else close in).
+- Watch mode: tick "Watch mode: the AI plays the heroes too" on the Quick Play setup and the AI
+  plays both sides: heroes' turns, their checks and choices. Two scripted test runs: the heroes
+  won both (all 7 enemies each, incl. a Hydra boss).
+- Fixes found by AI-vs-AI runs: staffs, wands, guns, whips, lances, scythes... (Channeling /
+  Specialized / Artisan weapons) now count as weapons at the table (before: unarmed); a fight in
+  Full GM mode ends itself when no enemy is standing; Quick Play skips freak-HP monsters.
 - Part 2 (next): endless runs, adaptive difficulty, downtime choice.
 
 3D table

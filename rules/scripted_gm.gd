@@ -242,7 +242,7 @@ static func enemy_pick(opts: Array, tb: Node, t: Dictionary) -> int:
 		var score := -INF
 		var target: Dictionary = tb.state.token(int(o.get("target", -1))) if o.has("target") else {}
 		if o.has("ability"):
-			score = 50.0
+			score = float(o.get("score", 50.0))
 		elif bool(o.get("move", false)) and not target.is_empty():
 			var tc := TableState.cell_of(target)
 			score = 10.0 - maxi(absi(tc.x - here.x), absi(tc.y - here.y)) * 0.1
