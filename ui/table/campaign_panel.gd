@@ -74,7 +74,7 @@ func after_open() -> void:
 	if c == null:
 		return
 	tb._log("[color=#8a5a1e]Campaign [b]%s[/b] — scene: %s.%s[/color]" % [c.name, str(c.scene(c.current_scene).get("name", "?")),
-		(" Session %d." % c.session) if c.session > 0 else " Start a session from Campaign → Session."])
+		"" if not AiGm.quick_of(c).is_empty() else (" Session %d." % c.session) if c.session > 0 else " Start a session from Campaign → Session."])
 
 
 func save_now() -> void:

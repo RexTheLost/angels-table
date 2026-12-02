@@ -270,3 +270,8 @@ const QUICK_ACTIONS := """
 Quick Play actions (this is a planned run):
 {"type": "fight"}   (the current scene's planned enemies appear and the fight starts)
 {"type": "finish"}  (the run is over: use after the ending)"""
+
+
+## "a" or "an" before a word ("an Insight check").
+static func article(word: String) -> String:
+	return "an" if word.length() > 0 and "AEIOUaeiou".contains(word[0]) else "a"

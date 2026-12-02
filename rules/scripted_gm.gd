@@ -190,7 +190,7 @@ static func _arrive(q: Dictionary, idx: int, names: Array, rng: RandomNumberGene
 			if not names.is_empty():
 				var who := str(names[rng.randi() % names.size()])
 				var skill := str(_pick(rng, SOCIAL))
-				parts.append("%s, make a %s check to learn what you can." % [who, skill])
+				parts.append("%s, make %s %s check to learn what you can." % [who, AiGm.article(skill), skill])
 				actions.append({"type": "check", "who": who, "skill": skill, "dc": _dc(q)})
 				q.script[str(idx)] = "checks"
 			else:

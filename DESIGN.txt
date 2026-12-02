@@ -633,6 +633,23 @@ QUICK PLAY (AI GM RUNS) (user's answers 2026-12-02)
   over AiDirector.enemy_options. Listed in the Quick Play setup and the campaign AI GM tab (where
   it only runs Quick Play runs). Tests: capture_scripted_gm.gd (a whole run), run_tests.gd.
 
+AI GM MODEL (user's answers 2026-12-02)
+--------------------------------------
+- Priority: speed and story quality.
+- Split, picked by the player on the setup screen: Hybrid (DEFAULT: the scripted GM runs the
+  mechanics - checks, fights, scene moves, awards - and the model writes the narration and NPC
+  lines; if the model is slow or answers badly, the scripted text is used) or Model in charge
+  (today's way: the model decides; script only when there is no model).
+- Enemy turns: a setting. DEFAULT: the game decides (instant; the model adds a flavour line if
+  it's quick enough). Other choice: the model decides.
+- Streaming: the GM's text appears in the log as it is written.
+- Built-in model, optional download on first use (llama.cpp inside the app, like Backroom), then
+  fully offline. Two sizes, the player picks: Qwen3 1.7B (~1.5 GB, quick on older PCs) or Qwen3 4B
+  (~3 GB, better story). Apache 2.0, free to ship. Downloaded from Hugging Face on the player's PC.
+- Setup screen presets, each with a short how-to: Built-in model, Ollama on this PC, Free fast
+  API (Groq / OpenRouter, the player's own key), Claude / OpenAI key (best story).
+- Still true: whoever hosts brings their own model; the user's Ollama is never shared.
+
 STEP 12 CONTENT (user's answers 2026-11-25)
 -------------------------------------------
 - Abilities: ALL of them, in batches, by class: every tier 1 class's whole kit first, then tier 2,

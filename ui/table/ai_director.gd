@@ -228,7 +228,7 @@ func apply_action(act: Dictionary) -> void:
 			var dc := clampi(int(act.get("dc", 15)), 5, 40)
 			(a.pending as Array).append({"id": c.new_id(), "token": int(t.id), "who": str(t.name), "kind": str(act.type),
 				"skill": skill, "dc": dc, "done": false})
-			_log("asks [b]%s[/b] for %s (DC %d). Roll it in Campaign, Story." % [t.name, ("a %s check" % skill) if skill != "" else "a save", dc])
+			_log("asks [b]%s[/b] for %s (DC %d). Roll it in Campaign, Story." % [t.name, ("%s %s check" % [AiGm.article(skill), skill]) if skill != "" else "a save", dc])
 		"spawn":
 			var m := AiGm.find_monster(tb.rd, str(act.get("monster", "")))
 			for i in clampi(int(act.get("count", 1)), 1, 6):
