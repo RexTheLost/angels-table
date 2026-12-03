@@ -100,19 +100,49 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 	if (mover.get("conditions", {}) as Dictionary).has("trample") or (not rider.is_empty() and (rider.get("conditions", {}) as Dictionary).has("trample")):
 		var mnt := mount_of(mover)
 		tr_size = SIZES.find(str(mnt.size if not mnt.is_empty() else mover.size))      # Trample: ride into enemies at least one size smaller than the mount
+	var tiny_mover := is_tiny(mover) and mount_of(mover).is_empty()
+	var tiny_count := {}
 	for t in tokens:
 		if int(t.id) == int(mover.id) or bool(t.get("dead", false)) or paired(mover, t):
 			continue   # the dead (and your own mount / rider) don't block
+		if is_tiny(t) and t.get("mount", null) == null:
+			tiny_count[cell_of(t)] = int(tiny_count.get(cell_of(t), 0)) + 1
 		var hostile_t: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		if hostile_t and tr_size > 0 and SIZES.find(str(t.size)) < tr_size:
 			continue
+		if tiny_mover or is_tiny(t):
+			continue     # Tiny "doesn't occupy any space": it neither blocks nor is blocked (4-per-square cap below)
 		var hostile: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		for c in cells_of(t):
 			if hostile:
 				enemies[c] = true
 			else:
 				others[c] = true
+	if tiny_mover:
+		# "No more than 4 tiny character can share the same space": a full square can be passed, not stopped on
+		for c in tiny_count:
+			if int(tiny_count[c]) >= MAX_TINY:
+				others[c] = true
 	return {"enemies": enemies, "others": others}
+
+
+## Rulebook, Creature Sizes: "Tiny: Doesn't occupy any space and can share the same space as an
+## ally or enemy. No more than 4 tiny character can share the same space."
+const MAX_TINY := 4
+
+
+static func is_tiny(t: Dictionary) -> bool:
+	return str(t.get("size", "")) == "Tiny"
+
+
+## Everyone standing on `c` (more than one only when Tiny creatures share it). Riders come first.
+func tokens_at(c: Vector2i) -> Array:
+	var out := []
+	for t in tokens:
+		if cells_of(t).has(c):
+			out.append(t)
+	out.sort_custom(func(a, b): return a.has("mount") and not b.has("mount"))
+	return out
 
 
 ## A teleport: every free square within `feet` (no path; walls don't matter, but the square must be

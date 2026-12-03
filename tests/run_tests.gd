@@ -719,6 +719,36 @@ func test_edge_case_combat() -> void:
 	# Pixie: Tiny Pixie walks 5 ft, but its passive Hover (Trait II) means it isn't walking
 	check(c.has_flag(pix, "hover") and c.has_flag(pix, "tiny_walk"), "a pixie has Tiny Pixie and Hover")
 	check(c.speed_of(pix) > 5, "a hovering pixie moves at its normal speed")
+	# Tiny "doesn't occupy any space and can share the same space as an ally or enemy",
+	# "No more than 4 tiny character can share the same space."
+	pix.size = "Tiny"
+	var hero := s.add_token({"name": "Hero", "kind": "pc", "side": "party", "cell": [6, 2], "hp": 50, "max_hp": 50})
+	var gob := s.add_token({"name": "Gob", "kind": "monster", "side": "enemy", "cell": [7, 2], "hp": 30, "max_hp": 30, "size": "Medium", "monster": "acolyte"})
+	var pr := s.reach_for(pix, 30)
+	check(pr.has(Vector2i(7, 2)) and not bool(pr[Vector2i(7, 2)].get("pass_only", false)), "a Tiny creature can stop in an enemy's square")
+	check(pr.has(Vector2i(6, 2)) and not bool(pr[Vector2i(6, 2)].get("pass_only", false)), "a Tiny creature can stop in an ally's square")
+	pix.cell = [7, 2]
+	var gb := s.blockers_for(gob)
+	check(not gb.enemies.has(Vector2i(7, 2)), "a Tiny enemy doesn't block anyone")
+	gob.cell = [8, 2]
+	var hb := s.blockers_for(hero)
+	check(not hb.others.has(Vector2i(7, 2)), "anyone may stop on a Tiny creature's square")
+	eq(s.tokens_at(Vector2i(7, 2)).size(), 1, "tokens_at lists who is on a square")
+	gob.cell = [7, 2]
+	eq(s.tokens_at(Vector2i(7, 2)).size(), 2, "a Tiny and a Medium share a square")
+	check(c.attack_check(gob, pix, "light", unarmed).ok, "melee works against a Tiny in your own square")
+	check(c.attack_check(pix, gob, "light", unarmed).ok, "and from it")
+	s.combat["active"] = true
+	check(c.opportunity_attackers(pix, Vector2i(7, 2), Vector2i(6, 2)).is_empty(), "stepping out next to them provokes nothing")
+	check(c.opportunity_attackers(pix, Vector2i(7, 2), Vector2i(5, 2)).has(int(gob.id)), "stepping 2 squares away does")
+	for i in 3:
+		s.add_token({"name": "Sprite%d" % i, "kind": "pc", "side": "party", "cell": [4, 6], "hp": 5, "max_hp": 5, "size": "Tiny"})
+	var full := s.add_token({"name": "Sprite4", "kind": "pc", "side": "party", "cell": [5, 6], "hp": 5, "max_hp": 5, "size": "Tiny"})
+	var fr := s.blockers_for(full)
+	check(not fr.others.has(Vector2i(4, 6)), "3 Tiny on a square: a 4th may join")
+	s.add_token({"name": "Sprite3", "kind": "pc", "side": "party", "cell": [4, 6], "hp": 5, "max_hp": 5, "size": "Tiny"})
+	fr = s.blockers_for(full)
+	check(fr.others.has(Vector2i(4, 6)) and not fr.enemies.has(Vector2i(4, 6)), "4 Tiny on a square: a 5th may pass but not stop")
 
 
 ## Text to speech (ui/speech.gd): which log lines count as chat / story, and the spoken words.

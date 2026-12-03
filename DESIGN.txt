@@ -950,6 +950,15 @@ the official written text decides, specific text over general, with a note)
   - Acolyte mastery / Elemental Affinity also count on the table (Combat.masteries).
   - "You gain Elemental Mastery: X" is read as X (was misread as "gain mastery").
   - Class names are compared trimmed ("Flash Star Blade Style " on the site): Raijin's free class.
+  - Tiny shares squares (user's pick 2026-12-03). Rulebook, Creature Sizes: "Tiny: Doesn't occupy
+    any space and can share the same space as an ally or enemy. No more than 4 tiny character can
+    share the same space." TableState.blockers_for: a Tiny token blocks nobody, and a Tiny mover
+    is blocked by nobody and may stop on anyone's square; a square already holding 4 Tiny can be
+    passed but not stopped on (MAX_TINY). Sharing a square counts as adjacent (5 ft) for weapon
+    reach and opportunity attacks (reach_min is 5). On the table a Tiny token on a shared square
+    shrinks to half size in a corner (table._share_offset); clicks pick the token nearest the
+    pointer (last_pick, _token_here), and a click off every token disc on a square the selected
+    token may share moves there (_pick_token). tests/capture_tiny.gd.
 
 GM'S MERCY (user's choice 2026-12-03): a party wipe on GM's mercy puts every hero back on FULL HP
 (was 1 HP), standing (not prone or downed); injuries stay.

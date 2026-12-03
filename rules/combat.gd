@@ -1390,8 +1390,8 @@ func opportunity_attackers(mover: Dictionary, from: Vector2i, to: Vector2i) -> A
 			continue
 		var d_from := distance_ft(mover, e, from)
 		var d_to := distance_ft(mover, e, to)
-		var threat_from: bool = d_from >= int(p.reach_min) and d_from <= int(p.reach)
-		var threat_to: bool = d_to >= int(p.reach_min) and d_to <= int(p.reach)
+		var threat_from: bool = maxi(d_from, 5) >= int(p.reach_min) and d_from <= int(p.reach)    # sharing a square (Tiny) = adjacent
+		var threat_to: bool = maxi(d_to, 5) >= int(p.reach_min) and d_to <= int(p.reach)
 		if threat_from and not threat_to:
 			out.append(int(e.id))
 	return out
@@ -3036,7 +3036,7 @@ func flee_attackers(t: Dictionary) -> Array:
 			continue
 		var p := profile(e)
 		var d := distance_ft(t, e)
-		if d >= int(p.reach_min) and d <= int(p.reach) and speed_of(t) <= speed_of(e):
+		if maxi(d, 5) >= int(p.reach_min) and d <= int(p.reach) and speed_of(t) <= speed_of(e):
 			out.append(e)
 	return out
 

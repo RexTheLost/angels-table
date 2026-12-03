@@ -39,6 +39,7 @@ var dist := 22.0
 var selected := -1
 var reach := {}
 var hover_cell := Vector2i(-1, -1)
+var last_pick := Vector2(-1, -1)     # where on the map the mouse / laser last pointed (picks a token on a shared square)
 var painting := false
 var paint_terrain := BattleMap.T.WALL
 var dragging_orbit := false
@@ -1483,7 +1484,7 @@ func _update_token_label(t: Dictionary) -> void:
 			node.set_meta("hp", int(t.hp))
 	else:
 		face.rotation.x = -lean
-	label.visible = int(t.id) == selected or (state.map.in_bounds(hover_cell) and int(state.token_at(hover_cell).get("id", -1)) == int(t.id))
+	label.visible = int(t.id) == selected or (state.map.in_bounds(hover_cell) and int(_token_here(hover_cell).get("id", -1)) == int(t.id))
 	node.get_node("Ring").visible = int(t.id) == selected
 	if t.has("hp"):
 		var bar: MeshInstance3D = node.get_node("Face/HpBar")
@@ -1500,7 +1501,65 @@ func _token_pos(t: Dictionary) -> Vector3:
 		return _token_pos(m) + Vector3(0, 0.55, 0)      # a rider sits on top of the mount
 	var n := BattleMap.size_cells(t.size)
 	var c := TableState.cell_of(t)
-	return Vector3(c.x + n * 0.5, _stand_y(c, n), c.y + n * 0.5)
+	var off := _share_offset(t)
+	return Vector3(c.x + n * 0.5 + off.x, _stand_y(c, n), c.y + n * 0.5 + off.y)
+
+
+## Tiny creatures share squares (up to 4): when a square holds more than one token, each Tiny one
+## shrinks to half size and sits in a corner of it (anyone bigger stays in the middle).
+func _share_offset(t: Dictionary) -> Vector2:
+	var node: Node3D = token_nodes.get(int(t.id))
+	if not TableState.is_tiny(t) or t.has("mount"):
+		if node:
+			node.set_meta("ts", 1.0)
+		return Vector2.ZERO
+	var here: Array = state.tokens_at(TableState.cell_of(t)).filter(func(o): return not o.has("mount"))
+	if here.size() < 2:
+		if node:
+			node.set_meta("ts", 1.0)
+		return Vector2.ZERO
+	var tinies := here.filter(func(o): return TableState.is_tiny(o))
+	tinies.sort_custom(func(a, b): return int(a.id) < int(b.id))
+	var i := tinies.find(t) % 4
+	if node:
+		node.set_meta("ts", 0.5)
+	return [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)][i]
+
+
+## What a click on `c` selects: the token under the pointer, or {} (move there) when the selected
+## token may stop on that square by sharing it (Tiny) and the click isn't on a token's own disc.
+func _pick_token(c: Vector2i) -> Dictionary:
+	var t := _token_here(c)
+	if t.is_empty() or selected < 0 or int(t.id) == selected or manual_active():
+		return t
+	var dc := move_dest(c)
+	if dc != c or not reach.has(c) or bool(reach[c].get("pass_only", false)):
+		return t
+	var node: Node3D = token_nodes.get(int(t.id))
+	var r := 0.25 * (float(node.get_meta("ts", 1.0)) if node else 1.0)
+	var p := _token_pos(t)
+	return t if Vector2(p.x, p.z).distance_to(last_pick) <= r else {}
+
+
+## The token under the pointer on square `c`: on a shared square, the one drawn nearest the point
+## the mouse (or laser) last hit.
+func _token_here(c: Vector2i) -> Dictionary:
+	var here := state.tokens_at(c)
+	if here.size() < 2:
+		return state.token_at(c)
+	if Vector2i(floori(last_pick.x), floori(last_pick.y)) != c:
+		return state.token_at(c)
+	var best := {}
+	var bd := INF
+	for o in here:
+		if str(o.get("kind", "")) == "mount" and o.has("rider"):
+			continue     # its rider is the one drawn there
+		var p := _token_pos(o)
+		var d := Vector2(p.x, p.z).distance_to(last_pick)
+		if d < bd:
+			bd = d
+			best = o
+	return best if not best.is_empty() else state.token_at(c)
 
 
 ## How high a token stands: on top of a wall it climbed (walls are 1.1 tall on the table).
@@ -1518,6 +1577,9 @@ func _process(_delta: float) -> void:
 	for id in token_nodes:
 		var node: Node3D = token_nodes[id]
 		var face: Node3D = node.get_node("Face")
+		var ts: float = node.get_meta("ts", 1.0)
+		if absf(node.scale.x - ts) > 0.001:
+			node.scale = Vector3.ONE * lerpf(node.scale.x, ts, minf(1.0, _delta * 12.0)) if absf(node.scale.x - ts) > 0.01 else Vector3.ONE * ts
 		var d := cp - node.global_position
 		face.rotation.y = atan2(d.x, d.z)
 		var mini: TokenMini = node.get_node_or_null("Mini")
@@ -1592,6 +1654,7 @@ func cell_from_ray(o: Vector3, d: Vector3) -> Vector2i:
 	if t < 0:
 		return Vector2i(-1, -1)
 	var p := o + d * t
+	last_pick = Vector2(p.x, p.z)
 	return Vector2i(floori(p.x), floori(p.z))
 
 
@@ -1715,7 +1778,7 @@ func _left_click(c: Vector2i) -> void:
 	if manual_active() and _manual_click(c):
 		drawn_dragging = true
 		return
-	var t := state.token_at(c)
+	var t := _pick_token(c)
 	if not t.is_empty():
 		_select(int(t.id))
 		return
@@ -2193,8 +2256,9 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		cmb().remove_condition(t, "living_lightning")
 		var hitl := {}
 		for pc_ in path:
-			var o := state.token_at(pc_)
-			if not o.is_empty() and int(o.id) != int(t.id) and cmb().alive(o) and not hitl.has(int(o.id)):
+			for o in state.tokens_at(pc_):
+				if int(o.id) == int(t.id) or not cmb().alive(o) or hitl.has(int(o.id)):
+					continue
 				hitl[int(o.id)] = true
 				var lr := cmb().roll_attack(t, "light", {"two_handed": false}, {"dtype": "lightning", "sure_hit": true, "full_pierce": true})
 				for l in cmb().resolve(t, o, lr, "none", "none", {}).lines:
@@ -4069,8 +4133,9 @@ func _show_targets() -> void:
 		var c: Vector2i = cells[i]
 		var k := i + area_cells.size()
 		mm.set_instance_transform(k, Transform3D(Basis(), Vector3(c.x + 0.5, 0.015, c.y + 0.5)))
-		var tk := state.token_at(c)
-		var picked := target_mode == "ab_multi" and multi_targets.has(int(tk.get("id", -1)))
+		var picked := false
+		for tk in state.tokens_at(c):
+			picked = picked or (target_mode == "ab_multi" and multi_targets.has(int(tk.get("id", -1))))
 		mm.set_instance_color(k, Color(1.0, 0.8, 0.2, 0.7) if picked else C_TARGET)
 
 
@@ -4078,14 +4143,14 @@ func _target_status() -> String:
 	var att := state.token(selected)
 	if target_mode == "ab" or target_mode == "ab_multi":
 		var base2 := "%s: choose %s (red). Esc / B cancels." % [pending_ab.get("name", ""), "targets, then Confirm (Enter / Y)" if target_mode == "ab_multi" else "a target"]
-		var ht := state.token_at(hover_cell) if state.map.in_bounds(hover_cell) else {}
+		var ht := _token_here(hover_cell) if state.map.in_bounds(hover_cell) else {}
 		if ht.is_empty() or att.is_empty():
 			return base2
 		var vt := abl().valid_target(att, ht, pending_ab, _weapon_of(att))
 		return "%s → %s%s" % [pending_ab.get("name", ""), ht.name, "" if vt.ok else ": " + str(vt.why)]
 	var name: String = "Push" if target_mode == "push" else Combat.ATTACK_NAMES.get(target_mode, target_mode)
 	var base := "%s: choose a target (red). Esc / B or a click on empty ground cancels." % name
-	var t := state.token_at(hover_cell) if state.map.in_bounds(hover_cell) else {}
+	var t := _token_here(hover_cell) if state.map.in_bounds(hover_cell) else {}
 	if t.is_empty() or att.is_empty() or int(t.id) == int(att.id):
 		return base
 	if target_mode == "push":
@@ -4104,7 +4169,7 @@ func _target_click(c: Vector2i) -> void:
 	if target_mode == "terrain":
 		_terrain_click(c)
 		return
-	var t := state.token_at(c) if state.map.in_bounds(c) else {}
+	var t := _token_here(c) if state.map.in_bounds(c) else {}
 	var att := state.token(selected)
 	if target_mode == "ab_multi" and not pending_area.is_empty() and not att.is_empty() and state.map.in_bounds(c):
 		# place the area: everyone inside is picked (click again elsewhere to move it)
@@ -4238,7 +4303,7 @@ func _adjacent_threats(t: Dictionary) -> Array:
 			continue
 		var p := cmb().profile(e)
 		var d := cmb().distance_ft(t, e)
-		if d >= int(p.reach_min) and d <= int(p.reach):
+		if maxi(d, 5) >= int(p.reach_min) and d <= int(p.reach):
 			out.append(int(e.id))
 	return out
 
@@ -8234,7 +8299,7 @@ func _touch_tap(pos: Vector2) -> void:
 		if target_mode != "":
 			_cancel_target()
 		return
-	var t := state.token_at(c)
+	var t := _token_here(c) if target_mode != "" else _pick_token(c)
 	# moving or targeting: the first tap shows what would happen, the second does it
 	var needs_confirm := (target_mode != "" and not t.is_empty()) or (target_mode == "" and selected >= 0 and t.is_empty() and reach.has(move_dest(c)) and not manual_active())
 	if needs_confirm and c != hover_cell:
