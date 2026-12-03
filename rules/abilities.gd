@@ -109,6 +109,15 @@ static func _kind(cd: Dictionary) -> String:
 	return "passive"
 
 
+## Summon keyword: "You can only have 2 summons active at the same time." Only summons from
+## Summon-keyword abilities count (ruling 2026-12-03; puppets, blades and towers don't).
+const MAX_SUMMONS := 2
+
+
+func summon_count(t: Dictionary) -> int:
+	return c.state.tokens.filter(func(o): return int(o.get("summoned_by", -1)) == int(t.id) and bool(o.get("summon_kw", false)) and c.alive(o)).size()
+
+
 func has_kw(ab: Dictionary, k: String) -> bool:
 	return (ab.keywords as Array).has(k)
 
@@ -280,6 +289,9 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		return r
 	var ph := c.phase() if c.active() else ""
 	var sp := spec(ab)
+	if has_kw(ab, "Summon") and summon_count(t) >= MAX_SUMMONS and not sp.has("revive_summon"):
+		r.why = "already %d summons (the most you can have)" % MAX_SUMMONS
+		return r
 	var form := Combat.beast_form(t)
 	if form != "" and not c.form_freed(t) and str(ab.get("id", "")) != form and str(ab.get("item", "")) == "":
 		# (Combat Kitty / Combat Doggy / Navy Seal: "You may use abilities like normal while in <form>" -
@@ -482,6 +494,12 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		return lines
 	if not has_kw(ab, "Stealth"):
 		lines.append_array(c.reveal(t, ab.name))   # abilities without the Stealth keyword end Hiding
+	elif c.has_cond(t, "hiding") and not c.has_cond(t, "shadow_cloak"):
+		# Stealth: "You must still be in low cover or concealment after using this ability to remain in Hiding."
+		for e in c.state.tokens:
+			if Combat.hostile(e, t) and c.alive(e) and c.cover_between(e, t) == "none":
+				lines.append_array(c.reveal(t, "no cover from %s" % e.name))
+				break
 	if c.has_cond(t, "burrowed") and str(ab.id) != "gnome-claws":
 		c.remove_condition(t, "burrowed")      # Gnome Claws: any action but moving / defending ends it
 		lines.append("   %s comes up out of the ground." % t.name)
@@ -580,7 +598,7 @@ func _range_base(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
 	return int(ab.range_ft)
 
 
-func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
+func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictionary, area := false) -> Dictionary:
 	var kind := target_kind(ab)
 	var sp := spec(ab)
 	var req: Dictionary = sp.get("requires", {})
@@ -606,8 +624,12 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		"ally_or_self", "allies_in_range":
 			if Combat.hostile(t, target):
 				return {"ok": false, "why": "needs an ally"}
-	if not same and c.is_hidden_from(target, t):
+	if not same and not area and c.is_hidden_from(target, t):
 		return {"ok": false, "why": "%s is hidden" % target.name}
+	if not same and bool(target.get("summon_kw", false)) and str(ab.get("text", "")).to_lower().contains("willing"):
+		# Summon keyword: "A summon does not count as a valid target for abilities that require a
+		# 'willing' ally."
+		return {"ok": false, "why": "a summon isn't a willing ally"}
 	if not same:
 		var rng := range_for(t, ab, w)
 		var d := c.distance_ft(t, target)
@@ -655,11 +677,12 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 	return {"ok": true, "why": ""}
 
 
-## Targets for area abilities that hit everyone of a side in range.
+## Targets for area abilities that hit everyone of a side in range (hidden ones too: "every enemy
+## within range" is an area around you, it doesn't target - ruling 2026-12-03).
 func area_targets(t: Dictionary, ab: Dictionary, w: Dictionary) -> Array:
 	var out := []
 	for o in c.state.tokens:
-		if valid_target(t, o, ab, w).ok:
+		if valid_target(t, o, ab, w, true).ok:
 			out.append(o)
 	return out
 
@@ -766,12 +789,13 @@ func area_cells(user: Dictionary, area: Dictionary, aim: Vector2i) -> Array[Vect
 
 
 ## Tokens inside the area that the ability may affect (not the user; "enemies" areas skip allies;
-## nobody hidden from the user).
+## hidden creatures in it are hit too: an area doesn't target).
 func area_hits(user: Dictionary, ab: Dictionary, area: Dictionary, aim: Vector2i) -> Array:
 	var cells := area_cells(user, area, aim)
 	var out := []
 	for o in c.state.tokens:
-		if int(o.id) == int(user.id) or not c.alive(o) or c.is_hidden_from(o, user):
+		# ruling 2026-12-03: an area covers squares, it doesn't target, so hidden creatures in it are hit
+		if int(o.id) == int(user.id) or not c.alive(o):
 			continue
 		if str(area.get("who", "all")) == "enemies" and not Combat.hostile(user, o):
 			continue
@@ -968,6 +992,8 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				target.dead = true
 				lines.append("   [color=#9c2a1c][b]%s is crushed.[/b][/color]" % target.name)
 				continue
+		if ef.get("prevent_injury", false):
+			lines.append_array(c.prevent_injury(target))
 		if ef.has("cond_stack"):
 			var cur := c.cond_value(target, str(ef.cond_stack))
 			lines.append_array(c.add_condition(target, str(ef.cond_stack), cur + 1, {}, int(user.id)))
@@ -1004,6 +1030,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			target.conditions = {}
 			target.side = str(user.side)
 			target.summoned_by = int(user.id)
+			target.summon_kw = (vars.get("src_kw", []) as Array).has("Summon")
 			target.hp = maxi(1, int(target.get("max_hp", 2)) / 2) if str(ef.raise_dead) == "half" else 1
 			if str(ef.raise_dead) == "puppet":
 				c.add_condition(target, "puppet_corpse", 0, {}, int(user.id))
@@ -1080,7 +1107,11 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			# temporary HP doesn't stack: the higher number counts
 			target.temp_hp = maxi(int(target.get("temp_hp", 0)), int(v.value))
 			lines.append("   %s has %d temporary HP." % [target.name, int(target.temp_hp)])
-		if ef.has("cond"):
+		if ef.has("cond") and c.has_cond(target, str(ef.cond)) 				and absi(int(eval_expr(str(ef.get("value", "0")), user, vars).value)) < absi(c.cond_value(target, str(ef.cond))):
+			# "Any effects with the same name do not stack, only apply the highest value": a weaker
+			# one changes nothing (ruling 2026-12-03: the stronger one keeps its duration)
+			lines.append("   %s already has a stronger %s (only the highest counts)." % [target.name, Combat.cond_label(str(ef.cond), c.cond_value(target, str(ef.cond)))])
+		elif ef.has("cond"):
 			var val := int(eval_expr(str(ef.get("value", "0")), user, vars).value)
 			var und := _until(str(ef.get("until", "")), user, target)
 			if vars.get("persistent", false) and not und.is_empty():
@@ -1375,7 +1406,7 @@ func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 		"sure_hit": has_kw(ab, "Sure Hit"), "full_pierce": has_kw(ab, "Full Pierce"),
 		"half_pierce": has_kw(ab, "Half Pierce"), "lock_on": has_kw(ab, "Lock On"),
 		"block_crush": has_kw(ab, "Block Crush"), "crushing": has_kw(ab, "Crushing"),
-		"trick": has_kw(ab, "Trick Attack"), "artillery": has_kw(ab, "Artillery"),
+		"trick": has_kw(ab, "Trick Attack"), "artillery": has_kw(ab, "Artillery"), "ap_cost": int(ab.get("ap", 0)),
 		"no_pinpoint": atk.get("no_pinpoint", false), "no_focus": atk.get("no_focus", false)}
 	if atk.get("lock_on", false):
 		m.lock_on = true

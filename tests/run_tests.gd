@@ -3621,3 +3621,89 @@ func test_glide_as_written() -> void:
 	c.add_condition(wallee, "glide", 0)
 	abl._knockback(foe, wallee, 20)
 	check(int(wallee.hp) < 300 and c.has_cond(wallee, "glide"), "knocked into the map edge: impact damage, Glide not used")
+
+
+func test_edge_case_round5() -> void:
+	# round 5 (2026-12-03): hiding and unseen, summons and terrain, conditions stacking, dying
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(16, 10)
+	var mkc := func() -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("human")
+		return b.build()
+	var mk := func(name: String, cell: Array) -> Dictionary:
+		return s.add_token({"name": name, "kind": "pc", "side": "party", "cell": cell, "hp": 60, "max_hp": 60, "mana": 9, "ap": 6})
+	var shade: Dictionary = mk.call("Shade", [2, 2])
+	var sage: Dictionary = mk.call("Sage", [6, 6])
+	var c := Combat.new(s, Dice.new(5), rd, {int(shade.id): mkc.call(), int(sage.id): mkc.call()})
+	var abl := Abilities.new(c)
+	var card := func(id: String) -> Dictionary:
+		return abl.card(rd.find("abilities", "trueAbilityId", id))
+	var foe := func(nm: String, cell: Array) -> Dictionary:
+		return s.add_token({"name": nm, "kind": "monster", "side": "enemy", "cell": cell, "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	# 63: an area covers squares: a hidden enemy inside it is hit; a single-target ability still can't pick it
+	var lurker: Dictionary = foe.call("Lurker", [8, 6])
+	c.add_condition(lurker, "hiding")
+	check(c.is_hidden_from(lurker, sage), "the lurker is hidden from Sage")
+	var hits := abl.area_hits(sage, {}, {"shape": "radius", "r": 10, "self": true}, Vector2i(6, 6))
+	check(hits.any(func(o): return int(o.id) == int(lurker.id)), "63: a 10 ft burst around Sage hits the hidden lurker")
+	var scare: Dictionary = card.call("scarecrow-s-gaze")
+	check(abl.area_targets(sage, scare, {}).any(func(o): return int(o.id) == int(lurker.id)), "63: 'every enemy within range' includes hidden ones")
+	check(not abl.valid_target(sage, lurker, card.call("partial-petrification"), {}).ok, "63: a single target still can't be a hidden creature")
+	# 64: Hidden Attacker: Trick Attack only for attacks of 2 AP or less
+	c.add_condition(shade, "hiding")
+	var w := {"name": "Dagger", "dmg": "1d4", "ranged": false}
+	check(bool(c.roll_attack(shade, "heavy", w, {"ap_cost": 2}).get("trick", false)), "64: a 2 AP attack from hiding is a Trick Attack")
+	check(not bool(c.roll_attack(shade, "heavy", w, {"ap_cost": 3}).get("trick", false)), "64: a 3 AP attack from hiding is not")
+	# 65: a Stealth ability keeps Hiding only with cover afterwards
+	var watcher: Dictionary = foe.call("Watcher", [3, 2])
+	abl.pay(shade, card.call("fast-hands"))
+	check(not c.has_cond(shade, "hiding"), "65: Fast Hands (Stealth) with no cover from the watcher: Hiding ends")
+	s.remove_token(int(watcher.id))
+	# 66: same name: only the highest value counts; a weaker one changes nothing
+	abl.apply_effects(sage, lurker, [{"cond": "burning", "value": "15"}], {})
+	abl.apply_effects(sage, lurker, [{"cond": "burning", "value": "6"}], {})
+	eq(c.cond_value(lurker, "burning"), 15, "66: Burning 6 on Burning 15 stays 15")
+	abl.apply_effects(sage, lurker, [{"cond": "burning", "value": "20"}], {})
+	eq(c.cond_value(lurker, "burning"), 20, "66: Burning 20 replaces it")
+	# 67: Stacking keyword: stacks of one kind at a time
+	c.add_condition(shade, "windflow", 3, {}, int(shade.id))
+	c.add_condition(shade, "theorem", 1, {}, int(shade.id))
+	check(not c.has_cond(shade, "windflow") and c.has_cond(shade, "theorem"), "67: Theorem stacks replace Windflow stacks")
+	# 68: two summons at most (Summon keyword); Quick Revive is not a new one
+	var wolf1 := s.add_token({"name": "Wolf", "kind": "monster", "side": "party", "cell": [5, 6], "hp": 20, "max_hp": 20, "monster": "wolf", "summoned_by": int(sage.id), "summon_kw": true})
+	check(abl.check(sage, card.call("summon-animal")).ok, "68: one summon: Summon Animal still allowed")
+	var wolf2 := s.add_token({"name": "Wolf 2", "kind": "monster", "side": "party", "cell": [5, 7], "hp": 20, "max_hp": 20, "monster": "wolf", "summoned_by": int(sage.id), "summon_kw": true})
+	var ck := abl.check(sage, card.call("summon-animal"))
+	check(not ck.ok and str(ck.why).contains("2 summons"), "68: two summons: a third is refused (%s)" % ck.why)
+	s.add_token({"name": "Pawn", "kind": "monster", "side": "party", "cell": [7, 7], "hp": 1, "max_hp": 1, "summoned_by": int(sage.id)})
+	eq(abl.summon_count(sage), 2, "68: a puppet (no Summon keyword) doesn't count")
+	# 69: a summon is not a willing ally
+	check(not abl.valid_target(sage, wolf1, card.call("swap"), {}).ok, "69: Swap can't pick a summon (willing ally)")
+	# 70: a mortal wound: at the start of their turn their effects vanish - not their summons
+	c.add_condition(sage, "haste", 0, {}, int(sage.id))
+	sage.effects = [{"name": "Darkness", "kind": "concentration"}]
+	c.add_condition(lurker, "root", 0, {}, int(sage.id))
+	s.zones.append({"id": 9, "name": "Sage's Fog", "owner": int(sage.id), "cells": [[9, 9]], "kw": []})
+	s.map.set_terrain(Vector2i(10, 1), BattleMap.T.WALL)
+	s.placed.append({"name": "Earth Wall", "owner": int(sage.id), "cells": [[10, 1, BattleMap.T.FLOOR]]})
+	sage.hp = -70
+	sage.mortal = true
+	sage.downed = true
+	c._begin_turn(sage)
+	check(c.conds(sage).is_empty() and (sage.effects as Array).is_empty(), "70: Sage's own effects vanish")
+	check(not c.has_cond(lurker, "root") and c.has_cond(lurker, "hiding"), "70: the Root Sage put on the lurker vanishes (others' effects stay)")
+	check(s.zones.is_empty() and s.placed.is_empty() and s.map.terrain(Vector2i(10, 1)) == BattleMap.T.FLOOR, "70: Sage's zone and wall vanish")
+	check(c.alive(wolf1) and c.alive(wolf2), "70: the summons stay")
+	# 71: injuries from being downed: prevented ones don't count; none left = no injury roll
+	var hurt: Dictionary = shade      # (a player character with a sheet: may take conclusion actions)
+	hurt.downed_count = 2
+	abl.apply_effects(shade, hurt, [{"prevent_injury": true}], {})
+	eq(c.downed_injuries(hurt), 1, "71: Phoenix Tears prevents one of two injuries")
+	c.add_condition(hurt, "first_aid", 0, {}, int(shade.id))
+	s.combat = {"phase": "conclusion", "concluded": [], "order": [], "round": 1}
+	c.conclusion_action(hurt, "first_aid")
+	eq(c.downed_injuries(hurt), 0, "71: First Aid prevents the other")
+	var fin := " ".join(c.finish_conclusion())
+	check(fin.contains("Shade[/b] suffers no injury (prevented)") and (hurt.get("injuries", []) as Array).is_empty(), "71: no injury roll (%s)" % fin)

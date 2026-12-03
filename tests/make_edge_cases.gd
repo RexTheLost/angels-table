@@ -1,5 +1,5 @@
 extends SceneTree
-## Builds the edge-case characters (15 in round 1, 13 in round 2, 10 in round 3) (combinations where rules are most likely to clash) through
+## Builds the edge-case characters (15 in round 1, 13 in round 2, 10 in round 3, 7 in round 4, 5 in round 5) (combinations where rules are most likely to clash) through
 ## the real CharacterBuilder, prints every validation error, and saves each sheet to
 ## tests/edge_cases/<id>.json (also copied into build/characters/edge-cases/ for the exe).
 ## Run: godot --headless --path . --script res://tests/make_edge_cases.gd
@@ -149,6 +149,22 @@ const SPECS := [
 	{"id": "drake", "name": "Drake", "race": "human", "role": "fighter", "exp": 1500,
 		"bts": [], "classes": [["cavalier", 8], ["sky-knight", 4]], "items": ["wyvern"], "clim": 11000,
 		"why": "Wyvern rider downed 40 ft up: 'they fall prone' = off the saddle and down; the Wyvern drops 20 ft when a ground attacker hits it."},
+	# round 5 (2026-12-03): hiding and unseen, summons and terrain, conditions stacking, dying and reviving
+	{"id": "shade", "name": "Shade", "race": "human", "role": "rogue", "exp": 1000,
+		"bts": [], "classes": [["rogue", 8], ["shadow-thief", 4]],
+		"why": "Hidden Attacker: only attacks of 2 AP or less get Trick Attack; Shadow Step / Vanish (Stealth) keep Hiding only if Shade still has cover afterwards; an area still hits Shade."},
+	{"id": "briar", "name": "Briar", "race": "human", "role": "fighter", "exp": 0,
+		"bts": [], "classes": [["farmer", 6]],
+		"why": "Scarecrow's Gaze hits 'every enemy within range': an area around Briar, so hidden enemies in it must save too."},
+	{"id": "caller", "name": "Caller", "race": "human", "role": "mage", "exp": 1000,
+		"bts": [["summon-contract--ixilune--the-swarm", {}]], "classes": [["mage", 8], ["summoner", 4]],
+		"why": "Summon keyword: 2 summons at most (a third call is refused); a summon isn't a 'willing' ally; mortally wounded, Caller's spells, zones and walls vanish at the start of their turn - the summons stay. (The contract is earned in play: GM-allowed.)"},
+	{"id": "mercy", "name": "Sister Mercy", "race": "human", "role": "healer", "exp": 1000,
+		"bts": [], "classes": [["acolyte", 8], ["priest", 4]],
+		"why": "Light's Care grants First Aid (the target's own conclusion action prevents one injury); downed twice, two preventions = no injury roll."},
+	{"id": "breeze", "name": "Breeze", "race": "human", "role": "fighter", "exp": 1000,
+		"bts": [], "classes": [["fighter", 8], ["flowing-wind-style", 4]],
+		"why": "Plume Treading Art (Stacking): Windflow stacks are lost on gaining a different kind of stack; Burning 6 on Burning 15 stays 15 (only the highest counts)."},
 ]
 
 

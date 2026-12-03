@@ -40,7 +40,7 @@ const INJURY_TEXT := {
 	"Laceration Injury": "1d6 true damage when it spends all its AP in a turn",
 	"Foot Injury": "speed -5 ft"}
 const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "surprised", "defend",
-	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "downed_safe", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
+	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "downed_safe", "injury_prevented", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
 	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used"]
@@ -655,6 +655,11 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 			c.immune_neg.value = left
 		lines.append("   %s's Immunity Elixir negates %s." % [t.name, n.capitalize()])
 		return lines
+	if STACKING_CONDS.has(n):
+		for other in STACKING_CONDS:   # the "Stacking" keyword: stacks of one thing at a time
+			if other != n and c.has(other):
+				c.erase(other)
+				lines.append("   %s loses their %s stacks (Stacking: one kind at a time)." % [t.name, str(other).capitalize()])
 	if DamageTypes.TYPE_CONDS.has(n):
 		for other in DamageTypes.TYPE_CONDS:   # the "Type" keyword: one type at a time
 			if other != n and c.has(other):
@@ -1621,6 +1626,7 @@ func start(surprised: Array = [], first_shot := -1, start_phase := false, mode :
 			t.mana = int(t.mana) + int(t.rest_temp_mana)
 			t.erase("rest_temp_mana")
 		t.downed_count = 0
+		t.erase("injury_prevented")
 		var is_surprised := surprised.has(int(t.id))
 		if is_surprised:
 			t.surprised = true
@@ -1818,6 +1824,7 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	if flag(t, "mortal"):
 		lines.append("[b]%s[/b] is mortally wounded and can't act; their effects end." % t.name)
 		t.ap = 0
+		lines.append_array(mortal_vanish(t))
 	else:
 		var extra := ""
 		if flag(t, "downed"):
@@ -2420,7 +2427,8 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false) or next_lock,
 		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
 		"dtype": _attack_type(att, w, mods), "ranged": bool(w.get("ranged", false)) or kind.begins_with("thrown") or kind == "rock",
-		"trick": mods.get("trick", false) or next_trick or attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock"),
+		# Hidden Attacker: "This only applies to attacks with an AP cost of 2 or less."
+		"trick": mods.get("trick", false) or next_trick or (int(mods.get("ap_cost", 0)) <= 2 and attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock")),
 		"free": mods.get("free", false),
 		"prone_ok": mods.get("prone_ok", false),
 		"pinpoint": int(p.focus) if base == "precise" and not mods.get("no_pinpoint", false) else 0}
@@ -2745,6 +2753,58 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 		t.mortal = true
 		lines.append("   [color=#9c2a1c][b]%s is mortally wounded[/b] — dies at the end of the encounter unless healed.[/color]" % t.name)
 	return lines
+
+
+## Mortal wound (rulebook "Downed"): "If they are still mortally wounded at the start of their
+## turn, any effects they have active or applied automatically vanish." Ruling 2026-12-03: their
+## own conditions and effects, the conditions they put on others, their zones and ability terrain;
+## their summons stay.
+func mortal_vanish(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var tid := int(t.id)
+	var own: Dictionary = t.get("conditions", {})
+	if not own.is_empty():
+		lines.append("   %s's own effects vanish (%s)." % [t.name, ", ".join(own.keys().map(func(n): return str(n).capitalize()))])
+		t.conditions = {}
+	for ef in (t.get("effects", []) as Array).duplicate():
+		lines.append("   %s's %s vanishes." % [t.name, ef.get("name", "effect")])
+	t.effects = []
+	for o in state.tokens:
+		if int(o.id) == tid:
+			continue
+		var oc: Dictionary = o.get("conditions", {})
+		for n in oc.keys():
+			if int((oc[n] as Dictionary).get("source", -1)) == tid and str(n) != "prone":
+				remove_condition(o, str(n))
+				lines.append("   %s's %s (from %s) vanishes." % [o.name, str(n).capitalize(), t.name])
+	for z in state.zones.duplicate():
+		if int(z.get("owner", -1)) == tid:
+			state.zones.erase(z)
+			lines.append("   %s vanishes." % z.name)
+	for p in state.placed.duplicate():
+		if int(p.get("owner", -1)) == tid:
+			for cc in p.cells:
+				state.map.set_terrain(Vector2i(int(cc[0]), int(cc[1])), int(cc[2]))
+			state.placed.erase(p)
+			state.terrain_dirty = true
+			lines.append("   %s vanishes from the map." % p.name)
+	return lines
+
+
+## Injuries from being downed this fight that still count (prevented ones and a vampire's safe
+## downs taken off). The rulebook rolls once if any are left.
+func downed_injuries(t: Dictionary) -> int:
+	return int(t.get("downed_count", 0)) - int(t.get("downed_safe", 0)) - int(t.get("injury_prevented", 0))
+
+
+## "Prevent one injury" (Phoenix Tears, Consume Enemy, First Aid): one fewer injury from being
+## downed this fight.
+func prevent_injury(t: Dictionary) -> Array[String]:
+	if int(t.get("downed_count", 0)) - int(t.get("downed_safe", 0)) - int(t.get("injury_prevented", 0)) <= 0:
+		return ["   %s has no injury to prevent." % t.name] as Array[String]
+	t.injury_prevented = int(t.get("injury_prevented", 0)) + 1
+	var left := downed_injuries(t)
+	return ["   One of %s's injuries is prevented (%d left from being downed)." % [t.name, left]] as Array[String]
 
 
 func heal(t: Dictionary, n: int) -> Array[String]:
@@ -3254,6 +3314,10 @@ func harmful_conds(t: Dictionary, kind := "any") -> Array:
 	return conds(t).keys().filter(func(n): return pool.has(str(n)))
 
 
+## Stacks from abilities with the Stacking keyword: "You can only gain stacks of 1 thing with this
+## keyword at the same time. Upon gaining a stack of a different kind, your original stacks are lost."
+## (Plume Treading Art's Windflow, the Final Calculation's Theorem levels.)
+const STACKING_CONDS := ["windflow", "theorem"]
 const OVERWATCH_FT := 90
 const GRAPPLE_ESCAPE := 8
 
@@ -3906,6 +3970,12 @@ func conclusion_action(t: Dictionary, id: String) -> Array[String]:
 			var dbr := 3 if has_flag(t, "demonblood") else 0    # Demonblood Regeneration
 			lines.append("[b]%s[/b] Second Wind: 4d4 %s%s = %d." % [t.name, str(r.rolls), " +3" if dbr > 0 else "", int(r.total) + dbr])
 			lines.append_array(heal(t, int(r.total) + dbr))
+		"first_aid":
+			# Light's Care: "First Aid: The target can expend an Encounter Conclusion Action to
+			# prevent one injury to themself."
+			remove_condition(t, "first_aid")
+			lines.append("[b]%s[/b] uses First Aid." % t.name)
+			lines.append_array(prevent_injury(t))
 		"draw_mana":
 			var mx := int(profile(t).max_mana)
 			t.mana = mini(mx, int(t.get("mana", mx)) + 1)
@@ -3928,8 +3998,10 @@ func finish_conclusion() -> Array[String]:
 			t.hp = 1
 			t.erase("downed")
 			lines.append("[b]%s[/b] recovers from downed with 1 HP." % t.name)
-		var wounding := int(t.get("downed_count", 0)) - int(t.get("downed_safe", 0))
-		if int(t.get("downed_count", 0)) > 0 and wounding <= 0:
+		var wounding := downed_injuries(t)
+		if int(t.get("downed_count", 0)) > 0 and wounding <= 0 and int(t.get("injury_prevented", 0)) > 0:
+			lines.append("[b]%s[/b] suffers no injury (prevented)." % t.name)
+		elif int(t.get("downed_count", 0)) > 0 and wounding <= 0:
 			lines.append("[b]%s[/b] suffers no injury (a vampire is only wounded by fire, holy or true damage)." % t.name)
 		elif int(t.get("downed_count", 0)) > 0 and has_cond(t, "no_injuries"):
 			lines.append("[b]%s[/b] suffers no injury (Wolverine Elixir)." % t.name)

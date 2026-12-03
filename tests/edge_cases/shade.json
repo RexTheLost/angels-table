@@ -1,0 +1,193 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"3e25b973-c187-4f30-8c13-b2a980e0134d",
+		"c65e5f30-c5ab-4060-b72c-06a5633134a5",
+		"04cec03c-b2ac-46f4-bb1b-1624e9d2efd5",
+		"31b56ea7-f277-47d0-96d4-4a5d7ad92216",
+		"9a6a8322-a736-4e05-b20e-4d63cd6f9d65",
+		"abde20c5-ca37-4ee9-a68f-ea2ec34c9367",
+		"c6dc2560-8648-4e3c-9e93-1aeb8a167ad6",
+		"94f454fe-7371-43ea-934b-f859b0d96efa"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"rogue": 8,
+		"shadow-thief": 4
+	},
+	"clim": 1450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 1000,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "cunning",
+				"id": "rogue",
+				"req_ok": false,
+				"skills": {
+					"Stealth": 5
+				},
+				"soul": "agility",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "shadow-thief",
+				"req_ok": false,
+				"skills": {
+					"Stealth": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Roguecraft": 5,
+			"Stealth": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"dueling-weapon--one-handed-": 1,
+			"healing-potion": 3
+		},
+		"main": {
+			"agility": 5,
+			"focus": 3,
+			"power": 4,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Shade",
+		"notes": "Hidden Attacker: only attacks of 2 AP or less get Trick Attack; Shadow Step / Vanish (Stealth) keep Hiding only if Shade still has cover afterwards; an area still hits Shade.",
+		"prof_choices": {
+			"ab:3e25b973-c187-4f30-8c13-b2a980e0134d": [
+				[
+					"Dueling Weapons"
+				]
+			],
+			"race": [
+				[
+					"Dueling Weapons"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "agility",
+		"race_skill": "Athletics",
+		"race_sub_choice": "cunning",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 5,
+			"fitness": 3,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 800,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"dueling-weapon--one-handed-": 1,
+		"healing-potion": 3
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 5,
+		"focus": 3,
+		"power": 4,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Shade",
+	"notes": "Hidden Attacker: only attacks of 2 AP or less get Trick Attack; Shadow Step / Vanish (Stealth) keep Hiding only if Shade still has cover afterwards; an area still hits Shade.",
+	"procurement": {},
+	"proficiencies": [
+		"Dueling Weapons",
+		"Light Armor"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 5,
+		"Roguecraft": 5,
+		"Stealth": 15
+	},
+	"soulmate": "",
+	"spirit_core": 1300,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"agility": 2,
+		"cunning": 2
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 5,
+		"fitness": 3,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

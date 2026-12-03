@@ -121,7 +121,11 @@ Combat with the rules handled
   Round 4 (7 more, forced movement, mounts and airships): pushes and knockbacks off ledges, into
   pits and water and against cliff faces; riders thrown from the saddle (forced moves, slain or
   downed, jumping off in the air); mounts in deep water; Aerial Staffs and airships as flyers.
-  45 test characters and the rulings: build/characters/edge-cases/.
+  Round 5 (5 more, hiding, summons, stacking and dying): areas hit hidden creatures, Trick
+  Attack only for attacks of 2 AP or less, Stealth abilities need cover after, the same effect
+  twice keeps the highest, Stacking stacks one kind at a time, 2 summons at most, summons aren't
+  willing allies, a mortal wound's effects vanish, injuries prevented (First Aid button).
+  50 test characters and 71 rulings: build/characters/edge-cases/.
 - Airship decks: tokens board a ship (walk on when it's docked low, fly on at its height), ride
   along, step off (a jump) or get knocked off (the full fall), and fall with it when it crashes.
   A pilot on the helm square steers it (its own speed, straight lines, turn rating, 1 AP).

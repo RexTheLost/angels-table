@@ -1,0 +1,203 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938",
+		"2b6a4244-8d53-4890-a31b-03c2c8aaa337",
+		"deae73c9-4f06-4dba-addb-644e5a3467be",
+		"a8c3cdf3-effe-4606-b76e-d2e66e810873",
+		"cfcc08ac-13c7-45b1-bad8-f0b258e3f1af",
+		"6b0645e2-7e8f-4ae2-a9ef-533f1b0c0b39",
+		"43de3b61-342e-4346-b0a6-cd2e3bd80c2e"
+	],
+	"animals": [],
+	"armor_block": 8,
+	"armor_guard": 2,
+	"armor_penalty": {
+		"evasion": 4,
+		"initiative": 2
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"fighter": 8,
+		"flowing-wind-style": 4
+	},
+	"clim": 450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 1000,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "power",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "flowing-wind-style",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Intimidation": 5,
+			"Perception": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--medium-": 1,
+			"healing-potion": 3,
+			"heavy-blade--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Breeze",
+		"notes": "Plume Treading Art (Stacking): Windflow stacks are lost on gaining a different kind of stack; Burning 6 on Burning 15 stays 15 (only the highest counts).",
+		"prof_choices": {
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Heavy Blades",
+					"Polearms",
+					"Axes",
+					"Small weapons",
+					"Light Swords"
+				]
+			],
+			"race": [
+				[
+					"Heavy Blades"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "power",
+		"race_skill": "Athletics",
+		"race_sub_choice": "fitness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 800,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--medium-": 1,
+		"healing-potion": 3,
+		"heavy-blade--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Breeze",
+	"notes": "Plume Treading Art (Stacking): Windflow stacks are lost on gaining a different kind of stack; Burning 6 on Burning 15 stays 15 (only the highest counts).",
+	"procurement": {},
+	"proficiencies": [
+		"Heavy Blades",
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Polearms",
+		"Axes",
+		"Small weapons",
+		"Light Swords"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 1300,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 2,
+		"power": 2
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

@@ -1,0 +1,168 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"51e01b47-f2e4-47d2-8913-b13344af09be",
+		"ee48ee8d-0de0-4ceb-99f4-a689e4544c63",
+		"0fb17994-3e0d-4a0b-8646-b83779a3602f",
+		"2cf4051d-03f6-4c41-900a-f82427c40acf"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"farmer": 6
+	},
+	"clim": 1450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 0,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "farmer",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"healing-potion": 3,
+			"heavy-blade--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Briar",
+		"notes": "Scarecrow's Gaze hits 'every enemy within range': an area around Briar, so hidden enemies in it must save too.",
+		"prof_choices": {
+			"race": [
+				[
+					"Heavy Blades"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "power",
+		"race_skill": "Athletics",
+		"race_sub_choice": "fitness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 500,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"healing-potion": 3,
+		"heavy-blade--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Briar",
+	"notes": "Scarecrow's Gaze hits 'every enemy within range': an area around Briar, so hidden enemies in it must save too.",
+	"procurement": {},
+	"proficiencies": [
+		"Heavy Blades",
+		"Scythe",
+		"Sickle",
+		"Axes"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 5
+	},
+	"soulmate": "",
+	"spirit_core": 700,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 2,
+		"power": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

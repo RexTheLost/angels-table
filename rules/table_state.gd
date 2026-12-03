@@ -22,6 +22,7 @@ var seats := {}
 var trades: Array = []
 var zones: Array = []            # lasting ability areas (Combat zones)
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
+var terrain_dirty := false      # ability terrain changed by the rules (a mortal wound): redraw the map
 var bg := ""                     # map image under the grid (base64 JPEG), "" = none
 var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
 var light := "bright"            # the scene's light: bright (day), dim (weak light, a moon), dark (no light)

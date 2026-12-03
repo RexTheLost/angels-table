@@ -13,9 +13,13 @@
   "effects": [
    {
     "heal": "11+power*2"
+   },
+   {
+    "cond": "first_aid",
+    "until": ""
    }
   ],
-  "note": "Also grants First Aid: the target may spend an Encounter Conclusion action to prevent one injury."
+  "note": "First Aid: the target may spend an Encounter Conclusion action to prevent one injury (the First Aid button)."
  },
  "angel-s-embrace": {
   "reaction": {
@@ -9106,6 +9110,9 @@
    },
    {
     "mana": "1"
+   },
+   {
+    "prevent_injury": true
    }
   ],
   "note": "Encounter Conclusion: eat a dead enemy; also prevents one injury."
@@ -10088,6 +10095,9 @@
   "effects": [
    {
     "heal": "power"
+   },
+   {
+    "prevent_injury": true
    }
   ],
   "note": "Encounter Conclusion: also prevents one injury on them."

@@ -2364,7 +2364,8 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	if in_combat() or t.has("grabbing"):
 		for l in cmb().drag_ally(t, from_cell):
 			_log(l)
-		for l in cmb().after_move(t, mode):
+		# a move from a Stealth ability keeps Hiding like Sneak (cover still needed at the end)
+		for l in cmb().after_move(t, "sneak" if mode == "free" and bool(fm.get("stealth", false)) else mode):
 			_log(l)
 		for l in cmb().zone_enter(t, from_cell):
 			_log(l)
@@ -3704,6 +3705,8 @@ func _refresh_combat_panel() -> void:
 				cl_acts.append(["first_response", "First Response"])
 			if abl().list_for(t).any(func(cd): return str(cd.id) == "graceful-service"):
 				cl_acts.append(["graceful", "Graceful Service"])
+			if c.has_cond(t, "first_aid"):
+				cl_acts.append(["first_aid", "First Aid"])
 			for a in cl_acts:
 				var b := _button(a[1], func():
 					if is_client():
@@ -3891,6 +3894,9 @@ func _end_turn() -> void:
 		busy = false
 	for l in cmb().end_turn():
 		_log(l)
+	if state.terrain_dirty:
+		state.terrain_dirty = false
+		_rebuild_map()
 	await _turn_start_marks(cmb().current_id())
 	if not was_interrupt:
 		# Shatter Time: act right after another creature's turn with the AP you kept
@@ -5605,7 +5611,8 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				_log("   %s rerolls the Foretell die: [b]%d[/b]." % [user.name, int(user.foretell)])
 	if sp.has("move") and not sp.has("reaction"):
 		var feet := int(a.eval_expr(str(sp.move.feet), user, vars).value)
-		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false)) or bool(sp.move.get("teleport", false)), "teleport": bool(sp.move.get("teleport", false))}
+		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false)) or bool(sp.move.get("teleport", false)), "teleport": bool(sp.move.get("teleport", false)),
+			"stealth": a.has_kw(ab, "Stealth")}
 		move_mode = "free"
 		_log("   %s may now %s up to %d ft%s (pick a square)." % [user.name, "teleport" if sp.move.get("teleport", false) else "move", feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) and not sp.move.get("teleport", false) else ""])
 	if sp.has("summon"):
@@ -6944,6 +6951,7 @@ func _eidolon(user: Dictionary, what: String, x: int) -> void:
 			var cell := state.free_cell_near(TableState.cell_of(user))
 			t.cell = [cell.x, cell.y]
 			t.summoned_by = int(user.id)
+			t.summon_kw = true       # Summon keyword (both Eidolon calls)
 			t.eidolon_of = k
 			t.summon_mana = x
 			if in_combat():
@@ -7319,10 +7327,13 @@ func _summon(user: Dictionary, s: Dictionary, vars: Dictionary) -> void:
 		var cell := state.free_cell_near(TableState.cell_of(user))
 		t.cell = [cell.x, cell.y]
 		t.summoned_by = int(user.id)
+		t.summon_kw = (vars.get("src_kw", []) as Array).has("Summon")
 		if in_combat():
 			for l in cmb().add_to_order(t, 0):
 				_log(l)
 		_log("   %s summons [b]%s[/b]." % [user.name, t.name])
+		if t.summon_kw and abl().summon_count(user) >= Abilities.MAX_SUMMONS:
+			break       # count > 1 (several zombies) stops at the limit
 	_rebuild_tokens()
 
 
@@ -7423,7 +7434,7 @@ func _end_terrain() -> void:
 		_show_info()
 		return
 	if not (pt.get("placed", []) as Array).is_empty():
-		state.placed.append({"name": str(pt.name), "cells": pt.placed})
+		state.placed.append({"name": str(pt.name), "cells": pt.placed, "owner": int(pt.get("user", -1))})
 		_log("   %s: %d squares on the map (GM tools can clear it when it ends)." % [pt.name, (pt.placed as Array).size()])
 	pending_terrain = {}
 	target_mode = ""
