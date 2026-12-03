@@ -164,7 +164,7 @@ TABLE SCENE (step 4, done 2026-11-24)
 - Roll log: dice expressions and d4-d20 buttons; for a selected character: skill check vs DC,
   save vs Potency, initiative. All rolls use the seeded Dice and are logged with each die.
 - Paint toggle: paint terrain by click/drag. New map dialog (size, keep tokens that fit).
-- Camera: right-drag orbit, middle-drag / WASD pan, Q/E turn, wheel zoom, Top / Angled buttons.
+- Camera: right-drag orbit, middle-drag / WASD pan, Q/E turn, wheel zoom toward the mouse (zoom_at), double-click a square to glide there (centre_on), Top / Angled buttons.
 - Everything sits under map_root (1 unit = 1 square) so VR can scale the whole table (step 10).
 - CONTROLLER (Xbox layout; added 2026-11-24). ui/pad_setup.gd (autoload) binds A = accept,
   B = cancel, D-pad + left stick = UI navigation (Godot 4.7 doesn't bind A/B by default).

@@ -117,7 +117,7 @@ func _ready() -> void:
 	if touch_ui():
 		_log("[color=#%s]Table ready. Rules %s. Tap a token to select it, tap a highlighted square to preview the move and tap it again to move. One finger drags the view, two fingers pinch to zoom and twist to turn. Panels hides the side panels.[/color]" % [C_DIM.to_html(false), rd.version])
 	else:
-		_log("[color=#%s]Table ready. Rules %s. Left-click a token to select it, then a highlighted square to move. Right-drag to turn the view, middle-drag or WASD to pan, wheel to zoom.[/color]" % [C_DIM.to_html(false), rd.version])
+		_log("[color=#%s]Table ready. Rules %s. Left-click a token to select it, then a highlighted square to move. Right-drag to turn the view, middle-drag or WASD to pan, wheel to zoom toward the mouse, double-click to centre on a square.[/color]" % [C_DIM.to_html(false), rd.version])
 
 
 # ================================================================ world
@@ -1696,6 +1696,44 @@ func _pan(v: Vector2) -> void:
 		dice3d.spawn_hint = cam_pivot.global_position
 
 
+## The point on the ground plane (the camera pivot's height) under a screen position, or null.
+func _ground_point(screen: Vector2) -> Variant:
+	var o := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	if absf(d.y) < 0.0001:
+		return null
+	var t := (cam_pivot.global_position.y - o.y) / d.y
+	return o + d * t if t > 0.0 else null
+
+
+## Wheel zoom toward the cursor: the ground under the mouse stays under the mouse.
+func zoom_at(screen: Vector2, factor: float) -> void:
+	var before: Variant = _ground_point(screen)
+	dist *= factor
+	_update_camera()
+	var after: Variant = _ground_point(screen)
+	if before == null or after == null:
+		return
+	var shift: Vector3 = before - after
+	var m := state.map
+	cam_pivot.global_position += Vector3(shift.x, 0, shift.z)
+	cam_pivot.position.x = clampf(cam_pivot.position.x, -2, m.width + 2)
+	cam_pivot.position.z = clampf(cam_pivot.position.z, -2, m.height + 2)
+	if dice3d:
+		dice3d.spawn_hint = cam_pivot.global_position
+
+
+## Glide the view so a square is in the middle of the screen.
+func centre_on(c: Vector2i) -> void:
+	var goal := map_root.global_transform * Vector3(c.x + 0.5, 0, c.y + 0.5)
+	goal.y = cam_pivot.global_position.y
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cam_pivot, "global_position", goal, 0.3)
+	tw.tween_callback(func():
+		if dice3d:
+			dice3d.spawn_hint = cam_pivot.global_position)
+
+
 func _mouse_cell(screen: Vector2) -> Vector2i:
 	return cell_from_ray(cam.project_ray_origin(screen), cam.project_ray_normal(screen))
 
@@ -1774,12 +1812,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if not mouse_over_ui():
-					dist *= 0.9
-					_update_camera()
+					zoom_at(mb.position, 0.9)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if not mouse_over_ui():
-					dist *= 1.1
-					_update_camera()
+					zoom_at(mb.position, 1.1)
 			MOUSE_BUTTON_RIGHT:
 				dragging_orbit = mb.pressed
 				if mb.pressed:
@@ -1789,6 +1825,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 			MOUSE_BUTTON_MIDDLE:
 				dragging_pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
+				if mb.pressed and mb.double_click and not painting and not mouse_over_ui():
+					var dc := _mouse_cell(mb.position)
+					if state.map.in_bounds(dc):
+						centre_on(dc)       # double-click: the view glides to that square (the first click already acted)
+					return
 				if mb.pressed:
 					_left_click(_mouse_cell(mb.position))
 				elif drawn_dragging:
