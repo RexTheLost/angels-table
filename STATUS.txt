@@ -258,7 +258,9 @@ Housing
 - Buy a plot, build a house with crafting points and materials (or hire builders), upgrade it.
 - Facilities (workshops, sauna, shrine, infirmary, shop, stable, dojo, appraiser) with uses per
   interlude; workshop bonuses, Sauna / Shrine rest, Infirmary, Shop, Dojo (extra students) and
-  Appraiser's Workshop (+10/+20/+30, one-item errand) all work in interludes.
+  Appraiser's Workshop (+10/+20/+30, one-item errand for an errand point) all work in
+  interludes. Mentor: tick the party students; each spends an errand point and gains the IP
+  that unlocks the class.
 
 AI GM
 - Runs the whole game, or helps as a co-GM (you approve each move: Do it / Change / Skip).

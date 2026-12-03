@@ -635,7 +635,28 @@ func _action_details(key: String, id: String) -> void:
 		"shop":
 			_detail_text(v, detail, "items", "What you sell")
 		"mentor":
-			_detail_text(v, detail, "student", "Who you teach (with a Dojo, several names separated by commas)")
+			# students: party members (they spend an EP and can unlock the class) and anyone else by name
+			var picked := {}
+			var others := {"text": ""}
+			var sync := func():
+				var names: Array = picked.keys().filter(func(k): return bool(picked[k]))
+				for x in str(others.text).split(",", false):
+					if str(x).strip_edges() != "":
+						names.append(str(x).strip_edges())
+				detail.student = ", ".join(names)
+			for o in party_tokens():
+				if int(o.id) == int(t.get("id", -1)):
+					continue
+				var cb := CheckBox.new()
+				cb.text = str(o.name)
+				var nm := str(o.name)
+				cb.toggled.connect(func(on): picked[nm] = on; sync.call())
+				v.add_child(cb)
+			var oe := LineEdit.new()
+			oe.placeholder_text = "Others (NPCs), separated by commas"
+			oe.text_changed.connect(func(x): others.text = x; sync.call())
+			v.add_child(oe)
+			v.add_child(_t(_dim("One student at a time; a Dojo teaches 1 / 2 / 4 more (one use per interlude). Each party student spends an errand point and can unlock the class without IP (Campaign, Spend).")))
 		"appraise_ws":
 			_detail_text(v, detail, "items", "Which item")
 		"class_action":
@@ -747,6 +768,17 @@ func do_action(key: String, id: String, detail: Dictionary, peer := 0) -> void:
 	if not target.is_empty() and not (res.target_sheet as Dictionary).is_empty():
 		tb.store_sheet(target, res.target_sheet)
 	tb._log("[color=#8a5a1e][Interlude][/color] " + str(res.text))
+	if id == "mentor" and mode != "tracking":
+		for nm in res.get("students", []):
+			for o in party_tokens():
+				if str(o.name) != str(nm) or int(o.id) == int(t.id):
+					continue
+				var tr := Interlude.teach(tb.rd, c, key_of_token(o), tb.sheet_of(o))
+				if tr.ok:
+					tb.store_sheet(o, tr.sheet)
+					tb._log("[color=#8a5a1e][Interlude][/color] %s learns from %s: 1 errand point spent, +1 IP to unlock the class (no IP of their own)." % [o.name, t.name])
+				else:
+					tb._log("[color=#8a5a1e][Interlude][/color] " + str(tr.why) + ".")
 	c.save()
 	if id == "craft" and mode != "tracking":
 		open_crafting(key)

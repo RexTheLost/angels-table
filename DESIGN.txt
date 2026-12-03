@@ -746,8 +746,7 @@ STEP 12 CONTENT (user's answers 2026-11-25)
   parsed from the Facilities item, effects, uses per interlude, animals), Campaign Housing tab,
   interlude actions Infirmary / Hatch / Grow / Train an animal, Rest doubled by Sauna / Shrine,
   Shop without IP, workshop crafting bonuses, building work as a crafting session on a project.
-  Not yet: Dojo / Appraiser effects are shown but only partly applied (Appraiser bonus not added
-  to the roll yet), mounted ability edge cases are the GM's call.
+  Dojo / Appraiser done 2026-12-03 (see below). Not yet: mounted ability edge cases are the GM's call.
 - Built 2026-11-25 (push 2): rules/airships.gd (Aerial Staff catalogue parsed from the official
   item text: 4 models, 14 parts; staff stats; turn rating; Strafe; fire arcs; airship damage),
   table staff tools (set-up on the sheet, fly / land 1 AP, Aerial / Hover Mode with the Aerial
@@ -795,6 +794,10 @@ GAP FILL (2026-11-25, released in 0.16)
 - Summons (spec summon: monster ids or custom block) become tokens at initiative 0
   (Combat.add_to_order); ability terrain (spec terrain) is painted and listed in state.placed.
 - Housing: Appraiser's Workshop bonus + one-item errand (appraise_ws); Dojo extra students.
+- Mentor / Dojo as written (2026-12-03): one student, a Dojo adds 1 / 2 / 4 (one use per
+  interlude). Party students are ticked in the action (others typed by name); each spends an
+  errand point (Interlude.teach) and gains the IP that unlocks the class. The workshop's
+  one-item errand (appraise_ws) costs an errand point ("appraise a single item for an EP").
 - Map image: state.bg (base64 JPEG, sent to players apart from snapshots); grid.gdshader bg_tex.
 - Weapon attachments: Character.attachments; Combat._apply_attachments / attachment_actions.
 - Languages after creation: the Language Training breakthrough in level-up mode (tested).

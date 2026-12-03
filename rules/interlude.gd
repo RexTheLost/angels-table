@@ -176,6 +176,8 @@ static func can(c: Campaign, key: String, action: String, sheet: Dictionary, rd:
 		"appraise_ws":
 			if Housing.find_facility(c.houses, "Appraiser's Workshop").is_empty():
 				return {"ok": false, "why": "needs an Appraiser's Workshop with a use left"}
+			if int(me.ep) < 1:
+				return {"ok": false, "why": "needs an errand point (\"appraise a single item for an EP\")"}
 		"heal":
 			var ch := Character.from_dict(sheet)
 			var has_kit := (sheet.get("items", {}) as Dictionary).keys().any(func(k): return "surgery-kit" in str(k)) if typeof(sheet.get("items")) == TYPE_DICTIONARY else false
@@ -208,6 +210,26 @@ static func spend(c: Campaign, key: String, action: String, sheet := {}, rd: Rul
 		me.ip = int(me.ip) - int(a.ip)
 
 
+## Mentor Class: "You teach a person the ins and outs of your mastered class, allowing them to
+## learn a class without spending IP. The student must still spend an EP and the required EXP, and
+## must do so immediately when taking this action." A student at this interlude spends an errand
+## point and gets the point that unlocks the class (the EXP is paid when it's bought in Spend).
+## Returns {"ok", "why", "sheet"}.
+static func teach(rd: RulesData, c: Campaign, student_key: String, student_sheet: Dictionary) -> Dictionary:
+	var me: Dictionary = (c.interlude.get("chars", {}) as Dictionary).get(student_key, {})
+	var who := str(student_sheet.get("name", "?"))
+	if me.is_empty():
+		return {"ok": false, "why": "%s isn't taking part in this interlude" % who, "sheet": {}}
+	if int(me.get("ep", 0)) < 1:
+		return {"ok": false, "why": "%s has no errand point left to learn now" % who, "sheet": {}}
+	me.ep = int(me.ep) - 1
+	var s := Encounter.adjust_sheet(rd, student_sheet.duplicate(true), 0, 1, 0)
+	var done: Array = me.get("done", [])
+	done.append({"action": "mentor_errand", "name": "Learned from a mentor", "detail": {}, "result": ""})
+	me.done = done
+	return {"ok": true, "why": "", "sheet": s}
+
+
 ## Resolves an action. Returns {"sheet": new sheet ({} = unchanged), "target_sheet": for Heal
 ## Injury, "text": log line, "request": true if it went to the GM}. `detail` holds the choice
 ## (an injury, a material, a topic + skill, a class id...). `dice` rolls checks in auto mode.
@@ -235,6 +257,7 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 			allowed += [1, 2, 4][int(dojo.level) - 1]
 			Housing.use_facility(dojo)
 		detail = detail.duplicate()
+		out.students = studs.slice(0, allowed)
 		detail.student = ", ".join(studs.slice(0, allowed)) if not studs.is_empty() else "a student"
 		if studs.size() > allowed:
 			detail.student += " (only %d at once%s)" % [allowed, "" if not dojo.is_empty() else "; a Dojo teaches more"]

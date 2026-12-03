@@ -151,6 +151,35 @@ func _run() -> void:
 	Interlude.answer(c, str(c.interlude.requests[0].id), "Red Halo meets under the old bridge.")
 	t.camp_ui.do_action(key, "rest", {})
 	Interlude.finish(c)
+	# Mentor with a Dojo: a second hero learns, spending an errand point for the IP that unlocks the class
+	var pc2_path := ProjectSettings.globalize_path("res://saves/test-campaign-ana.json")
+	var pj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src_pc))
+	pj.name = "Ana Student"
+	var pf := FileAccess.open(pc2_path, FileAccess.WRITE)
+	pf.store_string(JSON.stringify(pj))
+	pf.close()
+	var pc2: Dictionary = t.add_character_file(pc2_path)
+	var key2: String = t.camp_ui.key_of_token(pc2)
+	var ms: Dictionary = t.sheet_of(pct)
+	var mstep0: Variant = ms.get("class_steps", {})
+	ms.class_steps = {"fighter": 8}
+	t.store_sheet(pct, ms)
+	c.settings.interlude_mode = "auto"
+	Interlude.start(c, 1, [{"key": key, "name": str(pct.name)}, {"key": key2, "name": str(pc2.name)}])
+	var ip2 := int(t.sheet_of(pc2).get("ip", 0))
+	t.camp_ui._action_details(key, "mentor")
+	await frames(3)
+	await shot("8b_mentor_students")
+	t._close_modal()
+	t.camp_ui.do_action(key, "mentor", {"student": str(pc2.name)})
+	ok(int(c.interlude.chars[key2].ep) == 0, "the student spent their errand point")
+	ok(int(t.sheet_of(pc2).get("ip", 0)) - ip2 == 1, "the student gained the IP that unlocks the class")
+	Interlude.finish(c)
+	ms = t.sheet_of(pct)
+	ms.class_steps = mstep0
+	t.store_sheet(pct, ms)
+	t.state.remove_token(int(pc2.id))
+	c.settings.interlude_mode = "approve"
 	c.start_session()
 	t.camp_ui._apply_rest()
 	ok(int(pct.get("rest_temp_hp", 0)) > 0 and int(t.sheet_of(pct).get("temp_hp", 0)) == 0, "Rest: temporary HP waits on the token for the first fight")

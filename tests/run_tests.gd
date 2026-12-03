@@ -1783,6 +1783,27 @@ func test_facility_effects() -> void:
 	sheet.mastered = ["fighter"] if not sheet.has("mastered") else sheet.mastered
 	var m := Interlude.resolve(rd, c, "k:Rhea", "mentor", sheet, {"student": "Ana, Bo, Cy"}, dice, "auto")
 	check(str(m.text).contains("Ana, Bo") and str(m.text).contains("only 2 at once"), "Dojo level 1: one extra student (%s)" % m.text)
+	eq(m.get("students", []), ["Ana", "Bo"], "resolve hands back the students the Dojo allows")
+	# party students each spend an errand point and gain the IP that unlocks the class
+	Interlude.start(c, 2, [{"key": "k:Rhea", "name": "Rhea"}, {"key": "k:Ana", "name": "Ana"}])
+	var ana := CharacterBuilder.new(rd).build().to_dict()
+	ana.name = "Ana"
+	var aip := int(ana.get("ip", 0))
+	var tr := Interlude.teach(rd, c, "k:Ana", ana)
+	check(bool(tr.ok), "a party student learns from the mentor (%s)" % tr.why)
+	eq(int(tr.sheet.get("ip", 0)) - aip, 1, "the student gains 1 IP to unlock the class")
+	eq(int(c.interlude.chars["k:Ana"].ep), 1, "the student spent an errand point")
+	Interlude.teach(rd, c, "k:Ana", tr.sheet)
+	check(not bool(Interlude.teach(rd, c, "k:Ana", tr.sheet).ok), "a student with no errand points left can't learn")
+	check(not bool(Interlude.teach(rd, c, "k:Bo", ana).ok), "someone not in the interlude can't learn this way")
+	# the workshop's errand needs an errand point
+	c.interlude.chars["k:Rhea"].ep = 0
+	check(not Interlude.can(c, "k:Rhea", "appraise_ws", sheet, rd).ok, "the workshop's errand needs an errand point")
+	# no Dojo: one student only
+	h.facilities = []
+	Interlude.start(c, 2, [{"key": "k:Rhea", "name": "Rhea"}])
+	var m2 := Interlude.resolve(rd, c, "k:Rhea", "mentor", sheet, {"student": "Ana, Bo"}, dice, "auto")
+	eq(m2.get("students", []), ["Ana"], "without a Dojo, one student at a time")
 
 
 func test_language_later() -> void:
