@@ -3706,4 +3706,10 @@ func test_edge_case_round5() -> void:
 	c.conclusion_action(hurt, "first_aid")
 	eq(c.downed_injuries(hurt), 0, "71: First Aid prevents the other")
 	var fin := " ".join(c.finish_conclusion())
+	# 63 (log): a hidden creature caught by an area is "someone unseen" in the players' copy of the log
+	s.add_log("   Lurker saves vs Potency 14.", ["Lurker"])
+	s.add_log("Briar's gaze reaches Lurker.", ["Lurker"])
+	eq(str(TableState.player_line(s.roll_log[-2]).text), "   Someone unseen saves vs Potency 14.", "63: players read 'Someone unseen' at the start of a line")
+	eq(str(TableState.player_line(s.roll_log[-1]).text), "Briar's gaze reaches someone unseen.", "63: and 'someone unseen' inside it")
+	eq(str(s.roll_log[-1].text), "Briar's gaze reaches Lurker.", "63: the GM's log keeps the name")
 	check(fin.contains("Shade[/b] suffers no injury (prevented)") and (hurt.get("injuries", []) as Array).is_empty(), "71: no injury roll (%s)" % fin)

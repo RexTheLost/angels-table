@@ -1034,7 +1034,9 @@ the official written text decides, specific text over general, with a note)
     impact, not a landing: Glide and Graceful Landing don't soften it (fall_damage sure=true).
     tests: test_glide_as_written, tests/capture_glide.gd.
   - Edge cases round 5 (2026-12-03; rulings 63-71 in the edge-case report): areas hit hidden
-    creatures (Abilities.area_hits / area_targets(area=true)); Trick Attack from hiding only for
+    creatures (Abilities.area_hits / area_targets(area=true); the GM's game adds hidden ones to a
+    player's area intent; log lines naming them carry "mask" and players read "someone unseen" -
+    TableState.player_line in table_net.snapshot_for, table._log_mask set by _execute_ability); Trick Attack from hiding only for
     attacks of 2 AP or less (mods ap_cost); a Stealth ability keeps Hiding only with cover after
     (pay), its move works like Sneak (free_move.stealth); same-name conditions keep the highest
     value (apply_effects, a weaker one changes nothing); Stacking stacks one kind at a time

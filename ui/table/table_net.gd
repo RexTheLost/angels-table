@@ -243,7 +243,7 @@ func snapshot_for(peer: int) -> Dictionary:
 	d.erase("bg")      # sent on its own (see _process)
 	d.tokens = (d.tokens as Array).filter(func(t): return not tb.state.hidden_from_players(t))
 	var lg: Array = d.get("log", [])
-	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES))
+	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES)).map(func(e): return TableState.player_line(e))
 	d.erase("seats")
 	var mine: Array = tb.state.seats.get(key_of(peer), {}).get("tokens", [])
 	d.trades = (d.get("trades", []) as Array).filter(func(tr): return mine.has(int(tr.a)) or mine.has(int(tr.b)))

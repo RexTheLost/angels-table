@@ -61,6 +61,38 @@ func _run() -> void:
 	t._rebuild_map()
 	t._rebuild_tokens()
 	await frames(3)
+	# ruling 63 on the table: Briar's Scarecrow's Gaze ("every enemy within range") catches a hidden
+	# lurker; the GM's log names it, the players' copy says "someone unseen"
+	var briar: Dictionary = t.add_character_file(ProjectSettings.globalize_path("res://tests/edge_cases/briar.json"))
+	briar.cell = [12, 8]
+	var lurker: Dictionary = t.add_monster("acolyte")
+	lurker.cell = [14, 8]
+	lurker.name = "Lurker"
+	t.cmb().add_condition(lurker, "hiding")
+	t._rebuild_tokens()
+	await frames(2)
+	var gaze: Dictionary = t.abl().card(t.rd.find("abilities", "trueAbilityId", "scarecrow-s-gaze"))
+	var tg: Array = t.abl().area_targets(briar, gaze, {})
+	ok(tg.has(lurker), "Scarecrow's Gaze reaches the hidden lurker")
+	t.auto_party = true
+	t.auto_enemies = true
+	var n0 := s.roll_log.size()
+	await t._execute_ability(briar, gaze, tg, 0)
+	await frames(3)
+	var gm_txt := ""
+	var pl_txt := ""
+	for i in range(n0, s.roll_log.size()):
+		gm_txt += str(s.roll_log[i].text) + "
+"
+		pl_txt += str(TableState.player_line(s.roll_log[i]).text) + "
+"
+	ok(gm_txt.contains("Lurker"), "the GM's log names the lurker")
+	ok(not pl_txt.contains("Lurker") and pl_txt.contains("someone unseen"), "the players read 'someone unseen' (%s)" % pl_txt.strip_edges().replace("
+", " | "))
+	s.remove_token(int(briar.id))
+	s.remove_token(int(lurker.id))
+	t._rebuild_tokens()
+	await frames(2)
 	t.start_combat([], int(caller.id))
 	await frames(3)
 	t.begin_round()

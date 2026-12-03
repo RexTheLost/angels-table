@@ -407,8 +407,25 @@ func free_cell_near(c: Vector2i, n := 1) -> Vector2i:
 	return c
 
 
-func add_log(text: String) -> void:
-	roll_log.append({"text": text, "time": int(Time.get_unix_time_from_system())})
+## mask: names in the line players mustn't read (a hidden creature caught by an area).
+func add_log(text: String, mask: Array = []) -> void:
+	var e := {"text": text, "time": int(Time.get_unix_time_from_system())}
+	if not mask.is_empty():
+		e.mask = mask
+	roll_log.append(e)
+
+
+## A log line as players read it: masked names become "someone unseen".
+static func player_line(e: Dictionary) -> Dictionary:
+	if not e.has("mask"):
+		return e
+	var txt := str(e.get("text", ""))
+	for n in e.mask:
+		txt = txt.replace(str(n), "someone unseen")
+	var lead := txt.length() - txt.strip_edges(true, false).length()
+	if txt.substr(lead).begins_with("someone unseen"):
+		txt = txt.substr(0, lead) + "S" + txt.substr(lead + 1)
+	return {"text": txt, "time": e.get("time", 0)}
 
 
 func to_dict() -> Dictionary:

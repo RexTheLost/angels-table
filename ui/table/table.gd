@@ -3234,7 +3234,7 @@ func live_log(bb: String) -> void:
 
 
 func _log(bb: String) -> void:
-	state.add_log(bb)
+	state.add_log(bb, _log_mask.filter(func(n): return bb.contains(str(n))))
 	log_label.append_text(bb + "\n")
 	_show_roll_toast(bb)
 	Speech.on_log_line(bb)
@@ -4339,7 +4339,7 @@ func _target_click(c: Vector2i) -> void:
 		# place the area: everyone inside is picked (click again elsewhere to move it)
 		area_aim = c
 		multi_targets = abl().area_hits(att, pending_ab, pending_area, c).filter(
-			func(o): return abl().valid_target(att, o, pending_ab, _weapon_of(att)).ok or str(abl().target_kind(pending_ab)) == "multi").map(func(o): return int(o.id))
+			func(o): return abl().valid_target(att, o, pending_ab, _weapon_of(att), true).ok or str(abl().target_kind(pending_ab)) == "multi").map(func(o): return int(o.id))
 		_recompute_reach()
 		_show_info()
 		return
@@ -5261,7 +5261,22 @@ func _confirm_multi() -> void:
 
 ## Use an ability on its targets: pay, opportunity attacks for spells / ranged, then the effects
 ## from data/ability_effects.json (attacks with reactions, saves, conditions, heals, moves).
+## Names of creatures the user's side can't see that an area caught (ruling 63): the log keeps
+## them for the GM, players read "someone unseen" (table_net.snapshot_for).
+var _log_mask: Array = []
+
+
 func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
+	var prev_mask := _log_mask
+	_log_mask = []
+	for o in targets:
+		if int(o.get("id", -1)) != int(user.get("id", -2)) and (cmb().is_hidden_from(o, user) or state.hidden_from_players(o)):
+			_log_mask.append(str(o.name))
+	await _execute_ability_inner(user, ab, targets, x)
+	_log_mask = prev_mask
+
+
+func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
 	if is_client():
 		var aim: Array = [int(exec_area.aim.x), int(exec_area.aim.y)] if not exec_area.is_empty() else []
 		exec_area = {}
@@ -8000,6 +8015,15 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			var aim: Array = m.get("aim", [])
 			if aim.size() == 2 and not abl().area_of(ab).is_empty():
 				exec_area = {"area": abl().area_of(ab), "aim": Vector2i(int(aim[0]), int(aim[1]))}
+				# the player's game doesn't know the hidden creatures: an area also catches those
+				# standing in it (ruling 63)
+				for o in abl().area_hits(t, ab, exec_area.area, exec_area.aim):
+					if not targets.has(o) and cmb().is_hidden_from(o, t) and abl().valid_target(t, o, ab, _weapon_of(t), true).ok:
+						targets.append(o)
+			elif str(abl().target_kind(ab)) in ["enemies_in_range", "allies_in_range"]:
+				for o in abl().area_targets(t, ab, _weapon_of(t)):
+					if not targets.has(o) and cmb().is_hidden_from(o, t):
+						targets.append(o)
 			await _execute_ability(t, ab, targets, x)
 		"react_pref":
 			pass      # (handled above, before the busy check)
