@@ -2,7 +2,7 @@ extends SceneTree
 ## Mounts (step 12): bring a horse, mount it, ride (its speed, straight lines), the mount follows,
 ## mounts take no turns, a mounted rider can be targeted or their mount, a slain mount throws its
 ## rider prone; a pegasus takes off and lands; mount / dismount cost 1 AP in a fight.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_mounts.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_mounts.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_mounts"
 var fails := 0

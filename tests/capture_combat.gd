@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays a short fight on the real table scene: start combat, attack, the Dodge / Block prompt,
 ## an opportunity attack while moving, a ranged attack, ending turns, downed, the conclusion.
 ## Screenshots each stage. Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_combat.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_combat.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_combat"
 var fails := 0

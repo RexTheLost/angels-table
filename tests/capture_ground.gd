@@ -2,7 +2,7 @@ extends SceneTree
 ## Ground, mounts and puppets on the real table: Destroy Ground opens a pit (fall damage), Terracing
 ## raises ground (a climb is refused, stepping down is a jump), Trample rides through a smaller foe,
 ## chess puppets move and attack, Eidolon attunement + summon, Dullahan's horse, Weight of the World.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_ground.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_ground.gd
 
 var t: Node3D
 var fails := 0

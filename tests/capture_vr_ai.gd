@@ -1,7 +1,7 @@
 extends SceneTree
 ## The AI GM on Quest (--vrsim): a campaign table in VR, the Story tab as a floating panel, the
 ## action typed on the VR keyboard, the AI's narration and check, the check rolled with the laser.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_vr_ai.gd -- --vrsim <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_vr_ai.gd -- --vrsim <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_vr_ai"
 var fails := 0

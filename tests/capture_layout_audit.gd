@@ -5,7 +5,7 @@ extends SceneTree
 ##   TEXT   text wider than its box (cut off, or drawn over its neighbours)
 ##   OFF    something outside the window
 ## Screenshots of every state go to out_dir. Ends with "layout audit: N problems".
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_layout_audit.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_layout_audit.gd
 
 var out_dir := "D:/AI/scratch/tmp/at_layout"
 var problems := 0

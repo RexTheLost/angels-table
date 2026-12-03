@@ -2,7 +2,7 @@ extends SceneTree
 ## Campaign layer (step 9 A/B): a campaign opens on the table, scenes switch and the party travels,
 ## the log / journal / quests / notes / sessions work, everything survives a reopen, and an online
 ## player gets the campaign view and writes in the journal.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_campaign.gd -- <out_dir> [relay]
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_campaign.gd -- <out_dir> [relay]
 
 var out_dir := "D:/AI/scratch/tmp/at_campaign"
 var relay := "https://angels-table-relay.pinball-leaderboard.workers.dev"

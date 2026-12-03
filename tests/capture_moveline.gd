@@ -1,6 +1,6 @@
 extends SceneTree
 ## The movement display: reach outline, path line with AP marks, "movement left" label.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_moveline.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_moveline.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_moveline"
 var fails := 0

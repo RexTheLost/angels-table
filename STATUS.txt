@@ -1,9 +1,9 @@
-ANGEL'S TABLE - FEATURES AND STATE OF DEVELOPMENT
+LYRIAN TABLET - FEATURES AND STATE OF DEVELOPMENT
 =================================================
-As of 2026-12-02, version 0.27.0 released
+As of 2026-12-02, version 0.27.1 released
 Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
 Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
-Download page: https://rexthelost.github.io/angels-table-builds/
+Download page: https://rexthelost.github.io/lyrian-tablet-builds/
 Design details: DESIGN.txt (the source of truth). This file is the short overview.
 
 
@@ -296,8 +296,8 @@ Before a public release
   Product Identity (names, lore, logos) out of a public build if needed.
 - Decide token art and the maximum players per session (plan: 1 GM + up to 6 players).
 
-Angel's Sheet Maker (0.25, separate exe)
-- build/Angels Sheet Maker.exe (tools/build_sheetmaker.py; export preset "Sheet Maker", feature tag
+Lyrian Sheet Maker (0.25, separate exe)
+- build/Lyrian Sheet Maker.exe (tools/build_sheetmaker.py; export preset "Sheet Maker", feature tag
   sheetmaker, or --sheetmaker): opens straight in the character creator; Quit instead of Main menu.
 - Print sheet (PDF) on Review, Print a blank sheet in the sidebar. Options: Parchment or Ink-saving,
   Summary + full ability/item pages or One page, US Letter or A4. ui/sheet/sheet_pages.gd draws the

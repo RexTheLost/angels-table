@@ -2,7 +2,7 @@ extends SceneTree
 ## AI GM (step 11): a round of declarations, a check the AI asks for, monsters + a fight it starts,
 ## an enemy turn it picks, a bad answer it is asked to fix, co-GM proposals - with a scripted model
 ## so every step is exact - then one real round against the local Ollama (skipped if not running).
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_ai_gm.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_ai_gm.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_ai_gm"
 var fails := 0

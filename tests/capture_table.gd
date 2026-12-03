@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots the table from three angles with tokens, a selected token's movement range,
 ## a path preview and some rolls; checks save -> load of the table.
-## Run on the hidden desktop:  python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_table.gd -- <out_dir>
+## Run on the hidden desktop:  python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_table.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_table"
 

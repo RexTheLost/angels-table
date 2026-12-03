@@ -2,7 +2,7 @@ extends SceneTree
 ## Items on the real table: a Healing Potion heals and is used up, a Corrosive Flask sunders, an
 ## elixir's 11 true damage and +1 Power, a poisoned weapon's hit, Throw Potion to an ally, Chair Grab
 ## (improvised damage), Shooting Form, and a talisman cast and used up.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_items.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_items.gd
 
 var t: Node3D
 var fails := 0

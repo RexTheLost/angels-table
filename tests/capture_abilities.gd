@@ -2,7 +2,7 @@ extends SceneTree
 ## Abilities on the real table scene: the ability list, Magic Missile (Lock On), Leg Sweep
 ## (prone on damage), a song with upkeep, Arcane Barrier offered when attacked, Scarecrow's Gaze
 ## saves, the condition tool. Screenshots each stage. Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_abilities.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_abilities.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_abilities"
 var fails := 0

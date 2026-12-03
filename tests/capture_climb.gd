@@ -2,7 +2,7 @@ extends SceneTree
 ## The Climb move (0.24): climbing onto a wall at half speed, the GM's DC prompt, the Athletics
 ## check, a failed climb down where the GM picks a fall, a failed climb up that stops at the foot,
 ## and the per-map wall height. Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_climb.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_climb.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_climb"
 var fails := 0

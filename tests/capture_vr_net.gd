@@ -1,7 +1,7 @@
 extends SceneTree
 ## A PC GM and a Quest player online: the GM table runs as on the PC, the player's table is opened
 ## through the VR rig (--vrsim) like the Quest app does. Checks tokens, chat and moves both ways.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_vr_net.gd -- --vrsim <out_dir> [relay]
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_vr_net.gd -- --vrsim <out_dir> [relay]
 
 var out_dir := "D:/AI/scratch/tmp/at_vr_net"
 var relay := "https://angels-table-relay.pinball-leaderboard.workers.dev"

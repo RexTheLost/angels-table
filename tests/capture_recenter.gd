@@ -1,7 +1,7 @@
 extends SceneTree
 ## The table camera stays where the player put it: no sliding back after a turn-strip focus (no
 ## controller in use), and redrawing the map (a door opening) doesn't recentre it.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_recenter.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_recenter.gd
 
 var fails := 0
 

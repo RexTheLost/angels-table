@@ -1,6 +1,6 @@
 extends SceneTree
 ## The map editor's prop and texture credits window closes (Close button, and Esc).
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_credits.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_credits.gd
 
 var fails := 0
 

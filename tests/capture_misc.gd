@@ -1,7 +1,7 @@
 extends SceneTree
 ## The last batch on the real table: Fight or Flight (a choice), Devil's Curse, Whisper of the Streets
 ## on a Reason check, Status Assessment, Share Armor, All Out, Living Lightning, Atropos' threads.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_misc.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_misc.gd
 
 var t: Node3D
 var fails := 0

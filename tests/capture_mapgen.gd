@@ -1,7 +1,7 @@
 extends SceneTree
 ## Random maps: every kind builds, has props, mostly connects, and the same seed gives the same map;
 ## the editor's Build / Reroll / Keep / Cancel flow. A top-down shot of each kind.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_mapgen.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_mapgen.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_mapgen"
 var fails := 0

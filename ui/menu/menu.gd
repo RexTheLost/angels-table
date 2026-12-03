@@ -10,10 +10,10 @@ func _ready() -> void:
 	Updater.cleanup()
 	theme = UiTheme.parchment(18)
 	if Session.sheet_maker:
-		# Angel's Sheet Maker: straight into the character creator
+		# Lyrian Sheet Maker: straight into the character creator
 		Session.go.call_deferred("res://ui/creator/creator.tscn")
 		return
-	# launch option for checks and shortcuts:  "Angels Table.exe" -- --open=table  (or creator)
+	# launch option for checks and shortcuts:  "Lyrian Tablet.exe" -- --open=table  (or creator)
 	for a in OS.get_cmdline_user_args():
 		if a == "--open=table":
 			Session.go.call_deferred("res://ui/table/table.tscn")
@@ -45,7 +45,7 @@ func _ready() -> void:
 	v.add_child(wings)
 	var title := Label.new()
 	title.theme_type_variation = "Title"
-	title.text = "Angel's Table"
+	title.text = "Lyrian Tablet"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
 	var sub := Label.new()

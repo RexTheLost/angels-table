@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dice tricks on the real table: an automatic (enemy-side) character with Draw Luck turns an attack
 ## on them into a 1, rerolls a failed save with Empty Body, and Foretell is stored.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_tricks.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_tricks.gd
 
 var t: Node3D
 

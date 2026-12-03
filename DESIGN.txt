@@ -1,4 +1,4 @@
-ANGEL'S TABLE - design doc (source of truth)
+LYRIAN TABLET - design doc (source of truth)
 ============================================
 Started 2026-11-24. Personal use at first; the source repo went public 2026-12-01.
 
@@ -89,7 +89,7 @@ RULES CORE (step 2, done 2026-11-24)
                          Guard / pierce / pinpoint / reduction, temp HP, full attack resolution
 - rules/rules_data.gd    loads data/rules/<version>/ and resolves indexId links
 - tests/run_tests.gd     1294 checks, hand-worked from the rulebook. Run headless:
-  D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\AI\angels-table --script res://tests/run_tests.gd
+  D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\AI\lyrian-tablet --script res://tests/run_tests.gd
 Checked against the rulebook text: a precise attack has Pinpoint (ignores Guard = Focus), not
 general armour-piercing. A crit is a natural 20 that hits: max damage + half-pierce (Guard still
 applies if the target Dodged or Blocked); Block always hits and can't be crit. Dodge = Evasion +13.
@@ -101,14 +101,14 @@ the crit.
 
 CHARACTER CREATION (step 3, done 2026-11-24)
 --------------------------------------------
-- Run it:  D:\AI\tools\godot\Godot_v4.7.2-stable_win64.exe --path D:\AI\angels-table
+- Run it:  D:\AI\tools\godot\Godot_v4.7.2-stable_win64.exe --path D:\AI\lyrian-tablet
 - ui/creator/creator.gd: 8 steps (Race, Stats, Breakthroughs, Classes, Proficiencies, Skills,
   Equipment, Review)
   with live budgets (breakthrough EXP, class EXP, IP, skill points, Clim, burden, Spirit Core) and
   the current step's problems in the bottom bar. Saves a draft at any time.
 - rules/character_builder.gd holds every choice, checks budgets and builds the Character; the
   choices are saved inside the sheet (creation) so it reopens for editing.
-- Saves: D:\AI\angels-table\saves\characters\<name>.json while developing,
+- Saves: D:\AI\lyrian-tablet\saves\characters\<name>.json while developing,
   <exe folder>\characters in an exported build (never AppData).
 - Race data: primary race pages give racial skills (+5 in one listed skill), ambition (Human
   +100 EXP), racial abilities (Chimera/Fae/Youkai have 1, Demon/Human 2) and the 9 Demon clans.
@@ -352,7 +352,7 @@ ONLINE PLAY (step 8, done 2026-11-24)
 
 REPORTS, UPDATES, CHAT, WHISPERS, TRADES, ANDROID (added 2026-11-24, version 0.9.0)
 -----------------------------------------------------------------------------------
-User choices: reports in a PRIVATE GitHub repo (RexTheLost/angels-table-reports; the source repo RexTheLost/angels-table is public since 0.22), whispers fully
+User choices: reports in a PRIVATE GitHub repo (RexTheLost/lyrian-tablet-reports; the source repo RexTheLost/lyrian-tablet is public since 0.22), whispers fully
 private, trades need both sides to accept, Android = player app only (changed 2026-11-24: the phone
 can host too, see below).
 - Reports: "Report a bug / suggestion" (main menu) and "Report" (table) open ui/report_box.gd.
@@ -362,11 +362,11 @@ can host too, see below).
   No GitHub token lives in the app or the Worker.
 - Updates: ui/updater.gd asks the relay (/latest?platform=) once per run on the main menu.
   Windows: "Update now" downloads the zip next to the exe, renames the running exe to
-  "Angels Table.old.exe", puts the new one in place and restarts (the old one is deleted on the
+  "Lyrian Tablet.old.exe", puts the new one in place and restarts (the old one is deleted on the
   next start). Android: opens the download in the browser. Ship with
   python tools/publish.py "notes"  (bump application/config/version and the Android preset's
   version/code + version/name first): builds the exe zip + APK, uploads them to the relay's KV
-  "angels-table-builds" in 20 MB parts (only the newest per platform kept), pushes main and
+  "lyrian-tablet-builds" in 20 MB parts (only the newest per platform kept), pushes main and
   makes GitHub release vX.Y.Z with both files. Admin key ANGELS_TABLE_ADMIN_KEY in D:\AI\.env.
 - Chat: online, anything typed in the roll box that isn't dice goes to the table. A "To:" picker
   next to it picks Everyone or a whisper to one person (the GM or a player). Whispers are fully

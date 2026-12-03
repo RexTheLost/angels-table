@@ -1,6 +1,6 @@
 extends SceneTree
 ## The mouse wheel over a menu / panel never zooms the table camera; over the open map it does.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_wheel.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_wheel.gd
 
 var fails := 0
 

@@ -2,7 +2,7 @@ extends SceneTree
 ## Online play end to end: a GM table and a player table in one process, talking through a
 ## relay (start one locally first: cd relay; npx wrangler dev --port 8788).
 ## Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_net.gd -- <out_dir> [relay url]
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_net.gd -- <out_dir> [relay url]
 
 var out_dir := "D:/AI/scratch/tmp/at_net"
 var relay := "http://127.0.0.1:8788"

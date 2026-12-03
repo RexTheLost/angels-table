@@ -2,7 +2,7 @@ extends SceneTree
 ## Every automated ability once on the real table (smoke test): a fresh fight, the ability used on a
 ## sensible target, any script error is reported with the ability's id. Reactions are skipped (they
 ## run inside attacks); terrain / zone placement is cancelled after it starts.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_all_abilities.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_all_abilities.gd
 
 var t: Node3D
 var done := 0

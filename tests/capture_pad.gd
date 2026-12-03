@@ -1,7 +1,7 @@
 extends SceneTree
 ## Simulated controller test: feeds joypad events through Input to the table, the wizard and the
 ## menu, checks the results and screenshots the table with the controller hints.
-## Run on the hidden desktop:  python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_pad.gd -- <out_dir>
+## Run on the hidden desktop:  python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_pad.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_pad"
 var fails := 0

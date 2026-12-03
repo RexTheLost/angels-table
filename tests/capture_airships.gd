@@ -2,7 +2,7 @@ extends SceneTree
 ## Airships (step 12): a Falcon-model Aerial Staff set up from official parts, flown (65 ft, line
 ## movement, turn rating, shield), a Strafe run at a target, firing a fixed weapon, the Aerial Mode
 ## limit on normal attacks, the shield soaking damage; a big airship's shield and crash.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_airships.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_airships.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_airships"
 var fails := 0

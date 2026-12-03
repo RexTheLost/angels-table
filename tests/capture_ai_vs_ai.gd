@@ -1,7 +1,7 @@
 extends SceneTree
 ## Watch mode: a whole Quick Play run with the AI on both sides (heroes and enemies), nobody
 ## touching anything. Saves the game log (game_log.txt) and screenshots along the way.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_ai_vs_ai.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_ai_vs_ai.gd
 ## User args (after --): provider=scripted|ollama|builtin|script  model=<name>  mins=<time limit>  seed=<n>
 ##   split=hybrid|model  enemy_ai=game|model  exe=<llama-server.exe> gguf=<model file> (builtin
 ##   with local files)  until_scene=<n> (stop once the n-th scene starts; 0 = play to the end)

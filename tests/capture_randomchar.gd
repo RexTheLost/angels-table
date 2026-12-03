@@ -1,7 +1,7 @@
 extends SceneTree
 ## Creator: "Random character" builds a complete character for each role, and an established
 ## character (earned EXP / IP / Clim) gets more classes and spends the extra Clim on gear.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_randomchar.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_randomchar.gd
 
 var fails := 0
 const OUT := "D:/AI/scratch/tmp/at_randomchar"

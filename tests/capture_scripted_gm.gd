@@ -2,7 +2,7 @@ extends SceneTree
 ## Scripted GM (no model): a whole Quick Play one-shot played through - the hook and its check,
 ## the obstacle checks, each planned fight (resolved here by dropping the enemies), the aftermath
 ## awards, and the run-complete box. Also the setup screen's "No model set up" dialog.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_scripted_gm.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_scripted_gm.gd
 
 var out_dir := "D:/AI/scratch/tmp/at_scripted_gm"
 var fails := 0

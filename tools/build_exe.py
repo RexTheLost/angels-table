@@ -1,4 +1,4 @@
-"""Build the Windows exe: build/Angels Table.exe (single file, rules data inside).
+"""Build the Windows exe: build/Lyrian Tablet.exe (single file, rules data inside).
 Saved characters from saves/characters are copied to build/characters the first time.
 usage: python tools/build_exe.py"""
 import shutil, subprocess, sys
@@ -6,18 +6,18 @@ from pathlib import Path
 
 GODOT = r"D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
 root = Path(__file__).resolve().parent.parent
-out = root / "build" / "Angels Table.exe"
+out = root / "build" / "Lyrian Tablet.exe"
 out.parent.mkdir(exist_ok=True)
 
 
 def running() -> bool:
-    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Angels Table.exe"], capture_output=True, text=True)
-    return "Angels Table.exe" in r.stdout
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Lyrian Tablet.exe"], capture_output=True, text=True)
+    return "Lyrian Tablet.exe" in r.stdout
 
 
 # Windows can't replace an exe that is running: wait (up to 30 min) for the game to be closed
 if running():
-    print("Angels Table is open - waiting for it to be closed to replace it...", flush=True)
+    print("Lyrian Tablet is open - waiting for it to be closed to replace it...", flush=True)
     import time
     for _ in range(360):
         time.sleep(5)

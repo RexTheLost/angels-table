@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the 0.20 screens for a UI pass: GM tools Rest, Shop and Map (light / ground / cold),
 ## and a dark scene from the GM's view and the players' view.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_polish.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_polish.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_polish"
 var fails := 0

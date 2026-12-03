@@ -1,6 +1,6 @@
 extends SceneTree
 ## 3D dice: every die type tumbles onto the map and lands showing the value the rules rolled.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_dice.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_dice.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_dice"
 var fails := 0

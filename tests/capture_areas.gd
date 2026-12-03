@@ -1,7 +1,7 @@
 extends SceneTree
 ## Area templates on the real table: Fireball's 15x15 square and Crowd Control's cone follow the
 ## cursor; a click picks everyone inside; Confirm resolves it. Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_areas.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_areas.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_areas"
 var fails := 0

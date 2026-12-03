@@ -1,7 +1,7 @@
 extends SceneTree
 ## Swarm looks on monsters: nanites, fairy cloud, fairy + glitter, small slimes, slime jelly; count,
 ## colour and material; attack / hit / down; the GM splits a swarm into groups and merges them.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_swarm.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_swarm.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_swarm"
 var fails := 0

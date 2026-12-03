@@ -1,6 +1,6 @@
 extends SceneTree
 ## Screenshots every wizard step with a sample character filled in.
-## Run on the hidden desktop:  python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_creator.gd -- <out_dir>
+## Run on the hidden desktop:  python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_creator.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_shots"
 

@@ -2,7 +2,7 @@ extends SceneTree
 ## Housing + raising animals (step 12): buy a plot, add materials, building work through the
 ## interlude's Crafting action, hired builders, a Stable, then an egg hatched in it, grown with a
 ## Growth Potion and trained into a rideable pegasus.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_housing.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_housing.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_housing"
 var fails := 0

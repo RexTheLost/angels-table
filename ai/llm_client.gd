@@ -66,7 +66,7 @@ func chat(messages: Array, want_json := true, max_tokens := 900, on_text := Call
 		url = BuiltinModel.url()
 	if model == "":
 		return {"ok": false, "text": "", "error": "No model picked (AI GM settings)."}
-	var headers := PackedStringArray(["Content-Type: application/json", "User-Agent: angels-table"])
+	var headers := PackedStringArray(["Content-Type: application/json", "User-Agent: lyrian-tablet"])
 	var endpoint := ""
 	var body := {}
 	var stream := on_text.is_valid()
@@ -148,7 +148,7 @@ func list_models() -> Array:
 		return ["script"]
 	if provider == "builtin":
 		return BuiltinModel.installed()
-	var headers := PackedStringArray(["User-Agent: angels-table"])
+	var headers := PackedStringArray(["User-Agent: lyrian-tablet"])
 	var endpoint := url + "/api/tags"
 	if provider == "openai":
 		endpoint = url + "/models"

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Parchment look (0.23): the main menu at desktop and phone sizes, with controller focus.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_ui.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_ui.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_ui"
 var fails := 0

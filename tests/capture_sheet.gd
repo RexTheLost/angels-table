@@ -1,7 +1,7 @@
 extends SceneTree
 ## Sheet Maker: renders a filled sheet (parchment, long and one-page), an ink-saving sheet and a
 ## blank sheet to PDF, and saves each page as a PNG too. Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_sheet.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_sheet.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_sheet"
 var fails := 0

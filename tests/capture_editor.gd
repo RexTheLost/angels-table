@@ -2,7 +2,7 @@ extends SceneTree
 ## The map editor on the real table: a 60 x 40 map, a walled room (rectangle outline), a filled
 ## rectangle of difficult ground, a line of wall, a 3x3 water brush, start squares, a door, resize,
 ## save to the library and load it back, tokens onto the start squares.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_editor.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_editor.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_editor"
 var fails := 0

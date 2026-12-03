@@ -2,7 +2,7 @@ extends SceneTree
 ## Quest VR in --vrsim: menu screen, table panels, laser clicks on panels and squares, grabbing a
 ## token, the VR keyboard, throwing a die from the tray, two-hand map zoom, wrist buttons,
 ## dialogs in front of you, passthrough. Saves screenshots from the head and two outside angles.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_vr.gd -- --vrsim <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_vr.gd -- --vrsim <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_vr"
 var fails := 0

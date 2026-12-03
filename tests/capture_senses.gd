@@ -2,7 +2,7 @@ extends SceneTree
 ## Senses, scenes and downtime on the real table: in the dark an enemy can't be targeted (darkvision
 ## can), Hearthlight lights it up, doors open with Interact, deep water is slow (not for swimmers),
 ## Psychometry and the Blackbird lift fog, an Alarm Ward rings, a rest heals and feeds, the vendor sells.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_senses.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_senses.gd
 
 var t: Node3D
 var fails := 0

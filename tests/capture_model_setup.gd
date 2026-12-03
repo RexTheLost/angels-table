@@ -1,7 +1,7 @@
 extends SceneTree
 ## The AI GM model picker (ui/model_setup.gd) on the Quick Play setup screen: each preset's
 ## rows and how-to, the built-in model's download row, Hybrid / enemy-turn choices.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_model_setup.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_model_setup.gd
 
 var out_dir := "D:/AI/scratch/tmp/at_model_setup"
 var fails := 0

@@ -2,7 +2,7 @@ extends SceneTree
 ## Quick Play part 2 at the table: an endless run's downtime box (Quick / Full interlude), the
 ## top bar's "Continue the adventure" into the next adventure, and a friend who drops in during
 ## a fight waiting until it ends. Scripted GM, no model.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_quick_part2.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_quick_part2.gd
 
 var out_dir := "D:/AI/scratch/tmp/at_quick_part2"
 var fails := 0

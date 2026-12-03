@@ -2,7 +2,7 @@ extends SceneTree
 ## The Android player app, tried on the PC: phone layout (1067x600 base on a 2340x1080 screen),
 ## the menus, and finger touches on the table while joined to a GM over the live relay.
 ## Run on the hidden desktop (note --phone):
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_phone.gd -- --phone <out_dir> [relay]
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_phone.gd -- --phone <out_dir> [relay]
 
 var out_dir := "D:/AI/scratch/tmp/at_phone"
 var relay := "https://angels-table-relay.pinball-leaderboard.workers.dev"

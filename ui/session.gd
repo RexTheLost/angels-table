@@ -12,15 +12,16 @@ var campaign: Campaign = null   # the open campaign (step 9), or null for a one-
 
 
 var quick_party: Array = []   # Quick Play: the party's sheets, added to the table when the run opens
-var sheet_maker := false   # running as Angel's Sheet Maker (its own exe: feature tag 'sheetmaker', or --sheetmaker)
+var sheet_maker := false   # running as Lyrian Sheet Maker (its own exe: feature tag 'sheetmaker', or --sheetmaker)
 var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or --vrsim
 
 
 func _ready() -> void:
+	_move_old_data()
 	load_settings()
 	sheet_maker = OS.has_feature("sheetmaker") or OS.get_cmdline_user_args().has("--sheetmaker")
 	if sheet_maker:
-		get_window().title = "Angel's Sheet Maker"
+		get_window().title = "Lyrian Sheet Maker"
 	vr = VrRig.start(self)
 	if touch_ui():
 		add_child(TouchScroll.new())   # finger-drag scrolling for every menu and list
@@ -92,6 +93,26 @@ func go(path: String) -> void:
 		vr.load_scene(path)
 	else:
 		get_tree().change_scene_to_file(path)
+
+
+## The app was called "Angel's Table" up to 0.27.0, so its own data folder (the built-in AI model)
+## was app_userdata/Angel's Table. Move what's there into this name's folder once.
+func _move_old_data() -> void:
+	if OS.get_name() == "Android":
+		return     # Android keeps the data by package name, which didn't change
+	var now := OS.get_user_data_dir()
+	var old := now.get_base_dir().path_join("Angel's Table")
+	if now.get_file() == "Angel's Table" or not DirAccess.dir_exists_absolute(old):
+		return
+	DirAccess.make_dir_recursive_absolute(now)
+	for d in DirAccess.get_directories_at(old):
+		if not DirAccess.dir_exists_absolute(now.path_join(d)):
+			DirAccess.rename_absolute(old.path_join(d), now.path_join(d))
+	for f in DirAccess.get_files_at(old):
+		if not FileAccess.file_exists(now.path_join(f)):
+			DirAccess.rename_absolute(old.path_join(f), now.path_join(f))
+	if DirAccess.get_directories_at(old).is_empty() and DirAccess.get_files_at(old).is_empty():
+		DirAccess.remove_absolute(old)
 
 
 ## Where an exported app keeps its files: next to the exe on Windows, the app's own data folder

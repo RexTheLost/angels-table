@@ -2418,7 +2418,7 @@ func _build_ui() -> void:
 	wings.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	wings.custom_minimum_size = Vector2(0, 30)
 	wings.modulate = C_ACCENT
-	wings.tooltip_text = "Angel's Table"
+	wings.tooltip_text = "Lyrian Tablet"
 	tv.add_child(wings)
 	_tool(tv, "tokens", "Tokens", "meeple", func(): toggle_drawer("tokens"))
 	_tool(tv, "combat", "Combat", "crossed-swords", func(): toggle_drawer("combat"))

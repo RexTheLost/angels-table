@@ -4,7 +4,7 @@ extends SceneTree
 ## its "fight" (planned enemies appear and combat starts), the move to the next scene and
 ## "finish" (the run-complete box) - with a scripted model so every step is exact.
 ## Also: a wipe with GM's mercy keeps the run going.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_quickplay.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_quickplay.gd
 
 var out_dir := "D:/AI/scratch/tmp/at_quickplay"
 var fails := 0

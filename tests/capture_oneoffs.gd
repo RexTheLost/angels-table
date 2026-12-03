@@ -2,7 +2,7 @@ extends SceneTree
 ## The one-off combat abilities on the real table: a Bunshin body double shares HP and AP, a trap
 ## springs on an enemy coming close, Corpse Domination raises the fallen, Mage Armor, Just a Hug
 ## (the hugger Blocks for the target), Iai (sheathed -> strike -> Resheathe), Fluttering Blade.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_oneoffs.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_oneoffs.gd
 
 var t: Node3D
 var fails := 0

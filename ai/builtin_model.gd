@@ -165,7 +165,7 @@ func _fetch(src: String, dest: String, size: int, sha: String, progress: Callabl
 	add_child(http)
 	var result := []
 	http.request_completed.connect(func(r, code, _h, _b): result.append_array([r, code]))
-	if http.request(src, PackedStringArray(["User-Agent: angels-table"])) != OK:
+	if http.request(src, PackedStringArray(["User-Agent: lyrian-tablet"])) != OK:
 		http.queue_free()
 		return "Couldn't start the download."
 	while result.is_empty():

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Quest VR in --vrsim: the 0.21 map look on the tabletop and at life size - ground textures, wall
 ## looks, props from several themes (tinted too), the movement line, and the map editor panel.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_vr_props.gd -- --vrsim <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_vr_props.gd -- --vrsim <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_vr_props"
 var fails := 0

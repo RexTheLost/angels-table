@@ -2,7 +2,7 @@ extends SceneTree
 ## GM tools on the real table: encounter builder, make an enemy, events + a skill encounter,
 ## group check, awards (to a temporary copy of the sample character), fog and player view.
 ## Run on the hidden desktop:
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_gm.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_gm.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_gm"
 var fails := 0

@@ -1,7 +1,7 @@
 extends SceneTree
 ## The phone as GM: host a table over the live relay in the phone layout, top bar fits the screen,
 ## GM tools fill the space left of the side panel, every tab draws, and a finger paints the map.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_phone_host.gd -- --phone <out_dir> [relay]
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_phone_host.gd -- --phone <out_dir> [relay]
 
 var out_dir := "D:/AI/scratch/tmp/at_phone_host"
 var relay := "https://angels-table-relay.pinball-leaderboard.workers.dev"

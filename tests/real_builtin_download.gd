@@ -1,7 +1,7 @@
 extends SceneTree
 ## The real built-in model download (about 1.1 GB, so NOT in the normal capture run): the
 ## llama.cpp engine from GitHub + Qwen3 1.7B from Hugging Face, checked, unzipped, started, asked.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/real_builtin_download.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/real_builtin_download.gd
 ## (GQUIET_TIMEOUT=3600). User arg: model=qwen3-1.7b|qwen3-4b
 
 var fails := 0

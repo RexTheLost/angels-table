@@ -1,7 +1,7 @@
 extends SceneTree
 ## Sheet Maker mode (run with -- --sheetmaker): the menu goes straight to the creator, Quit
 ## replaces Main menu, and Print writes a PDF for a loaded character and a blank one.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_sheetmaker.gd -- --sheetmaker
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_sheetmaker.gd -- --sheetmaker
 
 var fails := 0
 const OUT := "D:/AI/scratch/tmp/at_sheetmaker"

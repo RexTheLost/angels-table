@@ -1,7 +1,7 @@
 extends SceneTree
 ## 3D minis on tokens: every catalog mini loads and gets its animation roles, monsters and
 ## characters auto-pick a fitting mini, walk / attack / hit / down play, the standee toggle.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_minis.gd -- <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_minis.gd -- <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_minis"
 var fails := 0

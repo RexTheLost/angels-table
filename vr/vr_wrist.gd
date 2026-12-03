@@ -32,7 +32,7 @@ func _ready() -> void:
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_color_override("font_color", Color("e2b55a"))
-	status.text = "Angel's Table"
+	status.text = "Lyrian Tablet"
 	v.add_child(status)
 	end_btn = _btn(v, "End turn", func(): rig.wrist_action("end_turn"))
 	var g := GridContainer.new()
@@ -96,7 +96,7 @@ func _redraw() -> void:
 	var t: Node = rig.table
 	end_btn.visible = t != null and t.in_combat()
 	if t == null:
-		status.text = "Angel's Table"
+		status.text = "Lyrian Tablet"
 		return
 	var online := ""
 	if t.net:

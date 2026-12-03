@@ -2,7 +2,7 @@ extends SceneTree
 ## Spells against spells on the real table: an enemy-side caster Counterspells a Magic Missile,
 ## then Duplicates one; Dualcast repeats a Spell; Spellstrike delivers one in melee; Cut Magic
 ## removes a magic effect; Selective Casting skips allies.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_spells.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_spells.gd
 
 var t: Node3D
 var fails := 0

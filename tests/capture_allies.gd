@@ -2,7 +2,7 @@ extends SceneTree
 ## Ally grants and summon control on the real table: Shock & Awe queues allies to act out of turn,
 ## Order: Retreat gives a free move toward you (a move away is refused), Bestial Wrath keeps a summon
 ## at 1 HP, Quick Revive brings a fallen summon back, X-Attack adds Power to damage.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_allies.gd
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_allies.gd
 
 var t: Node3D
 var fails := 0

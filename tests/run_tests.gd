@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless rules tests. Run:
-##   Godot_v4.7.2-stable_win64_console.exe --headless --path D:/AI/angels-table --script res://tests/run_tests.gd
+##   Godot_v4.7.2-stable_win64_console.exe --headless --path D:/AI/lyrian-tablet --script res://tests/run_tests.gd
 ## Expected numbers are worked out by hand from rulebook 0.13.3.
 
 var passed := 0

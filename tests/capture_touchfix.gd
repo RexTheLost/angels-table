@@ -2,7 +2,7 @@ extends SceneTree
 ## Phone-mode checks for: dropdowns that open on the release (a tap must not pick an item),
 ## long descriptions that expand on a tap, cut-off buttons that show their full text, and
 ## equipment dimmed when you lack the Clim.
-##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_touchfix.gd -- --phone <out_dir>
+##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_touchfix.gd -- --phone <out_dir>
 
 var out_dir := "D:/AI/scratch/tmp/at_touchfix"
 var fails := 0

@@ -86,7 +86,7 @@ func _build_shell() -> void:
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
 	side_bg.add_child(side)
-	var logo := _label("Angel's Sheet Maker" if Session.sheet_maker else "Angel's Table", 24, C_WOOD_GOLD)
+	var logo := _label("Lyrian Sheet Maker" if Session.sheet_maker else "Lyrian Tablet", 24, C_WOOD_GOLD)
 	logo.add_theme_font_override("font", UiTheme.font("Cinzel", 700))
 	side.add_child(logo)
 	side.add_child(_label("New character  ·  rules " + b.rd.version, 14, C_WOOD_DIM))
@@ -1665,7 +1665,7 @@ func print_pdf(path: String, blank := false, open_after := true) -> String:
 static var sm_checked := false
 
 
-## Angel's Sheet Maker updates itself like the game: a newer build on the relay downloads, the exe
+## Lyrian Sheet Maker updates itself like the game: a newer build on the relay downloads, the exe
 ## is swapped and it restarts. Settings "auto_update": false leaves an Update now button instead.
 func _sheet_maker_update() -> void:
 	if sm_checked or OS.get_cmdline_user_args().has("--no-update-check") or not OS.has_feature("template"):
