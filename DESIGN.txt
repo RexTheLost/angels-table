@@ -1057,6 +1057,12 @@ the official written text decides, specific text over general, with a note)
     breath attacks pass range_ft so the cone decides); Trample size (TableState.blockers_for, a
     boar treats Medium as smaller; _trample_path logs "too big") and Boar Charge's +Power.
     tests: test_edge_case_round6, tests/capture_round6.gd.
+  - Over-burden on the table (rulebook Burden: "If your burden goes over your limit, you become
+    Rooted"): Combat.burden_of (the creator's count via CharacterBuilder, cached by items, plus
+    "burdened" stacks; limit = burden_limit - 5 per starvation level) and Combat.check_burden
+    (adds / removes its own Root, flag t.burden_root; another effect's Root stays), run at the
+    start of each turn and in table._after_combat_change (host only). tests: test_burden_on_table,
+    tests/capture_burden.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

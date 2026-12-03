@@ -3855,6 +3855,10 @@ func _focus_token(id: int) -> void:
 
 
 func _after_combat_change() -> void:
+	if not is_client():
+		for t in state.tokens:
+			for l in cmb().check_burden(t):      # items traded / used, starvation, Weight of the World
+				_log(l)
 	_draw_light()
 	for t in state.tokens:
 		_update_token_label(t)

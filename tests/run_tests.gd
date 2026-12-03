@@ -3793,3 +3793,47 @@ func test_edge_case_round6() -> void:
 	var mws: Array = c.profile(mid).weapons
 	if mws.size() > 0:
 		eq(c.dual_wield_index(mid, mws[0], "light"), -1, "73: a monster doesn't dual wield")
+
+
+func test_burden_on_table() -> void:
+	# rulebook Burden: "If your burden goes over your limit, you become Rooted" - on the table too
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(10, 10)
+	var b := CharacterBuilder.new(rd)
+	b.set_race("human")
+	var ch := b.build()
+	ch.items = {"heavy-blade--two-handed-": 4}      # 4 x 2 = 8 of 10
+	ch.burden_limit = 10
+	var hero := s.add_token({"name": "Packer", "kind": "pc", "side": "party", "cell": [2, 2], "hp": 60, "max_hp": 60, "ap": 4})
+	var c := Combat.new(s, Dice.new(3), rd, {int(hero.id): ch})
+	eq(int(c.burden_of(hero).carried), 8, "burden: four Two-Handed weapons = 8")
+	check(c.check_burden(hero).is_empty() and not c.has_cond(hero, "root"), "burden: 8 of 10 isn't Rooted")
+	ch.items["heavy-blade--two-handed-"] = 6       # traded for two more: 12 of 10
+	var l := c.check_burden(hero)
+	check(c.has_cond(hero, "root") and l.size() == 1 and str(l[0]).contains("12"), "burden: 12 of 10 is Rooted (%s)" % [l])
+	check(c.check_burden(hero).is_empty(), "burden: the Root isn't added twice")
+	ch.items["heavy-blade--two-handed-"] = 5
+	c.check_burden(hero)
+	check(not c.has_cond(hero, "root"), "burden: back to 10 of 10, the Root goes")
+	# starvation lowers the limit by 5
+	ch.starvation = 1
+	c.check_burden(hero)
+	check(c.has_cond(hero, "root"), "burden: a level of starvation (limit 5) roots 10 Burden")
+	ch.starvation = 0
+	c.check_burden(hero)
+	check(not c.has_cond(hero, "root"), "burden: fed again, free")
+	# a Root from something else stays when the burden is fixed
+	ch.items["heavy-blade--two-handed-"] = 6
+	c.check_burden(hero)
+	c.add_condition(hero, "root", 0, c.until_end_of_next(int(hero.id)), -1)
+	ch.items["heavy-blade--two-handed-"] = 1
+	c.check_burden(hero)
+	check(c.has_cond(hero, "root"), "burden: another effect's Root stays")
+	c.remove_condition(hero, "root")
+	# Weight of the World's "burdened" stacks add Burden
+	ch.items["heavy-blade--two-handed-"] = 4
+	hero.erase("burden_root")
+	c.add_condition(hero, "burdened", 3, {}, -1)
+	c.check_burden(hero)
+	check(c.has_cond(hero, "root"), "burden: 8 + 3 burdened = 11 of 10 is Rooted")

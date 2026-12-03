@@ -1779,8 +1779,54 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 	return lines
 
 
+## Burden on the table (rulebook Burden: "If your burden goes over your limit, you become Rooted"):
+## the character's carried burden (the creator's count: kits, Field Medic, Preparedness, Kit
+## Expert) plus any "burdened" condition (Weight of the World), against their limit minus 5 per
+## level of starvation. Cached by what it depends on, so checking often is cheap.
+var _burden_cache := {}
+
+
+func burden_of(t: Dictionary) -> Dictionary:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return {}
+	var key := "%s|%d|%d" % [str(ch.items), ch.abilities.size(), ch.burden_limit]
+	var hit: Dictionary = _burden_cache.get(int(t.id), {})
+	if str(hit.get("key", "")) != key:
+		var b := CharacterBuilder.from_dict(ch.to_dict(), rd)
+		hit = {"key": key, "carried": b.burden()}
+		_burden_cache[int(t.id)] = hit
+	return {"carried": int(hit.carried) + cond_value(t, "burdened"),
+		"limit": ch.burden_limit - 5 * ch.starvation}
+
+
+## Root / unroot a character for over-burden. Only the burden's own Root is taken away again
+## (t.burden_root); a Root from anything else stays.
+func check_burden(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var bd := burden_of(t)
+	if bd.is_empty():
+		return lines
+	var over := int(bd.carried) > int(bd.limit)
+	if over and not bool(t.get("burden_root", false)):
+		t.burden_root = true
+		if not has_cond(t, "root"):
+			var c: Dictionary = t.get("conditions", {})
+			c["root"] = {"value": 0, "until": {}, "source": -1}
+			t.conditions = c
+		lines.append("   %s carries Burden %d, over their limit of %d: Rooted." % [t.name, int(bd.carried), int(bd.limit)])
+	elif not over and bool(t.get("burden_root", false)):
+		t.erase("burden_root")
+		var r: Dictionary = conds(t).get("root", {})
+		if not r.is_empty() and int(r.get("source", -1)) == -1 and (r.get("until", {}) as Dictionary).is_empty():
+			remove_condition(t, "root")
+		lines.append("   %s is back within their Burden limit (%d / %d): no longer Rooted." % [t.name, int(bd.carried), int(bd.limit)])
+	return lines
+
+
 func _begin_turn(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
+	lines.append_array(check_burden(t))
 	lines.append_array(_tick(int(t.id), "start"))
 	lines.append_array(expire_zones(int(t.id)))
 	lines.append_array(zone_trigger(t, "start"))

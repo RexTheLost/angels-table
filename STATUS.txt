@@ -130,6 +130,8 @@ Combat with the rules handled
   improvised, a form's buffs end with it, mount specials (Breath Weapon, Topple Prey), Trample
   size limits and Boar Charge.
   54 test characters and 77 rulings: build/characters/edge-cases/.
+- Over-burden on the table: a character carrying more than their Burden limit (items gained
+  in play, starvation, Weight of the World) is Rooted until back within it.
 - Airship decks: tokens board a ship (walk on when it's docked low, fly on at its height), ride
   along, step off (a jump) or get knocked off (the full fall), and fall with it when it crashes.
   A pilot on the helm square steers it (its own speed, straight lines, turn rating, 1 AP).
