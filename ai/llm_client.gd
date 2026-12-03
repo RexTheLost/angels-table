@@ -236,7 +236,7 @@ func _stream_inner(endpoint: String, headers: PackedStringArray, body: String, o
 		return {"ok": false, "text": "", "error": "No answer from %s." % url}
 	var code := hc.get_response_code()
 	var raw := PackedByteArray()
-	var pending := ""
+	var pending := PackedByteArray()      # bytes of an unfinished line (a letter can be split between chunks)
 	var text := ""
 	while hc.get_status() == HTTPClient.STATUS_BODY:
 		hc.poll()
@@ -250,20 +250,21 @@ func _stream_inner(endpoint: String, headers: PackedStringArray, body: String, o
 		if code < 200 or code >= 300:
 			raw.append_array(chunk)
 			continue
-		pending += chunk.get_string_from_utf8()
-		var lines := pending.split("\n")
-		pending = lines[lines.size() - 1]
+		pending.append_array(chunk)
 		var grew := false
-		for i in lines.size() - 1:
-			var piece := stream_piece(provider, lines[i])
+		var nl := pending.find(10)
+		while nl >= 0:
+			var piece := stream_piece(provider, pending.slice(0, nl).get_string_from_utf8())
+			pending = pending.slice(nl + 1)
 			if piece != "":
 				text += piece
 				grew = true
+			nl = pending.find(10)
 		if grew:
 			on_text.call(strip_think(text))
 	if code < 200 or code >= 300:
 		return {"ok": false, "text": "", "error": "The model's server said %d: %s" % [code, raw.get_string_from_utf8().left(200)]}
-	var last := stream_piece(provider, pending)
+	var last := stream_piece(provider, pending.get_string_from_utf8())
 	if last != "":
 		text += last
 		on_text.call(strip_think(text))

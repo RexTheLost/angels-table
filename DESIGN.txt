@@ -683,6 +683,12 @@ AI GM MODEL (user's answers 2026-12-02)
     (provider=script: canned lines). Real run: the built-in path with a local llama-server build
     + a Qwen3.5 2B GGUF narrated the first scenes, streamed, no fallbacks.
   - Players' devices get the finished line only (the live line is on the host).
+  - Real download tested 2026-12-02 (tests/real_builtin_download.gd, not in the capture run):
+    engine + Qwen3 1.7B in under a minute, checks passed, first answer 8 s cold incl. start,
+    0.4 s warm JSON; a watch-mode Hybrid run reached scene 3 in 1.6 min, no fallbacks.
+    Fixed then: a coroutine kept the checked file open (rename failed); streamed bytes are
+    split into lines before decoding (letters cut between chunks showed as ?); markdown
+    *emphasis* stripped from narration.
 
 STEP 12 CONTENT (user's answers 2026-11-25)
 -------------------------------------------

@@ -291,7 +291,7 @@ static func narrate_text(q: Dictionary, scene_name: String, party: Array, declar
 	lines.append("Run: \"%s\" - %s" % [q.get("title", ""), q.get("hook", "")])
 	lines.append("Scene: %s. Party: %s." % [scene_name, ", ".join(party)])
 	if not recent.is_empty():
-		lines.append("Story so far (last beats): " + " / ".join(recent))
+		lines.append("Already told (do NOT repeat or re-describe it, carry on from it): " + " / ".join(recent))
 	for who in declared:
 		lines.append("%s does: %s" % [who, declared[who]])
 	if not results.is_empty():
@@ -319,7 +319,7 @@ static func clean_narration(text: String) -> String:
 			t = t.trim_prefix(p).strip_edges()
 	if t.length() > 2 and t.begins_with("\"") and t.ends_with("\"") and t.count("\"") == 2:
 		t = t.substr(1, t.length() - 2)
-	t = t.replace("[", "(").replace("]", ")")      # no BBCode from the model
+	t = t.replace("[", "(").replace("]", ")").replace("**", "").replace("*", "")      # no BBCode or markdown from the model
 	return t.left(1500) if t.length() >= 20 else ""
 
 

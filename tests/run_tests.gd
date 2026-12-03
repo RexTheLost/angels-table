@@ -2506,6 +2506,7 @@ func test_model_presets_streaming_hybrid_text() -> void:
 	eq(AiGm.clean_narration("GM: The rain falls on the old road."), "The rain falls on the old road.", "label removed")
 	eq(AiGm.clean_narration('{"narration": "Torches gutter in the hall.", "actions": []}'), "Torches gutter in the hall.", "JSON wrapper read")
 	eq(AiGm.clean_narration("ok"), "", "too short to use")
+	eq(AiGm.clean_narration("A drink, *the elixir of the crossroads*."), "A drink, the elixir of the crossroads.", "markdown emphasis removed")
 	var txt := AiGm.narrate_text({"title": "The Taken", "hook": "Get them back."}, "Village", ["Ana"], {"Ana": "I ask around"}, ["Ana Insight: 17 vs DC 15, success"], "", "The elder sighs.", [{"type": "check", "who": "Ana", "skill": "Perception", "dc": 15}], [])
 	check("The elder sighs." in txt and "Ana makes a Perception check" in txt and "17 vs DC 15" in txt, "the narrator gets the draft, the roll and the next check")
 	# built-in model files

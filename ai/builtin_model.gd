@@ -179,12 +179,14 @@ func _fetch(src: String, dest: String, size: int, sha: String, progress: Callabl
 	var got := await sha256_of(part)
 	var f := FileAccess.open(part, FileAccess.READ)
 	var len := f.get_length() if f else 0
-	f = null
+	if f:
+		f.close()
 	if len != size or got != sha:
 		DirAccess.remove_absolute(part)
 		return "The downloaded file was damaged (size or checksum). Try again."
 	DirAccess.remove_absolute(dest)
-	DirAccess.rename_absolute(part, dest)
+	if DirAccess.rename_absolute(part, dest) != OK:
+		return "Couldn't save the download (is the file open elsewhere?)."
 	status = ""
 	return ""
 
@@ -202,6 +204,7 @@ func sha256_of(path: String) -> String:
 		n += 1
 		if n % 4 == 0:
 			await get_tree().process_frame
+	f.close()          # now: a coroutine's file stays open until it's freed, and the rename needs it shut
 	return ctx.finish().hex_encode()
 
 
