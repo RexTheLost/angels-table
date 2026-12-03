@@ -999,6 +999,18 @@ the official written text decides, specific text over general, with a note)
     its length up or down from the user, a placed area its size above the ground. Arachne -10
     on the swim check (Combat.swim_check_mod). Breathing Mask item: cond air_supply (breathes);
     sinking only depends on swimming. tests: test_edge_case_round3.
+    Round 4 edge cases (rulings 47-60): forced movement goes through Combat.forced_step_ok (a
+    rise of 10+ ft blocks anyone not in the air) and Combat.forced_moved (full fall for a drop,
+    deep water at the surface, a rider moved alone is thrown off, a moved mount carries its
+    rider, grapples end past 5 ft) - used by Abilities._knockback / _pull and Combat.push.
+    throw_rider (slain mount: prone in their square; downed rider; jumping off = 30 ft lower;
+    the mount stays up), fall_from_air (downed flyers). Landing a mount / stowing a staff only
+    at 5 ft or lower. Ridden mounts in water: the mount's swim pace (_move_ignore), its swim
+    check on the rider's turn, no diving with a rider, thrown off when it sinks, breath on the
+    rider's / owner's turn. Aerial Staff riders and uncrashed airships are flying; no 20 ft
+    drop for them; ground() stows the staff. Gargantuan = 4x4 squares. Downed swimmers sink.
+    Not yet: airship decks (boarding). tests: test_forced_mounts_air_round4,
+    test_edge_case_round4, tests/capture_forced.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

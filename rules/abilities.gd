@@ -1217,18 +1217,21 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 ## Pull the target up to `feet` toward the user, stopping next to it (no opportunity attacks).
 func _pull(user: Dictionary, target: Dictionary, feet: int) -> Array[String]:
 	var moved := 0
+	var from := TableState.cell_of(target)
 	for i in feet / BattleMap.FEET:
-		if c.distance_ft(user, target) <= 5:
+		if c.distance_ft(user, target, null, true) <= 5:
 			break
 		var a := TableState.cell_of(target)
 		var b := TableState.cell_of(user)
 		var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
 		var nxt := a + step
-		if not c.state.can_place(int(target.id), nxt, BattleMap.size_cells(target.size)):
+		if not c.forced_step_ok(target, nxt):
 			break
 		target.cell = [nxt.x, nxt.y]
 		moved += BattleMap.FEET
-	return ["   %s is pulled %d ft toward %s." % [target.name, moved, user.name]] as Array[String]
+	var lines: Array[String] = ["   %s is pulled %d ft toward %s." % [target.name, moved, user.name]]
+	lines.append_array(c.forced_moved(target, from, "pulled"))
+	return lines
 
 
 func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String]:
@@ -1244,9 +1247,10 @@ func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String
 	elif absf(dir.y) > absf(dir.x) * 2.0:
 		step.x = 0
 	var moved := 0
+	var from := TableState.cell_of(target)
 	for i in feet / BattleMap.FEET:
 		var nxt := TableState.cell_of(target) + step
-		if not c.state.can_place(int(target.id), nxt, BattleMap.size_cells(target.size)):
+		if not c.forced_step_ok(target, nxt):
 			break
 		target.cell = [nxt.x, nxt.y]
 		moved += BattleMap.FEET
@@ -1254,6 +1258,7 @@ func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String
 	if moved < feet:
 		# rulebook: unable to move back the full distance = fall damage for the distance it couldn't move
 		lines.append_array(c.fall_damage(target, feet - moved))
+	lines.append_array(c.forced_moved(target, from, "knocked back"))
 	return lines
 
 

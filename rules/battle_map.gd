@@ -18,7 +18,7 @@ const BLOCKING := [T.WALL, T.HIGH_COVER, T.DOOR]
 const COSTLY := [T.DIFFICULT, T.LOW_COVER, T.WATER, T.SHALLOW]   # deep water: half speed unless you swim; shallow: difficult
 const DEFAULT_DEPTH := 10            # a deep-water square with no depth set is 10 ft deep
 
-const SIZE_CELLS := {"Tiny": 1, "Small": 1, "Medium": 1, "Large": 2, "Huge": 3}
+const SIZE_CELLS := {"Tiny": 1, "Small": 1, "Medium": 1, "Large": 2, "Huge": 3, "Gargantuan": 4}   # Gargantuan (airships): "Huge: 15x15ft or more" -> 20x20 ft
 
 const MAX_SIZE := 100               # the largest map side (squares)
 

@@ -1,0 +1,198 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"94c15b56-8597-40bf-9460-31f54a65965e",
+		"52e16fc5-7e81-45e6-adf3-44ff884182e7",
+		"268c0684-15e7-4390-a6e4-ffb80ae0e36e",
+		"827caf6f-55bc-41e3-8562-9a757224e18f",
+		"de8f627f-4daa-4723-9898-3633189b3170",
+		"c174ab2b-bc9e-499c-819f-768911717dce",
+		"7743f1c5-def1-4c83-91e5-e13b0413d21e",
+		"de6b8a51-1902-46aa-966d-f2f7e8ef237e"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"cavalier": 8,
+		"sky-knight": 4
+	},
+	"clim": 1950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 11000,
+			"exp": 1500,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "cavalier",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "power",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "sky-knight",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Intimidation": 5,
+			"Perception": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"healing-potion": 3,
+			"heavy-blade--two-handed-": 1,
+			"wyvern": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Drake",
+		"notes": "Wyvern rider downed 40 ft up: 'they fall prone' = off the saddle and down; the Wyvern drops 20 ft when a ground attacker hits it.",
+		"prof_choices": {
+			"ab:94c15b56-8597-40bf-9460-31f54a65965e": [
+				[
+					"Heavy Blades"
+				]
+			],
+			"race": [
+				[
+					"Heavy Blades"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "power",
+		"race_skill": "Athletics",
+		"race_sub_choice": "fitness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 1300,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"healing-potion": 3,
+		"heavy-blade--two-handed-": 1,
+		"wyvern": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Drake",
+	"notes": "Wyvern rider downed 40 ft up: 'they fall prone' = off the saddle and down; the Wyvern drops 20 ft when a ground attacker hits it.",
+	"procurement": {},
+	"proficiencies": [
+		"Heavy Blades",
+		"Polearms",
+		"Lance",
+		"Light Armor",
+		"Shields"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 1300,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 2,
+		"power": 2
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

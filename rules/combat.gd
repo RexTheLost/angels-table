@@ -866,9 +866,13 @@ const DROWN_DAMAGE := 10
 const FLIGHT_DROP := 20
 
 
-## Flying: a flag (Falcon Elixir, flying mount), the Fly condition (Flight trait, Fly spell).
+## Flying: a flag (Falcon Elixir, flying mount), the Fly condition (Flight trait, Fly spell), riding
+## an Aerial Staff, or an airship that hasn't crashed (edge cases round 4: the staff "is considered an
+## airship", and airships are "large floating ships").
 func is_flying(t: Dictionary) -> bool:
-	if bool(t.get("flying", false)) or has_cond(t, "fly"):
+	if bool(t.get("flying", false)) or has_cond(t, "fly") or t.has("staff"):
+		return true
+	if str(t.get("kind", "")) == "airship" and not bool(t.get("dead", false)):
 		return true
 	var m := state.mount_of(t)
 	return not m.is_empty() and bool(m.get("flying", false))
@@ -892,12 +896,116 @@ func flying_target(t: Dictionary) -> bool:
 	return is_flying(t) and not (hovers(t) and z_of(t) <= BattleMap.FEET)
 
 
-## Brought down to the ground: no altitude, flight over (Falcon Elixir flag, Flight / Fly condition).
+## Brought down to the ground: no altitude, flight over (Falcon Elixir flag, Flight / Fly condition;
+## an Aerial Staff lands and is stowed).
 func ground(t: Dictionary) -> void:
 	t.erase("elev")
 	t.erase("flying")
+	t.erase("staff")
 	remove_condition(t, "fly")
 	remove_condition(t, "jumping")
+
+
+## Out of the air (downed, thrown from a flying mount): down to the ground under it, with fall damage
+## for the height (rulebook: falling "naturally or through being targeted by an ability"; Glide and
+## Graceful Landing still soften it). `feet` < 0: its own altitude.
+func fall_from_air(t: Dictionary, feet := -1, jumped := false) -> Array[String]:
+	var lines: Array[String] = []
+	var h := feet if feet >= 0 else int(t.get("elev", 0))
+	ground(t)
+	if h > 0:
+		lines.append("   %s falls %d ft%s." % [t.name, h, " (jumping off: counts 30 ft lower)" if jumped else ""])
+		lines.append_array(fall_damage(t, h, jumped))
+	settle_depth(t)
+	return lines
+
+
+## Off the mount: "forcefully dismounted" (a forced move on the rider alone, a slain mount, a downed
+## rider) or jumping off in the air. `stay`: on its own square (a slain mount: "knocked prone in their
+## square"); else the nearest free square. From a flying mount in the air the rider falls its height;
+## the mount stays up where it is (it takes no actions of its own).
+func throw_rider(r: Dictionary, why: String, stay := false, prone := false, jumped := false) -> Array[String]:
+	var lines: Array[String] = []
+	var m := state.mount_of(r)
+	if m.is_empty():
+		return lines
+	var h := int(m.get("elev", 0))
+	r.erase("mount")
+	m.erase("rider")
+	if not stay:
+		var spot := state.free_cell_near(TableState.cell_of(m), BattleMap.size_cells(str(r.size)))
+		r.cell = [spot.x, spot.y]
+	lines.append("   %s comes off %s (%s)." % [r.name, m.name, why])
+	if h > 0:
+		lines.append_array(fall_from_air(r, h, jumped))
+	if prone and not flag(r, "prone"):
+		r.prone = true
+		lines.append("   %s falls prone." % r.name)
+	return lines
+
+
+## Ground under a square for falls: raised / sunken ground and wall tops.
+func floor_at(c: Vector2i) -> int:
+	return state.height_at(c)
+
+
+## Forced movement (knockbacks, pulls, Push): may `t` be moved one square on to `nxt`? Something in
+## the way blocks it; so does a rise of 10 ft or more (a cliff face, like a wall) for anyone not in
+## the air. A rider moves alone (it is thrown from the saddle when the move ends).
+func forced_step_ok(t: Dictionary, nxt: Vector2i) -> bool:
+	var n := BattleMap.size_cells(str(t.size))
+	var m := state.mount_of(t)
+	if not state.can_place(int(t.id), nxt, n):
+		return false
+	var rise := floor_at(nxt) - floor_at(TableState.cell_of(t))
+	if rise >= 10 and z_of(t) < rise and not (is_flying(t) and m.is_empty()):
+		return false
+	return true
+
+
+## After a forced move from `from_cell`: a rider moved alone is thrown from the saddle; a moved mount
+## carries its rider; off a ledge / into a pit = fall damage for the drop (knocked off, not jumping:
+## the full distance); into deep water = at the surface (or clamped to the new bottom); a grapple
+## ends when the two are pulled more than 5 ft apart.
+func forced_moved(t: Dictionary, from_cell: Vector2i, why := "forced movement") -> Array[String]:
+	var lines: Array[String] = []
+	if TableState.cell_of(t) == from_cell:
+		return lines
+	var drop := floor_at(from_cell) - floor_at(TableState.cell_of(t))
+	if not state.mount_of(t).is_empty():
+		var m := state.mount_of(t)
+		var h := int(m.get("elev", 0))
+		var at := TableState.cell_of(t)
+		r_off(t)
+		lines.append("   %s is forced off %s (%s)." % [t.name, m.name, why])
+		if state.cells_of(m).has(at):
+			at = state.free_cell_near(at, BattleMap.size_cells(str(t.size)))      # still over the mount: the nearest free square
+		t.cell = [at.x, at.y]
+		drop = floor_at(from_cell) - floor_at(at) + h
+	var rider := state.rider_of(t)
+	if not rider.is_empty():
+		rider.cell = (t.cell as Array).duplicate()
+	var air := is_flying(t) and state.mount_of(t).is_empty() and int(t.get("elev", 0)) > 0
+	if drop >= 10 and not air and not (is_flying(t) and hovers(t)):
+		lines.append("   %s is knocked off a %d ft drop." % [t.name, drop])
+		for who in ([t, rider] if not rider.is_empty() else [t]):
+			lines.append_array(fall_damage(who, drop))
+	settle_depth(t)
+	if in_deep_water(t) and not is_flying(t) and int(t.get("depth", 0)) == 0:
+		lines.append("   %s is in deep water." % t.name)
+	for pair in [[t, "grappled_by"], [t, "grappling"]]:
+		var g := state.token(int(t.get(pair[1], -1))) if t.has(pair[1]) else {}
+		if not g.is_empty() and distance_ft(t, g) > BattleMap.FEET:
+			var holder: Dictionary = g if pair[1] == "grappled_by" else t
+			lines.append_array(release_grapple(holder, "pulled apart"))
+	return lines
+
+
+func r_off(r: Dictionary) -> void:
+	var m := state.mount_of(r)
+	r.erase("mount")
+	if not m.is_empty():
+		m.erase("rider")
 
 
 ## Flight: "When you end any movement within 5ft of the ground, Flight ends" - the Flight trait's
@@ -989,8 +1097,13 @@ func height_check(t: Dictionary, delta: int) -> Dictionary:
 		r.why = "no change"
 		return r
 	var wet := in_deep_water(t) and (int(t.get("depth", 0)) > 0 or (delta < 0 and int(t.get("elev", 0)) <= 0))
+	var mt := state.mount_of(t)
+	var air_src: Dictionary = mt if not mt.is_empty() else t      # a rider flies its mount up and down
+	if not mt.is_empty() and not is_flying(t) and in_deep_water(mt):
+		r.why = "a ridden mount stays at the surface (dismount to dive)"
+		return r
 	if is_flying(t) and not wet:
-		if delta < 0 and int(t.get("elev", 0)) + delta < 0:
+		if delta < 0 and int(air_src.get("elev", 0)) + delta < 0:
 			r.why = "that's below the ground"
 			return r
 	elif in_deep_water(t):
@@ -1086,6 +1199,8 @@ func flight_drop(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	if not is_flying(t) or int(t.get("elev", 0)) <= 0 or not state.mount_of(t).is_empty():
 		return lines
+	if t.has("staff") or str(t.get("kind", "")) == "airship":
+		return lines      # airships have shields, not the Flight trait's drop (no written altitude loss)
 	if not dmg_source.is_empty() and int(dmg_source.get("id", -1)) != int(t.id) and is_flying(dmg_source):
 		return lines
 	if hovers(t) and int(t.elev) <= BattleMap.FEET:
@@ -1423,6 +1538,10 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	if alive(t) and is_vampire(t) and in_sunlight(t):
 		lines.append_array(sun_burn(t))
 	lines.append_array(breath_tick(t))
+	for m in state.tokens:
+		# mounts take no turns: one under water uses its breath on its rider's (or owner's) turn
+		if str(m.get("kind", "")) == "mount" and int(m.get("depth", 0)) > 0 and 				(int(m.get("rider", -1)) == int(t.id) or (not m.has("rider") and int(m.get("owner_token", -1)) == int(t.id))):
+			lines.append_array(breath_tick(m))
 	if in_magic_dark(TableState.cell_of(t)) and darkvision_ft(t) <= 0 and alive(t):
 		lines.append_array(add_condition(t, "blinded", 5, until_end_of_this(int(t.id)), -1))     # inside magical darkness
 	if has_cond(t, "regen") and alive(t) and not has_cond(t, "silvered"):
@@ -2366,13 +2485,14 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 				lost.append(int(t.id))       # Quick Revive brings back the most recent one
 				sb.lost_summons = lost
 		if str(t.get("kind", "")) == "mount" and t.has("rider"):
-			# a slain mount throws its rider: dismounted and prone on their square
-			var rider := state.token(int(t.rider))
-			t.erase("rider")
+			# a slain mount throws its rider: "forcefully dismounted and knocked prone in their square";
+			# from a flying mount "he begins to fall to the ground and takes falling damage as normal"
+			var rider := state.rider_of(t)
 			if not rider.is_empty():
-				rider.erase("mount")
-				rider.prone = true
-				lines.append("   %s is thrown from the saddle and falls prone." % rider.name)
+				lines.append_array(throw_rider(rider, "its mount is slain", true, true))
+			t.erase("rider")
+		if is_flying(t) or int(t.get("elev", 0)) > 0:
+			ground(t)        # the body falls out of the sky
 		return lines
 	if not was_downed:
 		t.downed = true
@@ -2387,6 +2507,13 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 			t.play_dead = true       # Feign Death: Play Dead for free (+10)
 			lines.append("   %s plays dead (Feign Death, +10)." % t.name)
 		lines.append("   [color=#9c2a1c][b]%s is downed[/b] and falls prone.[/color]" % t.name)
+		# "they fall prone": a downed rider falls from the saddle; a downed flyer falls out of the air
+		if not state.mount_of(t).is_empty():
+			lines.append_array(throw_rider(t, "downed", false, false))
+		elif int(t.get("elev", 0)) > 0:
+			lines.append_array(fall_from_air(t))
+		elif is_flying(t):
+			ground(t)
 		# Concentration ends when downed, and upkeep can't be paid while downed
 		for ef in (t.get("effects", []) as Array).duplicate():
 			if str(ef.get("kind", "")) == "concentration" or not (ef.get("upkeep", {}) as Dictionary).is_empty():
@@ -2600,10 +2727,12 @@ func push(att: Dictionary, def: Dictionary, resist: bool) -> Dictionary:
 	elif absf(dir.y) > absf(dir.x) * 2.0:
 		step.x = 0
 	var dest := TableState.cell_of(def) + step
-	if state.can_place(int(def.id), dest, BattleMap.size_cells(def.size)):
+	if forced_step_ok(def, dest):
+		var was := TableState.cell_of(def)
 		def.cell = [dest.x, dest.y]
 		out.moved = true
 		lines.append("[b]%s[/b] pushes [b]%s[/b] 5 ft (2 AP)." % [att.name, def.name])
+		lines.append_array(forced_moved(def, was, "pushed"))
 	else:
 		lines.append("[b]%s[/b] pushes [b]%s[/b] (2 AP), but there's no room behind them." % [att.name, def.name])
 	out.lines = lines

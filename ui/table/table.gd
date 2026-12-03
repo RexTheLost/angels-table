@@ -3577,6 +3577,9 @@ func cmb() -> Combat:
 func _move_ignore(t: Dictionary) -> Array:
 	var c := combat
 	var out := []
+	var mt := state.mount_of(t)
+	if not mt.is_empty():
+		t = mt      # a rider moves through water at its mount's pace
 	if c.swim_speed(t) > 0 or c.is_flying(t):
 		out.append(BattleMap.T.WATER)
 	if c.is_flying(t):
@@ -3823,6 +3826,11 @@ func _end_turn() -> void:
 	if not et.is_empty() and cmb().needs_swim_check(et):
 		busy = true
 		await _swim_check(et)
+		busy = false
+	var emt := state.mount_of(et) if not et.is_empty() else {}
+	if not emt.is_empty() and cmb().needs_swim_check(emt):
+		busy = true
+		await _swim_check(emt)      # a ridden mount in deep water treads water on its rider's turn
 		busy = false
 	for l in cmb().end_turn():
 		_log(l)
@@ -8549,6 +8557,13 @@ func dismount(t: Dictionary, fast := false) -> void:
 			var c := Vector2i(x, y)
 			if state.map.fits(c, 1) and state.token_at(c).is_empty() and spot == Vector2i(-1, -1):
 				spot = c
+	if int(m.get("elev", 0)) > 0:
+		# in the air: jumping off (rulebook: a jump counts the fall 30 ft lower); the mount stays up
+		_log("[b]%s[/b] jumps off %s." % [t.name, m.name])
+		for l in cmb().throw_rider(t, "jumps off in the air", false, false, true):
+			_log(l)
+		_after_mount_change()
+		return
 	t.erase("mount")
 	m.erase("rider")
 	m.erase("flying")
@@ -8588,7 +8603,11 @@ func set_flying(t: Dictionary, on: bool) -> void:
 	if on:
 		m.flying = true
 	else:
+		if int(m.get("elev", 0)) > BattleMap.FEET:
+			_log("[color=#%s]%s is %d ft up: fly down first (Up/Down row), then land.[/color]" % [C_BAD.to_html(false), m.name, int(m.elev)])
+			return
 		m.erase("flying")
+		m.erase("elev")
 	_log("[b]%s[/b] %s on %s." % [t.name, "takes to the air" if on else "lands", m.name])
 	_after_mount_change()
 
@@ -8755,11 +8774,15 @@ func staff_land(t: Dictionary) -> void:
 		return
 	if not t.has("staff"):
 		return
+	if int(t.get("elev", 0)) > BattleMap.FEET:
+		_log("[color=#%s]%s is %d ft up: fly down first (Up/Down row), then land.[/color]" % [C_BAD.to_html(false), t.name, int(t.elev)])
+		return
 	if in_combat():
 		if int(t.get("ap", 0)) < 1:
 			return
 		cmb().spend_ap(t, 1)
 	t.erase("staff")
+	t.erase("elev")
 	_log("[b]%s[/b] lands and stows the staff." % t.name)
 	_after_mount_change()
 
@@ -9725,6 +9748,11 @@ func _swim_check(t: Dictionary) -> void:
 			{"id": "0", "label": "No check (the GM waves it)"}]))
 	if dc <= 0:
 		return
+	if bool(t.get("downed", false)):
+		_log("[b]%s[/b] is downed and can't swim: they sink." % t.name)
+		for l in cmb().sink(t):
+			_log(l)
+		return
 	var d := cmb().dice.d20()
 	var b := cmb().skill_bonus(t, "Athletics") + cmb().swim_check_mod(t)
 	var total := d + b
@@ -9734,6 +9762,12 @@ func _swim_check(t: Dictionary) -> void:
 	if not ok:
 		for l in cmb().sink(t):
 			_log(l)
+		var rider := state.rider_of(t)
+		if not rider.is_empty():
+			# the mount goes under: its rider can't stay in the saddle and is in the water beside it
+			for l in cmb().throw_rider(rider, "the mount goes under"):
+				_log(l)
+			_after_mount_change()
 
 
 ## The Athletics check for a climb (house rule: the rulebook only names Climbing as an Athletics

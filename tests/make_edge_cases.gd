@@ -127,6 +127,28 @@ const SPECS := [
 	{"id": "gravis", "name": "Gravis", "race": "human", "role": "mage", "exp": 1500,
 		"bts": [], "classes": [["mage", 8], ["aeromancer", 4]],
 		"why": "Aeromancer Downburst vs Weight of the World style drops: 'cannot be negated' falling damage vs Skilled Flier and Wind Bubble."},
+	# round 4 (2026-12-03): forced movement off ledges / into water, mounts in the air and water, staffs
+	{"id": "bram", "name": "Bram", "race": "human", "role": "fighter", "exp": 300,
+		"bts": [], "classes": [["fighter", 8]], "items": ["shield"],
+		"why": "Slam / Push off a ledge: knocked off = the full fall (not the jump's 30 ft less); a 20 ft rise behind the target stops it like a wall."},
+	{"id": "tempest", "name": "Tempest", "race": "human", "role": "mage", "exp": 1500,
+		"bts": [], "classes": [["mage", 8], ["aeromancer", 4]],
+		"why": "Wind Blast 20 ft: a rider blown out of the saddle 30 ft up falls; a flyer blown over a cliff isn't stopped; a grappled foe blown away breaks the grapple."},
+	{"id": "aurelia", "name": "Aurelia", "race": "human", "role": "fighter", "exp": 1000,
+		"bts": [], "classes": [["cavalier", 8], ["sky-knight", 2]], "items": ["pegasus"], "clim": 6000,
+		"why": "Pegasus: slain 40 ft up = the rider falls (prone, in their square); jumping off counts 30 ft lower; the pegasus stays up; Land only from 5 ft."},
+	{"id": "dunmore", "name": "Dunmore", "race": "human", "role": "fighter", "exp": 300,
+		"bts": [], "classes": [["cavalier", 6]], "items": ["horse"], "clim": 2500,
+		"why": "A horse ridden into deep water: it wades at half speed, treads water on its rider's turn, can't dive with a rider, and throws the rider when it sinks."},
+	{"id": "wren", "name": "Wren", "race": "human", "role": "mage", "exp": 1000,
+		"bts": [], "classes": [["mage", 8], ["aerial-mage", 4]], "items": ["aerial-staff--sparrow-model-"], "clim": 4000,
+		"why": "Aerial Staff: the rider is flying (Downburst can hit, height counts for range), but airships don't drop 20 ft when hit; a forced landing stows the staff."},
+	{"id": "knuckles", "name": "Knuckles", "race": "human", "role": "fighter", "exp": 1000,
+		"bts": [], "classes": [["martial-artist", 8], ["brawler", 4]],
+		"why": "Grapple: knock the held foe more than 5 ft away and the grapple ends; Push your grappled foe off a ledge."},
+	{"id": "drake", "name": "Drake", "race": "human", "role": "fighter", "exp": 1500,
+		"bts": [], "classes": [["cavalier", 8], ["sky-knight", 4]], "items": ["wyvern"], "clim": 11000,
+		"why": "Wyvern rider downed 40 ft up: 'they fall prone' = off the saddle and down; the Wyvern drops 20 ft when a ground attacker hits it."},
 ]
 
 

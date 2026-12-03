@@ -1,0 +1,189 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"37fe1444-7c50-4872-a921-eee266503966",
+		"9715fbee-2690-46de-b1a5-9c1c97bf8273",
+		"33d83063-f127-408c-b059-f6d68f61fde9",
+		"bab2947c-4363-49a9-9b86-62610dc0c0e7",
+		"9d55909c-4a7a-4f65-ae22-f612d05c3803",
+		"1eb98d03-67af-4688-8e5e-98b2c263db88",
+		"a93192ff-f5c2-44aa-b729-2ea880bbdfcb",
+		"b89bbfd9-2f77-49e3-af32-a58371022b35"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"aeromancer": 4,
+		"mage": 8
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 1500,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "reason",
+				"id": "mage",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "focus",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "aeromancer",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Tempest",
+		"notes": "Wind Blast 20 ft: a rider blown out of the saddle 30 ft up falls; a flyer blown over a cliff isn't stopped; a grappled foe blown away breaks the grapple.",
+		"prof_choices": {
+			"race": [
+				[
+					"Small weapons"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "focus",
+		"race_skill": "Common Knowledge",
+		"race_sub_choice": "reason",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 1300,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"healing-potion": 3,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Tempest",
+	"notes": "Wind Blast 20 ft: a rider blown out of the saddle 30 ft up falls; a flyer blown over a cliff isn't stopped; a grappled foe blown away breaks the grapple.",
+	"procurement": {},
+	"proficiencies": [
+		"Small weapons",
+		"Wand",
+		"Magic Staff"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Common Knowledge": 5,
+		"History": 5,
+		"Magic": 15
+	},
+	"soulmate": "",
+	"spirit_core": 1300,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"focus": 2,
+		"reason": 2
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

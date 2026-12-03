@@ -3208,3 +3208,265 @@ func test_edge_case_round3() -> void:
 	eq(int(lance.get("elev", 0)), 60, "Power Jump: 60 ft up")
 	check(abl.valid_target(lance, foe, dive, {}).ok, "Skydive: the enemy 60 ft below, 5 ft sideways, is in range")
 	check(not abl.valid_target(lance, foe, card.call("cloud-piercing-claw"), {}).ok, "a 5 ft melee ability can't reach 60 ft down")
+
+
+## Edge cases round 4 (2026-12-03): forced movement off ledges / into pits / into water, riders and
+## mounts in the air and water, Aerial Staffs and airships as flyers.
+func test_forced_mounts_air_round4() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(16, 10)
+	for x in range(2, 6):
+		for y in range(0, 4):
+			s.heights["%d,%d" % [x, y]] = 20          # a 20 ft ledge
+	s.heights["9,5"] = -30                            # a 30 ft pit
+	for x in range(11, 16):
+		for y in range(0, 10):
+			s.map.set_terrain(Vector2i(x, y), BattleMap.T.WATER)
+	var mk := func() -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("human")
+		return b.build()
+	var pc := func(nm: String, cell: Array) -> Dictionary:
+		return s.add_token({"name": nm, "kind": "pc", "side": "party", "cell": cell, "hp": 60, "max_hp": 60})
+	var foe := func(nm: String, cell: Array) -> Dictionary:
+		return s.add_token({"name": nm, "kind": "monster", "side": "enemy", "cell": cell, "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	var hero: Dictionary = pc.call("Hero", [4, 2])
+	var rider: Dictionary = pc.call("Rider", [7, 8])
+	var flier: Dictionary = pc.call("Flier", [1, 8])
+	var chars := {int(hero.id): mk.call(), int(rider.id): mk.call(), int(flier.id): mk.call()}
+	var c := Combat.new(s, Dice.new(11), rd, chars)
+	var abl := Abilities.new(c)
+	# 1. Push off the ledge: knocked off, not jumping = the full 20 ft
+	var a1: Dictionary = foe.call("Ledge", [5, 2])
+	var r1 := c.push(hero, a1, false)
+	check(bool(r1.moved), "Push: moved off the ledge")
+	eq(TableState.cell_of(a1), Vector2i(6, 2), "Push: one square away from the pusher")
+	check(int(a1.hp) < 300, "knocked off a 20 ft ledge: fall damage (got %d HP)" % int(a1.hp))
+	check(not bool(a1.get("prone", false)), "a 20 ft fall doesn't knock prone")
+	check(" ".join(r1.lines).contains("20 ft drop"), "the log names the drop")
+	# 2. Knockback into a cliff face (a 20 ft rise) stops like a wall: fall damage for the rest
+	var a2: Dictionary = foe.call("Cliff", [7, 1])
+	var u2: Dictionary = foe.call("Shover", [8, 1])
+	var l2 := abl._knockback(u2, a2, 20)
+	eq(TableState.cell_of(a2), Vector2i(6, 1), "knocked back 5 ft, then the 20 ft rise blocks it")
+	check(" ".join(l2).contains("blocked"), "the cliff face counts as blocked")
+	check(int(a2.hp) < 300, "blocked: fall damage for the 15 ft it couldn't move")
+	# 3. Knocked into a 30 ft pit: fall damage and prone
+	var a3: Dictionary = foe.call("Pit", [8, 5])
+	var u3: Dictionary = foe.call("Pusher3", [7, 5])
+	abl._knockback(u3, a3, 5)
+	eq(TableState.cell_of(a3), Vector2i(9, 5), "knocked into the pit square")
+	check(int(a3.hp) < 300 and bool(a3.get("prone", false)), "a 30 ft fall: damage and prone")
+	# 4. Pushed into deep water: at the surface, a non-swimmer must check at the end of its turn
+	var a4: Dictionary = pc.call("Splash", [10, 7])
+	chars[int(a4.id)] = mk.call()
+	var u4: Dictionary = foe.call("Pusher4", [9, 7])
+	var l4 := abl._knockback(u4, a4, 5)
+	eq(TableState.cell_of(a4), Vector2i(11, 7), "knocked into the lake")
+	check(c.in_deep_water(a4) and int(a4.get("depth", 0)) == 0, "in deep water, at the surface")
+	check(c.needs_swim_check(a4), "a non-swimmer knocked in must make the swim check")
+	check(" ".join(l4).contains("deep water"), "the log says so")
+	eq(int(a4.hp), 60, "water at ground level: no fall")
+	# a diver knocked into shallower water is lifted to the new bottom
+	a4.depth = 5
+	var u4b: Dictionary = foe.call("Pusher4b", [12, 7])
+	abl._knockback(u4b, a4, 5)
+	eq(TableState.cell_of(a4), Vector2i(10, 7), "knocked out of the lake")
+	eq(int(a4.get("depth", 0)), 0, "out of the water: no depth left")
+	# 5. A flyer knocked toward the ledge flies over it: no cliff face in the air
+	var a5: Dictionary = foe.call("Bird", [7, 3])
+	a5.flying = true
+	a5.elev = 30
+	var u5: Dictionary = foe.call("Pusher5", [8, 3])
+	abl._knockback(u5, a5, 10)
+	eq(TableState.cell_of(a5), Vector2i(5, 3), "a flyer 30 ft up isn't stopped by a 20 ft rise")
+	eq(int(a5.hp), 300, "no fall for a flyer")
+	# 6. Riders: a forced move on the rider alone throws them from the saddle
+	var horse := s.add_token({"name": "Horse", "kind": "mount", "side": "party", "cell": [6, 7], "size": "Large", "hp": 30, "max_hp": 30,
+		"custom": Mounts.custom_block(Mounts.stats(rd.find("items", "name", "Horse"))), "owner_token": int(rider.id)})
+	rider.cell = [6, 7]
+	rider.mount = int(horse.id)
+	horse.rider = int(rider.id)
+	var u6: Dictionary = foe.call("Pusher6", [5, 7])
+	abl._knockback(u6, rider, 5)
+	check(not rider.has("mount") and not horse.has("rider"), "knocked back alone: off the horse")
+	check(not s.cells_of(horse).has(TableState.cell_of(rider)), "the rider ends on a free square, not on the horse")
+	eq(TableState.cell_of(horse), Vector2i(6, 7), "the horse stays put")
+	# 7. A forced move on the mount carries the rider with it
+	rider.cell = [6, 7]
+	rider.mount = int(horse.id)
+	horse.rider = int(rider.id)
+	abl._knockback(u6, horse, 5)
+	eq(TableState.cell_of(horse), Vector2i(7, 7), "the horse is knocked back")
+	eq(TableState.cell_of(rider), TableState.cell_of(horse), "the rider moves along")
+	check(rider.has("mount"), "still riding")
+	# 8. Thrown from a flying mount 30 ft up: the rider falls, the mount stays in the air
+	var peg := s.add_token({"name": "Pegasus", "kind": "mount", "side": "party", "cell": [1, 6], "size": "Large", "hp": 45, "max_hp": 45,
+		"custom": Mounts.custom_block(Mounts.stats(rd.find("items", "name", "Pegasus"))), "flying": true, "elev": 30, "owner_token": int(flier.id)})
+	flier.cell = [1, 6]
+	flier.mount = int(peg.id)
+	peg.rider = int(flier.id)
+	check(c.is_flying(flier) and c.z_of(flier) == 30, "the rider is flying 30 ft up on the pegasus")
+	# (the height row: a rider flies its mount down)
+	check(c.height_check(flier, -10).ok, "a rider on a flying mount can fly it down")
+	var u8: Dictionary = foe.call("Pusher8", [0, 6])
+	abl._knockback(u8, flier, 5)
+	check(not flier.has("mount"), "knocked off the pegasus")
+	check(int(flier.hp) < 60 and bool(flier.get("prone", false)), "fell 30 ft: damage and prone")
+	check(bool(peg.get("flying", false)) and int(peg.get("elev", 0)) == 30, "the pegasus stays up (mounts take no actions of their own)")
+	# 9. Grapple pulled apart: the grapple ends
+	var g1: Dictionary = foe.call("Grappler", [13, 3])
+	var g2: Dictionary = foe.call("Held", [14, 3])
+	g1.grappling = int(g2.id)
+	g2.grappled_by = int(g1.id)
+	var u9: Dictionary = foe.call("Pusher9", [13, 2])
+	abl._knockback(u9, g1, 10)
+	check(not g1.has("grappling") and not g2.has("grappled_by"), "pulled apart: the grapple ends")
+	# 10. A flying mount slain in the air: the rider falls its height (and is prone)
+	flier.erase("prone")
+	flier.hp = 60
+	flier.cell = [1, 6]
+	flier.mount = int(peg.id)
+	peg.rider = int(flier.id)
+	c.apply_damage(peg, 500, true)
+	check(bool(peg.get("dead", false)), "the pegasus is slain")
+	check(not flier.has("mount") and int(flier.hp) < 60 and bool(flier.get("prone", false)), "its rider falls 30 ft and is prone")
+	eq(TableState.cell_of(flier), Vector2i(1, 6), "slain mount: the rider lands in their square")
+	check(int(peg.get("elev", 0)) == 0, "the body falls too")
+	# 11. Downed in the air: the flyer falls out of the sky
+	var hb := s.add_token({"name": "Hawk", "kind": "pc", "side": "party", "cell": [8, 9], "hp": 10, "max_hp": 60, "elev": 40})
+	chars[int(hb.id)] = mk.call()
+	hb.conditions = {"fly": {"value": 0, "until": -1}}
+	c.apply_damage(hb, 15, true)
+	check(bool(hb.get("downed", false)), "Hawk is downed")
+	check(int(hb.get("elev", 0)) == 0 and not c.is_flying(hb), "downed: falls to the ground")
+	check(int(hb.hp) < -5, "and takes fall damage (40 ft, minus the 20 ft the hit already dropped it)")
+	# 12. A downed rider falls from the saddle
+	rider.cell = TableState.cell_of(horse)
+	rider.mount = int(horse.id)
+	horse.rider = int(rider.id)
+	rider.hp = 5
+	c.apply_damage(rider, 10, true)
+	check(not rider.has("mount") and not horse.has("rider"), "a downed rider falls from the saddle")
+	# 13. A ridden mount in deep water: it stays at the surface; treads water on its rider's turn
+	s.map.set_depth(Vector2i(12, 1), 30)
+	var boat := s.add_token({"name": "Swimmer", "kind": "pc", "side": "party", "cell": [12, 1], "hp": 60, "max_hp": 60})
+	chars[int(boat.id)] = mk.call()
+	var h2 := s.add_token({"name": "Horse2", "kind": "mount", "side": "party", "cell": [12, 1], "size": "Large", "hp": 30, "max_hp": 30,
+		"custom": Mounts.custom_block(Mounts.stats(rd.find("items", "name", "Horse"))), "owner_token": int(boat.id)})
+	boat.mount = int(h2.id)
+	h2.rider = int(boat.id)
+	check(c.needs_swim_check(h2), "a ridden horse in deep water makes the swim check")
+	check(not c.needs_swim_check(boat), "its rider doesn't")
+	check(str(c.height_check(boat, -5).why).contains("surface"), "a ridden mount can't dive")
+	# a mount under water uses its breath on its rider's turn
+	h2.depth = 5
+	c.breath_tick(h2)
+	eq(int(h2.get("breath", 0)), 1, "a sunken mount holds its breath")
+	c.throw_rider(boat, "the mount goes under")
+	check(not boat.has("mount") and c.in_deep_water(boat), "the mount goes under: its rider is in the water beside it")
+	# 14. Aerial Staff riders fly; no Flight-trait drop; brought down = the staff is stowed
+	var st := s.add_token({"name": "Staffer", "kind": "pc", "side": "party", "cell": [8, 0], "hp": 60, "max_hp": 60, "elev": 30,
+		"staff": {"mode": "aerial", "shield_left": 0}})
+	chars[int(st.id)] = mk.call()
+	check(c.is_flying(st), "an Aerial Staff rider is flying")
+	c.dmg_source = {}
+	eq(c.flight_drop(st).size(), 0, "a staff doesn't drop 20 ft when hit (airship rules, no written drop)")
+	c.ground(st)
+	check(not st.has("staff") and not c.is_flying(st), "brought to the ground: the staff lands")
+	# 15. Airships fly; a Gargantuan ship covers 20x20 ft
+	var ship := s.add_token({"name": "Ship", "kind": "airship", "side": "enemy", "cell": [0, 0], "size": "Gargantuan", "hp": 50, "max_hp": 50, "shield": 0})
+	check(c.is_flying(ship), "an airship is flying")
+	eq(s.cells_of(ship).size(), 16, "Gargantuan: 4x4 squares")
+	c.apply_damage(ship, 60)
+	check(not c.is_flying(ship), "a crashed airship no longer flies")
+
+
+## Edge cases round 4 rulings 47-60 with the round 4 characters' abilities (Slam, Wind Blast,
+## Downburst) on mounts, staffs and ledges.
+func test_edge_case_round4() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(16, 10)
+	for x in range(0, 4):
+		for y in range(0, 10):
+			s.heights["%d,%d" % [x, y]] = 30
+	var mkc := func() -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("human")
+		return b.build()
+	var mk := func(name: String, cell: Array) -> Dictionary:
+		return s.add_token({"name": name, "kind": "pc", "side": "party", "cell": cell, "hp": 60, "max_hp": 60, "mana": 9})
+	var bram: Dictionary = mk.call("Bram", [2, 1])
+	var aurelia: Dictionary = mk.call("Aurelia", [8, 4])
+	var wren: Dictionary = mk.call("Wren", [12, 7])
+	var drake: Dictionary = mk.call("Drake", [12, 2])
+	var c := Combat.new(s, Dice.new(9), rd, {int(bram.id): mkc.call(), int(aurelia.id): mkc.call(), int(wren.id): mkc.call(), int(drake.id): mkc.call()})
+	var abl := Abilities.new(c)
+	var card := func(id: String) -> Dictionary:
+		return abl.card(rd.find("abilities", "trueAbilityId", id))
+	var foe := func(nm: String, cell: Array) -> Dictionary:
+		return s.add_token({"name": nm, "kind": "monster", "side": "enemy", "cell": cell, "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	# 47: Slam off a 30 ft ledge: knocked off = the full 30 ft (damage + prone), not a jump
+	var f1: Dictionary = foe.call("Edge", [3, 1])
+	abl.apply_effects(bram, f1, [{"push": 5}], {})
+	eq(TableState.cell_of(f1), Vector2i(4, 1), "Slam: off the ledge")
+	check(int(f1.hp) < 300 and bool(f1.get("prone", false)), "47: knocked off 30 ft: the full fall, prone")
+	# 48: a cliff face blocks a knockback toward it; the rest is fall damage
+	var f2: Dictionary = foe.call("Wall", [5, 5])
+	var shover: Dictionary = foe.call("Shover", [6, 5])
+	var l2 := abl.apply_effects(shover, f2, [{"push": 20}], {})
+	eq(TableState.cell_of(f2), Vector2i(4, 5), "48: one square, then the 30 ft rise stops it")
+	check(" ".join(l2).contains("blocked") and int(f2.hp) < 300, "48: blocked = fall damage for the rest")
+	# 51: Wind Blast a pegasus rider 30 ft up out of the saddle; the pegasus stays up
+	var peg := s.add_token({"name": "Pegasus", "kind": "mount", "side": "party", "cell": [8, 4], "size": "Large", "hp": 45, "max_hp": 45,
+		"custom": Mounts.custom_block(Mounts.stats(rd.find("items", "name", "Pegasus"))), "flying": true, "elev": 30, "owner_token": int(aurelia.id)})
+	aurelia.mount = int(peg.id)
+	peg.rider = int(aurelia.id)
+	var tempest: Dictionary = foe.call("Tempest", [7, 4])
+	abl.apply_effects(tempest, aurelia, [{"push": 20}], {})
+	check(not aurelia.has("mount") and int(aurelia.hp) < 60, "51: blown out of the saddle: falls 30 ft")
+	check(int(peg.get("elev", 0)) == 30 and bool(peg.get("flying", false)), "51: the pegasus stays in the air")
+	# 55: jumping off in the air counts the fall 30 ft lower
+	aurelia.hp = 60
+	aurelia.erase("prone")
+	aurelia.cell = (peg.cell as Array).duplicate()
+	aurelia.mount = int(peg.id)
+	peg.rider = int(aurelia.id)
+	c.throw_rider(aurelia, "jumps off", false, false, true)
+	eq(int(aurelia.hp), 60, "55: jumping off from 30 ft: counts as 0 ft, no damage")
+	# the pegasus hit by a ground attacker loses 20 ft (In flight vulnerability) and carries its rider
+	aurelia.cell = (peg.cell as Array).duplicate()
+	aurelia.mount = int(peg.id)
+	peg.rider = int(aurelia.id)
+	c.dmg_source = foe.call("Archer", [9, 9])
+	c.apply_damage(peg, 5)
+	eq(int(peg.get("elev", 0)), 10, "In flight vulnerability: the pegasus drops 20 ft")
+	eq(c.z_of(aurelia), 10, "its rider goes down with it")
+	c.apply_damage(peg, 5)
+	check(not bool(peg.get("flying", false)) and c.has_cond(peg, "root"), "at the ground: rooted, can't fly")
+	check(aurelia.has("mount"), "the rider stays in the saddle (the mount landed, it wasn't slain)")
+	c.dmg_source = {}
+	# 57: Wren on an Aerial Staff 30 ft up: flying for Downburst, no 20 ft drop; brought down = staff stowed
+	wren.staff = {"mode": "aerial", "shield_left": 0}
+	wren.elev = 30
+	var dbc: Dictionary = card.call("downburst")
+	check(c.flying_target(wren), "57: a staff rider is a flying target")
+	check(not str(abl.valid_target(tempest, wren, dbc, {}).why).contains("flying"), "57: Downburst may target a staff rider")
+	c.dmg_source = tempest
+	c.apply_damage(wren, 5)
+	eq(int(wren.get("elev", 0)), 30, "57: no 20 ft drop on a staff")
+	c.dmg_source = {}
+	abl.apply_effects(tempest, wren, [{"plummet": true}], {})
+	check(not wren.has("staff") and int(wren.get("elev", 0)) == 0 and int(wren.hp) < 55, "57: Downburst brings the staff rider down (staff stowed, fall damage)")
+	# 54: Drake downed 40 ft up on the wyvern: off the saddle and down
+	var wyv := s.add_token({"name": "Wyvern", "kind": "mount", "side": "party", "cell": [12, 2], "size": "Large", "hp": 75, "max_hp": 75,
+		"custom": Mounts.custom_block(Mounts.stats(rd.find("items", "name", "Wyvern"))), "flying": true, "elev": 40, "owner_token": int(drake.id)})
+	drake.mount = int(wyv.id)
+	wyv.rider = int(drake.id)
+	drake.hp = 5
+	c.apply_damage(drake, 10, true)
+	check(bool(drake.get("downed", false)) and not drake.has("mount"), "54: downed: falls from the saddle")
+	check(int(drake.hp) < -5, "54: and takes the 40 ft fall")
+	check(int(wyv.get("elev", 0)) == 40, "54: the wyvern stays up")
