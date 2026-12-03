@@ -893,6 +893,15 @@ ability no longer valid (e.g. its target moved out of range) is refunded and tre
   repeats; any card can still be used from the panel between actions.
 - Tests: tests/capture_reactions.gd.
 
+AI TURN PACING (user's report 2026-12-03: a watch-mode fight sped past too fast to follow)
+------------------------------------------------------------------------------------------
+- AiDirector.pace(seconds): waits seconds x PACE[ai_pace] (slow 2, normal 1, fast 0.4, instant 0)
+  and while Pause is on. enemy_turn: 1.0 before acting (watch mode: _focus_token on the actor
+  first); do_enemy: 0.8 after a move, 1.4 after the action, before End turn.
+- Setting: settings.json "ai_pace" (default normal), the turn strip's "AI speed" button cycles
+  it; "Pause" / "Resume" sets ai_gm.paused. Host only (clients see the host's pace).
+- Test scripts (--script) run instant; env LT_PACE overrides (to test the pacing itself).
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]

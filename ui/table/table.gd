@@ -9418,6 +9418,29 @@ func _refresh_turn_strip() -> void:
 	lab.theme_type_variation = "OnWood"
 	lab.text = "Round %d" % int(state.combat.get("round", 0)) if c.phase() == "turns" else str(c.phase()).capitalize()
 	turn_strip.add_child(lab)
+	if ai_gm and ai_gm.enabled() and not is_client():
+		# how fast AI-run turns go (each player's own setting) and a pause, so they can be followed
+		var sp := Button.new()
+		var keys := AiDirector.PACE.keys()
+		sp.text = "AI speed: %s" % AiDirector.PACE_NAMES[AiDirector.pace_key()]
+		sp.tooltip_text = "How long AI turns pause so you can follow them: Slow, Normal, Fast, Instant. Click to change."
+		sp.custom_minimum_size = Vector2(0, 30)
+		sp.add_theme_font_size_override("font_size", 13)
+		sp.pressed.connect(func():
+			Session.settings.ai_pace = str(keys[(keys.find(AiDirector.pace_key()) + 1) % keys.size()])
+			Session.save_settings()
+			_refresh_turn_strip())
+		turn_strip.add_child(sp)
+		var pz := Button.new()
+		pz.text = "Resume" if ai_gm.paused else "Pause"
+		pz.tooltip_text = "Pause the AI's turns (the current action finishes first)."
+		pz.custom_minimum_size = Vector2(0, 30)
+		pz.add_theme_font_size_override("font_size", 13)
+		pz.pressed.connect(func():
+			ai_gm.paused = not ai_gm.paused
+			_log("[color=#%s]AI turns %s.[/color]" % [C_DIM.to_html(false), "paused" if ai_gm.paused else "resumed"])
+			_refresh_turn_strip())
+		turn_strip.add_child(pz)
 	for id in state.combat.order:
 		var t := state.token(int(id))
 		if t.is_empty():

@@ -18,6 +18,31 @@ var status := ""
 var _enemy_turn := ""                # "<round>:<token id>" being decided
 var _conclusion_at := 0
 var _flavouring := false
+var paused := false                   # the Pause button on the turn strip: AI turns wait
+
+## How long AI-run turns pause so people can follow them (turn strip "AI speed"; settings.json
+## "ai_pace"): before acting, between a move and its attack, after the action.
+const PACE := {"slow": 2.0, "normal": 1.0, "fast": 0.4, "instant": 0.0}
+const PACE_NAMES := {"slow": "Slow", "normal": "Normal", "fast": "Fast", "instant": "Instant"}
+
+
+static func pace_key() -> String:
+	if OS.has_environment("LT_PACE") and PACE.has(OS.get_environment("LT_PACE")):
+		return OS.get_environment("LT_PACE")      # (tests of the pacing itself)
+	if OS.get_cmdline_args().has("--script"):
+		return "instant"      # test scripts run at full speed
+	var s := _session()
+	var k := str(s.settings.get("ai_pace", "normal")) if s != null else "normal"
+	return k if PACE.has(k) else "normal"
+
+
+## Wait `seconds` (scaled by the AI speed), and while Pause is on.
+func pace(seconds: float) -> void:
+	var m: float = PACE[pace_key()]
+	if m > 0.0:
+		await tb.get_tree().create_timer(seconds * m).timeout
+	while paused and camp() != null:
+		await tb.get_tree().create_timer(0.2).timeout
 
 
 func _init(table: Node3D) -> void:
@@ -481,11 +506,14 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 func enemy_turn(t: Dictionary) -> void:
 	thinking = true
 	_apply_cfg()
+	if bool(cfg().get("heroes", false)):
+		tb._focus_token(int(t.id))      # watch mode: the camera and side panel follow whoever acts
 	var opts := enemy_options(t)
 	if game_enemies():
-		# the game picks at once (no model, or "Enemy turns: the game decides"); a model adds
-		# a flavour line if it answers quickly
+		# the game picks (no model, or "Enemy turns: the game decides"); a model adds a flavour
+		# line if it answers quickly. A pause first so people see whose turn it is.
 		await tb.get_tree().process_frame
+		await pace(1.0)
 		thinking = false
 		if camp() == null:
 			return
@@ -546,6 +574,7 @@ func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 		var targets: Array = (opt.get("targets", []) as Array).map(func(i): return tb.state.token(int(i))).filter(func(o): return not o.is_empty())
 		if not cd.is_empty() and tb.abl().check(t, cd, {"x": int(opt.get("x", 0))}).ok:
 			await tb._execute_ability(t, cd, targets, int(opt.get("x", 0)))
+		await pace(1.4)
 		if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
 			tb._end_turn()
 		return
@@ -566,8 +595,10 @@ func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 				var path := BattleMap.path_to(rch, best)
 				if not path.is_empty():
 					await tb._move_token(t, path, rch, str(rb.mode), false)
-	if str(opt.get("kind", "")) != "" and not target.is_empty() and bool(tb.cmb().attack_check(t, target, str(opt.kind), tb._weapon_of(t)).ok):
+					await pace(0.8)
+	if str(opt.get("kind", "")) != "" and not target.is_empty() and tb.in_combat() and bool(tb.cmb().attack_check(t, target, str(opt.kind), tb._weapon_of(t)).ok):
 		await tb.attack(t, target, str(opt.kind))
+	await pace(1.4)
 	if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
 		tb._end_turn()
 
