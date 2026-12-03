@@ -37,7 +37,7 @@ Quick Play (AI GM)
   start squares), planned fights sized with the encounter rating; saved as a normal campaign.
 - The AI GM runs it in Full GM mode with the plan in its prompt, plus two actions: "fight"
   (places the scene's planned enemies and starts combat) and "finish" (run-complete box). A
-  party wipe ends the fight; GM's mercy puts everyone back on 1 HP and the AI tells the setback.
+  party wipe ends the fight; GM's mercy puts everyone back on full HP and the AI tells the setback.
 - No-AI scripted GM (rules/scripted_gm.gd): pick "No AI: scripted GM" as the model, or take it
   from the "No model set up" question when starting without a model. It runs the plan with
   template text (by premise, map kind and tone): the hook and a social check, an obstacle and
@@ -49,6 +49,9 @@ Quick Play (AI GM)
 - Fixes found by AI-vs-AI runs: staffs, wands, guns, whips, lances, scythes... (Channeling /
   Specialized / Artisan weapons) now count as weapons at the table (before: unarmed); a fight in
   Full GM mode ends itself when no enemy is standing; Quick Play skips freak-HP monsters.
+- Read aloud (text to speech): the Rolls & chat drawer reads new lines with the device's own
+  voice: Off / Chat + story (chat, whispers, the GM's story) / Everything, and Stop. The campaign
+  Log tab has "Read this session aloud". Windows and Android system voices.
 - Followable AI turns (0.28): AI-run turns pause before acting, between a move and its attack,
   and after the action; in watch mode the camera and side panel follow whoever acts. The turn
   bar has "AI speed" (Slow / Normal / Fast / Instant, kept per device) and Pause.
@@ -98,6 +101,8 @@ Combat with the rules handled
   ups are offered when their text says (Unrelenting Assault, Can't Escape Death, Elemental Burst,
   Ignite, Aftershock, Riposte, Vital Drive II). Each character's "Ask for reactions" setting: when
   a card fits / at every enemy action / never. Enemies use theirs on their own.
+- Squeezing (rulebook Size): Large and bigger creatures can squeeze through a space one size
+  smaller (a Large one through a 5 ft corridor or door) as difficult terrain (Arachne, Centaur...).
 - Conditions with exact durations, pushes, being downed and dying.
 - Every basic action in the rulebook: Hide, Sneak, Search, Overwatch, Prepare, Grapple, Grab Ally,
   Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be

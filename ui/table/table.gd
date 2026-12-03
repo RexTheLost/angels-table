@@ -2666,6 +2666,7 @@ func _build_ui() -> void:
 		var db := _button("d%d" % d, _roll_expr.bind("1d%d" % d))
 		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dr.add_child(db)
+	lv.add_child(_speech_row())
 
 	# the last roll pops up here for a few seconds while the Rolls drawer is closed
 	roll_toast = PanelContainer.new()
@@ -3060,6 +3061,31 @@ func _mark(ok: bool) -> String:
 	return "[color=#%s]✓ success[/color]" % C_OK.to_html(false) if ok else "[color=#%s]✗ fail[/color]" % C_BAD.to_html(false)
 
 
+## Text to speech for the log / chat: Off, Chat + story, Everything, and Stop (ui/speech.gd).
+func _speech_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "SpeechRow"
+	row.add_theme_constant_override("separation", 4)
+	var ob := OptionButton.new()
+	ob.name = "ReadAloud"
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.clip_text = true
+	ob.fit_to_longest_item = false
+	for m in Speech.MODES:
+		ob.add_item(Speech.MODE_NAMES[m])
+	ob.select(Speech.MODES.find(Speech.mode()))
+	ob.tooltip_text = "Read new lines aloud with your device's voice: chat, whispers and the GM's story, or every line"
+	ob.item_selected.connect(func(i): Speech.set_mode(Speech.MODES[i]))
+	if not Speech.available():
+		ob.disabled = true
+		ob.tooltip_text = "No text-to-speech voices found on this device"
+	row.add_child(ob)
+	var st := _button("Stop", Speech.stop)
+	st.tooltip_text = "Stop reading"
+	row.add_child(st)
+	return row
+
+
 ## Shows text that is still being written under the log (the AI GM streaming); "" hides it.
 func live_log(bb: String) -> void:
 	if live_label == null:
@@ -3072,6 +3098,8 @@ func _log(bb: String) -> void:
 	state.add_log(bb)
 	log_label.append_text(bb + "\n")
 	_show_roll_toast(bb)
+	Speech.on_log_line(bb)
+	_spoken_n = state.roll_log.size()
 
 
 func _roll_expr(expr: String) -> void:
@@ -3312,6 +3340,7 @@ func apply_state_dict(d: Dictionary) -> void:
 	log_label.clear()
 	for e in state.roll_log:
 		log_label.append_text(str(e.text) + "\n")
+	_spoken_n = state.roll_log.size()      # a loaded table: its old lines aren't read out
 	_rebuild_map()
 	_rebuild_tokens()
 	_recompute_reach()
@@ -4266,7 +4295,7 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String, only_cards := f
 	var res := c.resolve(att, def, roll, str(rr.reaction), "none", rr.extra)
 	for l in res.lines:
 		_log(l)
-	if why == "moves away" and att.has("mount") and c.rp_now(att) >= 1 and abl().list_for(att).any(func(cd): return str(cd.id) == "blocking-move"):
+	if why == "moves away" and cmb().counts_mounted(att) and c.rp_now(att) >= 1 and abl().list_for(att).any(func(cd): return str(cd.id) == "blocking-move"):
 		if _auto_for(att) or await _ask_for(att, "Blocking Move", "Cut off %s (1 RP)? Their movement ends; they're Challenged." % def.name, [{"id": "yes", "label": "Block their way"}, {"id": "no", "label": "No"}]) == "yes":
 			att.rp = int(att.rp) - 1
 			def.stop_move = true
@@ -7848,9 +7877,19 @@ func private_line(text: String) -> void:
 	var e := {"text": "[color=#6a3fa0]%s[/color]" % text, "time": int(Time.get_unix_time_from_system())}
 	whispers.append(e)
 	log_label.append_text(str(e.text) + "\n")
+	Speech.on_log_line(text)
+
+
+var _spoken_n := -1        # table log lines already read aloud (or there before we joined)
 
 
 func _redraw_log() -> void:
+	# lines that came in from the GM's game since the last redraw: read aloud if the setting says so
+	var n := state.roll_log.size()
+	if _spoken_n >= 0 and n > _spoken_n:
+		for i in range(_spoken_n, n):
+			Speech.on_log_line(str(state.roll_log[i].get("text", "")))
+	_spoken_n = n
 	log_label.clear()
 	var all: Array = state.roll_log.duplicate()
 	all.append_array(whispers)

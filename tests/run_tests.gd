@@ -584,6 +584,34 @@ func test_map_movement() -> void:
 	eq(BattleMap.move_actions(0, 20), 0, "no move, no AP")
 
 
+## Rulebook Size: a bigger creature can squeeze into a space one size smaller, as difficult terrain
+## (an Arachne / Large creature through a 5 ft corridor; user's report 2026-12-03, "words").
+func test_map_squeeze() -> void:
+	var m := BattleMap.new(20, 10)
+	for x in range(6, 12):
+		for y in range(2, 8):
+			if y != 4:
+				m.set_terrain(Vector2i(x, y), BattleMap.T.WALL)
+	var r := m.reachable(Vector2i(2, 4), 200, 2)
+	check(r.has(Vector2i(8, 4)), "a Large creature squeezes into a 5 ft corridor")
+	check(r.has(Vector2i(12, 4)), "...and through it to the other side")
+	eq(int(r[Vector2i(9, 4)].cost) - int(r[Vector2i(8, 4)].cost), 10, "squeezing costs double (difficult terrain)")
+	check(m.check_path(Vector2i(4, 4), [Vector2i(5, 4), Vector2i(6, 4)], 2).ok, "a hand-drawn path may squeeze too")
+	check(not m.passable(Vector2i(8, 2), 2), "no squeezing into solid wall")
+	check(not m.squeezes(Vector2i(2, 4), 2), "an open space is no squeeze")
+	check(not m.passable(Vector2i(8, 4), 1) or m.fits(Vector2i(8, 4), 1), "Medium creatures just fit")
+
+
+## Text to speech (ui/speech.gd): which log lines count as chat / story, and the spoken words.
+func test_speech_lines() -> void:
+	check(Speech.is_chat("[b]Mira[/b]: hello"), "a chat line")
+	check(Speech.is_chat("[color=#6a3fa0][b]GM:[/b][/color] The door creaks."), "the GM's story")
+	check(Speech.is_chat("[color=#6a3fa0][AI GM][/color] [b]Words[/b]: I climb the wall"), "a declared action")
+	check(Speech.is_chat("[color=#6a3fa0][whisper from Ana] psst[/color]"), "a whisper")
+	check(not Speech.is_chat("[b]Mira[/b] rolled 2d4+3: [3, 1] = [b]7[/b]"), "a roll isn't chat")
+	eq(Speech.plain("[color=#6a3fa0][b]GM:[/b][/color] The door [i]creaks[/i]."), "GM: The door creaks .", "tags stripped")
+
+
 func test_map_tokens_block() -> void:
 	var s := TableState.new()
 	s.map = BattleMap.new(10, 3)
@@ -612,7 +640,8 @@ func test_map_large_tokens() -> void:
 	eq(s.cells_of(ogre).size(), 4, "Large covers 2x2")
 	eq(s.token_at(Vector2i(2, 2)).name, "Ogre", "any of its squares finds it")
 	var r := s.reach_for(ogre, 20)
-	check(not r.has(Vector2i(3, 3)), "a 2x2 body can't overlap the wall at (4,3)")
+	check(not s.map.fits(Vector2i(3, 3), 2), "a 2x2 body doesn't fit over the wall at (4,3)")
+	eq(int(r[Vector2i(3, 3)].cost), 15, "...it squeezes there: a 5 ft step, then 10 ft (difficult terrain)")
 	check(r.has(Vector2i(5, 1)), "it can go round the wall")
 	eq(s.free_cell_near(Vector2i(1, 1)), Vector2i(0, 0), "new token placed next to it, not on it")
 

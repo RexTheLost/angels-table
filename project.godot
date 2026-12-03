@@ -32,6 +32,10 @@ window/stretch/aspect="expand"
 file_logging/enable_file_logging=false
 file_logging/enable_file_logging.pc=false
 
+[audio]
+
+general/text_to_speech=true
+
 [autoload]
 
 Session="*res://ui/session.gd"

@@ -770,6 +770,18 @@ func _log_tab() -> void:
 	var lg: Array = v.get("log", [])
 	if lg.is_empty():
 		body.add_child(_t(_dim("Nothing has happened yet.")))
+	elif Speech.available():
+		# text to speech: the newest session's entries, oldest first
+		var rr := HBoxContainer.new()
+		rr.add_theme_constant_override("separation", 4)
+		var newest := int(lg[-1].get("session", 0))
+		rr.add_child(tb._button("Read this session aloud", func():
+			Speech.stop()
+			for e in lg:
+				if int(e.get("session", 0)) == newest:
+					Speech.say(str(e.get("text", "")))))
+		rr.add_child(tb._button("Stop", Speech.stop))
+		body.add_child(rr)
 	var last_session := -1
 	for i in range(lg.size() - 1, maxi(-1, lg.size() - 301), -1):
 		var e: Dictionary = lg[i]

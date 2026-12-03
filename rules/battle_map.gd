@@ -189,6 +189,27 @@ func fits(c: Vector2i, n := 1) -> bool:
 	return true
 
 
+## Squeezing (rulebook Size): a creature can squeeze into a space one size smaller (a Large one
+## through a 5 ft gap), as difficult terrain. True when the full footprint at `c` doesn't fit but a
+## one-size-smaller square inside it does (the whole footprint still on the map).
+func squeezes(c: Vector2i, n := 1) -> bool:
+	if n < 2 or fits(c, n):
+		return false
+	for f in footprint(c, n):
+		if not in_bounds(f):
+			return false
+	for oy in 2:
+		for ox in 2:
+			if fits(c + Vector2i(ox, oy), n - 1):
+				return true
+	return false
+
+
+## Can a creature of size `n` be at `c` while moving: it fits, or squeezes in.
+func passable(c: Vector2i, n := 1) -> bool:
+	return fits(c, n) or squeezes(c, n)
+
+
 ## Climbing: walls are passable (you stand on top); high cover and closed doors still block.
 func fits_climb(c: Vector2i, n := 1) -> bool:
 	for f in footprint(c, n):
@@ -208,6 +229,8 @@ func climb_height(c: Vector2i, n: int, h: Dictionary) -> int:
 
 ## Feet to enter the footprint at `c` (10 if any square of it is difficult).
 func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
+	if n >= 2 and not fits(c, n):
+		return FEET * 2       # squeezing through a smaller space: difficult terrain
 	for f in footprint(c, n):
 		if terrain(f) in COSTLY and not ignore.has(terrain(f)):
 			return FEET * 2
@@ -241,13 +264,13 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 			var nxt: Vector2i = cur + d
-			if not (fits_climb(nxt, n) if cl else fits(nxt, n)):
+			if not (fits_climb(nxt, n) if cl else passable(nxt, n)):
 				continue
 			if d.x != 0 and d.y != 0:   # no corner cutting past blocking squares
 				if cl:
 					if not fits_climb(cur + Vector2i(d.x, 0), n) or not fits_climb(cur + Vector2i(0, d.y), n):
 						continue
-				elif not fits(cur + Vector2i(d.x, 0), n) or not fits(cur + Vector2i(0, d.y), n):
+				elif not passable(cur + Vector2i(d.x, 0), n) or not passable(cur + Vector2i(0, d.y), n):
 					continue
 			var blocked := false
 			for f in footprint(nxt, n):
@@ -329,9 +352,9 @@ func check_path(start: Vector2i, cells: Array, n := 1, enemy_cells := {}, other_
 		var d := nxt - cur
 		if maxi(absi(d.x), absi(d.y)) != 1:
 			return {"ok": false, "why": "the path skips a square", "cost": total, "costs": costs}
-		if not fits(nxt, n):
+		if not passable(nxt, n):
 			return {"ok": false, "why": "something blocks the way", "cost": total, "costs": costs}
-		if d.x != 0 and d.y != 0 and (not fits(cur + Vector2i(d.x, 0), n) or not fits(cur + Vector2i(0, d.y), n)):
+		if d.x != 0 and d.y != 0 and (not passable(cur + Vector2i(d.x, 0), n) or not passable(cur + Vector2i(0, d.y), n)):
 			return {"ok": false, "why": "can't cut the corner there", "cost": total, "costs": costs}
 		for f in footprint(nxt, n):
 			if enemy_cells.has(f):

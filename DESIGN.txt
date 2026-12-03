@@ -893,6 +893,28 @@ ability no longer valid (e.g. its target moved out of range) is refunded and tre
   repeats; any card can still be used from the panel between actions.
 - Tests: tests/capture_reactions.gd.
 
+SQUEEZING (user's report 2026-12-03: an Arachne character, Large, couldn't move "even though
+there's room")
+- Rulebook Size: "Creatures of a bigger size can squeeze into a space for one size smaller, but it
+  is considered difficult terrain for them." Arachne, Horse Body and the Dullahan's horse say the
+  same for 5 ft spaces.
+- BattleMap.squeezes(c, n): the full footprint doesn't fit but a one-size-smaller square inside it
+  does (the footprint stays on the map). passable() = fits or squeezes; reachable() and
+  check_path() use it, enter_cost() is 10 ft for a squeeze. Placing tokens (can_place) still needs
+  the full footprint. Enemies anywhere in the footprint still block.
+
+TEXT TO SPEECH (user's request 2026-12-03: "a text to speech function for campaign log and chat")
+- ui/speech.gd (class Speech): DisplayServer.tts_* with the system voices (project setting
+  audio/general/text_to_speech). Setting Session.settings.tts: off / chat / all.
+- Table: a "Read aloud" picker + Stop under the dice in the Rolls & chat drawer. New table log
+  lines are read as they arrive (host: _log / private_line; players: new lines in _redraw_log;
+  old lines of a loaded table are never read). "Chat + story" = chat lines, whispers, declared
+  actions and the GM's story; "Everything" adds rolls and rules lines.
+- Campaign Log tab: "Read this session aloud" (the newest session's entries, oldest first) + Stop.
+
+GM'S MERCY (user's choice 2026-12-03): a party wipe on GM's mercy puts every hero back on FULL HP
+(was 1 HP), standing (not prone or downed); injuries stay.
+
 AI TURN PACING (user's report 2026-12-03: a watch-mode fight sped past too fast to follow)
 ------------------------------------------------------------------------------------------
 - AiDirector.pace(seconds): waits seconds x PACE[ai_pace] (slow 2, normal 1, fast 0.4, instant 0)

@@ -315,7 +315,7 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 	if sp.get("requires", {}).get("moved", 0) and int(t.get("moved_ft", 0)) < int(sp.requires.moved):
 		r.why = "move at least %d ft first" % int(sp.requires.moved)
 		return r
-	if sp.get("requires", {}).get("mounted", false) and not t.has("mount") and not c.has_flag(t, "own_mount"):
+	if sp.get("requires", {}).get("mounted", false) and not c.counts_mounted(t):
 		r.why = "must be mounted"
 		return r
 	if has_kw(ab, "Ninjutsu") and c.has_cond(t, "ninjutsu_ap_minus") and ab.has_ap:

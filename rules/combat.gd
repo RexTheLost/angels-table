@@ -399,6 +399,16 @@ func has_flag(t: Dictionary, f: String) -> bool:
 	return ch != null and (profile(t).get("flags", []) as Array).has(f)
 
 
+## Mounted for abilities that need it: riding a mount, an own-mount ability, or the Arachne
+## breakthrough ("you count as mounted for the purposes of abilities that require you to be
+## mounted"; user's report 2026-12-03: "words", an Arachne Cavalier).
+func counts_mounted(t: Dictionary) -> bool:
+	if t.has("mount") or has_flag(t, "own_mount"):
+		return true
+	var ch: Character = characters.get(int(t.id))
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+
+
 func active() -> bool:
 	return bool(state.combat.get("active", false))
 

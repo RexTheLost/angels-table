@@ -669,7 +669,7 @@ func party_down() -> bool:
 	return not pcs.is_empty() and pcs.all(func(t): return int(t.get("hp", 0)) <= 0)
 
 
-## The whole party fell. Mercy: the fight ends, everyone is back on their feet at 1 HP and the
+## The whole party fell. Mercy: the fight ends, everyone is back on their feet at full HP and the
 ## AI tells what it cost them. Game over: the run ends.
 func quick_wipe() -> void:
 	var c := camp()
@@ -684,7 +684,8 @@ func quick_wipe() -> void:
 		if str(t.get("kind", "")) == "pc":
 			t.erase("dead")              # mercy: nobody dies of a mortal wound in this wipe
 			t.erase("downed")
-			t.hp = maxi(1, int(t.hp))
+			t.erase("prone")
+			t.hp = maxi(int(t.hp), int(t.get("max_hp", 1)))    # full HP (user's choice 2026-12-03; was 1 HP)
 	for t in tb.state.tokens.duplicate():
 		if str(t.get("side", "")) == "enemy":
 			tb.state.remove_token(int(t.id))

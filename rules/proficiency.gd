@@ -273,6 +273,10 @@ static func parse(rd: RulesData, text: String) -> Dictionary:
 			var before := t.substr(maxi(0, run[0].start - 20), mini(20, run[0].start))
 			if before.contains("either") or before.contains("choice between"):
 				has_or = has_or or run.size() > 1
+			# "one of the following weapon groups: A, B, C and D" (Rogue): a choice, not all four
+			var before40 := t.substr(maxi(0, run[0].start - 45), mini(45, run[0].start))
+			if before40.contains("one of the following") or before40.contains("one of these"):
+				has_or = has_or or run.size() > 1
 			if has_or and run.size() > 1:
 				out.picks.append({"count": 1, "options": run.map(func(h): return h.name), "label": "choice"})
 			else:
