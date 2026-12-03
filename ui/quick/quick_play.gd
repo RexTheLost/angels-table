@@ -208,6 +208,9 @@ func add_random(role: String, race := "", seed_value := -1) -> void:
 	if seed_value < 0:
 		seed_value = randi()
 	var b := AutoBuilder.make(rd, role, seed_value, race, "", Pregens.extra_for(str(opts.level)))
+	var taken: Array = party.map(func(p): return str(p.sheet.get("name", "")))
+	if taken.has(b.name):
+		b.name = AutoBuilder.name_not_in(taken, seed_value)
 	party.append({"sheet": AutoBuilder.sheet(b), "from": "random", "role": role, "race": race, "seed": seed_value,
 		"desc": "%s %s" % [str(b.race().get("name", "")), AutoBuilder.ROLES[role].label.to_lower()]})
 	msg.text = ""

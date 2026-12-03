@@ -2419,6 +2419,22 @@ func test_auto_builder_and_earned_spirit_core() -> void:
 	eq(e.clim_budget(), RulesConst.START_CLIM + int(e.bt_totals().clim) + 4000, "earned Clim counts for gear")
 
 
+
+## Found by AI-vs-AI Quick Play runs (0.26.1): staffs / wands / guns are weapons at the table,
+## generated fights leave out freak-HP monsters, random party names don't repeat.
+func test_weapon_kinds_typical_monsters_unique_names() -> void:
+	var rd := RulesData.open()
+	for id in ["staff--two-handed-", "wand--one-handed-", "heavy-blade--two-handed-"]:
+		check(Combat.is_weapon(rd.find("items", "itemId", id)), "%s is a weapon" % id)
+	var b := AutoBuilder.make(rd, "mage", 5)
+	var ws: Array = Combat.weapons_for(b.build(), rd).map(func(w): return str(w.name))
+	check(ws.size() >= 2 and ws[0] != "Unarmed", "an auto-built mage has its staff to attack with: %s" % [ws])
+	var mons := Encounter.typical(rd.get_list("monsters"))
+	check(not mons.any(func(m): return str(m.name) == "Giant Prismatic Slime"), "the 250 HP Heroic F slime isn't a typical Heroic F")
+	check(mons.size() > rd.get_list("monsters").size() * 0.8, "most monsters stay (%d)" % mons.size())
+	check(not AiGm.monster_menu(rd).any(func(m): return str(m.name) == "Giant Prismatic Slime"), "the AI GM's spawn list leaves it out too")
+	var taken := ["Nox Coldiron"]
+	check(AutoBuilder.name_not_in(taken, 7) != "Nox Coldiron", "a second random hero gets another name")
 ## Scripted GM (no model): walks a Quick Play plan scene by scene - the hook with a social check,
 ## an obstacle's checks, the planned fight, its aftermath with an award, then the ending.
 func test_scripted_gm_walks_a_run() -> void:

@@ -42,6 +42,24 @@ static func rank_of(m: Dictionary) -> String:
 	return "heroic"
 
 
+## The monsters without the odd ones far tougher than their rank and danger usually are (over
+## twice the median HP of their rank + danger: a 250 HP Heroic F slime among 70 HP ones). The
+## rank weights assume a typical monster, so generated fights (Quick Play, the AI GM's spawn
+## list) leave the odd ones out; the GM can still place them by hand.
+static func typical(monsters: Array) -> Array:
+	var hps := {}
+	for m in monsters:
+		var k := "%s|%s" % [rank_of(m), danger_letter(m)]
+		if not hps.has(k):
+			hps[k] = []
+		hps[k].append(CharacterBuilder.leading_int(m.get("hp", "0")))
+	for k in hps:
+		(hps[k] as Array).sort()
+	return monsters.filter(func(m):
+		var v: Array = hps["%s|%s" % [rank_of(m), danger_letter(m)]]
+		return CharacterBuilder.leading_int(m.get("hp", "0")) <= int(v[v.size() / 2]) * 2)
+
+
 ## {party: player count, avg_sc, weight: enemies in player-equivalents, ratio, label}
 static func rate(players: Array, enemies: Array) -> Dictionary:
 	var sc := 0

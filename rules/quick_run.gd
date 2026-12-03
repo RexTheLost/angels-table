@@ -89,18 +89,7 @@ static func _allowed(rd: RulesData, sc: int, pool: Array) -> Array:
 		var d := DANGER_ORDER.find(Encounter.danger_letter(m))
 		return d >= 0 and d <= top and not "(Summon)" in str(m.get("type", "")) \
 			and CharacterBuilder.leading_int(m.get("hp", "0")) > 0)
-	# leave out the odd ones far tougher than their rank and danger usually are (a 250 HP Heroic F
-	# slime among 70 HP ones): the rank weights assume a typical monster of that rank
-	var hps := {}
-	for m in all:
-		var k := "%s|%s" % [Encounter.rank_of(m), Encounter.danger_letter(m)]
-		if not hps.has(k):
-			hps[k] = []
-		hps[k].append(CharacterBuilder.leading_int(m.get("hp", "0")))
-	all = all.filter(func(m):
-		var v: Array = hps["%s|%s" % [Encounter.rank_of(m), Encounter.danger_letter(m)]]
-		v.sort()
-		return CharacterBuilder.leading_int(m.get("hp", "0")) <= int(v[v.size() / 2]) * 2)
+	all = Encounter.typical(all)
 	var themed := all.filter(func(m): return pool.is_empty() or pool.any(func(w): return w in str(m.get("type", ""))))
 	return themed if themed.size() >= 4 else all
 

@@ -41,7 +41,7 @@ Use few actions. Ask for a check when the outcome of something a character tries
 ## Bestiary entries the model may spawn: the lower danger grades first.
 static func monster_menu(rd: RulesData) -> Array:
 	var order := ["F", "F+", "E", "D", "D+", "C"]
-	var all: Array = rd.get_list("monsters").filter(func(m): return order.has(str(m.get("dangerLevel", ""))))
+	var all: Array = Encounter.typical(rd.get_list("monsters").filter(func(m): return order.has(str(m.get("dangerLevel", "")))))
 	all.sort_custom(func(a, b): return order.find(str(a.dangerLevel)) < order.find(str(b.dangerLevel)))
 	return all.slice(0, MAX_MONSTERS)
 

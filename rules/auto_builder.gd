@@ -88,6 +88,18 @@ static func sheet(b: CharacterBuilder) -> Dictionary:
 	return d
 
 
+## A random name nobody in `taken` has (two random heroes in one party never share a name).
+static func name_not_in(taken: Array, seed_value: int) -> String:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value
+	var nm := ""
+	for i in 60:
+		nm = "%s %s" % [FIRST[r.randi() % FIRST.size()], LAST[r.randi() % LAST.size()]]
+		if not taken.has(nm):
+			break
+	return nm
+
+
 func random_name() -> String:
 	return "%s %s" % [FIRST[rng.randi() % FIRST.size()], LAST[rng.randi() % LAST.size()]]
 
