@@ -211,8 +211,17 @@ AI GM
   quests and story log. The rules engine checks everything it does. Its enemies use their own
   abilities (areas aimed at foes only, heals when hurt) and reaction abilities.
 - Story from the GM's outline or invented; tone set per campaign.
-- Whoever hosts brings their own model: Ollama on their own PC, or any OpenAI-compatible or
-  Anthropic API with their own key. Nobody connects to anyone else's AI.
+- Whoever hosts brings their own model. Model presets, each with a short how-to: Built-in model
+  (llama.cpp + Qwen3 1.7B or 4B, downloaded once on the PC, then offline; Windows only), Ollama on
+  this PC, Free fast API (Groq / OpenRouter, own key), Claude / OpenAI key (best story), Other
+  OpenAI-compatible address (LM Studio...), or No AI (scripted GM, Quick Play runs). Nobody
+  connects to anyone else's AI.
+- Hybrid (Quick Play default): the game's scripted GM runs checks, fights, scene moves and
+  awards, and the model writes the narration and NPC lines (the script's text if the model is
+  slower than 40 s or fails). Or "Model in charge" (the model decides).
+- Enemy turns: the game decides by default (instant; the model adds a flavour line if it answers
+  within 8 s), or the model decides.
+- Streaming: the GM's text appears under the log as the model writes it (on the host).
 
 Online play
 - The GM hosts, players join with a 6-letter room code and bring their character.

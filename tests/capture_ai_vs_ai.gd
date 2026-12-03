@@ -2,7 +2,10 @@ extends SceneTree
 ## Watch mode: a whole Quick Play run with the AI on both sides (heroes and enemies), nobody
 ## touching anything. Saves the game log (game_log.txt) and screenshots along the way.
 ##   python D:/AI/scratch/tmp/gquiet.py D:/AI/angels-table --script res://tests/capture_ai_vs_ai.gd
-## User args (after --): provider=scripted|ollama  model=<name>  mins=<time limit>  seed=<n>
+## User args (after --): provider=scripted|ollama|builtin|script  model=<name>  mins=<time limit>  seed=<n>
+##   split=hybrid|model  enemy_ai=game|model  exe=<llama-server.exe> gguf=<model file> (builtin
+##   with local files)  until_scene=<n> (stop once the n-th scene starts; 0 = play to the end)
+##   provider=script: canned narration lines stand in for a model (tests Hybrid + streaming)
 
 var out_dir := "D:/AI/scratch/tmp/at_aivsai"
 var fails := 0
@@ -55,8 +58,19 @@ func _run() -> void:
 	var keep_ai = session.settings.get("quick_ai")
 	var keep_q = session.settings.get("quick")
 	var provider := arg("provider", "scripted")
-	var cf := {"provider": provider, "url": LlmClient.default_url(provider) if provider != "scripted" else "",
-		"model": arg("model", ""), "heroes": true}
+	var cf := {"provider": provider, "url": LlmClient.default_url(provider) if provider not in ["scripted", "script"] else "",
+		"model": arg("model", "qwen3-1.7b" if provider == "builtin" else ("script" if provider == "script" else "")), "heroes": true,
+		"split": arg("split", "hybrid"), "enemy_ai": arg("enemy_ai", "game")}
+	if arg("exe", "") != "":
+		BuiltinModel.test_exe = arg("exe", "")
+		BuiltinModel.test_model = arg("gguf", "")
+	if provider == "script":
+		LlmClient.queued.clear()
+		for i in 400:
+			LlmClient.queued.append("Model line %d: the wind turns cold as the party presses on, and every shadow seems to watch them." % i)
+	var until_scene := int(arg("until_scene", "0"))
+	var live_seen := 0
+	var live_shot := false
 	session.settings.quick_ai = cf
 	var mins := float(arg("mins", "20"))
 
@@ -104,8 +118,20 @@ func _run() -> void:
 	var last_status := 0
 	var last_note := ""
 	var deadline := Time.get_ticks_msec() + int(mins * 60000)
+	var scenes_seen: Array = []
 	while not bool(q.get("done", false)) and Time.get_ticks_msec() < deadline:
 		await frames(10)
+		if t.live_label.visible:
+			live_seen += 1
+			if not live_shot and t.live_label.text.length() > 60:
+				live_shot = true
+				await shot("live_streaming")
+		var sn := str(c.scene(c.current_scene).get("name", ""))
+		if not sn in scenes_seen:
+			scenes_seen.append(sn)
+		if until_scene > 0 and scenes_seen.size() >= until_scene:
+			await frames(60)
+			break
 		if Time.get_ticks_msec() - last_status > 15000:
 			last_status = Time.get_ticks_msec()
 			var a: Dictionary = t.ai_gm.ai()
@@ -132,7 +158,22 @@ func _run() -> void:
 	shots += 1
 	await shot("%02d_end" % shots)
 	var done := bool(q.get("done", false))
-	ok(done, "the run finished on its own (%.1f min)" % ((Time.get_ticks_msec() - t0) / 60000.0))
+	if until_scene > 0:
+		ok(scenes_seen.size() >= until_scene, "the run reached scene %d on its own (%.1f min)" % [until_scene, (Time.get_ticks_msec() - t0) / 60000.0])
+	else:
+		ok(done, "the run finished on its own (%.1f min)" % ((Time.get_ticks_msec() - t0) / 60000.0))
+	var model_lines := 0
+	var fallbacks := 0
+	for e in t.state.roll_log:
+		var tx := str(e.get("text", e)) if typeof(e) == TYPE_DICTIONARY else str(e)
+		if "GM:" in tx and ("Model line" in tx or provider != "script"):
+			model_lines += 1
+		if "the game's own text is used" in tx:
+			fallbacks += 1
+	print("MODEL: %d GM lines, %d fallbacks to the script, live line seen %d frames" % [model_lines, fallbacks, live_seen])
+	if provider == "script" and str(cf.split) == "hybrid":
+		ok(t.state.roll_log.any(func(e): return "Model line" in (str(e.get("text", "")) if typeof(e) == TYPE_DICTIONARY else str(e))), "Hybrid: the model's narration is in the log")
+		ok(live_seen > 0, "the narration streamed in (live line shown)")
 	var lines: Array = []
 	lines.append("AI vs AI Quick Play run: %s" % q.title)
 	lines.append("Provider: %s %s" % [provider, cf.model])
@@ -159,5 +200,6 @@ func _run() -> void:
 	session.campaign = null
 	await frames(2)
 	rm_dir(test_root)
+	BuiltinModel.inst().stop()
 	print("ai_vs_ai capture: %d failed" % fails)
 	quit()

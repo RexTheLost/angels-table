@@ -2468,3 +2468,46 @@ func test_scripted_gm_walks_a_run() -> void:
 	var r2 := ScriptedGm.step(q, "C", names, {}, [], "")
 	var r3 := ScriptedGm.step(q, "C", names, {}, [], "")
 	eq(str(r2.narration), str(r3.narration), "scripted: the same run reads the same (seeded)")
+
+
+func test_model_presets_streaming_hybrid_text() -> void:
+	# presets: older settings map to the new picker; each preset sets provider / address / key
+	eq(ModelSetup.preset_of({"provider": "openai", "url": "https://api.groq.com/openai/v1"}), "fast", "a Groq address is the free fast API preset")
+	eq(ModelSetup.preset_of({"provider": "openai", "url": "https://api.openai.com/v1"}), "best", "OpenAI is the best-story preset")
+	eq(ModelSetup.preset_of({"provider": "openai", "url": "http://127.0.0.1:1234/v1"}), "custom", "LM Studio is Other")
+	eq(ModelSetup.preset_of({"provider": "anthropic"}), "best", "Anthropic is the best-story preset")
+	eq(ModelSetup.preset_of({"provider": "ollama"}), "ollama", "Ollama stays Ollama")
+	var cf := {}
+	ModelSetup.apply_preset(cf, "fast", "openrouter")
+	check(cf.provider == "openai" and "openrouter.ai" in str(cf.url) and cf.key_name == "openrouter", "OpenRouter: OpenAI-style API, own key slot")
+	ModelSetup.apply_preset(cf, "best")
+	check(cf.provider == "anthropic" and cf.key_name == "anthropic", "best story defaults to Claude")
+	eq(ModelSetup.key_name({"provider": "openai"}), "openai", "older settings keep their key")
+	ModelSetup.apply_preset(cf, "builtin")
+	check(cf.provider == "builtin" and BuiltinModel.MODELS.has(str(cf.model)), "built-in picks the quick model")
+	var d := {}
+	ModelSetup.defaults(d)
+	check(d.split == "hybrid" and d.enemy_ai == "game", "new setups: Hybrid, the game plays enemy turns")
+	# streaming lines from each kind of server
+	eq(LlmClient.stream_piece("ollama", '{"message":{"content":"Hel"},"done":false}'), "Hel", "Ollama stream line")
+	eq(LlmClient.stream_piece("openai", 'data: {"choices":[{"delta":{"content":"lo"}}]}'), "lo", "OpenAI stream line")
+	eq(LlmClient.stream_piece("builtin", "data: [DONE]"), "", "end of an OpenAI stream")
+	eq(LlmClient.stream_piece("anthropic", 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"!"}}'), "!", "Anthropic stream line")
+	eq(LlmClient.stream_piece("anthropic", 'event: ping'), "", "Anthropic events are skipped")
+	eq(LlmClient.split_url("https://api.groq.com/openai/v1/chat/completions"), {"host": "api.groq.com", "port": 443, "path": "/openai/v1/chat/completions", "tls": true}, "https address split")
+	eq(LlmClient.split_url("http://127.0.0.1:39271/v1/chat/completions").port, 39271, "local port")
+	eq(LlmClient.strip_think("<think>hmm</think> Hello"), "Hello", "reasoning dropped")
+	eq(LlmClient.strip_think("Hi <think>still go"), "Hi", "unfinished reasoning dropped while streaming")
+	# the narration of a JSON answer while it is still arriving
+	eq(AiGm.partial_narration('{"narration": "The door cre'), "The door cre", "partial narration")
+	eq(AiGm.partial_narration('{"narration": "A \\"word\\" here", "actions": ['), "A \"word\" here", "escapes in narration")
+	eq(AiGm.partial_narration('{"actions": []'), "", "no narration yet")
+	# Hybrid narration clean-up
+	eq(AiGm.clean_narration("GM: The rain falls on the old road."), "The rain falls on the old road.", "label removed")
+	eq(AiGm.clean_narration('{"narration": "Torches gutter in the hall.", "actions": []}'), "Torches gutter in the hall.", "JSON wrapper read")
+	eq(AiGm.clean_narration("ok"), "", "too short to use")
+	var txt := AiGm.narrate_text({"title": "The Taken", "hook": "Get them back."}, "Village", ["Ana"], {"Ana": "I ask around"}, ["Ana Insight: 17 vs DC 15, success"], "", "The elder sighs.", [{"type": "check", "who": "Ana", "skill": "Perception", "dc": 15}], [])
+	check("The elder sighs." in txt and "Ana makes a Perception check" in txt and "17 vs DC 15" in txt, "the narrator gets the draft, the roll and the next check")
+	# built-in model files
+	check(BuiltinModel.MODELS["qwen3-1.7b"].size > 1000000000 and str(BuiltinModel.ENGINE.url).ends_with("vulkan-x64.zip"), "built-in model + engine pinned")
+	eq(BuiltinModel.gb(1107409472), "1.0 GB", "sizes shown in GB")

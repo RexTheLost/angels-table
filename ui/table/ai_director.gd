@@ -8,6 +8,8 @@ extends Node
 
 const ROUND_TIMEOUT := 60.0          # seconds after the first declaration before it answers anyway
 const CONCLUSION_WAIT := 30          # full GM: seconds for the party's encounter-conclusion actions
+const HYBRID_WAIT := 40.0            # Hybrid: seconds the model gets to write a beat before the script's text is used
+const FLAVOUR_WAIT := 8.0            # enemy turns by the game: seconds for the model's flavour line
 
 var tb: Node3D
 var llm: LlmClient
@@ -15,6 +17,7 @@ var thinking := false
 var status := ""
 var _enemy_turn := ""                # "<round>:<token id>" being decided
 var _conclusion_at := 0
+var _flavouring := false
 
 
 func _init(table: Node3D) -> void:
@@ -50,6 +53,16 @@ func scripted() -> bool:
 	return str(cfg().get("provider", "")) == "scripted"
 
 
+## Hybrid split (Quick Play runs with a model): the scripted GM decides, the model narrates.
+func hybrid() -> bool:
+	return not scripted() and str(cfg().get("split", "model")) == "hybrid" and not AiGm.quick_of(camp()).is_empty()
+
+
+## Enemy turns picked by the game (instantly) instead of asking the model.
+func game_enemies() -> bool:
+	return scripted() or str(cfg().get("enemy_ai", "model")) == "game"
+
+
 func enabled() -> bool:
 	return camp() != null and bool(cfg().get("enabled", false))
 
@@ -71,7 +84,7 @@ static func set_key(provider: String, key: String) -> void:
 
 func _apply_cfg() -> void:
 	var cf := cfg()
-	llm.configure(cf, key_for(str(cf.get("provider", "ollama"))))
+	llm.configure(cf, key_for(ModelSetup.key_name(cf)))
 
 
 func ai() -> Dictionary:
@@ -166,17 +179,27 @@ func run_round(extra := "") -> void:
 	var r: Dictionary = {"ok": true, "text": "", "error": ""}
 	var parsed := {}
 	var errors: Array = []
-	if scripted():
-		# no model: the scripted GM answers from the run plan (rules/scripted_gm.gd)
+	if scripted() or hybrid():
+		# no model: the scripted GM answers from the run plan (rules/scripted_gm.gd).
+		# Hybrid: the same, and the model rewrites the narration (the script's text if it can't)
 		await tb.get_tree().process_frame
 		parsed = ScriptedGm.answer(tb, c, a.declared, a.results, extra)
+		if hybrid() and str(parsed.narration) != "":
+			status = "Telling..."
+			var told: String = await _tell(parsed, a.declared, a.results, extra)
+			if camp() == null:
+				thinking = false
+				return
+			if told != "":
+				parsed.narration = told
 	else:
 		var sys := AiGm.system_prompt(tb.rd, str(cf.mode), str(cf.tone), AiGm.monster_menu(tb.rd), not AiGm.quick_of(c).is_empty())
 		var user := AiGm.state_text(tb, c, str(cf.get("outline", ""))) + "\n\n" + AiGm.round_text(a.declared, a.results, extra)
 		var msgs: Array = [{"role": "system", "content": sys}]
 		msgs.append_array((a.history as Array).slice(maxi(0, (a.history as Array).size() - AiGm.HISTORY * 2)))
 		msgs.append({"role": "user", "content": user})
-		r = await llm.chat(msgs)
+		r = await llm.chat(msgs, true, 900, func(t): tb.live_log(_gm_line(AiGm.partial_narration(t))))
+		tb.live_log("")
 		if r.ok:
 			parsed = AiGm.parse(str(r.text))
 			errors = _check_all(parsed.actions)
@@ -216,6 +239,33 @@ func run_round(extra := "") -> void:
 			apply_action(act)
 	c.save()
 	tb.camp_ui.refresh()
+
+
+func _gm_line(text: String) -> String:
+	return "" if text.strip_edges() == "" else "[color=#6a3fa0][b]GM:[/b][/color] " + text.replace("[", "(").replace("]", ")")
+
+
+## Hybrid: the model writes up the beat the scripted GM decided (streamed into the log as it
+## comes). "" when it's too slow or answers badly: the script's own text is used then.
+func _tell(parsed: Dictionary, declared: Dictionary, results: Array, extra: String) -> String:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	var recent: Array = []
+	for h in (ai().history as Array).slice(-6):
+		if str(h.get("role", "")) == "assistant":
+			var d = JSON.parse_string(str(h.content))
+			if typeof(d) == TYPE_DICTIONARY and str(d.get("narration", "")) != "":
+				recent.append(str(d.narration).left(240))
+	var user := AiGm.narrate_text(q, str(c.scene(c.current_scene).get("name", "")), party_names(), declared, results, extra,
+		str(parsed.narration), parsed.actions, recent.slice(-2))
+	var r: Dictionary = await llm.chat([{"role": "system", "content": AiGm.narrator_prompt(str(cfg().get("tone", "heroic")))},
+		{"role": "user", "content": user}], false, 350, func(t): tb.live_log(_gm_line(t)), HYBRID_WAIT)
+	tb.live_log("")
+	if not r.ok:
+		if camp() != null:
+			_log("[color=#7a6446](the model was slow or failed, so the game's own text is used: %s)[/color]" % str(r.error).left(120))
+		return ""
+	return AiGm.clean_narration(str(r.text))
 
 
 func _check_all(actions: Array) -> Array:
@@ -426,16 +476,20 @@ func enemy_turn(t: Dictionary) -> void:
 	thinking = true
 	_apply_cfg()
 	var opts := enemy_options(t)
-	if scripted():
+	if game_enemies():
+		# the game picks at once (no model, or "Enemy turns: the game decides"); a model adds
+		# a flavour line if it answers quickly
 		await tb.get_tree().process_frame
 		thinking = false
 		if camp() == null:
 			return
 		var pi := ScriptedGm.enemy_pick(opts, tb, t)
-		if str(cfg().mode) == "co":
+		if str(cfg().mode) == "co" and str(t.get("side", "")) == "enemy":
 			(ai().proposals as Array).append({"id": camp().new_id(), "action": {"type": "enemy", "token": int(t.id), "option": opts[pi]}})
 			tb.camp_ui.refresh()
 			return
+		if not scripted() and str(opts[pi].get("kind", "")) + str(opts[pi].get("ability", "")) != "":
+			_flavour(t, str(opts[pi].label))
 		await do_enemy(t, opts[pi])
 		return
 	var who := "the heroes" if str(t.get("side", "")) == "party" else "the enemies"
@@ -458,6 +512,21 @@ func enemy_turn(t: Dictionary) -> void:
 	if camp() == null:
 		return       # the table closed while the model was thinking
 	await do_enemy(t, opt)
+
+
+## One line of flavour from the model for a move the game picked; dropped if it's slow or
+## the model is busy with something else.
+func _flavour(t: Dictionary, label: String) -> void:
+	if _flavouring or llm.busy:
+		return
+	_flavouring = true
+	var r: Dictionary = await llm.chat([{"role": "user", "content": AiGm.flavour_prompt(t, label, str(cfg().get("tone", "heroic")))}], false, 60, Callable(), FLAVOUR_WAIT)
+	_flavouring = false
+	if not r.ok or camp() == null:
+		return
+	var line := AiGm.clean_narration(str(r.text))
+	if line != "":
+		tb._log("[color=#6a3fa0][b]GM:[/b][/color] [i]%s[/i]" % line.left(220))
 
 
 func do_enemy(t: Dictionary, opt: Dictionary) -> void:

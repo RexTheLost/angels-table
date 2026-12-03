@@ -57,7 +57,7 @@ func _run() -> void:
 	rm_dir(test_root)
 	var keep_ai = session.settings.get("quick_ai")
 	var keep_q = session.settings.get("quick")
-	session.settings.quick_ai = {"provider": "script", "url": "", "model": "script"}
+	session.settings.quick_ai = {"provider": "script", "url": "", "model": "script", "split": "model", "enemy_ai": "model"}
 
 	# ---- the run plan on its own
 	var rd := RulesData.open()

@@ -1758,68 +1758,12 @@ func _ai_tab() -> void:
 	hc.toggled.connect(func(on): cf.heroes = on; save.call())
 	body.add_child(hc)
 	body.add_child(tb._heading("Model"))
-	var pr := _row()
-	var po := OptionButton.new()
-	var provs := ["ollama", "openai", "anthropic", "scripted"]
-	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API", "No AI: scripted GM (Quick Play runs)"]:
-		po.add_item(p)
-	po.select(maxi(0, provs.find(str(cf.get("provider", "ollama")))))
-	po.item_selected.connect(func(i):
-		cf.provider = provs[i]
-		cf.url = LlmClient.default_url(provs[i]) if provs[i] != "scripted" else ""
-		cf.model = ""
-		save.call()
-		refresh())
-	pr.add_child(po)
-	if str(cf.get("provider", "")) == "scripted":
-		body.add_child(_t(_dim("No model: the scripted GM runs a Quick Play run from its plan (scenes, checks, the planned fights, the ending). It can't run an ordinary campaign: pick a model for that.")))
+	var mbox := VBoxContainer.new()
+	mbox.add_theme_constant_override("separation", 6)
+	body.add_child(mbox)
+	ModelSetup.build(mbox, cf, func(): tb.ai_gm._apply_cfg(); save.call(), refresh, tb.ai_gm.llm, not AiGm.quick_of(c).is_empty())
+	if ModelSetup.preset_of(cf) == "scripted":
 		return
-	var ur := _row()
-	var ul := Label.new()
-	ul.text = "Address "
-	ur.add_child(ul)
-	var ue := LineEdit.new()
-	ue.text = str(cf.get("url", ""))
-	ue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ue.text_changed.connect(func(x): cf.url = x.strip_edges(); save.call())
-	ur.add_child(ue)
-	if str(cf.get("provider", "ollama")) != "ollama":
-		var kr := _row()
-		var kl := Label.new()
-		kl.text = "API key "
-		kr.add_child(kl)
-		var ke := LineEdit.new()
-		ke.secret = true
-		ke.placeholder_text = "stored only on this device"
-		ke.text = AiDirector.key_for(str(cf.provider))
-		ke.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var prov := str(cf.provider)
-		ke.text_changed.connect(func(x): AiDirector.set_key(prov, x))
-		kr.add_child(ke)
-	var mr := _row()
-	var ml := Label.new()
-	ml.text = "Model "
-	mr.add_child(ml)
-	var me := LineEdit.new()
-	me.text = str(cf.get("model", ""))
-	me.placeholder_text = "e.g. gemma4:e2b"
-	me.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	me.text_changed.connect(func(x): cf.model = x.strip_edges(); save.call())
-	mr.add_child(me)
-	var models_box := HFlowContainer.new()
-	mr.add_child(tb._button("List models", func():
-		tb.ai_gm._apply_cfg()
-		for ch in models_box.get_children():
-			ch.queue_free()
-		var names: Array = await tb.ai_gm.llm.list_models()
-		if names.is_empty():
-			models_box.add_child(_t("[color=#9c2a1c]No models found at that address (is it running? right key?).[/color]"))
-		for n in names.slice(0, 40):
-			var nm := str(n)
-			models_box.add_child(tb._button(nm, func(): cf.model = nm; save.call(); refresh()))))
-	body.add_child(models_box)
-	if str(cf.get("provider", "ollama")) == "ollama":
-		body.add_child(_t(_dim("Ollama runs on your own PC: on this PC use http://127.0.0.1:11434. Hosting from a phone or Quest? Use your own PC's address on your network, or an API with your own key.")))
 	body.add_child(tb._heading("Story outline (optional)"))
 	body.add_child(_t(_dim("A premise, places, villains, what the party is after. Leave it empty and the AI invents the adventure. Quests, notes and the session summaries are its memory too.")))
 	var ol := TextEdit.new()
@@ -1828,14 +1772,6 @@ func _ai_tab() -> void:
 	ol.text = str(cf.get("outline", ""))
 	ol.text_changed.connect(func(): cf.outline = ol.text; save.call())
 	body.add_child(ol)
-	var tr := _row()
-	var res: RichTextLabel = _t("")
-	tr.add_child(tb._button("Test the connection", func():
-		tb.ai_gm._apply_cfg()
-		res.text = "[color=#7a6446]Asking the model...[/color]"
-		var r2: Dictionary = await tb.ai_gm.llm.chat([{"role": "user", "content": 'Reply with the JSON {"ok": true}'}], true, 30)
-		res.text = ("[color=#2f6b2a]It answers: %s[/color]" % str(r2.text).left(120)) if r2.ok else ("[color=#9c2a1c]%s[/color]" % str(r2.error))))
-	body.add_child(res)
 
 
 # ================================================================ housing + animals (step 12)

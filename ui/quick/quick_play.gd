@@ -347,7 +347,7 @@ func add_file(path: String) -> void:
 func ai_cfg() -> Dictionary:
 	var cf = Session.settings.get("quick_ai", {})
 	if typeof(cf) != TYPE_DICTIONARY or cf.is_empty():
-		cf = {"provider": "ollama", "url": LlmClient.default_url("ollama"), "model": ""}
+		cf = {"provider": "ollama", "url": LlmClient.default_url("ollama"), "model": "", "split": "hybrid", "enemy_ai": "game"}
 		Session.settings.quick_ai = cf
 	return cf
 
@@ -358,26 +358,14 @@ func _save_ai() -> void:
 
 func _fill_ai() -> void:
 	for c in ai_box.get_children():
+		ai_box.remove_child(c)       # at once: the new rows keep their names
 		c.queue_free()
 	var cf := ai_cfg()
 	var hint := Label.new()
-	hint.text = "Bring your own model: Ollama on this PC, or an API with your own key. It stays on this device."
+	hint.text = "Pick who tells the story. Whatever you bring stays on this device."
 	hint.theme_type_variation = "Hint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ai_box.add_child(hint)
-	var po := OptionButton.new()
-	po.name = "Provider"
-	var provs := ["ollama", "openai", "anthropic", "scripted"]
-	for p in ["Ollama (your own PC)", "OpenAI-compatible API (OpenRouter, Groq, LM Studio...)", "Anthropic API", "No AI: scripted GM (built in, no model needed)"]:
-		po.add_item(p)
-	po.select(maxi(0, provs.find(str(cf.get("provider", "ollama")))))
-	po.item_selected.connect(func(i):
-		cf.provider = provs[i]
-		cf.url = LlmClient.default_url(provs[i]) if provs[i] != "scripted" else ""
-		cf.model = ""
-		_save_ai()
-		_fill_ai())
-	ai_box.add_child(po)
 	var hc := CheckBox.new()
 	hc.name = "AiHeroes"
 	hc.text = "Watch mode: the AI plays the heroes too"
@@ -385,73 +373,8 @@ func _fill_ai() -> void:
 	hc.button_pressed = bool(cf.get("heroes", false))
 	hc.toggled.connect(func(on): cf.heroes = on; _save_ai())
 	ai_box.add_child(hc)
-	if str(cf.get("provider", "")) == "scripted":
-		var sl := Label.new()
-		sl.name = "ScriptedNote"
-		sl.text = "The scripted GM runs the run from the game's own plan: set scenes, hooks, obstacles and checks, the planned fights and the ending, with enemies played by simple rules. No typing needed, nothing to install. Less surprising than a real model."
-		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ai_box.add_child(sl)
-		return
-	var ur := HBoxContainer.new()
-	ai_box.add_child(ur)
-	var ul := Label.new()
-	ul.text = "Address "
-	ur.add_child(ul)
-	var ue := LineEdit.new()
-	ue.text = str(cf.get("url", ""))
-	ue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ue.text_changed.connect(func(x): cf.url = x.strip_edges(); _save_ai())
-	ur.add_child(ue)
-	if str(cf.get("provider", "ollama")) != "ollama":
-		var kr := HBoxContainer.new()
-		ai_box.add_child(kr)
-		var kl := Label.new()
-		kl.text = "API key "
-		kr.add_child(kl)
-		var ke := LineEdit.new()
-		ke.secret = true
-		ke.placeholder_text = "stored only on this device"
-		ke.text = AiDirector.key_for(str(cf.provider))
-		ke.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var prov := str(cf.provider)
-		ke.text_changed.connect(func(x): AiDirector.set_key(prov, x))
-		kr.add_child(ke)
-	var mr := HBoxContainer.new()
-	mr.add_theme_constant_override("separation", 8)
-	ai_box.add_child(mr)
-	var ml := Label.new()
-	ml.text = "Model "
-	mr.add_child(ml)
-	var me := LineEdit.new()
-	me.name = "Model"
-	me.text = str(cf.get("model", ""))
-	me.placeholder_text = "e.g. gemma4:e2b"
-	me.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	me.text_changed.connect(func(x): cf.model = x.strip_edges(); _save_ai())
-	mr.add_child(me)
-	var models_box := HFlowContainer.new()
-	var res := Label.new()
-	res.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mr.add_child(UiTheme.button("Find models", "magnifying-glass", func():
-		llm.configure(cf, AiDirector.key_for(str(cf.provider)))
-		for ch in models_box.get_children():
-			ch.queue_free()
-		res.text = "Looking..."
-		var names: Array = await llm.list_models()
-		res.text = "" if not names.is_empty() else "No models found at that address (is it running? the right key?)."
-		for n in names.slice(0, 40):
-			var nm := str(n)
-			var b := Button.new()
-			b.text = nm
-			b.pressed.connect(func(): cf.model = nm; me.text = nm; _save_ai())
-			models_box.add_child(b)))
-	mr.add_child(UiTheme.button("Test", "quill-ink", func():
-		llm.configure(cf, AiDirector.key_for(str(cf.provider)))
-		res.text = "Asking the model..."
-		var r2: Dictionary = await llm.chat([{"role": "user", "content": 'Reply with the JSON {"ok": true}'}], true, 30)
-		res.text = ("It answers. Ready to play." if r2.ok else str(r2.error))))
-	ai_box.add_child(models_box)
-	ai_box.add_child(res)
+	ModelSetup.build(ai_box, cf, _save_ai, _fill_ai, llm, true)
+	_save_ai()
 
 
 # ---------------------------------------------------------------- start
@@ -462,14 +385,19 @@ func start(host: bool, root := "") -> Campaign:
 		msg.text = "Add at least one hero to the party (or host online and let friends bring theirs)."
 		return null
 	var cf := ai_cfg()
-	if str(cf.get("provider", "")) != "scripted" and str(cf.get("model", "")).strip_edges() == "":
+	if str(cf.get("provider", "")) != "scripted" and (str(cf.get("model", "")).strip_edges() == "" or (str(cf.provider) == "builtin" and not BuiltinModel.ready_to_run(str(cf.model)))):
 		_no_model_dialog(host)
 		return null
 	_save_opts()
 	var sheets := party.map(func(p): return p.sheet)
 	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/props.json"))
 	var plan := QuickRun.plan(rd, sheets if not sheets.is_empty() else [{"spirit_core": 1000}], opts, randi())
-	var c := QuickRun.create_campaign(plan, catalog if catalog is Array else [], {"provider": cf.provider, "url": cf.url, "model": cf.model, "heroes": bool(cf.get("heroes", false))}, root)
+	var ai := {}
+	for k in ["provider", "url", "model", "heroes", "preset", "host", "key_name", "split", "enemy_ai"]:
+		if cf.has(k):
+			ai[k] = cf[k]
+	ai.heroes = bool(cf.get("heroes", false))
+	var c := QuickRun.create_campaign(plan, catalog if catalog is Array else [], ai, root)
 	Session.campaign = c
 	Session.quick_party = sheets
 	if host:
@@ -488,8 +416,8 @@ func _no_model_dialog(host: bool) -> void:
 	var pop := ConfirmationDialog.new()
 	pop.name = "NoModel"
 	pop.title = "No model set up"
-	pop.dialog_text = "The AI GM needs a model (Ollama on this PC, or an API with your key).
-Or play now with the built-in scripted GM: no model needed."
+	pop.dialog_text = "The AI GM needs a model (the built-in one downloaded, Ollama, or an API key).
+Or play now with the scripted GM: no model needed."
 	pop.ok_button_text = "Play with the scripted GM"
 	pop.cancel_button_text = "Set one up"
 	add_child(pop)
@@ -499,7 +427,7 @@ Or play now with the built-in scripted GM: no model needed."
 		start(host))
 	pop.canceled.connect(func():
 		pop.queue_free()
-		msg.text = "Pick a model below (Find models), then start."
+		msg.text = "Set up a model below (Download, or Find models), then start."
 		var me := ai_box.find_child("Model", true, false)
 		if me:
 			me.grab_focus())
@@ -508,8 +436,6 @@ Or play now with the built-in scripted GM: no model needed."
 
 func use_scripted() -> void:
 	var cf := ai_cfg()
-	cf.provider = "scripted"
-	cf.url = ""
-	cf.model = ""
+	ModelSetup.apply_preset(cf, "scripted")
 	_save_ai()
 	_fill_ai()

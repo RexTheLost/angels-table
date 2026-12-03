@@ -61,6 +61,7 @@ var ui: CanvasLayer
 var token_list: ItemList
 var info_box: VBoxContainer
 var log_label: RichTextLabel
+var live_label: RichTextLabel        # the AI GM's text while it is still being written (streaming)
 var roll_input: LineEdit
 var status_label: Label
 var monster_search := ""
@@ -2622,6 +2623,15 @@ func _build_ui() -> void:
 	log_label.add_theme_font_size_override("normal_font_size", 15)
 	log_label.add_theme_font_size_override("bold_font_size", 15)
 	lv.add_child(log_label)
+	live_label = RichTextLabel.new()
+	live_label.name = "LiveLine"
+	live_label.bbcode_enabled = true
+	live_label.fit_content = true
+	live_label.scroll_active = false
+	live_label.visible = false
+	live_label.add_theme_font_size_override("normal_font_size", 15)
+	live_label.add_theme_font_size_override("bold_font_size", 15)
+	lv.add_child(live_label)
 	var rr := HBoxContainer.new()
 	lv.add_child(rr)
 	roll_input = LineEdit.new()
@@ -3035,6 +3045,14 @@ func _check_tricks(t: Dictionary, r: Dictionary) -> void:
 
 func _mark(ok: bool) -> String:
 	return "[color=#%s]✓ success[/color]" % C_OK.to_html(false) if ok else "[color=#%s]✗ fail[/color]" % C_BAD.to_html(false)
+
+
+## Shows text that is still being written under the log (the AI GM streaming); "" hides it.
+func live_log(bb: String) -> void:
+	if live_label == null:
+		return
+	live_label.visible = bb != ""
+	live_label.text = bb
 
 
 func _log(bb: String) -> void:

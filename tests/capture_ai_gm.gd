@@ -74,6 +74,8 @@ func _run() -> void:
 	cf.enabled = true
 	cf.mode = "full"
 	cf.provider = "script"
+	cf.split = "model"
+	cf.enemy_ai = "model"     # this test checks the model picking enemy moves
 	ai.llm.scripted = [
 		'{"narration": "Fog rolls over the ford. Something splashes in the reeds.", "actions": [{"type": "check", "who": "Rhea", "skill": "Perception", "dc": 15}]}',
 		'{"narration": "Two robed figures rise from the water!", "actions": [{"type": "spawn", "monster": "acolyte", "count": 2}, {"type": "combat", "start": true}, {"type": "quest", "title": "Find out who sent the acolytes"}]}',

@@ -658,6 +658,31 @@ AI GM MODEL (user's answers 2026-12-02)
 - Setup screen presets, each with a short how-to: Built-in model, Ollama on this PC, Free fast
   API (Groq / OpenRouter, the player's own key), Claude / OpenAI key (best story).
 - Still true: whoever hosts brings their own model; the user's Ollama is never shared.
+- Built 2026-12-02:
+  - ui/model_setup.gd (ModelSetup): the picker shared by the Quick Play setup and the campaign
+    AI GM tab. cf.preset builtin / ollama / fast (cf.host groq|openrouter) / best (cf.host
+    anthropic|openai) / custom / scripted; cf.key_name is the key-store slot (older settings use
+    the provider name). cf.split hybrid|model (Quick Play runs only), cf.enemy_ai game|model.
+    New and older settings get Hybrid + game enemy turns when the picker is shown; a campaign
+    that never opens it keeps the old way (missing key = model).
+  - ai/builtin_model.gd (BuiltinModel): downloads llama.cpp b12932 (win vulkan x64 zip, GitHub)
+    and the unsloth Qwen3 GGUF (1.7B Q4_K_M 1.1 GB / 4B-Instruct-2507 Q4_K_M 2.5 GB, Hugging
+    Face) to user://builtin_ai, checks size + SHA-256, runs llama-server.exe on 127.0.0.1:39271
+    (-ngl 999, then CPU if that fails; --reasoning-budget 0 + enable_thinking false), stops it
+    when the game closes. A server left on the port from a crash is reused if it has the model.
+  - ai/llm_client.gd: provider "builtin" (OpenAI API on the local server); streaming through
+    HTTPClient for Ollama (JSON lines), OpenAI-style and Anthropic (server-sent events);
+    time_limit; <think> parts dropped.
+  - AiDirector: hybrid() runs ScriptedGm.answer, then _tell asks the model (AiGm.narrator_prompt
+    + narrate_text: run, scene, declarations, rolls, the script's draft, the next checks; 350
+    tokens, 40 s) and streams it via table.live_log (a line under the log); clean_narration or
+    the script's text. game_enemies(): ScriptedGm.enemy_pick, then _flavour (one sentence, 8 s,
+    skipped when the model is busy). Model in charge streams AiGm.partial_narration.
+  - Tests: run_tests (presets, stream lines, partial narration, clean-up), capture_model_setup.gd
+    (every preset's rows), capture_ai_vs_ai.gd args split= enemy_ai= exe= gguf= until_scene=
+    (provider=script: canned lines). Real run: the built-in path with a local llama-server build
+    + a Qwen3.5 2B GGUF narrated the first scenes, streamed, no fallbacks.
+  - Players' devices get the finished line only (the live line is on the host).
 
 STEP 12 CONTENT (user's answers 2026-11-25)
 -------------------------------------------

@@ -275,3 +275,80 @@ Quick Play actions (this is a planned run):
 ## "a" or "an" before a word ("an Insight check").
 static func article(word: String) -> String:
 	return "an" if word.length() > 0 and "AEIOUaeiou".contains(word[0]) else "a"
+
+
+# ---------------------------------------------------------------- Hybrid: the model narrates
+
+## Hybrid split: the scripted GM decides what happens, the model only writes it up.
+static func narrator_prompt(tone: String) -> String:
+	return "You are the narrator of a tabletop RPG run (tone: %s). The game has already decided what happens; you only tell it, vividly, in 2 to 5 sentences of plain prose, second person plural for the party. Keep every fact you are given: names, places, who must make which check, results and rewards. Give NPCs a line of speech in quotes when they talk. No lists, no headings, no JSON, no rules talk, nothing about dice." % TONES.get(tone, TONES.heroic)
+
+
+## What to narrate: the run, the scene, what the players did, the rolls, the game's own draft
+## (the scripted text) and the checks / events that follow.
+static func narrate_text(q: Dictionary, scene_name: String, party: Array, declared: Dictionary, results: Array, extra: String, draft: String, actions: Array, recent: Array) -> String:
+	var lines: Array = []
+	lines.append("Run: \"%s\" - %s" % [q.get("title", ""), q.get("hook", "")])
+	lines.append("Scene: %s. Party: %s." % [scene_name, ", ".join(party)])
+	if not recent.is_empty():
+		lines.append("Story so far (last beats): " + " / ".join(recent))
+	for who in declared:
+		lines.append("%s does: %s" % [who, declared[who]])
+	if not results.is_empty():
+		lines.append("Rolls: " + "; ".join(results))
+	if extra != "":
+		lines.append("Note: " + extra)
+	var follows: Array = []
+	for a in actions:
+		if str(a.get("type", "")) != "note":
+			follows.append(describe(a))
+	lines.append("The game's draft of this beat (rewrite it, keep its facts): " + draft)
+	if not follows.is_empty():
+		lines.append("Right after your text: %s. Lead into that." % "; ".join(follows))
+	lines.append("Write the narration now.")
+	return "\n".join(lines)
+
+
+## A model's narration cleaned up (quotes, "GM:" labels, a stray JSON wrapper); "" if unusable.
+static func clean_narration(text: String) -> String:
+	var t := text.strip_edges()
+	if t.begins_with("{"):
+		t = str(parse(t).narration)
+	for p in ["GM:", "Narrator:", "Narration:", "**GM:**"]:
+		if t.begins_with(p):
+			t = t.trim_prefix(p).strip_edges()
+	if t.length() > 2 and t.begins_with("\"") and t.ends_with("\"") and t.count("\"") == 2:
+		t = t.substr(1, t.length() - 2)
+	t = t.replace("[", "(").replace("]", ")")      # no BBCode from the model
+	return t.left(1500) if t.length() >= 20 else ""
+
+
+## The "narration" text of a JSON answer that is still arriving ("" until it starts).
+static func partial_narration(text: String) -> String:
+	var k := text.find("\"narration\"")
+	if k < 0:
+		return ""
+	var i := text.find("\"", text.find(":", k + 11) + 1)
+	if i < 0:
+		return ""
+	var out := ""
+	i += 1
+	while i < text.length():
+		var ch := text[i]
+		if ch == "\\":
+			if i + 1 >= text.length():
+				break
+			var n := text[i + 1]
+			out += {"n": "\n", "t": " ", "\"": "\"", "\\": "\\", "/": "/"}.get(n, "")
+			i += 2
+			continue
+		if ch == "\"":
+			break
+		out += ch
+		i += 1
+	return out
+
+
+## One short flavour sentence for a move the game already picked (enemy turns: the game decides).
+static func flavour_prompt(who: Dictionary, label: String, tone: String) -> String:
+	return "Tabletop RPG fight (tone: %s). %s does this: %s. Describe it in ONE short vivid sentence, present tense, no dice or numbers." % [TONES.get(tone, TONES.heroic), who.get("name", "?"), label]
