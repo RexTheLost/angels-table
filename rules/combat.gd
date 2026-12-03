@@ -166,6 +166,15 @@ func profile(t: Dictionary) -> Dictionary:
 		p.guard = 0
 		p.evasion = int(p.get("evasion", 0)) + 3
 		p.dodge = int(p.get("dodge", 0)) + 6
+	elif beast_form(t) == "dog-form":
+		# Dog Form: "You lose 2 guard and 4 block, but gain a +1 Size bonus to Evasion and Dodge."
+		# Small Doggy: "Instead of the usual bonuses and penalties, you instead lose 4 guard and 8 Block
+		# but gain a +2 Size bonus to Evasion and Dodge."
+		var small := has_bt(t, "small-doggy--cu-sith-")
+		p.guard = maxi(0, int(p.get("guard", 0)) - (4 if small else 2))
+		p.block = maxi(0, int(p.get("block", 0)) - (8 if small else 4))
+		p.evasion = int(p.get("evasion", 0)) + (2 if small else 1)
+		p.dodge = int(p.get("dodge", 0)) + (2 if small else 1)
 	# wards and Mind Connection held up lower the caster's max mana (Alarm 1, Explosive 2, link 1)
 	var held := 0
 	for z in state.zones:
@@ -429,22 +438,49 @@ func counts_mounted(t: Dictionary) -> bool:
 
 ## Cait Sith Cat Form active (its lasting effect).
 func in_cat_form(t: Dictionary) -> bool:
+	return beast_form(t) == "cat-form"
+
+
+## Animal forms and the breakthrough that frees each one ("You may use abilities like normal while
+## in <form> and may use One-Handed weapon ... no longer breaks on damage"):
+##   cat-form (Cait Sith) - Combat Kitty; dog-form (Cu Sith) - Combat Doggy; seal-cloak (Selkie) - Navy Seal.
+const BEAST_FORMS := {"cat-form": "combat-kitty--cait-sith-", "dog-form": "combat-doggy--cu-sith-", "seal-cloak": "navy-seal--selkie-"}
+const FORM_NAMES := {"cat-form": "Cat Form", "dog-form": "Dog Form", "seal-cloak": "Seal Form"}
+
+
+## The animal form the token is in ("" = none).
+static func beast_form(t: Dictionary) -> String:
 	for e in t.get("effects", []):
-		if str(e.get("id", "")) == "cat-form":
-			return true
-	return false
+		if BEAST_FORMS.has(str(e.get("id", ""))):
+			return str(e.id)
+	return ""
+
+
+## Its breakthrough (Combat Kitty / Combat Doggy / Navy Seal) is owned.
+func form_freed(t: Dictionary) -> bool:
+	var f := beast_form(t)
+	var ch: Character = characters.get(int(t.id))
+	return f != "" and ch != null and (ch.creation.get("breakthroughs", []) as Array).has(BEAST_FORMS[f])
+
+
+func has_bt(t: Dictionary, id: String) -> bool:
+	var ch: Character = characters.get(int(t.id))
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has(id)
+
+
+func end_form(t: Dictionary) -> void:
+	var effs: Array = t.get("effects", [])
+	t.effects = effs.filter(func(e): return not BEAST_FORMS.has(str(e.get("id", ""))))
 
 
 ## Combat Kitty: "You may use abilities like normal while in cat form and may use One-Handed weapon
 ## ... Your cat form no longer breaks on damage."
 func combat_kitty(t: Dictionary) -> bool:
-	var ch: Character = characters.get(int(t.id))
-	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("combat-kitty--cait-sith-")
+	return has_bt(t, "combat-kitty--cait-sith-")
 
 
 func end_cat_form(t: Dictionary) -> void:
-	var effs: Array = t.get("effects", [])
-	t.effects = effs.filter(func(e): return str(e.get("id", "")) != "cat-form")
+	end_form(t)
 
 
 ## Curse of Vampirism taken (a vampire PC).
@@ -519,6 +555,10 @@ func speed_of(t: Dictionary) -> int:
 	if has_flag(t, "tiny_walk") and not bool(t.get("flying", false)) and state.mount_of(t).is_empty() and not has_flag(t, "hover"):
 		s = mini(s, 5)       # Tiny Pixie: "When walking (and not hovering or flying)" speed 5 ft - a pixie's
 		                     # passive Hover (Trait II) means it isn't walking
+	if beast_form(t) == "seal-cloak" and state.mount_of(t).is_empty() and not bool(t.get("flying", false)):
+		s = mini(s, 5)       # Seal Form: "your land speed is reduced to 5" (swim 80 ft is the GM's: no water rules)
+	if has_cond(t, "horse_step"):
+		s += 30              # Horse Step Acceleration: "+30 movement speed"; its Line Movement is in TableState.reach_for
 	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
 	s += 5 * cond_value(t, "windflow")  # Plume Treading Art
 	return s / 2 if has_cond(t, "slow") else s
@@ -583,6 +623,11 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 		if c.has(tc) and n in DamageTypes.TYPE_IMMUNE[tc]:
 			lines.append("   %s is immune to %s (%s)." % [t.name, n.capitalize(), cond_label(tc, 0)])
 			return lines
+	if n in ["petrified", "calcification"] and has_flag(t, "petrify_immune"):
+		# Stoneskin: "You are immune to Petrification" (Calcification is "partial petrification").
+		# Statue Form still works: it is the Nio's own transformation, not a petrifying effect.
+		lines.append("   %s is immune to petrification (Stoneskin)." % t.name)
+		return lines
 	if n in ["stun", "root", "fear"] and source >= 0 and hostile(state.token(int(source)), t) and t.has("hp"):
 		if (t.get("rage_immune", []) as Array).has(n) and has_cond(t, "rage"):
 			lines.append("   %s is immune to %s while raging (Break Free)." % [t.name, n.capitalize()])
@@ -809,13 +854,28 @@ const SUN_DAMAGE := 10
 
 
 func in_sunlight(t: Dictionary) -> bool:
-	return state.sun and not in_magic_dark(TableState.cell_of(t)) and not bool(t.get("parasol", false))
+	return sun_damage(t) > 0
+
+
+## What the sun does to this vampire each round: 10 (the sun), 5 (only a Suryan's Solar Radiance:
+## "This light counts as sunlight, though any negative effects a creature suffers from it are
+## halved" - her own light included) or 0 (shade, magical darkness or an open parasol).
+func sun_damage(t: Dictionary) -> int:
+	if bool(t.get("parasol", false)) or in_magic_dark(TableState.cell_of(t)):
+		return 0
+	if state.sun:
+		return SUN_DAMAGE
+	for o in state.tokens:
+		if has_flag(o, "solar") and alive(o) and distance_ft(o, t) <= int(o.get("solar_radius", 60)):
+			return SUN_DAMAGE / 2
+	return 0
 
 
 func sun_burn(t: Dictionary) -> Array[String]:
-	var lines: Array[String] = ["   The sun burns %s (vampire): %d true damage, max HP -%d until a rest." % [t.name, SUN_DAMAGE, SUN_DAMAGE]]
-	lines.append_array(apply_damage(t, SUN_DAMAGE, true, "true"))
-	var cut := mini(SUN_DAMAGE, int(t.get("max_hp", 1)) - 1)
+	var n := sun_damage(t)
+	var lines: Array[String] = ["   The %s burns %s (vampire): %d true damage, max HP -%d until a rest." % ["sun" if n >= SUN_DAMAGE else "solar radiance (halved)", t.name, n, n]]
+	lines.append_array(apply_damage(t, n, true, "true"))
+	var cut := mini(n, int(t.get("max_hp", 1)) - 1)
 	t.max_hp = int(t.get("max_hp", 1)) - cut
 	t.sun_lost = int(t.get("sun_lost", 0)) + cut
 	t.hp = mini(int(t.hp), int(t.max_hp))
@@ -1532,7 +1592,9 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 	if int(att.id) == int(def.id):
 		r.why = "can't attack itself"
 		return r
-	if bool(att.get("parasol", false)) and bool(w.get("two_handed", false)) and not "ornamental" in str(w).to_lower():
+	if bool(att.get("parasol", false)) and bool(w.get("two_handed", false)) and not "ornamental" in str(w).to_lower() and not has_flag(att, "tail"):
+		# (Prehensile Tail: "carry objects with your tail ... must not require physical strength and you
+		# cannot wield weapons with your tail" - a parasol is an object, not a weapon: the tail holds it)
 		# the parasol is held "in one hand" (an Ornamental weapon mod may be the parasol itself)
 		r.why = "one hand holds the parasol: no two-handed weapon"
 		return r
@@ -1541,11 +1603,18 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 		# weapons and abilities, not other basic attacks)
 		r.why = "in Cat Form: only Light melee attacks"
 		return r
-	if in_cat_form(att) and not combat_kitty(att) and str(w.get("name", "Unarmed")) != "Unarmed" and not is_opportunity(kind):
-		r.why = "in Cat Form: no weapons (Combat Kitty allows One-Handed ones)"
+	var form := beast_form(att)
+	if form in ["dog-form", "seal-cloak"] and bool(w.get("ranged", false)) and not is_opportunity(kind) and not kind.begins_with("thrown") and kind != "rock":
+		r.why = "in %s: melee attacks only" % FORM_NAMES[form]      # Dog Form: "only melee unarmed attacks"; Seal Form: melee without weapons
 		return r
-	if in_cat_form(att) and combat_kitty(att) and bool(w.get("two_handed", false)):
-		r.why = "in Cat Form: One-Handed weapons only (Combat Kitty)"
+	if form in ["dog-form", "seal-cloak"] and (kind.begins_with("thrown") or kind == "rock") and not form_freed(att):
+		r.why = "in %s: melee attacks only" % FORM_NAMES[form]
+		return r
+	if form != "" and not form_freed(att) and str(w.get("name", "Unarmed")) != "Unarmed" and not is_opportunity(kind):
+		r.why = "in %s: no weapons (%s allows One-Handed ones)" % [FORM_NAMES[form], {"cat-form": "Combat Kitty", "dog-form": "Combat Doggy", "seal-cloak": "Navy Seal"}[form]]
+		return r
+	if form != "" and form_freed(att) and bool(w.get("two_handed", false)):
+		r.why = "in %s: One-Handed weapons only" % FORM_NAMES[form]
 		return r
 	if att.has("grappled_by"):
 		r.why = "grappled: can't attack"
@@ -2006,9 +2075,10 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 	var max_hp := int(t.get("max_hp", t.hp))
 	lines.append("   %s: %d / %d HP%s." % [t.name, int(t.hp), max_hp,
 		(" (%d temp)" % int(t.temp_hp)) if int(t.temp_hp) > 0 else ""])
-	if in_cat_form(t) and not combat_kitty(t):
-		end_cat_form(t)      # "If you take damage in Cat Form, you immediately return to your normal form."
-		lines.append("   %s is knocked out of Cat Form." % t.name)
+	if beast_form(t) in ["cat-form", "dog-form"] and not form_freed(t):
+		# "If you take damage in Cat (Dog) Form, you immediately return to your normal form." (Seal Form has no such line)
+		lines.append("   %s is knocked out of %s." % [t.name, FORM_NAMES[beast_form(t)]])
+		end_form(t)
 	if int(t.hp) > 0:
 		return lines
 	# Grunts die at 0; player characters and heroic / boss humanoids go down; other heroic

@@ -3949,8 +3949,9 @@ func _combat_tools(t: Dictionary) -> void:
 			_log("   %s %s a parasol." % [t.name, "opens" if on else "closes"])
 			_after_combat_change())
 		info_box.add_child(ps)
-		if state.sun and not bool(t.get("parasol", false)):
-			info_box.add_child(_rich("[color=#9c2a1c]In sunlight: 10 true damage and -10 max HP at the start of each turn.[/color]"))
+		var sd := c.sun_damage(t)
+		if sd > 0:
+			info_box.add_child(_rich("[color=#9c2a1c]In sunlight%s: %d true damage and -%d max HP at the start of each turn.[/color]" % ["" if sd >= Combat.SUN_DAMAGE else " (solar radiance, halved)", sd, sd]))
 	_ability_list(t)
 	# movement kind
 	var mrow := HBoxContainer.new()
@@ -5439,6 +5440,9 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	if sp.has("effects"):
 		for tgt in targets:
 			for l in a.apply_effects(user, tgt, sp.effects, vars):
+				_log(l)
+		if str(ab.get("id", "")) == "consume-enemy" and cmb().has_bt(user, "flesheater--jiangshi-"):
+			for l in a.flesheater(user):
 				_log(l)
 		if (sp.effects as Array).any(func(e): return e.has("foretell")) and user.has("foretell") and int(user.get("mana", 0)) >= 1 and not _auto_for(user):
 			# Foretell: "you may spend 1 mana to reroll the dice once"

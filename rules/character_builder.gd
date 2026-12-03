@@ -463,11 +463,12 @@ func size() -> String:
 		if m:
 			sz = m.get_string(1)
 	sz = {"T": "Tiny", "S": "Small", "M": "Medium", "L": "Large", "H": "Huge"}.get(sz, sz).capitalize()
-	var ch := RegEx.create_from_string("(?i)(?:become (tiny|small|medium|large|huge) size|size becomes (tiny|small|medium|large|huge))")
+	# ("Your size is Small instead of Medium" - Small Specimen)
+	var ch := RegEx.create_from_string("(?i)(?:become (tiny|small|medium|large|huge) size|size becomes (tiny|small|medium|large|huge)|size is (tiny|small|medium|large|huge) instead)")
 	for id in breakthroughs:
 		var m := ch.search(text_of(breakthrough(id), "description"))
 		if m:
-			sz = (m.get_string(1) + m.get_string(2)).capitalize()
+			sz = (m.get_string(1) + m.get_string(2) + m.get_string(3)).capitalize()
 	return sz
 
 
@@ -1105,6 +1106,10 @@ func divine_type() -> String:
 
 
 func mystic_eye_slots() -> int:
+	# 8 Eyes: "up to 8 Mystic Eyes instead of the regular 2"; Third Eye: "up to 3 ... instead of the
+	# regular 2". Both replace the regular 2, so together it is the larger one (8), not 9.
+	if breakthroughs.has("8-eyes--spiderfolk-"):
+		return 8
 	return 3 if breakthroughs.has("third-eye") else 2
 
 

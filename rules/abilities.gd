@@ -280,9 +280,11 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		return r
 	var ph := c.phase() if c.active() else ""
 	var sp := spec(ab)
-	if c.in_cat_form(t) and not c.combat_kitty(t) and str(ab.get("id", "")) != "cat-form" and str(ab.get("item", "")) == "":
-		# (Combat Kitty: "You may use abilities like normal while in cat form" - without it, you can't)
-		r.why = "in Cat Form (Combat Kitty lets you use abilities)"
+	var form := Combat.beast_form(t)
+	if form != "" and not c.form_freed(t) and str(ab.get("id", "")) != form and str(ab.get("item", "")) == "":
+		# (Combat Kitty / Combat Doggy / Navy Seal: "You may use abilities like normal while in <form>" -
+		# without it you can't; Seal Form says it outright: "you can only take basic actions")
+		r.why = "in %s (%s lets you use abilities)" % [Combat.FORM_NAMES[form], {"cat-form": "Combat Kitty", "dog-form": "Combat Doggy", "seal-cloak": "Navy Seal"}[form]]
 		return r
 	# AP / RP / mana
 	r.ap = x if ab.x_ap else int(ab.ap)
@@ -824,6 +826,21 @@ func _until(code: String, user: Dictionary, target: Dictionary) -> Dictionary:
 
 
 ## Apply a list of effects from `user` onto `target`. vars: {x, damage}.
+## Flesheater (Jiangshi): "When using Consume Enemy, you may consider that your food for the day and
+## regain mana equal to a normal ration" (a ration = 2 mana, rules/rest.gd). A vampire eats it too,
+## but the Curse of Vampirism says "You no longer regenerate mana from eating": no ration mana
+## (Consume Enemy's own 1 mana is the ability's effect, taken from a creature, so it stays).
+const RATION_MANA := 2
+
+
+func flesheater(user: Dictionary) -> Array[String]:
+	if c.is_vampire(user):
+		return ["   Flesheater: the body counts as today's food, but a vampire regains no mana from eating."] as Array[String]
+	var mx := int(c.profile(user).max_mana)
+	user.mana = clampi(int(user.get("mana", mx)) + RATION_MANA, 0, maxi(0, mx))
+	return ["   Flesheater: the body counts as today's food: +%d mana (%d / %d). No more mana from food until a rest." % [RATION_MANA, int(user.mana), mx]] as Array[String]
+
+
 func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in := {}) -> Array[String]:
 	var lines: Array[String] = []
 	var vars := vars_in.duplicate()

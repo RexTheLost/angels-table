@@ -780,6 +780,123 @@ func test_edge_case_combat() -> void:
 	check(fr.others.has(Vector2i(4, 6)) and not fr.enemies.has(Vector2i(4, 6)), "4 Tiny on a square: a 5th may pass but not stop")
 
 
+## Edge cases round 2 (2026-12-03): forms, sunlight sources, eye slots, sizes, free classes.
+func test_edge_case_round2() -> void:
+	var rd := RulesData.open()
+	var bld := func(race: String, sub: String, bts: Array) -> CharacterBuilder:
+		var b := CharacterBuilder.new(rd)
+		b.set_race(race)
+		b.subrace_id = sub
+		for x in bts:
+			b.add_breakthrough(x)
+		return b
+	eq(bld.call("chimera", "cowfolk", ["small-specimen--cowfolk-"]).size(), "Small", "Small Specimen: 'Your size is Small instead of Medium'")
+	eq(bld.call("chimera", "spiderfolk", ["8-eyes--spiderfolk-", "third-eye"]).mystic_eye_slots(), 8, "8 Eyes + Third Eye: 8 slots, not 9")
+	eq(bld.call("chimera", "spiderfolk", ["third-eye"]).mystic_eye_slots(), 3, "Third Eye alone: 3")
+	eq(int(bld.call("fae", "selkie", []).free_classes().get("hydromancer", 0)), 2, "Blue Soul: Hydromancer unlocked at level 2")
+	check(bld.call("chimera", "pigfolk", []).is_free_class("merchant"), "Mercantile: Merchant unlocked")
+	check(bld.call("fae", "gnome", []).is_free_class("miner"), "Mining Expertise: Miner unlocked")
+	var sh: CharacterBuilder = bld.call("chimera", "sheepfolk", [])
+	eq(sh.class_requirement_status("aetherie").status, "ok", "Highly Sensitive to Magic: Aetherie without its requirement")
+	eq(int(sh.class_cost("aetherie", 1).exp), 100, "and 100 EXP cheaper (tier 2 unlock 200 -> 100)")
+
+	var s := TableState.new()
+	s.map = BattleMap.new(14, 10)
+	var mk := func(name: String, cell: Array, side := "party") -> Dictionary:
+		return s.add_token({"name": name, "kind": "pc", "side": side, "cell": cell, "hp": 50, "max_hp": 50})
+	var dog: Dictionary = mk.call("Dog", [1, 1])
+	var small: Dictionary = mk.call("Small dog", [1, 3])
+	var seal: Dictionary = mk.call("Seal", [1, 5])
+	var navy: Dictionary = mk.call("Navy", [1, 7])
+	var cat: Dictionary = mk.call("Cat", [5, 1])
+	var horse: Dictionary = mk.call("Horse", [5, 5])
+	var sun: Dictionary = mk.call("Sun", [9, 1])
+	var rat: Dictionary = mk.call("Rat", [9, 3])
+	var nio: Dictionary = mk.call("Nio", [9, 5])
+	var hop: Dictionary = mk.call("Hopper", [9, 7])
+	var foe := s.add_token({"name": "Acolyte", "kind": "monster", "side": "enemy", "cell": [6, 1], "hp": 30, "max_hp": 30, "monster": "acolyte"})
+	var ally: Dictionary = mk.call("Ally", [4, 1])
+	var chars := {int(dog.id): bld.call("fae", "cu-sith", ["combat-doggy--cu-sith-"]).build(),
+		int(small.id): bld.call("fae", "cu-sith", ["small-doggy--cu-sith-"]).build(),
+		int(seal.id): bld.call("fae", "selkie", []).build(), int(navy.id): bld.call("fae", "selkie", ["navy-seal--selkie-"]).build(),
+		int(cat.id): bld.call("fae", "cait-sith", []).build(), int(horse.id): bld.call("chimera", "horse-folk", []).build(),
+		int(sun.id): bld.call("youkai", "suryan", ["curse-of-vampirism"]).build(), int(rat.id): bld.call("chimera", "ratfolk", ["curse-of-vampirism"]).build(),
+		int(nio.id): bld.call("youkai", "nio", []).build(), int(hop.id): bld.call("youkai", "jiangshi", ["curse-of-vampirism", "flesheater--jiangshi-"]).build()}
+	var c := Combat.new(s, Dice.new(3), rd, chars)
+	var unarmed := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	var sword := {"name": "Sword", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	var great := {"name": "Greatsword", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": true}
+	# Dog Form / Small Doggy / Combat Doggy
+	var g0 := int(c.profile(small).guard)
+	var b0 := int(c.profile(small).block)
+	var e0 := int(c.profile(small).evasion)
+	small.effects = [{"id": "dog-form", "kind": "transformation"}]
+	eq(int(c.profile(small).guard), maxi(0, g0 - 4), "Small Doggy: -4 Guard instead of -2")
+	eq(int(c.profile(small).block), maxi(0, b0 - 8), "Small Doggy: -8 Block")
+	eq(int(c.profile(small).evasion), e0 + 2, "Small Doggy: +2 Evasion")
+	small.cell = [5, 2]
+	foe.cell = [6, 2]
+	check(c.attack_check(small, foe, "heavy", unarmed).ok, "Dog Form: any melee unarmed attack (Heavy too)")
+	check(not c.attack_check(small, foe, "light", sword).ok, "Dog Form: no weapons without Combat Doggy")
+	c.apply_damage(small, 3)
+	check(Combat.beast_form(small) == "", "Dog Form ends on damage")
+	dog.effects = [{"id": "dog-form", "kind": "transformation"}]
+	dog.cell = [7, 2]
+	check(c.attack_check(dog, foe, "light", sword).ok, "Combat Doggy: One-Handed weapons")
+	check(not c.attack_check(dog, foe, "light", great).ok, "Combat Doggy: not two-handed ones")
+	c.apply_damage(dog, 3)
+	check(Combat.beast_form(dog) == "dog-form", "Combat Doggy: the form doesn't break on damage")
+	# Seal Form / Navy Seal
+	seal.effects = [{"id": "seal-cloak", "kind": "transformation"}]
+	navy.effects = [{"id": "seal-cloak", "kind": "transformation"}]
+	eq(c.speed_of(seal), 5, "Seal Form: land speed 5")
+	var abl := Abilities.new(c)
+	var cards: Array = abl.list_for(navy).filter(func(cd): return str(cd.id) == "seal-cloak")
+	check(not cards.is_empty(), "a Selkie has the Seal Cloak card")
+	var other: Array = abl.list_for(navy).filter(func(cd): return str(cd.kind) not in ["passive", "interlude"] and str(cd.id) != "seal-cloak")
+	check(not other.is_empty(), "and another usable card to test with")
+	if not other.is_empty():
+		check(str(abl.check(seal, other[0]).why).contains("Seal Form"), "Seal Form: only basic actions (no abilities)")
+		check(not str(abl.check(navy, other[0]).why).contains("Seal Form"), "Navy Seal: abilities as normal")
+	c.apply_damage(seal, 3)
+	check(Combat.beast_form(seal) == "seal-cloak", "Seal Form doesn't end on damage (no such line)")
+	# Cat Form: Tiny, shares with allies only
+	cat.effects = [{"id": "cat-form", "kind": "transformation"}]
+	foe.cell = [6, 1]
+	var cb := s.blockers_for(cat)
+	check(not cb.others.has(Vector2i(4, 1)), "Cat Form: may stop in an ally's square")
+	check(cb.enemies.has(Vector2i(6, 1)), "Cat Form: not in an enemy's square (unlike a pixie)")
+	check(not s.blockers_for(ally).others.has(Vector2i(5, 1)), "an ally may stand on the cat's square")
+	check(s.blockers_for(foe).enemies.has(Vector2i(5, 1)), "an enemy can't")
+	# Horse Step: +30 ft, Line Movement
+	var sp0 := c.speed_of(horse)
+	c.add_condition(horse, "horse_step")
+	eq(c.speed_of(horse), sp0 + 30, "Horse Step: +30 ft")
+	var hr := s.reach_for(horse, 30)
+	check(hr.has(Vector2i(5, 8)) and not hr.has(Vector2i(6, 8)), "Horse Step: straight lines only")
+	# Suryan vampire: her own Solar Radiance counts as sunlight, halved
+	eq(c.sun_damage(sun), 5, "a Suryan vampire burns in her own light: halved (5)")
+	eq(c.sun_damage(rat), 5, "another vampire in her 60 ft light: 5")
+	sun.solar_radius = 5
+	eq(c.sun_damage(rat), 0, "radiance lowered to 5 ft: out of it")
+	s.sun = true
+	eq(c.sun_damage(sun), 10, "real sun: the full 10")
+	s.sun = false
+	# Ratfolk vampire: the tail holds the parasol
+	rat.parasol = true
+	rat.cell = [7, 1]
+	check(not str(c.attack_check(rat, foe, "heavy", great).why).contains("parasol"), "Prehensile Tail holds the parasol: two hands free")
+	# Nio: Stoneskin vs petrification
+	c.add_condition(nio, "petrified")
+	check(not c.has_cond(nio, "petrified"), "Stoneskin: immune to Petrification")
+	c.add_condition(nio, "calcification", 1)
+	check(not c.has_cond(nio, "calcification"), "and to Calcification (partial petrification)")
+	# Jiangshi vampire: Flesheater gives no ration mana
+	hop.mana = 0
+	abl.flesheater(hop)
+	eq(int(hop.mana), 0, "Flesheater + vampire: no mana from the meal")
+
+
 ## Text to speech (ui/speech.gd): which log lines count as chat / story, and the spoken words.
 func test_speech_lines() -> void:
 	check(Speech.is_chat("[b]Mira[/b]: hello"), "a chat line")

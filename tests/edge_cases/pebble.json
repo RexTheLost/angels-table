@@ -1,0 +1,200 @@
+{
+	"abilities": [
+		"cc310c04-2d58-4361-9629-49fcf0cf2e52",
+		"2f92a88c-c942-41aa-98b7-1211d213ebbf",
+		"f7e516b5-c5f4-4293-a083-76134276afae",
+		"072c6b14-3353-4cab-b17f-4be0bbadb3ae",
+		"f2d35fa5-937c-47b7-aa25-9c8ebf0e1ac1",
+		"00b12b00-5204-4a7f-9e08-97f662f1049f",
+		"5738cca5-a6c4-4889-b8f9-2162ba57b45c",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938"
+	],
+	"animals": [],
+	"armor_block": 8,
+	"armor_guard": 2,
+	"armor_penalty": {
+		"evasion": 4,
+		"initiative": 2
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"fighter": 3,
+		"miner": 4
+	},
+	"clim": 450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 0,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "miner",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 4
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 3
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--medium-": 1,
+			"healing-potion": 3,
+			"heavy-blade--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Pebble",
+		"notes": "Gnome: Mining Expertise starts Miner at level 1; burrowing.",
+		"prof_choices": {
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Heavy Blades",
+					"Polearms",
+					"Axes",
+					"Small weapons",
+					"Light Swords"
+				]
+			],
+			"ab:f2d35fa5-937c-47b7-aa25-9c8ebf0e1ac1": [
+				[
+					"Light Armor"
+				]
+			]
+		},
+		"race_id": "fae",
+		"race_main_choice": "",
+		"race_skill": "Intimidation",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "gnome"
+	},
+	"exp_unspent": 400,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--medium-": 1,
+		"healing-potion": 3,
+		"heavy-blade--two-handed-": 1
+	},
+	"languages": [
+		"Sylvan",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Pebble",
+	"notes": "Gnome: Mining Expertise starts Miner at level 1; burrowing.",
+	"procurement": {},
+	"proficiencies": [
+		"Pickaxe",
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Heavy Blades",
+		"Polearms",
+		"Axes",
+		"Small weapons",
+		"Light Swords"
+	],
+	"race_name": "Fae",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Small",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 10
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"agility": 1,
+		"cunning": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Gnome",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

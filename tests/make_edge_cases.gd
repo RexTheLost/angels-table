@@ -1,5 +1,5 @@
 extends SceneTree
-## Builds the 15 edge-case characters (combinations where rules are most likely to clash) through
+## Builds the edge-case characters (15 in round 1, 13 in round 2) (combinations where rules are most likely to clash) through
 ## the real CharacterBuilder, prints every validation error, and saves each sheet to
 ## tests/edge_cases/<id>.json (also copied into build/characters/edge-cases/ for the exe).
 ## Run: godot --headless --path . --script res://tests/make_edge_cases.gd
@@ -56,6 +56,46 @@ const SPECS := [
 		"bts": [["overrun--centaur-", {}], ["fast-movement--centaur-", {}]], "classes": [["cavalier", 8], ["hussar", 2]],
 		"items": ["polearm--two-handed-"],
 		"why": "Centaur: Horse Body + Own Mount + Charge with a Cavalier/Hussar who 'needs a mount'."},
+	# ---- round 2 (2026-12-03): forms, sunlight sources, free classes, eye slots, sizes
+	{"id": "solenne", "name": "Solenne", "race": "youkai", "sub": "suryan", "role": "mage", "exp": 400,
+		"bts": [["curse-of-vampirism", {}]], "classes": [["mage", 6], ["vampire", 2]],
+		"why": "A Suryan vampire: Solar Radiance 'counts as sunlight' and shines on herself; its negative effects are halved."},
+	{"id": "hopper", "name": "Hopper", "race": "youkai", "sub": "jiangshi", "role": "fighter", "exp": 400,
+		"bts": [["curse-of-vampirism", {}], ["flesheater--jiangshi-", {}]], "classes": [["fighter", 6], ["vampire", 2]],
+		"why": "A Jiangshi vampire: Consume Enemy's mana and Flesheater's 'food' vs the curse's no-mana-from-eating; Tireless 'always rested'."},
+	{"id": "biscuit", "name": "Biscuit", "race": "fae", "sub": "cu-sith", "role": "brawler", "exp": 200,
+		"bts": [["small-doggy--cu-sith-", {}], ["combat-doggy--cu-sith-", {}]], "classes": [["martial-artist", 6]],
+		"why": "Cu Sith: Small Doggy replaces Dog Form's numbers; Combat Doggy lifts 'only melee unarmed attacks' and the break."},
+	{"id": "marina", "name": "Marina", "race": "fae", "sub": "selkie", "role": "mage", "exp": 300,
+		"bts": [["navy-seal--selkie-", {}]], "classes": [["hydromancer", 5]],
+		"why": "Selkie: Blue Soul starts Hydromancer at level 2; Seal Form 'only basic actions' vs Navy Seal."},
+	{"id": "mittens", "name": "Mittens", "race": "fae", "sub": "cait-sith", "role": "rogue", "exp": 0,
+		"bts": [], "classes": [["rogue", 6]],
+		"why": "Cat Form is Tiny but may only 'occupy the same square as an ally' - not an enemy like other Tiny creatures."},
+	{"id": "gallop", "name": "Gallop", "race": "chimera", "sub": "horse-folk", "role": "fighter", "exp": 0,
+		"bts": [], "classes": [["cavalier", 6]], "items": ["polearm--two-handed-"],
+		"why": "Horse-Folk: Horse Step (+30 ft, Line Movement) and Explosive Advance at Encounter Start."},
+	{"id": "squeak", "name": "Squeak", "race": "chimera", "sub": "ratfolk", "role": "fighter", "exp": 300,
+		"bts": [["curse-of-vampirism", {}]], "classes": [["fighter", 6], ["vampire", 1]], "items": ["heavy-blade--two-handed-"],
+		"why": "A Ratfolk vampire: can the Prehensile Tail hold the parasol so both hands swing a two-handed blade?"},
+	{"id": "lamb", "name": "Lamb", "race": "chimera", "sub": "sheepfolk", "role": "mage", "exp": 300,
+		"bts": [], "classes": [["aetherie", 4]],
+		"why": "Sheepfolk: Highly Sensitive to Magic enters Aetherie without its requirements, 100 EXP cheaper."},
+	{"id": "porkchop", "name": "Porkchop", "race": "chimera", "sub": "pigfolk", "role": "rogue", "exp": 0,
+		"bts": [], "classes": [["merchant", 4], ["rogue", 4]],
+		"why": "Pigfolk: Mercantile starts Merchant unlocked at level 1 (free step)."},
+	{"id": "pebble", "name": "Pebble", "race": "fae", "sub": "gnome", "role": "fighter", "exp": 0,
+		"bts": [], "classes": [["miner", 4], ["fighter", 3]],
+		"why": "Gnome: Mining Expertise starts Miner at level 1; burrowing."},
+	{"id": "weaver", "name": "Weaver", "race": "chimera", "sub": "spiderfolk", "role": "rogue", "exp": 400,
+		"bts": [["8-eyes--spiderfolk-", {}], ["third-eye", {}]], "classes": [["rogue", 6]],
+		"why": "8 Eyes ('up to 8 instead of the regular 2') and Third Eye ('up to 3 instead of 2') together: 8, not 9."},
+	{"id": "granite", "name": "Granite", "race": "youkai", "sub": "nio", "role": "fighter", "exp": 300,
+		"bts": [], "classes": [["fighter", 8]],
+		"why": "Nio: Stoneskin 'immune to Petrification' yet Statue Form petrifies yourself."},
+	{"id": "bessie", "name": "Bessie", "race": "chimera", "sub": "cowfolk", "role": "fighter", "exp": 0,
+		"bts": [["small-specimen--cowfolk-", {}]], "classes": [["fighter", 6]], "items": ["armor--heavy-"],
+		"why": "Cowfolk Small Specimen (Small) with Dense Frame (pushed 5 ft less) in heavy armour."},
 ]
 
 

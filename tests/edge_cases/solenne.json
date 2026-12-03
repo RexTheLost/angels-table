@@ -1,0 +1,183 @@
+{
+	"abilities": [
+		"b447ce81-f722-4d68-8b70-7d22637b81c3",
+		"a5504234-ad88-4dcb-aef4-7de6300eb1ee",
+		"3c6940d2-6d86-4567-982e-0b5cd4f1c865",
+		"b1ed8f68-a653-4fef-b6e5-7412644d15a6",
+		"37fe1444-7c50-4872-a921-eee266503966",
+		"9715fbee-2690-46de-b1a5-9c1c97bf8273",
+		"33d83063-f127-408c-b059-f6d68f61fde9",
+		"bab2947c-4363-49a9-9b86-62610dc0c0e7",
+		"dbc1d4de-9383-46f1-bdf3-e6f38f164d0c",
+		"08743a13-c9eb-4178-bc08-ea40cc6739ed"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"mage": 6,
+		"vampire": 2
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 400,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"curse-of-vampirism"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "reason",
+				"id": "mage",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "",
+				"steps": 6
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "vampire",
+				"req_ok": false,
+				"skills": {},
+				"soul": "",
+				"steps": 2
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Solenne",
+		"notes": "A Suryan vampire: Solar Radiance 'counts as sunlight' and shines on herself; its negative effects are halved.",
+		"prof_choices": {},
+		"race_id": "youkai",
+		"race_main_choice": "",
+		"race_skill": "Magic",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": "suryan"
+	},
+	"exp_unspent": 700,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"healing-potion": 3,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Kiraran",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Solenne",
+	"notes": "A Suryan vampire: Solar Radiance 'counts as sunlight' and shines on herself; its negative effects are halved.",
+	"procurement": {},
+	"proficiencies": [
+		"Wand",
+		"Magic Staff",
+		"Unarmed"
+	],
+	"race_name": "Youkai",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"History": 5,
+		"Magic": 15
+	},
+	"soulmate": "",
+	"spirit_core": 700,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"focus": 1,
+		"presence": 1,
+		"reason": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "Suryan",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

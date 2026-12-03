@@ -1,0 +1,172 @@
+{
+	"abilities": [
+		"cc310c04-2d58-4361-9629-49fcf0cf2e52",
+		"f2e8511f-2106-43b1-8c3b-13c586665be1",
+		"e3f58539-aa7d-42c9-8407-87ae99e890ce",
+		"ee2dca0a-7920-427b-b1ad-7342afb07b5c",
+		"5ec49f45-f281-48f2-bacf-9a31c8498d9a",
+		"066aab0f-acdd-4963-b8c7-4e78c22d6d63",
+		"358336ec-4840-458a-bcbe-c42179a94155",
+		"10e564d5-ef8a-4376-84bc-889904a62ad9"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"martial-artist": 6
+	},
+	"clim": 1450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 200,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"small-doggy--cu-sith-",
+			"combat-doggy--cu-sith-"
+		],
+		"bt_choices": [
+			{},
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "martial-artist",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Perception": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"gauntlets--one-handed-": 1,
+			"healing-potion": 3
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Biscuit",
+		"notes": "Cu Sith: Small Doggy replaces Dog Form's numbers; Combat Doggy lifts 'only melee unarmed attacks' and the break.",
+		"prof_choices": {},
+		"race_id": "fae",
+		"race_main_choice": "",
+		"race_skill": "Medicine",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "cu-sith"
+	},
+	"exp_unspent": 600,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"gauntlets--one-handed-": 1,
+		"healing-potion": 3
+	},
+	"languages": [
+		"Sylvan",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Biscuit",
+	"notes": "Cu Sith: Small Doggy replaces Dog Form's numbers; Combat Doggy lifts 'only melee unarmed attacks' and the break.",
+	"procurement": {},
+	"proficiencies": [
+		"Unarmed"
+	],
+	"race_name": "Fae",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 10,
+		"Medicine": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"agility": 1,
+		"cunning": 1,
+		"fitness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Cu Sith",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

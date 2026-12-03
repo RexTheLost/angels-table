@@ -102,17 +102,20 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 		var mnt := mount_of(mover)
 		tr_size = SIZES.find(str(mnt.size if not mnt.is_empty() else mover.size))      # Trample: ride into enemies at least one size smaller than the mount
 	var tiny_mover := is_tiny(mover) and mount_of(mover).is_empty()
+	var cat_mover := in_cat_form(mover)
 	var tiny_count := {}
 	for t in tokens:
 		if int(t.id) == int(mover.id) or bool(t.get("dead", false)) or paired(mover, t):
 			continue   # the dead (and your own mount / rider) don't block
 		if is_tiny(t) and t.get("mount", null) == null:
 			tiny_count[cell_of(t)] = int(tiny_count.get(cell_of(t), 0)) + 1
+		var hostile_s: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		var hostile_t: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		if hostile_t and tr_size > 0 and SIZES.find(str(t.size)) < tr_size:
 			continue
-		if tiny_mover or is_tiny(t):
-			continue     # Tiny "doesn't occupy any space": it neither blocks nor is blocked (4-per-square cap below)
+		if (tiny_mover and not (cat_mover and hostile_s)) or (is_tiny(t) and not (in_cat_form(t) and hostile_s)):
+			continue     # Tiny "doesn't occupy any space": it neither blocks nor is blocked (4-per-square cap below);
+			             # Cat Form is Tiny but only "able to occupy the same square as an ally"
 		var hostile: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
 		for c in cells_of(t):
 			if hostile:
@@ -133,7 +136,15 @@ const MAX_TINY := 4
 
 
 static func is_tiny(t: Dictionary) -> bool:
-	return str(t.get("size", "")) == "Tiny"
+	return str(t.get("size", "")) == "Tiny" or in_cat_form(t)
+
+
+## Cat Form: "Your size is tiny and you are able to occupy the same square as an ally."
+static func in_cat_form(t: Dictionary) -> bool:
+	for e in t.get("effects", []):
+		if str(e.get("id", "")) == "cat-form":
+			return true
+	return false
 
 
 ## Everyone standing on `c` (more than one only when Tiny creatures share it). Riders come first.
@@ -266,6 +277,9 @@ func reach_for(t: Dictionary, feet: int) -> Dictionary:
 		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others, _ignore(mount))
 		return map.straight_lines(cell_of(mount), r, n, feet) if Mounts.line_only(mount) else r
 	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t))
+	if (t.get("conditions", {}) as Dictionary).has("horse_step"):
+		# Horse Step Acceleration: "All of your movement is now Line Movement"
+		return map.straight_lines(cell_of(t), base, BattleMap.size_cells(t.size), feet)
 	if t.has("staff") and str(t.staff.get("mode", "aerial")) == "aerial":
 		# an Aerial Staff: straight lines with a line engine; turning back limits the move to its turn rating
 		var st: Dictionary = t.staff

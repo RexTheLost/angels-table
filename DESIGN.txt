@@ -944,6 +944,16 @@ the official written text decides, specific text over general, with a note)
     changes to Vampire" - the kept benefits are the racial traits); no mana from rest, food,
     potions or Draw Mana (Combat.is_vampire); no Wound (injury roll) unless downed by fire, holy
     or true damage (apply_damage dtype, downed_safe); 60 ft Darkvision.
+  - Round 2 (13 more characters, user's request 2026-12-03; report rulings 24-35):
+    Small Specimen's "size is Small instead of Medium" (CharacterBuilder.size); 8 Eyes = 8 slots
+    (with Third Eye still 8); Dog Form / Small Doggy / Combat Doggy and Seal Form / Navy Seal
+    automated like Cat Form (Combat.BEAST_FORMS, beast_form, form_freed, end_form: profile
+    changes, attack limits, no abilities unless freed, Cat/Dog break on damage, Seal land speed 5);
+    Cat Form is Tiny but shares only with allies (TableState.in_cat_form in blockers_for); Horse
+    Step +30 ft and Line Movement (speed_of, reach_for); Solar Radiance counts as sunlight at half
+    (Combat.sun_damage: 10 sun / 5 radiance, own light included); Prehensile Tail holds the parasol;
+    Stoneskin flag petrify_immune blocks Petrified and Calcification; Flesheater +2 mana (ration),
+    none for a vampire (Abilities.flesheater). tests: test_edge_case_round2.
   - Vampire sunlight (user's pick 2026-12-03): "Every round you spend in sunlight without proper
     protection you take 10 true damage and your maximum HP is lowered by 10. Your maximum HP
     remains lowered until you finish a rest. You may carry a parasol or similar object in one

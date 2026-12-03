@@ -1,0 +1,183 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"8f43d38f-0f3a-4f6c-b54b-d05abd748520",
+		"bcc142d6-b614-4e0e-97af-744ce188995d",
+		"8f1f08ea-226a-4c25-a953-5c8d46df146f",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938",
+		"2b6a4244-8d53-4890-a31b-03c2c8aaa337",
+		"deae73c9-4f06-4dba-addb-644e5a3467be"
+	],
+	"animals": [],
+	"armor_block": 12,
+	"armor_guard": 2,
+	"armor_penalty": {
+		"evasion": 7,
+		"initiative": 3
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"fighter": 6
+	},
+	"clim": 0,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 0,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"small-specimen--cowfolk-"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"armor--heavy-": 1,
+			"heavy-blade--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Bessie",
+		"notes": "Cowfolk Small Specimen (Small) with Dense Frame (pushed 5 ft less) in heavy armour.",
+		"prof_choices": {
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Heavy Blades",
+					"Polearms",
+					"Axes",
+					"Small weapons",
+					"Light Swords"
+				]
+			]
+		},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Perception",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "cowfolk"
+	},
+	"exp_unspent": 400,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"armor--heavy-": 1,
+		"heavy-blade--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Cowfolk dialect"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Bessie",
+	"notes": "Cowfolk Small Specimen (Small) with Dense Frame (pushed 5 ft less) in heavy armour.",
+	"procurement": {},
+	"proficiencies": [
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Heavy Blades",
+		"Polearms",
+		"Axes",
+		"Small weapons",
+		"Light Swords"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Small",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 10,
+		"Intimidation": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"fitness": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Cowfolk",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

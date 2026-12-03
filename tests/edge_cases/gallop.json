@@ -1,0 +1,177 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"36e78944-89c1-4f4d-bb9e-9e2198082f17",
+		"a44049b7-da9e-45aa-a126-de0935964fff",
+		"94c15b56-8597-40bf-9460-31f54a65965e",
+		"52e16fc5-7e81-45e6-adf3-44ff884182e7",
+		"268c0684-15e7-4390-a6e4-ffb80ae0e36e",
+		"827caf6f-55bc-41e3-8562-9a757224e18f"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"cavalier": 6
+	},
+	"clim": 100,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 0,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "cavalier",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"healing-potion": 2,
+			"heavy-blade--two-handed-": 1,
+			"polearm--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Gallop",
+		"notes": "Horse-Folk: Horse Step (+30 ft, Line Movement) and Explosive Advance at Encounter Start.",
+		"prof_choices": {
+			"ab:94c15b56-8597-40bf-9460-31f54a65965e": [
+				[
+					"Heavy Blades"
+				]
+			]
+		},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Perception",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "horse-folk"
+	},
+	"exp_unspent": 400,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"healing-potion": 2,
+		"heavy-blade--two-handed-": 1,
+		"polearm--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Horse-Folk dialect"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Gallop",
+	"notes": "Horse-Folk: Horse Step (+30 ft, Line Movement) and Explosive Advance at Encounter Start.",
+	"procurement": {},
+	"proficiencies": [
+		"Polearms",
+		"Lance",
+		"Light Armor",
+		"Shields",
+		"Heavy Blades"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 10,
+		"Intimidation": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"fitness": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Horse-Folk",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

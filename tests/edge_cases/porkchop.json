@@ -1,0 +1,192 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"ed4301c7-e18f-4db0-964d-5989cc136587",
+		"112e3b7e-27f3-43df-be82-58e42bb11f9b",
+		"61a0e3a0-8071-4fdd-b8f5-39577cebd090",
+		"0237f460-9c96-45ea-af84-9bc1217360a1",
+		"6219333f-954f-491c-a6c2-a08b369fd6c7",
+		"68754290-25e8-4d36-9ba3-295c116e3d20",
+		"3e25b973-c187-4f30-8c13-b2a980e0134d",
+		"c65e5f30-c5ab-4060-b72c-06a5633134a5",
+		"04cec03c-b2ac-46f4-bb1b-1624e9d2efd5"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"merchant": 4,
+		"rogue": 4
+	},
+	"clim": 1450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 0,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "merchant",
+				"req_ok": false,
+				"skills": {
+					"Deception": 5
+				},
+				"soul": "",
+				"steps": 4
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "rogue",
+				"req_ok": false,
+				"skills": {
+					"Stealth": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Roguecraft": 5,
+			"Stealth": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"dueling-weapon--one-handed-": 1,
+			"healing-potion": 3
+		},
+		"main": {
+			"agility": 5,
+			"focus": 3,
+			"power": 4,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Porkchop",
+		"notes": "Pigfolk: Mercantile starts Merchant unlocked at level 1 (free step).",
+		"prof_choices": {
+			"ab:0237f460-9c96-45ea-af84-9bc1217360a1": [
+				[
+					"Dueling Weapons"
+				]
+			],
+			"ab:3e25b973-c187-4f30-8c13-b2a980e0134d": [
+				[
+					"Dueling Weapons"
+				]
+			]
+		},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Perception",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 5,
+			"fitness": 3,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "pigfolk"
+	},
+	"exp_unspent": 300,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"dueling-weapon--one-handed-": 1,
+		"healing-potion": 3
+	},
+	"languages": [
+		"Common",
+		"Pigfolk dialect"
+	],
+	"main": {
+		"agility": 5,
+		"focus": 3,
+		"power": 4,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Porkchop",
+	"notes": "Pigfolk: Mercantile starts Merchant unlocked at level 1 (free step).",
+	"procurement": {},
+	"proficiencies": [
+		"Dueling Weapons",
+		"Light Armor"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Deception": 5,
+		"Perception": 5,
+		"Roguecraft": 5,
+		"Stealth": 10
+	},
+	"soulmate": "",
+	"spirit_core": 700,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 5,
+		"fitness": 3,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Pigfolk",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

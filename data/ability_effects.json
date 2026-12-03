@@ -9286,7 +9286,7 @@
   "effect": {
    "kind": "transformation"
   },
-  "note": "Reaction (1 RP): a Medium dog: -2 Guard, -4 Block, +1 Evasion and Dodge; only melee unarmed attacks (proficient). See the text for taking damage."
+  "note": "Reaction (1 RP): a Medium dog: -2 Guard, -4 Block, +1 Evasion and Dodge (Small Doggy: -4 / -8, +2); only melee unarmed attacks, no abilities; damage ends it (Combat Doggy lifts all three, One-Handed weapons only)."
  },
  "draconic-presence": {
   "situational": {
@@ -9803,7 +9803,7 @@
     "until": "caster_start"
    }
   ],
-  "note": "+30 ft speed until your next turn, straight-line moves only (adjust the speed)."
+  "note": "+30 ft speed until your next turn; all movement is Line Movement (straight lines)."
  },
  "hover": {
   "flags": [
@@ -10208,7 +10208,7 @@
   "effect": {
    "kind": "transformation"
   },
-  "note": "Seal Form: swim 80 ft; only basic actions; proficient unarmed (see the text)."
+  "note": "Seal Form: only basic actions (no abilities), melee without weapons, land speed 5 ft; swim 80 ft is the GM's (Navy Seal: abilities and One-Handed weapons)."
  },
  "secret-art--manifest": {
   "target": "self",
@@ -10381,7 +10381,8 @@
   "note": "Name a skill: on a fail you take its skill points in it for the encounter or a minute."
  },
  "stoneskin": {
-  "note": "Passive: +1 Guard, +4 Block, -2 Evasion and Dodge; immune to Petrification.",
+  "note": "Passive: +1 Guard, +4 Block, -2 Evasion and Dodge; immune to Petrification (and Calcification, partial petrification).",
+  "flags": ["petrify_immune"],
   "stats": {
    "guard": 1,
    "block": 4,
@@ -10500,7 +10501,7 @@
   ]
  },
  "tiny-pixie": {
-  "note": "You can share a square with another creature (GM move).",
+  "note": "Tiny: shares a square with an ally or enemy (up to 4 Tiny per square).",
   "stats": {
    "agility": 2,
    "toughness": -2,

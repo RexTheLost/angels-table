@@ -1,0 +1,163 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"1da96436-a918-4197-8525-6738bc952a70",
+		"ea8e7528-b33e-42b8-89ce-daf723251fd8",
+		"53afdce0-f6f0-441a-876c-cd25a63f7d6d",
+		"20393e2d-5b39-43a9-9a3f-4439b0e697d8",
+		"c1624b93-e796-441f-bd4a-0bb0d55095f8",
+		"b645af89-29de-4df7-98e7-01aedef0e290"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"aetherie": 4
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 300,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "aetherie",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Lamb",
+		"notes": "Sheepfolk: Highly Sensitive to Magic enters Aetherie without its requirements, 100 EXP cheaper.",
+		"prof_choices": {},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Magic",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": "sheepfolk"
+	},
+	"exp_unspent": 900,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"healing-potion": 3,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Sheepfolk dialect"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Lamb",
+	"notes": "Sheepfolk: Highly Sensitive to Magic enters Aetherie without its requirements, 100 EXP cheaper.",
+	"procurement": {},
+	"proficiencies": [
+		"Aetherie Sensory Station"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"History": 5,
+		"Magic": 15
+	},
+	"soulmate": "",
+	"spirit_core": 400,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "Sheepfolk",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

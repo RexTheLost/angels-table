@@ -1,5 +1,5 @@
 extends SceneTree
-## The 15 edge-case characters (tests/edge_cases/*.json, made by make_edge_cases.gd) on the real
+## The edge-case characters (28; run with only=<id> for one - all 28 take longer than gquiet allows) (tests/edge_cases/*.json, made by make_edge_cases.gd) on the real
 ## table: derived numbers, movement, every owned ability the app resolves (with the reason when it
 ## refuses one), then a few AI-played rounds. Script errors show with the character's id.
 ##   godot --headless --path . --script res://tests/capture_edge_cases.gd

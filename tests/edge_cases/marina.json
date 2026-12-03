@@ -1,0 +1,166 @@
+{
+	"abilities": [
+		"cc310c04-2d58-4361-9629-49fcf0cf2e52",
+		"9812af4b-7784-4986-9859-0302edaa8295",
+		"24cdbcc3-fea4-40e5-82c9-a46b6994c122",
+		"47f73e8e-4d3a-43ac-963f-bd0985d75578",
+		"1e45d3bd-18f5-4d2d-9384-ad7796949060",
+		"04b4593a-abd1-46da-a881-2b4a3c7efabd",
+		"d906b221-480d-4d56-a7b8-fb45b100584b"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"hydromancer": 5
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 300,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"navy-seal--selkie-"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "reason",
+				"id": "hydromancer",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "",
+				"steps": 5
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Marina",
+		"notes": "Selkie: Blue Soul starts Hydromancer at level 2; Seal Form 'only basic actions' vs Navy Seal.",
+		"prof_choices": {},
+		"race_id": "fae",
+		"race_main_choice": "",
+		"race_skill": "Magic",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": "selkie"
+	},
+	"exp_unspent": 1000,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 3,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"healing-potion": 3,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Sylvan",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Marina",
+	"notes": "Selkie: Blue Soul starts Hydromancer at level 2; Seal Form 'only basic actions' vs Navy Seal.",
+	"procurement": {},
+	"proficiencies": [],
+	"race_name": "Fae",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"History": 5,
+		"Magic": 15
+	},
+	"soulmate": "",
+	"spirit_core": 300,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"agility": 1,
+		"cunning": 1,
+		"reason": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "Selkie",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}
