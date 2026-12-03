@@ -273,7 +273,7 @@ func _fits(u: Dictionary, cd: Dictionary, rt: Dictionary, ev: Dictionary, subj: 
 			if c().cover_between(actor, u) == "none":
 				return false
 		"airborne":
-			if int(actor.get("elev", 0)) <= 0 and not bool(actor.get("flying", false)):
+			if int(actor.get("elev", 0)) <= 0 and not c().is_flying(actor):
 				return false
 		"ends_in_reach":
 			# "an enemy is planning to move into a space in which it can melee attack you"

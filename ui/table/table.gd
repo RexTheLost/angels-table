@@ -2211,7 +2211,7 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		_log("[color=#%s]%s is in the air: no movement until landing (end of turn).[/color]" % [C_BAD.to_html(false), t.name])
 		moving = false
 		return
-	if not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not bool(t.get("flying", false)) and str(fm.get("piece", "")) == "":
+	if not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not cmb().is_flying(t) and str(fm.get("piece", "")) == "":
 		# raised ground: a 10 ft rise needs climbing (Cave Raider, Ninja Run)
 		var hprev := state.height_at(TableState.cell_of(t))
 		for pc_ in path:
@@ -2292,6 +2292,8 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		for l in cmb().fall_damage(t, drop, true):     # stepping down off raised ground: a jump down
 			_log(l)
 	combat.settle_depth(t)      # left deep water / into shallower water: up to the surface or the bottom
+	for l in combat.end_low_flight(t):
+		_log(l)
 	moving = false
 	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "sneak": "sneaks", "free": "moves (ability)", "gm": "is placed (GM)", "climb": "climbs"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
@@ -5463,6 +5465,15 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 					_log("   The Final Theorem: %d theorem levels, +%d damage." % [lv, int(tr6.total) + int(c.profile(user).power) * (lv / 3)])
 					c.remove_condition(user, "theorem")
 					c.remove_condition(user, "theorem_prep")
+				if atk.get("dive_bonus", false) and i == 0:
+					# Skydive: "an additional point of damage for every 10ft you fell ... up to 10"
+					var fell := maxi(0, c.z_of(user) - c.z_of(tgt))
+					roll.damage = int(roll.damage) + mini(10, fell / 10)
+					_log("   %s dives %d ft: +%d damage." % [user.name, fell, mini(10, fell / 10)])
+					var land_m := state.mount_of(user)
+					c.ground(land_m if not land_m.is_empty() else user)
+					if c.is_flying(user) or user.has("elev"):
+						c.ground(user)
 				if c.has_flag(user, "zhen_jiao") and (user.get("last_move_toward", []) as Array).has(int(tgt.id)) and i == 0:
 					roll.damage = int(roll.damage) + 3 * (int(user.get("last_move_ft", 0)) / 5)      # Zhen Jiao
 					user.erase("last_move_toward")
@@ -6719,7 +6730,7 @@ func _pit_falls(user: Dictionary, pt: Dictionary) -> void:
 	for p in pt.placed:
 		cells[Vector2i(int(p[0]), int(p[1]))] = true
 	for o in state.tokens.duplicate():
-		if not c.alive(o) or bool(o.get("flying", false)) or not cells.has(TableState.cell_of(o)):
+		if not c.alive(o) or c.is_flying(o) or not cells.has(TableState.cell_of(o)):
 			continue
 		var out_cell := Vector2i(-1, -1)
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
@@ -9715,7 +9726,7 @@ func _swim_check(t: Dictionary) -> void:
 	if dc <= 0:
 		return
 	var d := cmb().dice.d20()
-	var b := cmb().skill_bonus(t, "Athletics")
+	var b := cmb().skill_bonus(t, "Athletics") + cmb().swim_check_mod(t)
 	var total := d + b
 	var ok := total >= dc
 	_log("[b]%s[/b] treads water: Athletics (Swimming) d20 [%d] %+d = [b]%d[/b] vs DC %d %s" % [t.name, d, b, total, dc,

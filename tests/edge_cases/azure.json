@@ -104,7 +104,7 @@
 		"race_skill": "Magic",
 		"race_sub_choice": "",
 		"ruleset": "0.13.3",
-		"ryujin": "frost",
+		"ryujin": "wind",
 		"sub": {
 			"awareness": 4,
 			"cunning": 3,
@@ -160,7 +160,7 @@
 	"race_name": "Youkai",
 	"respec_credits": 0,
 	"ruleset": "0.13.3",
-	"ryujin": "frost",
+	"ryujin": "wind",
 	"shield_block": 4,
 	"size": "Medium",
 	"skill_bonus": {},

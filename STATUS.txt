@@ -115,7 +115,10 @@ Combat with the rules handled
   Round 2 (13 more): Dog Form and Seal Form with their breakthroughs, Cat Form sharing only with
   allies, Horse Step's straight lines, a Suryan's light burning vampires (halved), the Prehensile
   Tail holding a parasol, Stoneskin's petrification immunity, Small Specimen, 8 Eyes, Flesheater.
-  28 test characters and the rulings: build/characters/edge-cases/.
+  Round 3 (10 more, water and flight): Skilled Flier, Flight landing near the ground, Hover not
+  counting as flying, Downburst's sure fall, Fly's double speed, diving from the air, Arachne in
+  water, swim speeds not adding, the Breathing Mask, areas and height, Skydive and Power Jump.
+  38 test characters and the rulings: build/characters/edge-cases/.
 - Tiny creatures share squares (rulebook Size): up to 4 Tiny on one square, with an ally or an
   enemy; they block nobody, sharing counts as adjacent for melee, and shared tokens shrink into
   the corners (click a token's disc to pick it).

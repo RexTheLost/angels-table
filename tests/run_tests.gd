@@ -3073,3 +3073,138 @@ func test_water_and_air() -> void:
 	check(not c.in_deep_water(bird), "a flyer over water isn't in it")
 	bird.cell = [6, 2]
 	check(not c.in_deep_water(bird), "flying over deep water")
+
+
+## Edge cases round 3 (2026-12-03): water, depth and flight combos (rulings 36+ in the report).
+func test_edge_case_round3() -> void:
+	var rd := RulesData.open()
+	var bld := func(race: String, sub: String, bts: Array) -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race(race)
+		b.subrace_id = sub
+		for x in bts:
+			b.add_breakthrough(x)
+		return b.build()
+	var s := TableState.new()
+	s.map = BattleMap.new(16, 12)
+	for x in range(8, 16):
+		for y in range(0, 12):
+			s.map.set_terrain(Vector2i(x, y), BattleMap.T.WATER)
+			s.map.set_depth(Vector2i(x, y), 30)
+	var mk := func(name: String, cell: Array, side := "party") -> Dictionary:
+		return s.add_token({"name": name, "kind": "pc", "side": side, "cell": cell, "hp": 60, "max_hp": 60, "mana": 9})
+	var harpy: Dictionary = mk.call("Zephyr", [1, 1])
+	var plain_harpy: Dictionary = mk.call("Harpy", [1, 3])
+	var pixie: Dictionary = mk.call("Flit", [1, 5])
+	var liz: Dictionary = mk.call("Scales", [9, 1])
+	var webb: Dictionary = mk.call("Webb", [9, 4])
+	var tide: Dictionary = mk.call("Tide", [9, 7])
+	var brine: Dictionary = mk.call("Brine", [12, 7])
+	var ryu: Dictionary = mk.call("Ryu", [1, 9])
+	var lance: Dictionary = mk.call("Lance", [4, 5])
+	var foe := s.add_token({"name": "Acolyte", "kind": "monster", "side": "enemy", "cell": [4, 6], "hp": 40, "max_hp": 40, "monster": "acolyte"})
+	var high := s.add_token({"name": "High", "kind": "monster", "side": "enemy", "cell": [3, 9], "hp": 40, "max_hp": 40, "monster": "acolyte", "flying": true, "elev": 40})
+	var low := s.add_token({"name": "Low", "kind": "monster", "side": "enemy", "cell": [3, 10], "hp": 40, "max_hp": 40, "monster": "acolyte", "flying": true, "elev": 20})
+	var c := Combat.new(s, Dice.new(5), rd, {int(harpy.id): bld.call("chimera", "harpy", ["skilled-flier"]),
+		int(plain_harpy.id): bld.call("chimera", "harpy", []), int(pixie.id): bld.call("fae", "pixie", []),
+		int(liz.id): bld.call("chimera", "lizardfolk", ["racial-flight"]), int(webb.id): bld.call("chimera", "spiderfolk", ["arachne--spiderfolk-"]),
+		int(tide.id): bld.call("fae", "selkie", []), int(brine.id): bld.call("human", "", []),
+		int(ryu.id): bld.call("youkai", "ryujin", ["celestial-dragon--ryujin-"]), int(lance.id): bld.call("human", "", [])})
+	var abl := Abilities.new(c)
+	var card := func(id: String) -> Dictionary:
+		return abl.card(rd.find("abilities", "trueAbilityId", id))
+	# 36 Skilled Flier: 3 mana instead of the 20 ft drop, until the start of their next turn
+	for t in [harpy, plain_harpy]:
+		c.add_condition(t, "fly", 0)
+		t.elev = 30
+	c.flight_drop(harpy)
+	eq(int(harpy.elev), 30, "Skilled Flier: no height lost")
+	eq(int(harpy.mana), 6, "Skilled Flier: costs 3 mana")
+	c.flight_drop(harpy)
+	check(int(harpy.elev) == 30 and int(harpy.mana) == 6, "Skilled Flier: lasts until their next turn (no second payment)")
+	c.flight_drop(plain_harpy)
+	eq(int(plain_harpy.elev), 10, "a plain Harpy drops 20 ft")
+	# 37 Flight ends within 5 ft of the ground; hoverers stay up
+	plain_harpy.elev = 5
+	c.end_low_flight(plain_harpy)
+	check(not c.has_cond(plain_harpy, "fly") and not plain_harpy.has("elev"), "Flight: ending a move within 5 ft of the ground lands you")
+	c.add_condition(pixie, "fly", 1)
+	pixie.elev = 5
+	c.end_low_flight(pixie)
+	check(c.has_cond(pixie, "fly"), "Pixie Flight hovers: it doesn't end near the ground")
+	# 38 hovering isn't flying: no drop, not a Downburst / Weight of the World target
+	c.flight_drop(pixie)
+	eq(int(pixie.elev), 5, "hovering (5 ft): damage doesn't drop you")
+	var down: Dictionary = card.call("downburst")
+	check(not abl.valid_target(foe, pixie, down, {}).ok, "Downburst can't target a hovering pixie")
+	pixie.elev = 25
+	check(abl.valid_target(foe, pixie, down, {}).ok, "Downburst can target her flying at 25 ft")
+	pixie.elev = 5
+	check(not abl.valid_target(foe, pixie, card.call("weight-of-the-world"), {}).ok, "Weight of the World can't target a hoverer")
+	# 39 Downburst's fall can't be negated (Glide doesn't help)
+	plain_harpy.elev = 40
+	c.add_condition(plain_harpy, "fly", 0)
+	c.add_condition(plain_harpy, "glide", 0)
+	var hp0 := int(plain_harpy.hp)
+	abl.apply_effects(foe, plain_harpy, [{"plummet": true}], {})
+	check(not plain_harpy.has("elev") and not c.is_flying(plain_harpy), "Downburst: plummets to the ground")
+	check(int(plain_harpy.hp) < hp0 and c.has_cond(plain_harpy, "glide"), "Downburst: fall damage even with Glide (not used up)")
+	# 40 the Fly spell doubles speed while flying
+	var sp0 := c.speed_of(ryu)
+	c.add_condition(ryu, "fly", 2)
+	eq(c.speed_of(ryu), sp0 * 2, "Fly: movement speed doubled")
+	c.remove_condition(ryu, "fly")
+	# 41 a flyer over water dives in, swims, surfaces and takes off again
+	c.add_condition(liz, "fly", 0)
+	check(c.in_deep_water(liz), "a flyer at 0 ft over deep water is in it")
+	check(c.height_check(liz, -10).ok, "and may dive")
+	c.change_height(liz, -10)
+	eq(int(liz.get("depth", 0)), 10, "Amphibious lizardfolk dived 10 ft")
+	check(c.water_breather(liz) and c.swim_speed(liz) > 0, "Amphibious: swims and breathes")
+	check(not c.height_check(liz, 20).ok, "can't fly straight out from 10 ft under")
+	c.change_height(liz, 10)
+	c.change_height(liz, 15)
+	eq(int(liz.get("elev", 0)), 15, "surfaced, then flew 15 ft up")
+	check(not c.needs_swim_check(liz), "flying: no swim check")
+	# 42 Arachne: -10 swimming checks, Large (the bottom is 10 ft higher), not a flying mount
+	eq(c.swim_check_mod(webb), -10, "Arachne: -10 to swimming checks")
+	webb.size = "Large"
+	eq(c.max_depth(webb), 20, "Large in 30 ft water: down to 20 ft")
+	check(c.counts_mounted(webb), "Arachne counts as mounted")
+	webb.elev = 30
+	check(str(abl.check(webb, card.call("aerial-crashdown")).why).contains("flying mount"), "but Aerial Crashdown needs a flying mount")
+	webb.erase("elev")
+	# 43 Selkie: swim speeds don't add - the best one counts
+	var land := int(c.profile(tide).get("speed", 20))
+	eq(c.swim_speed(tide), maxi(30, land), "Aquatic Fae: swim 30")
+	c.add_condition(tide, "shark", 0)
+	eq(c.swim_speed(tide), maxi(30, land), "Shark Elixir on top: still the best one, not the sum")
+	tide.effects = [{"id": "seal-cloak", "name": "Seal Cloak", "kind": "form"}]
+	eq(c.swim_speed(tide), 80, "Seal Form: swim 80")
+	tide.cell = [2, 7]
+	eq(c.speed_of(tide), 5, "Seal Form on land: 5 ft")
+	tide.flying = true
+	check(c.speed_of(tide) > 5, "Falcon Elixir in Seal Form flies at the normal speed")
+	tide.erase("flying")
+	# 44 Breathing Mask: air under water, still sinks
+	c.add_condition(brine, "air_supply", 0)
+	check(c.water_breather(brine), "Breathing Mask: breathes under water")
+	check(c.needs_swim_check(brine), "but a non-swimmer still makes the swim check")
+	brine.depth = 20
+	c.breath_tick(brine)
+	check(not brine.has("breath"), "no breath counted with the mask")
+	# 45 a cone reaches as high as it is long
+	var cone := {"shape": "cone", "length": 30, "angle": 60}
+	var hits: Array = abl.area_hits(ryu, card.call("dragon-s-breath"), cone, Vector2i(5, 9))
+	check(not hits.has(high), "Dragon's Breath (30 ft cone): a flyer 40 ft up is out of it")
+	low.cell = [3, 9]
+	high.cell = [2, 10]
+	hits = abl.area_hits(ryu, card.call("dragon-s-breath"), cone, Vector2i(5, 9))
+	check(hits.has(low), "a flyer 20 ft up inside the cone is hit")
+	# 46 Skydive: must be airborne; enemy below within 5 ft sideways; Power Jump lifts you 60 ft
+	var dive: Dictionary = card.call("skydive")
+	check(str(abl.check(lance, dive).why).contains("airborne"), "Skydive on the ground: must be airborne")
+	abl.apply_effects(lance, lance, [{"elev": 60}, {"cond": "jumping", "until": ""}], {})
+	eq(int(lance.get("elev", 0)), 60, "Power Jump: 60 ft up")
+	check(abl.valid_target(lance, foe, dive, {}).ok, "Skydive: the enemy 60 ft below, 5 ft sideways, is in range")
+	check(not abl.valid_target(lance, foe, card.call("cloud-piercing-claw"), {}).ok, "a 5 ft melee ability can't reach 60 ft down")

@@ -82,8 +82,11 @@
   "target": "self",
   "self": [
    {
-    "cond": "airborne",
-    "until": "this_turn"
+    "elev": 60
+   },
+   {
+    "cond": "jumping",
+    "until": ""
    }
   ],
   "note": "Jump up to 60 ft straight up (+5 ft sideways); land at the end of the turn or for 0 AP, no fall damage."
@@ -1146,7 +1149,15 @@
    "kind": "heavy",
    "weapon": "none"
   },
-  "note": "Wind damage. On damage the target plummets to the ground and takes falling damage (it can't be negated)."
+  "note": "Wind damage. Target must be flying (not just hovering). On damage it plummets to the ground and takes falling damage that can't be negated.",
+  "requires": {
+   "target_flying": true
+  },
+  "on_damage": [
+   {
+    "plummet": true
+   }
+  ]
  },
  "wind-scatter": {
   "target": "multi",
@@ -3571,7 +3582,10 @@
     "prone": true
    }
   ],
-  "note": "Low cover against ranged attacks; your ranged attacks gain the Prone keyword."
+  "note": "Low cover against ranged attacks; your ranged attacks gain the Prone keyword.",
+  "requires": {
+   "not_flying": true
+  }
  },
  "consistent-shot": {
   "target": "enemy",
@@ -4572,7 +4586,11 @@
     "prone": true
    }
   ],
-  "note": "Move to it first; your mount makes the attack (use its stats if different)."
+  "note": "Move to it first; your mount makes the attack (use its stats if different).",
+  "requires": {
+   "flying_mount": true,
+   "target_below": 20
+  }
  },
  "aerial-loop": {
   "note": "Reaction (1 RP): you and your mount Dodge with +5 evasion.",
@@ -4588,7 +4606,10 @@
    "feet": "speed",
    "sidestep": true
   },
-  "note": "During it: 1 AP for a Light or 2 AP for a Heavy weapon attack, then change direction."
+  "note": "During it: 1 AP for a Light or 2 AP for a Heavy weapon attack, then change direction.",
+  "requires": {
+   "flying_mount": true
+  }
  },
  "secret-art--mythical-awakening": {
   "target": "any",
@@ -5329,6 +5350,7 @@
   "effects": [
    {
     "cond": "fly",
+    "value": "2",
     "until": ""
    }
   ],
@@ -5736,9 +5758,15 @@
   "target": "enemy",
   "range": 5,
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "dive_bonus": true
   },
-  "note": "An enemy below you: +1 damage per 10 ft fallen (max +10)."
+  "note": "An enemy below you, no more than 5 ft away sideways: +1 damage per 10 ft you fall (max +10); you land.",
+  "requires": {
+   "self_air": true,
+   "target_below": 5,
+   "flat_range": true
+  }
  },
  "dragonfire-dive": {
   "target": "multi",
@@ -6017,7 +6045,10 @@
    {
     "elev_drop": 40
    }
-  ]
+  ],
+  "requires": {
+   "target_air": true
+  }
  },
  "secret-art--black-hole": {
   "target": "self",
@@ -10072,6 +10103,7 @@
   "self": [
    {
     "cond": "fly",
+    "value": "1",
     "until": ""
    }
   ],
@@ -10439,7 +10471,10 @@
     "until": "this_turn"
    }
   ],
-  "note": "Your next move this turn doesn't provoke."
+  "note": "Your next move this turn doesn't provoke.",
+  "requires": {
+   "self_flying": true
+  }
  },
  "sweet-dreams": {
   "flags": [

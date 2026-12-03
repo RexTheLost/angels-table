@@ -330,6 +330,19 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 	if sp.get("requires", {}).get("mounted", false) and not c.counts_mounted(t):
 		r.why = "must be mounted"
 		return r
+	var rq: Dictionary = sp.get("requires", {})
+	if rq.get("flying_mount", false) and not bool(c.state.mount_of(t).get("flying", false)):
+		r.why = "must be mounted on a flying mount"      # Arachne 'counts as mounted' but isn't on one
+		return r
+	if rq.get("self_flying", false) and not c.is_flying(t):
+		r.why = "only while flying"
+		return r
+	if rq.get("not_flying", false) and c.is_flying(t) and c.z_of(t) > 0:
+		r.why = "can't be used while flying"
+		return r
+	if rq.get("self_air", false) and c.z_of(t) <= 0:
+		r.why = "must be airborne (flying or jumping)"
+		return r
 	if has_kw(ab, "Ninjutsu") and c.has_cond(t, "ninjutsu_ap_minus") and ab.has_ap:
 		r.ap = maxi(0, r.ap - 1)       # Kage Bunshin: Kyomei
 	if has_kw(ab, "Idol") and c.has_cond(t, "mashup") and ab.has_ap:
@@ -598,6 +611,8 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 	if not same:
 		var rng := range_for(t, ab, w)
 		var d := c.distance_ft(t, target)
+		if req.get("flat_range", false):
+			d = c.distance_ft(t, target, null, true)      # Skydive: "no more than 5ft away from you horizontally"
 		if rng <= 0:
 			return {"ok": false, "why": "needs a ranged weapon" if int(ab.range_ft) == R_WEAPON_RANGED else "self only"}
 		if d > rng and c.has_flag(t, "conduit") and int(ab.range_ft) > 0:
@@ -618,6 +633,12 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		return {"ok": false, "why": "target must have 0 RP"}
 	if req.get("grunt", false) and c.profile(target).rank != "grunt":
 		return {"ok": false, "why": "only works on grunts"}
+	if req.get("target_flying", false) and not c.flying_target(target):
+		return {"ok": false, "why": "target must be flying (hovering doesn't count)"}
+	if req.get("target_air", false) and not (c.flying_target(target) or c.has_cond(target, "jumping")):
+		return {"ok": false, "why": "target must be flying or jumping"}
+	if req.has("target_below") and c.z_of(t) - c.z_of(target) < int(req.target_below):
+		return {"ok": false, "why": "target must be at least %d ft below you" % int(req.target_below)}
 	if req.has("cond") and not c.has_cond(target, str(req.cond)):
 		return {"ok": false, "why": "target needs %s" % str(req.cond).capitalize()}
 	if req.get("half_hp", false) and int(target.get("hp", 0)) * 2 >= int(target.get("max_hp", 0)):
@@ -754,6 +775,12 @@ func area_hits(user: Dictionary, ab: Dictionary, area: Dictionary, aim: Vector2i
 			continue
 		if str(area.get("who", "all")) == "enemies" and not Combat.hostile(user, o):
 			continue
+		# height (2026-12-03): a cone or line reaches as far up / down as it is long, from the user;
+		# a placed area or radius reaches its own size above the ground (around you: from you)
+		var reach := int(area.get("length", area.get("size", area.get("r", 0))))
+		var base := c.z_of(user) if str(area.get("shape", "")) in ["cone", "line"] or bool(area.get("self", false)) else 0
+		if reach > 0 and absi(c.z_of(o) - base) > reach:
+			continue
 		for oc in c.state.cells_of(o):
 			if cells.has(oc):
 				out.append(o)
@@ -867,12 +894,19 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				target.elev = el - drop
 				lines.append("   %s is dragged down %d ft." % [target.name, drop])
 				if int(target.elev) <= 0:
-					target.erase("elev")
-					target.erase("flying")
+					c.ground(target)
 					lines.append_array(c.fall_damage(target, int(ef.elev_drop)))
 					lines.append_array(c.add_condition(target, "prone"))
 			else:
 				lines.append("   %s is already on the ground." % target.name)
+		if ef.get("plummet", false):
+			# Downburst: "immediately plummets to the ground and takes falling damage. This falling
+			# damage cannot be negated through the use of abilities that would normally negate it."
+			var fall := maxi(0, c.z_of(target))
+			if fall > 0:
+				c.ground(target)
+				lines.append("   %s plummets %d ft to the ground." % [target.name, fall])
+				lines.append_array(c.fall_damage(target, fall, false, true))
 		if ef.has("act_now") and c.active():
 			# the target acts now, out of turn, with these AP (Bestial Command, Shock & Awe...)
 			var apn := int(c.max_ap_now(target)) if str(ef.act_now) == "max" else int(eval_expr(str(ef.act_now), user, vars).value)

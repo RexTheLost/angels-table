@@ -104,7 +104,7 @@ const CONDITIONS := {
 	"feinted": "Feinted (no attacks of opportunity against the feinter)",
 	"mana_razor": "Mana Razor (basic melee attacks +X ft range, ranged)",
 	"no_power": "Sapped (no Power on its next attack's damage)",
-	"airborne": "Airborne", "sickened": "Sickened", "steel_aura": "Steel Aura (only Block / Rage reactions)",
+	"airborne": "Airborne", "steady_flight": "Steady flight (Skilled Flier: no height lost)", "air_supply": "Air supply (breathes under water)", "sickened": "Sickened", "steel_aura": "Steel Aura (only Block / Rage reactions)",
 	"circuit_crash": "Spirit Circuit Crash (no Secret Arts, mana abilities or mana upkeep)",
 	"anti_shield": "Anti-Shield (no Shield abilities on it)", "arcane_power": "Arcane Power +X (Arcane damage)",
 	"dirge": "Dirge of Despair (-1d4 to one roll)", "battle_cast": "Battle Cast (next spell safe)",
@@ -432,8 +432,7 @@ func divine_type(t: Dictionary) -> String:
 func counts_mounted(t: Dictionary) -> bool:
 	if t.has("mount") or has_flag(t, "own_mount"):
 		return true
-	var ch: Character = characters.get(int(t.id))
-	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+	return is_arachne(characters.get(int(t.id)))
 
 
 ## Cait Sith Cat Form active (its lasting effect).
@@ -552,13 +551,15 @@ func speed_of(t: Dictionary) -> int:
 		s += 10     # Scurry Away: +10 ft after Disengage
 	if has_cond(t, "horse_legs"):
 		s = maxi(s, 50)      # Horse Elixir: your speed becomes 50 ft
-	if has_flag(t, "tiny_walk") and not bool(t.get("flying", false)) and state.mount_of(t).is_empty() and not has_flag(t, "hover"):
+	if has_flag(t, "tiny_walk") and not is_flying(t) and state.mount_of(t).is_empty() and not has_flag(t, "hover"):
 		s = mini(s, 5)       # Tiny Pixie: "When walking (and not hovering or flying)" speed 5 ft - a pixie's
 		                     # passive Hover (Trait II) means it isn't walking
 	if in_deep_water(t) and swim_speed(t, s) > 0:
 		s = swim_speed(t, s)     # swimming: the swim speed replaces the walking speed
 	elif beast_form(t) == "seal-cloak" and state.mount_of(t).is_empty() and not is_flying(t):
 		s = mini(s, 5)       # Seal Form: "your land speed is reduced to 5"
+	if has_cond(t, "fly") and cond_value(t, "fly") == 2 and state.mount_of(t).is_empty():
+		s *= 2               # Fly (spell): "their movement speed is doubled while flying"
 	if has_cond(t, "horse_step"):
 		s += 30              # Horse Step Acceleration: "+30 movement speed"; its Line Movement is in TableState.reach_for
 	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
@@ -567,7 +568,7 @@ func speed_of(t: Dictionary) -> int:
 
 
 ## Feet between two tokens' nearest squares (adjacent = 5 ft, same square = 0).
-func distance_ft(a: Dictionary, b: Dictionary, a_cell = null) -> int:
+func distance_ft(a: Dictionary, b: Dictionary, a_cell = null, flat := false) -> int:
 	var ac: Vector2i = a_cell if a_cell != null else TableState.cell_of(a)
 	var an := BattleMap.size_cells(a.size)
 	var bc := TableState.cell_of(b)
@@ -577,7 +578,7 @@ func distance_ft(a: Dictionary, b: Dictionary, a_cell = null) -> int:
 	# height (user's choice 2026-12-03): flying altitude and depth under water count, in 5 ft steps
 	var az := z_of(a) / BattleMap.FEET
 	var bz := z_of(b) / BattleMap.FEET
-	var gz := maxi(0, maxi(bz - (az + an - 1), az - (bz + bn - 1)))
+	var gz := 0 if flat else maxi(0, maxi(bz - (az + an - 1), az - (bz + bn - 1)))
 	return maxi(maxi(gx, gy), gz) * BattleMap.FEET
 
 
@@ -880,8 +881,42 @@ func z_of(t: Dictionary) -> int:
 	return int(src.get("elev", 0)) - int(src.get("depth", 0))
 
 
+## Hover (passive trait, Pixie Flight, the Fly spell): up to 5 ft up you're hovering, not flying.
+func hovers(t: Dictionary) -> bool:
+	return has_flag(t, "hover") or (has_cond(t, "fly") and cond_value(t, "fly") >= 1)
+
+
+## A valid "target must be Flying" target: flying above the 5 ft a hoverer floats at (Hover: "While
+## hovering, you are not an eligible target for abilities that require a target to be flying").
+func flying_target(t: Dictionary) -> bool:
+	return is_flying(t) and not (hovers(t) and z_of(t) <= BattleMap.FEET)
+
+
+## Brought down to the ground: no altitude, flight over (Falcon Elixir flag, Flight / Fly condition).
+func ground(t: Dictionary) -> void:
+	t.erase("elev")
+	t.erase("flying")
+	remove_condition(t, "fly")
+	remove_condition(t, "jumping")
+
+
+## Flight: "When you end any movement within 5ft of the ground, Flight ends" - the Flight trait's
+## Fly condition only; hovering flyers (Pixie Flight, the Fly spell) and the Falcon Elixir stay up.
+func end_low_flight(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if has_cond(t, "fly") and cond_value(t, "fly") == 0 and not hovers(t) and int(t.get("elev", 0)) <= BattleMap.FEET:
+		remove_condition(t, "fly")
+		t.erase("elev")
+		lines.append("   %s lands (Flight ends within 5 ft of the ground)." % t.name)
+	return lines
+
+
+static func is_arachne(ch: Character) -> bool:
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+
+
 func in_deep_water(t: Dictionary) -> bool:
-	if is_flying(t) or int(t.get("elev", 0)) > 0 or not state.mount_of(t).is_empty() or not t.has("cell"):
+	if int(t.get("elev", 0)) > 0 or not state.mount_of(t).is_empty() or not t.has("cell"):
 		return false
 	return state.map.depth_at(TableState.cell_of(t)) > 0
 
@@ -908,7 +943,7 @@ func swim_speed(t: Dictionary, land := -1) -> int:
 ## Breathes (or holds its breath for hours) under water: Water II type, Shark Elixir, Amphibious
 ## ("up to an hour"), Seal Form ("up to 2 hours"), no need to breathe (Mana Eater), aquatic monsters.
 func water_breather(t: Dictionary) -> bool:
-	return has_cond(t, "water_type") or has_cond(t, "shark") or has_flag(t, "long_breath") or has_flag(t, "mana_eater") \
+	return has_cond(t, "water_type") or has_cond(t, "shark") or has_cond(t, "air_supply") or has_flag(t, "long_breath") or has_flag(t, "mana_eater") \
 		or beast_form(t) == "seal-cloak" or "aquatic" in str(_type_of(t)).to_lower()
 
 
@@ -953,14 +988,17 @@ func height_check(t: Dictionary, delta: int) -> Dictionary:
 	if delta == 0:
 		r.why = "no change"
 		return r
-	if is_flying(t):
+	var wet := in_deep_water(t) and (int(t.get("depth", 0)) > 0 or (delta < 0 and int(t.get("elev", 0)) <= 0))
+	if is_flying(t) and not wet:
 		if delta < 0 and int(t.get("elev", 0)) + delta < 0:
 			r.why = "that's below the ground"
 			return r
 	elif in_deep_water(t):
 		var nd := int(t.get("depth", 0)) - delta
-		if nd < 0:
-			r.why = "already at the surface (fly to go higher)"
+		if nd < 0 and is_flying(t) and int(t.get("depth", 0)) == 0:
+			pass      # a flyer resting on the water takes off
+		elif nd < 0:
+			r.why = "already at the surface (fly to go higher)" if not is_flying(t) else "surface first (%d ft under)" % int(t.get("depth", 0))
 			return r
 		if nd > max_depth(t):
 			r.why = "the bottom is %d ft down here" % max_depth(t)
@@ -991,7 +1029,8 @@ func change_height(t: Dictionary, delta: int) -> Array[String]:
 		return lines
 	if active() and int(ck.ap) > 0:
 		spend_ap(t, int(ck.ap))
-	if is_flying(t):
+	var under := int(t.get("depth", 0)) > 0 or (delta < 0 and int(t.get("elev", 0)) <= 0 and in_deep_water(t))
+	if is_flying(t) and not under:
 		var m := state.mount_of(t)
 		var who: Dictionary = m if not m.is_empty() else t
 		who.elev = int(who.get("elev", 0)) + delta
@@ -1022,7 +1061,13 @@ func settle_depth(t: Dictionary) -> void:
 
 ## A non-swimmer ending its turn in deep water sinks 5 ft on a failed Athletics (Swimming) check.
 func needs_swim_check(t: Dictionary) -> bool:
-	return alive(t) and in_deep_water(t) and swim_speed(t) <= 0 and not water_breather(t) and max_depth(t) > int(t.get("depth", 0))
+	# sinking is about swimming, not breathing: a Breathing Mask or Mana Eater still sinks
+	return alive(t) and in_deep_water(t) and not is_flying(t) and swim_speed(t) <= 0 and max_depth(t) > int(t.get("depth", 0))
+
+
+## Athletics (Swimming) modifier: Arachne "suffer a -10 penalty to swimming checks".
+func swim_check_mod(t: Dictionary) -> int:
+	return -10 if is_arachne(characters.get(int(t.id))) else 0
 
 
 func sink(t: Dictionary, ft := BattleMap.FEET) -> Array[String]:
@@ -1042,6 +1087,17 @@ func flight_drop(t: Dictionary) -> Array[String]:
 	if not is_flying(t) or int(t.get("elev", 0)) <= 0 or not state.mount_of(t).is_empty():
 		return lines
 	if not dmg_source.is_empty() and int(dmg_source.get("id", -1)) != int(t.id) and is_flying(dmg_source):
+		return lines
+	if hovers(t) and int(t.elev) <= BattleMap.FEET:
+		return lines      # Fly: "If they take damage while flying (not hovering)"
+	if has_cond(t, "steady_flight"):
+		return lines
+	if has_bt(t, "skilled-flier") and int(t.get("mana", 0)) >= 3:
+		# Skilled Flier: "you may instead spend 3 Mana to negate losing height from the flight
+		# mechanic until the start of your next turn" (used automatically when the mana is there)
+		t.mana = int(t.mana) - 3
+		lines.append("   %s spends 3 mana (Skilled Flier): no height lost until their next turn." % t.name)
+		lines.append_array(add_condition(t, "steady_flight", 0, until_start_of(int(t.id)), int(t.id)))
 		return lines
 	t.elev = int(t.elev) - FLIGHT_DROP
 	if int(t.elev) > 0:
@@ -2064,9 +2120,9 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	elif reaction == "block" and not roll.get("block_crush", false):
 		guard = block_of(def) + int(cv.guard) + int(extra.get("guard_bonus", 0))       # Block Crush ignores Block's extra Guard
 	var accuracy := int(roll.accuracy) + cond_value(def, "illumination") - int(extra.get("acc_penalty", 0))
-	if has_flag(def, "empty_sky") and bool(def.get("flying", false)) and bool(roll.get("ranged", false)):
+	if has_flag(def, "empty_sky") and is_flying(def) and bool(roll.get("ranged", false)):
 		evasion += 2     # Master of the Empty Sky: +2 cover bonus against ranged attacks while flying
-	if has_cond(att, "anti_air") and bool(roll.get("ranged", false)) and bool(def.get("flying", false)):
+	if has_cond(att, "anti_air") and bool(roll.get("ranged", false)) and is_flying(def):
 		accuracy += cond_value(att, "anti_air")    # Anti-Air Weapon Sight
 	var blocked := reaction == "block"
 	var sure: bool = roll.sure_hit or downed
@@ -2494,12 +2550,12 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 ## Fall damage (rulebook "Jumping & Falling"): 1d6 true damage per 10 ft fallen; 30 ft or more of
 ## fall damage also knocks prone. Jumping down on purpose counts the fall as 30 ft lower. A knockback
 ## that can't move the full distance deals fall damage for the distance it couldn't move.
-func fall_damage(t: Dictionary, feet: int, jumped := false) -> Array[String]:
+func fall_damage(t: Dictionary, feet: int, jumped := false, sure := false) -> Array[String]:
 	var lines: Array[String] = []
-	if has_cond(t, "glide") and feet > 0:
+	if has_cond(t, "glide") and feet > 0 and not sure:
 		remove_condition(t, "glide")      # Glide: no falling damage on landing, and it ends
 		return ["   %s glides down safely." % t.name] as Array[String]
-	if has_cond(t, "graceful"):
+	if has_cond(t, "graceful") and not sure:
 		feet -= 50                        # Graceful Landing: falls count 50 ft lower
 	var ft := maxi(0, feet - (30 if jumped else 0))
 	var n := ft / 10

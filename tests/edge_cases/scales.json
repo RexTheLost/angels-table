@@ -1,0 +1,186 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"5c2990c3-c40f-4f15-bd9b-31812d7f3db0",
+		"16704284-ef39-4795-8a88-8238db73115e",
+		"af7c0392-8f3f-4c83-ab46-83cb7dbe9699",
+		"5b304038-c45a-4521-b58f-2ad9545e1a9d",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938",
+		"2b6a4244-8d53-4890-a31b-03c2c8aaa337",
+		"deae73c9-4f06-4dba-addb-644e5a3467be"
+	],
+	"animals": [],
+	"armor_block": 8,
+	"armor_guard": 2,
+	"armor_penalty": {
+		"evasion": 4,
+		"initiative": 2
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"fighter": 6
+	},
+	"clim": 0,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 300,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"racial-flight"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"armor--medium-": 1,
+			"heavy-blade--two-handed-": 1,
+			"polearm--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Scales",
+		"notes": "Lizardfolk with Racial Flight: Amphibious (swim, hold breath an hour) and flying - can it dive from the air into water?",
+		"prof_choices": {
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Heavy Blades",
+					"Polearms",
+					"Axes",
+					"Small weapons",
+					"Light Swords"
+				]
+			]
+		},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Perception",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "lizardfolk"
+	},
+	"exp_unspent": 700,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"armor--medium-": 1,
+		"heavy-blade--two-handed-": 1,
+		"polearm--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Lizardfolk dialect"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Scales",
+	"notes": "Lizardfolk with Racial Flight: Amphibious (swim, hold breath an hour) and flying - can it dive from the air into water?",
+	"procurement": {},
+	"proficiencies": [
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Heavy Blades",
+		"Polearms",
+		"Axes",
+		"Small weapons",
+		"Light Swords"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 10,
+		"Intimidation": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"fitness": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Lizardfolk",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

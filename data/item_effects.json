@@ -623,5 +623,15 @@
     "until": ""
    }
   ]
+ },
+ "breathing-mask": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "air_supply",
+    "until": ""
+   }
+  ],
+  "note": "Constant breathable air: no breath to hold under water (doesn't help you swim)."
  }
 }

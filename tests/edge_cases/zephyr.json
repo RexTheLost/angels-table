@@ -1,0 +1,170 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"5b304038-c45a-4521-b58f-2ad9545e1a9d",
+		"f2426358-f0d7-4d7f-85a0-38a2eb59caa1",
+		"b89bbfd9-2f77-49e3-af32-a58371022b35",
+		"37fe1444-7c50-4872-a921-eee266503966",
+		"9715fbee-2690-46de-b1a5-9c1c97bf8273",
+		"33d83063-f127-408c-b059-f6d68f61fde9",
+		"bab2947c-4363-49a9-9b86-62610dc0c0e7"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"mage": 6
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 300,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"skilled-flier"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "reason",
+				"id": "mage",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Zephyr",
+		"notes": "Harpy + Skilled Flier: 3 mana stops the 20 ft drop until next turn; Downburst can't hit a hovering target; Swallow Acrobatics only after a melee attack while flying.",
+		"prof_choices": {},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Magic",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": "harpy"
+	},
+	"exp_unspent": 700,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"healing-potion": 3,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Harpy dialect"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Zephyr",
+	"notes": "Harpy + Skilled Flier: 3 mana stops the 20 ft drop until next turn; Downburst can't hit a hovering target; Swallow Acrobatics only after a melee attack while flying.",
+	"procurement": {},
+	"proficiencies": [
+		"Wand",
+		"Magic Staff"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"History": 5,
+		"Magic": 15
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"reason": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "Harpy",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

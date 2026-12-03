@@ -1,0 +1,177 @@
+{
+	"abilities": [
+		"b447ce81-f722-4d68-8b70-7d22637b81c3",
+		"50c93638-d101-4ca3-82ab-dbe7158b0894",
+		"5b304038-c45a-4521-b58f-2ad9545e1a9d",
+		"dc8c1fc9-e8bc-4425-a82a-c9ac393fd779",
+		"5ec49f45-f281-48f2-bacf-9a31c8498d9a",
+		"066aab0f-acdd-4963-b8c7-4e78c22d6d63",
+		"358336ec-4840-458a-bcbe-c42179a94155",
+		"10e564d5-ef8a-4376-84bc-889904a62ad9",
+		"52e385fa-5e4e-49bb-b719-a70b8ecb45eb",
+		"da83a27c-d721-422f-b724-0944e2b69bab",
+		"674de557-1076-4467-80ed-a27356d24252",
+		"2b69bae1-0e2c-44e8-a075-4df6dd1e17ac"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"martial-artist": 8,
+		"sky-talon-style": 4
+	},
+	"clim": 1700,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 1000,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "martial-artist",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "toughness",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "sky-talon-style",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"healing-potion": 3,
+			"longsword--one-handed-two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Kestrel",
+		"notes": "Tengu Sky Talon: Master of the Empty Sky (+2 cover vs ranged only while flying); a flying attacker doesn't knock a flyer down.",
+		"prof_choices": {},
+		"race_id": "youkai",
+		"race_main_choice": "",
+		"race_skill": "Intimidation",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "tengu"
+	},
+	"exp_unspent": 700,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"healing-potion": 3,
+		"longsword--one-handed-two-handed-": 1
+	},
+	"languages": [
+		"Kiraran",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Kestrel",
+	"notes": "Tengu Sky Talon: Master of the Empty Sky (+2 cover vs ranged only while flying); a flying attacker doesn't knock a flyer down.",
+	"procurement": {},
+	"proficiencies": [
+		"Unarmed"
+	],
+	"race_name": "Youkai",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 10
+	},
+	"soulmate": "",
+	"spirit_core": 1300,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 1,
+		"focus": 1,
+		"presence": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Tengu",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

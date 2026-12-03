@@ -1,0 +1,184 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938",
+		"2b6a4244-8d53-4890-a31b-03c2c8aaa337",
+		"deae73c9-4f06-4dba-addb-644e5a3467be"
+	],
+	"animals": [],
+	"armor_block": 12,
+	"armor_guard": 2,
+	"armor_penalty": {
+		"evasion": 7,
+		"initiative": 3
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"fighter": 6
+	},
+	"clim": 0,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 2000,
+			"exp": 0,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Intimidation": 5
+		},
+		"item_meta": {},
+		"items": {
+			"armor--heavy-": 1,
+			"breathing-mask": 1,
+			"heavy-blade--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Brine",
+		"notes": "A non-swimmer in heavy armour with a Breathing Mask: air under water, but still sinks on a failed Athletics check.",
+		"prof_choices": {
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Heavy Blades",
+					"Polearms",
+					"Axes",
+					"Small weapons",
+					"Light Swords"
+				]
+			],
+			"race": [
+				[
+					"Heavy Blades"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "power",
+		"race_skill": "Athletics",
+		"race_sub_choice": "fitness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 500,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"armor--heavy-": 1,
+		"breathing-mask": 1,
+		"heavy-blade--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Brine",
+	"notes": "A non-swimmer in heavy armour with a Breathing Mask: air under water, but still sinks on a failed Athletics check.",
+	"procurement": {},
+	"proficiencies": [
+		"Heavy Blades",
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Polearms",
+		"Axes",
+		"Small weapons",
+		"Light Swords"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 5
+	},
+	"soulmate": "",
+	"spirit_core": 700,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 2,
+		"power": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

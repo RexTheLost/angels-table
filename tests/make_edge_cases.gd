@@ -1,5 +1,5 @@
 extends SceneTree
-## Builds the edge-case characters (15 in round 1, 13 in round 2) (combinations where rules are most likely to clash) through
+## Builds the edge-case characters (15 in round 1, 13 in round 2, 10 in round 3) (combinations where rules are most likely to clash) through
 ## the real CharacterBuilder, prints every validation error, and saves each sheet to
 ## tests/edge_cases/<id>.json (also copied into build/characters/edge-cases/ for the exe).
 ## Run: godot --headless --path . --script res://tests/make_edge_cases.gd
@@ -96,6 +96,37 @@ const SPECS := [
 	{"id": "bessie", "name": "Bessie", "race": "chimera", "sub": "cowfolk", "role": "fighter", "exp": 0,
 		"bts": [["small-specimen--cowfolk-", {}]], "classes": [["fighter", 6]], "items": ["armor--heavy-"],
 		"why": "Cowfolk Small Specimen (Small) with Dense Frame (pushed 5 ft less) in heavy armour."},
+	# ---- round 3 (2026-12-03): water, depth and flight
+	{"id": "zephyr", "name": "Zephyr", "race": "chimera", "sub": "harpy", "role": "mage", "exp": 300,
+		"bts": [["skilled-flier", {}]], "classes": [["mage", 6]],
+		"why": "Harpy + Skilled Flier: 3 mana stops the 20 ft drop until next turn; Downburst can't hit a hovering target; Swallow Acrobatics only after a melee attack while flying."},
+	{"id": "kestrel", "name": "Kestrel", "race": "youkai", "sub": "tengu", "role": "fighter", "exp": 1000,
+		"bts": [], "classes": [["martial-artist", 8], ["sky-talon-style", 4]],
+		"why": "Tengu Sky Talon: Master of the Empty Sky (+2 cover vs ranged only while flying); a flying attacker doesn't knock a flyer down."},
+	{"id": "flit", "name": "Flit", "race": "fae", "sub": "pixie", "role": "mage", "exp": 0,
+		"bts": [], "classes": [["mage", 6]],
+		"why": "Pixie: Hover 5 ft vs Flight; Fly says hovering creatures don't drop; Tiny Pixie walks at 5 ft but flies at full speed."},
+	{"id": "scales", "name": "Scales", "race": "chimera", "sub": "lizardfolk", "role": "fighter", "exp": 300,
+		"bts": [["racial-flight", {}]], "classes": [["fighter", 6]], "items": ["polearm--two-handed-"],
+		"why": "Lizardfolk with Racial Flight: Amphibious (swim, hold breath an hour) and flying - can it dive from the air into water?"},
+	{"id": "webb", "name": "Webb", "race": "chimera", "sub": "spiderfolk", "role": "fighter", "exp": 1000,
+		"bts": [["arachne--spiderfolk-", {}]], "classes": [["cavalier", 8], ["sky-knight", 2]],
+		"why": "Arachne: Large, -10 to swimming checks, 'counts as mounted' - but not on a flying mount, so no Aerial Crashdown."},
+	{"id": "tide", "name": "Tide", "race": "fae", "sub": "selkie", "role": "rogue", "exp": 0,
+		"bts": [], "classes": [["rogue", 6]], "items": ["shark-elixir", "falcon-elixir"],
+		"why": "Selkie: Aquatic Fae swim 30, Seal Form 80, Shark Elixir 'your speed' - the best one counts, they don't add; Falcon Elixir flight in Seal Form."},
+	{"id": "brine", "name": "Brine", "race": "human", "role": "fighter", "exp": 0,
+		"bts": [], "classes": [["fighter", 6]], "items": ["armor--heavy-", "breathing-mask"], "clim": 2000,
+		"why": "A non-swimmer in heavy armour with a Breathing Mask: air under water, but still sinks on a failed Athletics check."},
+	{"id": "ryu", "name": "Ryu", "race": "youkai", "sub": "ryujin", "role": "mage", "exp": 300,
+		"bts": [["celestial-dragon--ryujin-", {}]], "classes": [["mage", 6]],
+		"why": "Celestial Dragon gives Flight; Dragon's Breath is a 30 ft cone - does height count for who is inside it?"},
+	{"id": "lance", "name": "Lance", "race": "human", "role": "fighter", "exp": 1000,
+		"bts": [], "classes": [["adventurer", 3], ["fighter", 6]], "items": ["polearm--two-handed-", "falcon-elixir"],
+		"why": "Power Jump + Falcon Elixir: Skydive 'must be airborne' - flying counts; +1 damage per 10 ft fallen uses the real height."},
+	{"id": "gravis", "name": "Gravis", "race": "human", "role": "mage", "exp": 1500,
+		"bts": [], "classes": [["mage", 8], ["aeromancer", 4]],
+		"why": "Aeromancer Downburst vs Weight of the World style drops: 'cannot be negated' falling damage vs Skilled Flier and Wind Bubble."},
 ]
 
 
@@ -134,7 +165,7 @@ static func make(rd: RulesData, spec: Dictionary, seed_value: int) -> CharacterB
 	a.role = AutoBuilder.ROLES[spec.role]
 	a.b = CharacterBuilder.new(rd)
 	var b := a.b
-	b.awards = {"exp": int(spec.get("exp", 0)), "ip": 0, "clim": 0, "items": {}}
+	b.awards = {"exp": int(spec.get("exp", 0)), "ip": 0, "clim": int(spec.get("clim", 0)), "items": {}}
 	for bt in spec.get("bts", []):     # first: hybrids change which sub-races may be picked
 		b.add_breakthrough(bt[0])
 		var ch: Dictionary = b.bt_choice(b.breakthroughs.size() - 1)
@@ -143,6 +174,8 @@ static func make(rd: RulesData, spec: Dictionary, seed_value: int) -> CharacterB
 	a._race(spec.race)
 	if spec.has("sub"):
 		b.subrace_id = spec.sub
+	if b.has_true_ability("ryujin-s-mastery"):
+		b.ryujin = str(spec.get("ryujin", "wind"))
 	a._stats()
 	a._profs()
 	for cs in spec.classes:

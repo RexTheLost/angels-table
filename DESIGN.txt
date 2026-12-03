@@ -986,6 +986,19 @@ the official written text decides, specific text over general, with a note)
     Flight (rulebook Flight trait): taking damage while flying drops you 20 ft unless the attacker
     flies (Combat.flight_drop; dmg_source); reaching the ground roots you until the end of your
     next turn and ends the flying. tests: test_water_and_air, tests/capture_water.gd.
+    Round 3 edge cases (rulings 36-46 in build/characters/edge-cases/edge-case-report.txt):
+    the Fly condition's value tells its source (0 Flight trait, 1 Pixie Flight, 2 Fly spell);
+    Combat.hovers (Hover flag or value >= 1) means no drop at 5 ft or lower and not a "must be
+    flying" target (flying_target); end_low_flight lands a Flight-trait flyer that ends a move
+    at 5 ft or lower; Fly doubles speed; Skilled Flier spends 3 mana automatically (cond
+    steady_flight until its next turn); ground() ends all flight. Ability "requires" keys:
+    flying_mount, self_flying, not_flying, self_air, target_flying, target_air, target_below,
+    flat_range (Skydive's horizontal 5 ft). Effects: plummet (Downburst, fall_damage sure=true
+    ignores Glide / Graceful Landing); Skydive's attack dive_bonus (+1 per 10 ft, max 10, then
+    lands); Power Jump sets elev 60 + jumping. Areas (Abilities.area_hits): a cone / line reaches
+    its length up or down from the user, a placed area its size above the ground. Arachne -10
+    on the swim check (Combat.swim_check_mod). Breathing Mask item: cond air_supply (breathes);
+    sinking only depends on swimming. tests: test_edge_case_round3.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

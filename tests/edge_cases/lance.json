@@ -1,0 +1,207 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"511abb86-3fdf-4c10-8cf1-436c9fec4fb7",
+		"cde42a95-e3a0-4d44-92cc-f655df35ff7f",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938",
+		"2b6a4244-8d53-4890-a31b-03c2c8aaa337",
+		"deae73c9-4f06-4dba-addb-644e5a3467be"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"adventurer": 3,
+		"fighter": 6
+	},
+	"clim": 0,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 1000,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [],
+		"bt_choices": [],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "adventurer",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 3
+			},
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Intimidation": 5,
+			"Perception": 5
+		},
+		"item_meta": {},
+		"items": {
+			"falcon-elixir": 1,
+			"heavy-blade--two-handed-": 1,
+			"polearm--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Lance",
+		"notes": "Power Jump + Falcon Elixir: Skydive 'must be airborne' - flying counts; +1 damage per 10 ft fallen uses the real height.",
+		"prof_choices": {
+			"ab:511abb86-3fdf-4c10-8cf1-436c9fec4fb7": [
+				[
+					"Heavy Blades"
+				],
+				[
+					"Heavy Blades"
+				],
+				[
+					"Light Armor"
+				]
+			],
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Heavy Blades",
+					"Polearms",
+					"Axes",
+					"Small weapons",
+					"Light Swords"
+				]
+			],
+			"race": [
+				[
+					"Heavy Blades"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "power",
+		"race_skill": "Athletics",
+		"race_sub_choice": "fitness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 1200,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"falcon-elixir": 1,
+		"heavy-blade--two-handed-": 1,
+		"polearm--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Lance",
+	"notes": "Power Jump + Falcon Elixir: Skydive 'must be airborne' - flying counts; +1 damage per 10 ft fallen uses the real height.",
+	"procurement": {},
+	"proficiencies": [
+		"Heavy Blades",
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Polearms",
+		"Axes",
+		"Small weapons",
+		"Light Swords"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Intimidation": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 1000,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 2,
+		"power": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}
