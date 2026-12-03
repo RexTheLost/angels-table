@@ -1,0 +1,220 @@
+{
+	"abilities": [
+		"b447ce81-f722-4d68-8b70-7d22637b81c3",
+		"95522334-52e3-45ae-9ca0-b9b9ac24fbab",
+		"0a5447ec-38aa-4eb9-a666-2cee33703936",
+		"b3c37e55-abff-4c5d-b64b-8f8fd90e0a70",
+		"e0e19be7-0e99-4566-9bb7-169dfb1157ee",
+		"2a259932-86db-44da-b716-2bb172e14938",
+		"2b6a4244-8d53-4890-a31b-03c2c8aaa337",
+		"deae73c9-4f06-4dba-addb-644e5a3467be",
+		"a8c3cdf3-effe-4606-b76e-d2e66e810873",
+		"369ae69a-e856-4565-a6d4-a6aa5e3aa3f2",
+		"4676c35f-c90d-4352-86bf-3003add94969",
+		"114a6170-c933-4826-a434-739989b41f9d",
+		"19b86617-a9f5-467d-8f4b-725e4421760d",
+		"5e9cfc08-9d52-4c04-b3e8-010fe42893a2",
+		"8a452db6-5faa-49d7-8c79-ea1ad746d952",
+		"83fd06e7-1ce4-4ef2-856f-0864843f81f8"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"berserker": 8,
+		"fighter": 8,
+		"mystic-eyes-of-destruction": 2
+	},
+	"clim": 1450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 3000,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"third-eye",
+			"powerful-ki--oni-"
+		],
+		"bt_choices": [
+			{},
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "fighter",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "power",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "berserker",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "power",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "mystic-eyes-of-destruction",
+				"req_ok": false,
+				"skills": {},
+				"soul": "",
+				"steps": 2
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Perception": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"healing-potion": 3,
+			"small-weapons--one-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Kurogane",
+		"notes": "Oni route into Mystic Eyes of Destruction (Oni + tier 2 mastered) with a Third Eye slot.",
+		"prof_choices": {
+			"ab:e0e19be7-0e99-4566-9bb7-169dfb1157ee": [
+				[
+					"Small weapons",
+					"Polearms",
+					"Light Swords",
+					"Longsword",
+					"Dueling Weapons"
+				]
+			]
+		},
+		"race_id": "youkai",
+		"race_main_choice": "",
+		"race_skill": "Medicine",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "oni"
+	},
+	"exp_unspent": 1800,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 0,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"healing-potion": 3,
+		"small-weapons--one-handed-": 1
+	},
+	"languages": [
+		"Kiraran",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Kurogane",
+	"notes": "Oni route into Mystic Eyes of Destruction (Oni + tier 2 mastered) with a Third Eye slot.",
+	"procurement": {},
+	"proficiencies": [
+		"Light Armor",
+		"Medium Armor",
+		"Shields",
+		"Small weapons",
+		"Polearms",
+		"Light Swords",
+		"Longsword",
+		"Dueling Weapons"
+	],
+	"race_name": "Youkai",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 15,
+		"Medicine": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 2200,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"fitness": 2,
+		"focus": 1,
+		"power": 2,
+		"presence": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Oni",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

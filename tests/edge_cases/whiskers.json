@@ -1,0 +1,197 @@
+{
+	"abilities": [
+		"cc310c04-2d58-4361-9629-49fcf0cf2e52",
+		"867d18a3-9e2c-440d-a99e-1246aad6829b",
+		"d1a62a5d-9f10-4e20-b4d9-3f932443eb20",
+		"5ac25646-582a-41a7-923d-9d98d1515c89",
+		"5ec49f45-f281-48f2-bacf-9a31c8498d9a",
+		"066aab0f-acdd-4963-b8c7-4e78c22d6d63",
+		"358336ec-4840-458a-bcbe-c42179a94155",
+		"b5fb9bc9-83a3-43f8-aed8-bc2e84de9f71",
+		"1c72cd9f-5570-4002-8900-27f80acf4567",
+		"9d74e89b-df3a-4db6-a05f-350f7b90b19c"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"martial-artist": 5,
+		"mime": 4
+	},
+	"clim": 1450,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 300,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"combat-kitty--cait-sith-"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "fitness",
+				"id": "martial-artist",
+				"req_ok": false,
+				"skills": {
+					"Athletics": 5
+				},
+				"soul": "",
+				"steps": 5
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "mime",
+				"req_ok": false,
+				"skills": {
+					"Art": 5
+				},
+				"soul": "",
+				"steps": 4
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"Athletics": 5,
+			"Perception": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"gauntlets--one-handed-": 1,
+			"healing-potion": 3
+		},
+		"main": {
+			"agility": 4,
+			"focus": 3,
+			"power": 5,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Whiskers",
+		"notes": "Cait Sith cat form with Combat Kitty: abilities in cat form, but not ones needing hands/armour.",
+		"prof_choices": {
+			"ab:b5fb9bc9-83a3-43f8-aed8-bc2e84de9f71": [
+				[
+					"Small weapons"
+				],
+				[
+					"Gauntlets"
+				]
+			]
+		},
+		"race_id": "fae",
+		"race_main_choice": "",
+		"race_skill": "Medicine",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 5,
+			"presence": 2,
+			"reason": 1
+		},
+		"subrace_id": "cait-sith"
+	},
+	"exp_unspent": 400,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 1,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"gauntlets--one-handed-": 1,
+		"healing-potion": 3
+	},
+	"languages": [
+		"Sylvan",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 3,
+		"power": 5,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Whiskers",
+	"notes": "Cait Sith cat form with Combat Kitty: abilities in cat form, but not ones needing hands/armour.",
+	"procurement": {},
+	"proficiencies": [
+		"Unarmed",
+		"Small weapons",
+		"Gauntlets",
+		"Shields"
+	],
+	"race_name": "Fae",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Art": 5,
+		"Athletics": 10,
+		"Medicine": 5,
+		"Perception": 5
+	},
+	"soulmate": "",
+	"spirit_core": 900,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"agility": 1,
+		"cunning": 1,
+		"fitness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 5,
+		"presence": 2,
+		"reason": 1
+	},
+	"subrace_name": "Cait Sith",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

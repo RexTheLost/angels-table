@@ -1,0 +1,190 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"5b304038-c45a-4521-b58f-2ad9545e1a9d",
+		"f2426358-f0d7-4d7f-85a0-38a2eb59caa1",
+		"b89bbfd9-2f77-49e3-af32-a58371022b35",
+		"511abb86-3fdf-4c10-8cf1-436c9fec4fb7",
+		"cde42a95-e3a0-4d44-92cc-f655df35ff7f",
+		"019fdb8b-46fa-4807-8b44-cf48a710cb74",
+		"7b5d4dc2-7802-4a33-a792-32c36dd92c5d"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"adventurer": 6
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 200,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"human-chimera-hybrid--race-"
+		],
+		"bt_choices": [
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "awareness",
+				"id": "adventurer",
+				"req_ok": false,
+				"skills": {
+					"Perception": 5
+				},
+				"soul": "",
+				"steps": 6
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Perception": 5,
+			"Survival": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"bow--two-handed-": 1,
+			"healing-potion": 3
+		},
+		"main": {
+			"agility": 5,
+			"focus": 4,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Gale",
+		"notes": "Human-Chimera Hybrid harpy: human base traits, no ambition EXP or Adaptability, harpy wings + Power Jump.",
+		"prof_choices": {
+			"ab:511abb86-3fdf-4c10-8cf1-436c9fec4fb7": [
+				[
+					"Small weapons"
+				],
+				[
+					"Small weapons"
+				],
+				[
+					"Light Armor"
+				]
+			],
+			"race": [
+				[
+					"Small weapons"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "agility",
+		"race_skill": "Athletics",
+		"race_sub_choice": "awareness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 5,
+			"cunning": 3,
+			"fitness": 4,
+			"presence": 1,
+			"reason": 2
+		},
+		"subrace_id": "harpy"
+	},
+	"exp_unspent": 600,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"bow--two-handed-": 1,
+		"healing-potion": 3
+	},
+	"languages": [
+		"Common",
+		"Harpy dialect",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 5,
+		"focus": 4,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Gale",
+	"notes": "Human-Chimera Hybrid harpy: human base traits, no ambition EXP or Adaptability, harpy wings + Power Jump.",
+	"procurement": {},
+	"proficiencies": [
+		"Small weapons",
+		"Light Armor"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Athletics": 5,
+		"Perception": 10,
+		"Survival": 5
+	},
+	"soulmate": "",
+	"spirit_core": 600,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"agility": 1,
+		"awareness": 2
+	},
+	"sub": {
+		"awareness": 5,
+		"cunning": 3,
+		"fitness": 4,
+		"presence": 1,
+		"reason": 2
+	},
+	"subrace_name": "Harpy",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

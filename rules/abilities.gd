@@ -181,7 +181,13 @@ static func element_effects(kind: String, el: String, _user := {}) -> Array:
 
 ## The ability's damage type: the spec's attack.type, else the first type its official text names
 ## ("deals Fire Damage", "Holy(Light) damage"), else an element keyword; "" = the weapon's type.
-func damage_type(ab: Dictionary) -> String:
+func damage_type(ab: Dictionary, user := {}) -> String:
+	# Divine's Chosen: "Any abilities with the Divine keyword deal your chosen divine's damage
+	# instead of their listed type" (specific text beats the listed type)
+	if has_kw(ab, "Divine") and not user.is_empty() and c != null:
+		var dv := c.divine_type(user)
+		if dv != "":
+			return "" if dv == "physical" else dv
 	var sp := spec(ab)
 	var t := str(sp.get("attack", {}).get("type", ""))
 	if t != "":
@@ -274,6 +280,10 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		return r
 	var ph := c.phase() if c.active() else ""
 	var sp := spec(ab)
+	if c.in_cat_form(t) and not c.combat_kitty(t) and str(ab.get("id", "")) != "cat-form" and str(ab.get("item", "")) == "":
+		# (Combat Kitty: "You may use abilities like normal while in cat form" - without it, you can't)
+		r.why = "in Cat Form (Combat Kitty lets you use abilities)"
+		return r
 	# AP / RP / mana
 	r.ap = x if ab.x_ap else int(ab.ap)
 	r.rp = x if ab.x_rp else int(ab.rp)
@@ -1046,7 +1056,9 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				if c.has_cond(target, str(n)):
 					c.remove_condition(target, str(n))
 					lines.append("   %s: %s removed." % [target.name, str(n).capitalize()])
-		if ef.has("mana"):
+		if ef.has("mana") and bool(vars.get("from_item", false)) and c.is_vampire(target) and int(eval_expr(str(ef.mana), user, vars).value) > 0:
+			lines.append("   %s regains no mana from it (a vampire's cracked spirit core: no mana from potions)." % target.name)
+		elif ef.has("mana"):
 			var mx := int(c.profile(target).max_mana)
 			var v := int(eval_expr(str(ef.mana), user, vars).value)
 			target.mana = clampi(int(target.get("mana", mx)) + v, 0, maxi(0, mx))
@@ -1321,7 +1333,7 @@ func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 		m.expr = ex
 	if atk.get("max", false):
 		m.max_dmg = true
-	var dt := damage_type(ab)
+	var dt := damage_type(ab, user)
 	if dt != "":
 		m.dtype = dt
 	var rng := range_for(user, ab, w)

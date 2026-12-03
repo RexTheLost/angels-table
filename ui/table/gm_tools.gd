@@ -776,6 +776,8 @@ func _do_rest() -> void:
 		sh.hungry_days = int(de.hungry_days)
 		sh.ate = ate
 		tb.store_sheet(t, sh)
+		if mana > 0 and c.is_vampire(t):
+			mana = 0     # Curse of Vampirism: "You no longer regenerate mana from eating ... resting"
 		if mana > 0:
 			var mx := int(c.profile(t).max_mana)
 			t.mana = mini(mx, int(t.get("mana", 0)) + mana)

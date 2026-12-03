@@ -289,7 +289,9 @@ func test_builder_race() -> void:
 	check(not f.race_errors().is_empty(), "fae needs a sub-race")
 	f.subrace_id = f.subraces_for("Fae")[0].ancestryId
 	eq(f.race_errors().size(), 0, "fae with sub-race valid")
-	eq(f.build().abilities.size(), 2, "fae: 1 racial ability (Faerie Flash) + sub-race trait")
+	var ntr := ["trait1", "trait2", "trait3"].filter(func(k): return str(f.subrace().get(k, "")) != "").size()
+	check(ntr >= 2, "sub-races have Traits II/III now (imported from the sub-race pages)")
+	eq(f.build().abilities.size(), 1 + ntr, "fae: 1 racial ability (Faerie Flash) + every sub-race trait")
 
 
 func test_builder_classes() -> void:
@@ -602,6 +604,123 @@ func test_map_squeeze() -> void:
 	check(not m.passable(Vector2i(8, 4), 1) or m.fits(Vector2i(8, 4), 1), "Medium creatures just fit")
 
 
+## Edge cases from the 15 combo characters (2026-12-03): the official text, specific over general.
+func test_edge_case_rulings() -> void:
+	var rd := RulesData.open()
+	# Traits II/III reach the character (Centaur: Charge, Horse Body, Own Mount)
+	var b := CharacterBuilder.new(rd)
+	b.set_race("chimera")
+	b.subrace_id = "centaur"
+	check(b.has_true_ability("horse-body") and b.has_true_ability("own-mount"), "Centaur gets Horse Body and Own Mount")
+	# Arachne: "You lose your extra arms racial ability."
+	b.subrace_id = "spiderfolk"
+	check(b.has_true_ability("extra-arms"), "a Spiderfolk has Extra Arms")
+	b.add_breakthrough("arachne--spiderfolk-")
+	check(not b.has_true_ability("extra-arms") and b.has_true_ability("spider-climb"), "an Arachne loses Extra Arms, keeps Spider Climb")
+	# an old sheet (Trait I only) gains Traits II/III on load; an Arachne's still lacks Extra Arms
+	var old := b.build().to_dict()
+	var ex := str(rd.find("ancestries", "ancestryId", "spiderfolk").get("trait2", ""))
+	old.abilities = (old.abilities as Array).filter(func(x): return x != ex)
+	check(not Character.from_dict(old).abilities.has(ex), "Arachne sheet: Extra Arms not added back on load")
+	var sp := CharacterBuilder.new(rd)
+	sp.set_race("chimera")
+	sp.subrace_id = "spiderfolk"
+	var old2 := sp.build().to_dict()
+	old2.abilities = (old2.abilities as Array).filter(func(x): return x != ex)
+	check(Character.from_dict(old2).abilities.has(ex), "old Spiderfolk sheet gains Extra Arms on load")
+	# Human-Chimera Hybrid: a Chimera sub-race, human base, no ambition EXP, no Human Adaptability
+	var h := CharacterBuilder.new(rd)
+	h.set_race("human")
+	eq(h.ambition_exp(), 100, "a human gets 100 ambition EXP")
+	h.add_breakthrough("human-chimera-hybrid--race-")
+	check(h.needs_subrace() and h.subraces_for("Human").any(func(a): return a.ancestryId == "harpy"), "Human-Chimera Hybrid picks a Chimera sub-race")
+	h.subrace_id = "harpy"
+	eq(h.ambition_exp(), 0, "...without the 100 extra EXP")
+	check(not h.abilities().any(func(i): return str(rd.by_index(str(i)).get("name", "")) == "Human Adaptability"), "...or Human Adaptability")
+	check(h.abilities().any(func(i): return str(rd.by_index(str(i)).get("name", "")) == "Divine Providence"), "...but keeps Divine Providence")
+	# Curse of Vampirism: free Vampire class step; race requirements see a Vampire
+	var v := CharacterBuilder.new(rd)
+	v.set_race("human")
+	eq(v.class_requirement_status("acolyte").status, "ok", "a human may take Acolyte")
+	v.add_breakthrough("curse-of-vampirism")
+	check(v.is_free_class("vampire"), "Curse of Vampirism: the Vampire class comes unlocked")
+	eq(int(v.class_cost("vampire", 1).exp), 0, "...its first step free")
+	eq(v.class_requirement_status("acolyte").status, "no", "a vampire isn't 'human' for Acolyte ('Your race changes to Vampire')")
+	v.add_breakthrough("divine-s-chosen")
+	v.bt_choice(v.breakthroughs.size() - 1).divine = "Kari"
+	eq(v.class_requirement_status("acolyte").status, "ok", "...Divine's Chosen still opens it")
+	check(v.race_requirement_mismatch("Must be a Human.") != "", "human-only breakthroughs see a Vampire")
+	# Lightning Weapon Expert: the class name has a trailing space on the site
+	var r := CharacterBuilder.new(rd)
+	r.set_race("youkai")
+	r.subrace_id = "raijin"
+	check(r.is_free_class("flash-star-blade-style-"), "Raijin: Flash Star Blade Style unlocked")
+	check(r.element_masteries().has("lightning"), "Raijin: Elemental Mastery: Lightning (Trait III)")
+	# Ryujin's Mastery: an element chosen in the creator
+	var y := CharacterBuilder.new(rd)
+	y.set_race("youkai")
+	y.subrace_id = "ryujin"
+	y.race_skill = y.race_skill_options()[0]
+	check(y.race_errors().any(func(e): return "Ryujin" in e), "Ryujin must choose the Mastery element")
+	y.ryujin = "water"
+	eq(y.race_errors().size(), 0, "...then it's valid")
+	check(y.element_masteries().has("water"), "...and counts as mastered (Spellblade, Hydromancer...)")
+	eq(y.build().ryujin, "water", "...and the table knows it")
+	# Kit Expert: one kit's Burden -2
+	var k := CharacterBuilder.new(rd)
+	k.items = {"adventurer-s-kit": 1}
+	var bw := k.burden()
+	k.add_breakthrough("kit-expert")
+	eq(k.burden(), maxi(0, bw - mini(2, k.item_burden("adventurer-s-kit"))), "Kit Expert: the kit weighs 2 less")
+
+
+## Vampire, Cat Form and Hover on the table.
+func test_edge_case_combat() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(12, 8)
+	var mk := func(race: String, sub: String, bts: Array) -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race(race)
+		b.subrace_id = sub
+		for x in bts:
+			b.add_breakthrough(x)
+		return b.build()
+	var vamp := s.add_token({"name": "Vamp", "kind": "pc", "side": "party", "cell": [2, 2], "hp": 50, "max_hp": 50})
+	var cat := s.add_token({"name": "Cat", "kind": "pc", "side": "party", "cell": [2, 4], "hp": 50, "max_hp": 50})
+	var kit := s.add_token({"name": "Kitty", "kind": "pc", "side": "party", "cell": [2, 6], "hp": 50, "max_hp": 50})
+	var pix := s.add_token({"name": "Pix", "kind": "pc", "side": "party", "cell": [5, 2], "hp": 50, "max_hp": 50})
+	var foe := s.add_token({"name": "Acolyte", "kind": "monster", "side": "enemy", "cell": [3, 4], "hp": 30, "max_hp": 30, "monster": "acolyte"})
+	var c := Combat.new(s, Dice.new(7), rd, {int(vamp.id): mk.call("human", "", ["curse-of-vampirism"]),
+		int(cat.id): mk.call("fae", "cait-sith", []), int(kit.id): mk.call("fae", "cait-sith", ["combat-kitty--cait-sith-"]),
+		int(pix.id): mk.call("fae", "pixie", [])})
+	check(c.is_vampire(vamp) and c.darkvision_ft(vamp) == 60, "a vampire has 60 ft Darkvision")
+	c.apply_damage(vamp, 60, false, "physical")
+	eq(int(vamp.get("downed_safe", 0)), 1, "downed by physical damage: no Wound for a vampire")
+	vamp.hp = 10
+	vamp.erase("downed")
+	vamp.downed_count = 0
+	vamp.downed_safe = 0
+	c.apply_damage(vamp, 60, false, "holy")
+	eq(int(vamp.get("downed_safe", 0)), 0, "downed by holy damage: a vampire is Wounded")
+	# Cat Form: Guard 0, +3 Evasion / +6 Dodge, only Light melee; damage ends it unless Combat Kitty
+	var ev0 := int(c.profile(cat).evasion)
+	cat.effects = [{"id": "cat-form", "kind": "transformation", "name": "Cat Form"}]
+	eq(int(c.profile(cat).guard), 0, "Cat Form: Guard 0")
+	eq(int(c.profile(cat).evasion), ev0 + 3, "Cat Form: +3 Evasion")
+	var unarmed := {"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
+	check(not bool(c.attack_check(cat, foe, "heavy", unarmed).ok), "Cat Form: no Heavy attacks")
+	check(str(c.attack_check(cat, foe, "light", unarmed).why) != "in Cat Form: only Light melee attacks", "Cat Form: Light melee is fine")
+	c.apply_damage(cat, 5)
+	check(not c.in_cat_form(cat), "damage ends Cat Form")
+	kit.effects = [{"id": "cat-form", "kind": "transformation", "name": "Cat Form"}]
+	c.apply_damage(kit, 5)
+	check(c.in_cat_form(kit), "Combat Kitty: the form doesn't break on damage")
+	# Pixie: Tiny Pixie walks 5 ft, but its passive Hover (Trait II) means it isn't walking
+	check(c.has_flag(pix, "hover") and c.has_flag(pix, "tiny_walk"), "a pixie has Tiny Pixie and Hover")
+	check(c.speed_of(pix) > 5, "a hovering pixie moves at its normal speed")
+
+
 ## Text to speech (ui/speech.gd): which log lines count as chat / story, and the spoken words.
 func test_speech_lines() -> void:
 	check(Speech.is_chat("[b]Mira[/b]: hello"), "a chat line")
@@ -610,6 +729,95 @@ func test_speech_lines() -> void:
 	check(Speech.is_chat("[color=#6a3fa0][whisper from Ana] psst[/color]"), "a whisper")
 	check(not Speech.is_chat("[b]Mira[/b] rolled 2d4+3: [3, 1] = [b]7[/b]"), "a roll isn't chat")
 	eq(Speech.plain("[color=#6a3fa0][b]GM:[/b][/color] The door [i]creaks[/i]."), "GM: The door creaks .", "tags stripped")
+
+
+## Class requirements from the official text (data/class_requirements.json) and race-tied
+## breakthroughs ("Must be a Lamia" = the Lamiafolk sub-race; user's report 2026-12-03).
+func test_class_requirements() -> void:
+	var b := CharacterBuilder.new()
+	b.set_race("human")
+	eq(b.class_requirement_status("rogue").status, "ok", "a tier 1 class with no requirement")
+	eq(b.class_requirement_status("acolyte").status, "ok", "Acolyte: humans qualify")
+	eq(b.class_requirement_status("sword-paladin").status, "ok", "Sword Paladin: Human")
+	eq(b.class_requirement_status("ninja").status, "no", "Ninja needs Rogue mastered")
+	b.set_class_steps("rogue", 8)
+	eq(b.class_requirement_status("ninja").status, "ok", "...and gets it with Rogue at 8 steps")
+	eq(b.class_requirement_status("berserker").status, "ok", "any class mastered")
+	eq(b.class_requirement_status("trickster").status, "no", "Trickster: two mastered, one tier 2")
+	eq(b.class_requirement_status("fae-knight").status, "no", "Fae Knight: Fae only")
+	eq(b.class_requirement_status("vampire").status, "no", "Vampire needs the Curse of Vampirism")
+	eq(b.class_requirement_status("iai-style").status, "no", "Iai: proficient with Katana")
+	var e := CharacterBuilder.new()
+	e.set_race("fae")
+	eq(e.class_requirement_status("acolyte").status, "no", "Acolyte: a fae without Divine's Chosen doesn't")
+	e.set_class_steps("mage", 8)
+	check(e.element_masteries().has("arcane"), "a Mage has Arcane Mastery")
+	eq(e.class_requirement_status("fae-knight").status, "ok", "Fae Knight: a fae with a class mastered")
+	eq(e.class_requirement_status("windbringer").status, "ok", "Windbringer: Mage mastered")
+	e.set_class_steps("acolyte", 1)
+	check(e.class_errors().any(func(x): return "requirement not met" in x), "an unmet class is an error...")
+	e.class_entry("acolyte").req_ok = true
+	check(not e.class_errors().any(func(x): return "Acolyte: requirement" in x), "...unless the GM allows it")
+	var r := CharacterBuilder.new()
+	r.set_race("chimera")
+	r.subrace_id = "rabbitfolk"
+	eq(r.class_requirement_status("thief").status, "ok", "Thief: be a rabbitfolk")
+	eq(r.requirement_status("drag-along--lamia-").status, "no", "Drag along needs a Lamia: a rabbitfolk can't")
+	r.subrace_id = "lamiafolk"
+	eq(r.requirement_status("drag-along--lamia-").status, "ok", "...a Lamiafolk can")
+	var h := CharacterBuilder.new()
+	h.set_race("human")
+	eq(h.requirement_status("drag-along--lamia-").status, "no", "...a human can't")
+	h.add_breakthrough("drag-along--lamia-")
+	check(h.breakthrough_errors().any(func(x): return "Drag" in x), "taking it anyway is an error...")
+	h.bt_choice(0).gm_ok = true
+	check(not h.breakthrough_errors().any(func(x): return "Drag" in x), "...unless the GM allows it")
+
+
+## Breakthroughs that bend other rules (edge-case pass 2026-12-03; specific text wins).
+func test_rule_bending_breakthroughs() -> void:
+	var b := CharacterBuilder.new()
+	b.set_race("human")
+	eq(b.class_requirement_status("berserker").status, "no", "Berserker needs a class mastered")
+	b.add_breakthrough("early-ascension")
+	eq(b.class_requirement_status("berserker").status, "ok", "Early Ascension: counts as one class mastered for 'any class'")
+	eq(b.class_requirement_status("ninja").status, "no", "...not for a specific class (Ninja: Rogue mastered)")
+	eq(b.class_requirement_status("iai-style").status, "no", "...and not for its weapon proficiency")
+	eq(b.class_requirement_status("trickster").status, "no", "...and not for a tier 3 class")
+	var s := CharacterBuilder.new()
+	s.awards.exp = 300
+	eq(s.earned_exp(), 300, "300 EXP awarded = 300")
+	s.add_breakthrough("slow-starter")
+	eq(s.earned_exp(), 600, "Slow Starter doubles it")
+	s.awards.exp = 800
+	eq(s.earned_exp(), 1300, "...only the first 500 (1000 when doubled)")
+	eq(s.class_exp_budget(), 800, "...and 200 less class EXP at creation")
+	var h := CharacterBuilder.new()
+	h.set_race("chimera")
+	check(not h.subraces_for("Chimera").any(func(a): return a.ancestryId == "pixie"), "a Chimera can't pick a Fae sub-race...")
+	h.add_breakthrough("faerie-chimera-hybrid--race-")
+	check(h.subraces_for("Chimera").any(func(a): return a.ancestryId == "pixie"), "...unless Faerie-Chimera Hybrid")
+	h.subrace_id = "pixie"
+	check(not h.race_errors().any(func(x): return "sub-race" in x), "a hybrid's Fae sub-race is fine")
+	check(h.language_info().known.has("Common") and not h.language_info().known.has("Pixie dialect"), "...no 'Pixie dialect'; the Fae language instead")
+	eq(h.requirement_status("mystic-eyes-of-faerie-light--fae-").status, "no", "...but it isn't 'a Fae' (keeps its main race)")
+	h.remove_breakthrough("faerie-chimera-hybrid--race-")
+	check(h.race_errors().any(func(x): return "sub-race" in x), "without the breakthrough that sub-race is an error")
+	var d := CharacterBuilder.new()
+	d.set_race("fae")
+	d.add_breakthrough("divine-s-chosen")
+	check(d.breakthrough_errors().any(func(x): return "choose your divine" in x), "Divine's Chosen needs a divine")
+	d.bt_choice(0).divine = "Ayuzi Kirara"
+	eq(d.divine_type(), "fire", "Ayuzi Kirara = Fire")
+	eq(d.class_requirement_status("acolyte").status, "ok", "Divine's Chosen opens the Acolyte for a fae")
+	d.set_class_steps("acolyte", 8)
+	check(d.element_masteries().has("fire") and not d.element_masteries().has("holy"), "a mastered Acolyte: the divine's element, not Holy")
+	var e := CharacterBuilder.new()
+	e.set_race("human")
+	e.add_breakthrough("elemental-affinity")
+	e.bt_choice(0).element = "Wind"
+	check(e.element_masteries().has("wind"), "Elemental Affinity: the chosen element")
+	eq(e.class_requirement_status("aeromancer").status, "ok", "...opens Aeromancer (Wind mastered)")
 
 
 func test_map_tokens_block() -> void:

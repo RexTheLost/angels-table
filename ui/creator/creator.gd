@@ -469,24 +469,14 @@ func _spin(value: int, lo: int, hi: int) -> SpinBox:
 
 ## Long rulebook text: shown cut to n characters with a "more" hint; hovering it (or a tap on a
 ## phone) expands it to the full text, moving the pointer away folds it again.
-func _more(full: String, n: int, size := 14, color := Color(-1, 0, 0)) -> RichTextLabel:
+func _more(full: String, n: int, size := 14, color := Color(-1, 0, 0)) -> Control:
 	full = full.strip_edges()
 	var wrap_c := func(t: String) -> String:
 		return t if color.r < 0 else "[color=#%s]%s[/color]" % [color.to_html(false), t]
-	var r := _rich(wrap_c.call(full), size)
 	if full.length() <= n:
-		return r
-	var hint := "tap for more" if preload("res://ui/session.gd").touch_ui() else "hover for more"
-	var short_bb: String = wrap_c.call(_short(full, n)) + "  [color=#%s][i]%s[/i][/color]" % [C_ACCENT.to_html(false), hint]
-	var long_bb: String = wrap_c.call(full)
-	r.text = short_bb
-	r.mouse_filter = Control.MOUSE_FILTER_PASS
-	r.mouse_entered.connect(func(): r.text = long_bb)
-	r.mouse_exited.connect(func(): r.text = short_bb)
-	r.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
-			r.text = long_bb)
-	return r
+		return _rich(wrap_c.call(full), size)
+	# cut short, with a "More" button in the bottom-right corner (user's request 2026-12-03)
+	return ExpandText.make(wrap_c.call(full), wrap_c.call(_short(full, n)), size)
 
 
 func _short(t: String, n := 320) -> String:
@@ -591,7 +581,18 @@ func _step_race() -> void:
 		var sr := b.subrace()
 		if not sr.is_empty():
 			subc.add_child(_more(_tx(sr, "description"), 600, 14, C_DIM))
-			subc.add_child(_rich("[b]Trait:[/b] " + _ability_text(sr.trait1)))
+			for ti in 3:
+				var tk := "trait%d" % (ti + 1)
+				if str(sr.get(tk, "")) != "":
+					subc.add_child(_rich("[b]Trait %s:[/b] " % ["I", "II", "III"][ti] + _ability_text(sr[tk])))
+			if b.has_true_ability("ryujin-s-mastery"):
+				var rrow := HBoxContainer.new()
+				rrow.add_child(_rich("Ryujin's Mastery element:"))
+				var els := CharacterBuilder.RYUJIN_ELEMENTS
+				var ro := _option(els, b.ryujin, els.map(func(x): return "Ice" if x == "frost" else str(x).capitalize()))
+				ro.item_selected.connect(func(i): b.ryujin = ro.get_item_metadata(i); _refresh())
+				rrow.add_child(ro)
+				subc.add_child(rrow)
 
 	if b.is_demon():
 		var dc := _card()
@@ -791,6 +792,15 @@ func _bt_offer_card(bt: Dictionary, r: Dictionary, dim: bool) -> void:
 	var bid: String = bt.breakthroughId
 	take.pressed.connect(func(): b.add_breakthrough(bid); _rebuild())
 	row.add_child(take)
+	if dim:
+		var gm := Button.new()
+		gm.text = "GM allows it"
+		gm.tooltip_text = "Take it anyway: your GM has allowed it although the requirement isn't met"
+		gm.pressed.connect(func():
+			b.add_breakthrough(bid)
+			b.bt_choice(b.breakthroughs.size() - 1).gm_ok = true
+			_rebuild())
+		row.add_child(gm)
 	row.add_child(_rich("[b]%s[/b]" % bt.name, 16, false))
 	if dim:
 		c.add_child(_rich("[color=#%s]Not yet: %s[/color]" % [C_BAD.to_html(false), r.why], 14))
@@ -801,8 +811,7 @@ func _bt_offer_card(bt: Dictionary, r: Dictionary, dim: bool) -> void:
 	var fx := _bt_effect_text(bid)
 	if fx != "":
 		c.add_child(_rich("[color=#%s]At creation: %s[/color]" % [C_OK.to_html(false), fx], 14))
-	if not dim:
-		c.add_child(_more(_tx(bt, "description"), 400))
+	c.add_child(_more(_tx(bt, "description"), 400))
 
 
 func _bt_taken_card(i: int) -> void:
@@ -823,7 +832,9 @@ func _bt_taken_card(i: int) -> void:
 		row.add_child(again)
 	row.add_child(_rich("[b]%s[/b]  [color=#%s](%s EXP)[/color]" % [bt.get("name", id), C_DIM.to_html(false), bt.get("cost", "?")], 16, false))
 	var r := b.requirement_status(id, i)
-	if r.status == "no":
+	if r.status == "no" and bool(b.bt_choice(i).get("gm_ok", false)):
+		c.add_child(_rich("[color=#%s]Your GM allowed it (needs %s).[/color]" % [C_WARN.to_html(false), r.why], 14))
+	elif r.status == "no":
 		c.add_child(_rich("[color=#%s]Requirement not met: %s[/color]" % [C_BAD.to_html(false), r.why], 14))
 	elif r.status == "gm":
 		c.add_child(_rich("[color=#%s]Your GM decides: %s[/color]" % [C_WARN.to_html(false), _tx(bt, "requirements")], 14))
@@ -875,6 +886,16 @@ func _bt_taken_card(i: int) -> void:
 		le.placeholder_text = "e.g. Sylvan"
 		le.text_changed.connect(func(t): ch.language = t; _refresh())
 		lrow.add_child(le)
+	if id == "divine-s-chosen" or id == "elemental-affinity":
+		var drow := HBoxContainer.new()
+		c.add_child(drow)
+		var key := "divine" if id == "divine-s-chosen" else "element"
+		drow.add_child(_label("Divine " if key == "divine" else "Element "))
+		var opts: Array = CharacterBuilder.DIVINES.keys() if key == "divine" else ["Fire", "Wind", "Earth", "Water", "Frost", "Lightning", "Dark", "Holy", "Arcane"]
+		var labels: Array = opts.map(func(o): return ("%s (%s)" % [o, str(CharacterBuilder.DIVINES[o]).capitalize()]) if key == "divine" else o)
+		var o := _option(opts, str(ch.get(key, "")), labels)
+		o.item_selected.connect(func(n): ch[key] = o.get_item_metadata(n); _refresh())
+		drow.add_child(o)
 	if str(bt.get("ability", "")) != "":
 		c.add_child(_rich(_ability_text(bt.ability), 14))
 
@@ -915,12 +936,19 @@ func _step_classes() -> void:
 			continue
 		var owned := b.class_entry(cd.classId)
 		var tag := ""
+		var rq := b.class_requirement_status(cd.classId)
 		if not owned.is_empty():
 			tag = "  ★ %d/8" % owned.steps
 		elif cd.classId == free:
 			tag = "  (free unlock)"
+		elif rq.status == "no":
+			tag = "  ✗"
 		list.add_item("%s   T%s%s" % [cd.name, cd.tier, tag])
 		list.set_item_metadata(list.item_count - 1, cd.classId)
+		if rq.status == "no" and owned.is_empty():
+			# requirement not met: dimmed (still selectable to read it, or for a GM's allowance)
+			list.set_item_custom_fg_color(list.item_count - 1, Color(C_DIM, 0.55))
+			list.set_item_tooltip(list.item_count - 1, "Needs " + str(rq.why))
 		shown.append(cd.classId)
 		if cd.classId == selected_class:
 			list.select(list.item_count - 1)
@@ -938,6 +966,9 @@ func _step_classes() -> void:
 	_class_detail(detail, b.class_data(selected_class))
 
 
+var gm_allow := {}        # classId -> the GM allows it before any step is bought
+
+
 func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 	var id: String = cd.classId
 	var e := b.class_entry(id)
@@ -950,12 +981,25 @@ func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 	var rrow := VBoxContainer.new()
 	box.add_child(rrow)
 	rrow.add_child(_rich("[b]Requirement:[/b] %s" % (req if req != "" else "None")))
-	if steps > 0 and not free:
+	var rq := b.class_requirement_status(id)
+	var locked := false
+	if not free and rq.status != "ok":
+		if rq.status == "no":
+			rrow.add_child(_rich("[color=#%s]Not met: needs %s.[/color]" % [C_BAD.to_html(false), rq.why], 14))
+		else:
+			rrow.add_child(_rich("[color=#%s]Your GM decides: %s[/color]" % [C_WARN.to_html(false), rq.why], 14))
 		var cb := CheckBox.new()
-		cb.text = "Requirement met"
-		cb.button_pressed = bool(e.req_ok)
-		cb.toggled.connect(func(on): e.req_ok = on; _refresh())
+		cb.text = "GM allows it" if rq.status == "no" else "GM confirms it's met"
+		cb.button_pressed = bool(e.get("req_ok", false)) or bool(gm_allow.get(id, false))
+		cb.toggled.connect(func(on):
+			gm_allow[id] = on
+			if not b.class_entry(id).is_empty():
+				b.class_entry(id).req_ok = on
+			_rebuild())
 		rrow.add_child(cb)
+		locked = rq.status == "no" and not cb.button_pressed and steps == 0
+	elif rq.status == "ok" and req not in ["", "None", "None."] and not free:
+		rrow.add_child(_rich("[color=#%s]Met.[/color]" % C_OK.to_html(false), 14))
 	if free:
 		box.add_child(_rich("[color=#%s]Your clan unlocks this class for free.[/color]" % C_OK.to_html(false)))
 
@@ -964,7 +1008,12 @@ func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 	box.add_child(srow)
 	srow.add_child(_label("Steps bought:", 17))
 	var sp := _spin(steps, 0, 8)
-	sp.value_changed.connect(func(v): b.set_class_steps(id, int(v)); _rebuild())
+	sp.editable = not locked
+	sp.value_changed.connect(func(v):
+		b.set_class_steps(id, int(v))
+		if bool(gm_allow.get(id, false)) and not b.class_entry(id).is_empty():
+			b.class_entry(id).req_ok = true
+		_rebuild())
 	srow.add_child(sp)
 	var cost := b.class_cost(id, steps)
 	srow.add_child(_label("costs %d EXP, %d IP%s" % [cost.exp, cost.ip, "  ·  Mastered" if steps == 8 else ""], 15, C_DIM))

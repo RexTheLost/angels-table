@@ -1,0 +1,179 @@
+{
+	"abilities": [
+		"cadfb72a-b7a9-440f-8d69-da4d3092c0f2",
+		"c4189ef6-1149-497c-b607-3eb4108f17f8",
+		"4f0a43ed-a8c5-46d8-bc53-e6d521248335",
+		"1979fa59-8e17-462f-9cb3-982a6ec9a571",
+		"12535dae-7c18-4da8-98b0-9e2d1f257420",
+		"f6aa8aca-e32d-4179-9c1c-c38f6e49ed43",
+		"b1d34013-7223-4988-910c-2eb0b7bd2d00",
+		"9476e177-517b-4709-9e6d-b705d6fcecf4"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0.0,
+	"class_steps": {
+		"alchemist": 8
+	},
+	"clim": 3950,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 400,
+			"ip": 0,
+			"items": {
+				"healing-potion": -3
+			}
+		},
+		"breakthroughs": [
+			"rich-parents",
+			"kit-expert",
+			"blend-in--slimefolk-"
+		],
+		"bt_choices": [
+			{},
+			{},
+			{}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "reason",
+				"id": "alchemist",
+				"req_ok": false,
+				"skills": {
+					"Magic": 5
+				},
+				"soul": "focus",
+				"steps": 8
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Goo",
+		"notes": "Slimefolk alchemist with Rich Parents and Kit Expert: money, kits and a shapeless body.",
+		"prof_choices": {
+			"ab:1979fa59-8e17-462f-9cb3-982a6ec9a571": [
+				[
+					"Small weapons"
+				]
+			]
+		},
+		"race_id": "chimera",
+		"race_main_choice": "",
+		"race_skill": "Magic",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": "slimefolk"
+	},
+	"exp_unspent": 200,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0.0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Common",
+		"Slimefolk dialect"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Goo",
+	"procurement": {},
+	"proficiencies": [
+		"Small weapons"
+	],
+	"race_name": "Chimera",
+	"respec_credits": 0.0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"History": 5,
+		"Magic": 15
+	},
+	"soulmate": "",
+	"spirit_core": 1200,
+	"staffs": {},
+	"starvation": 0.0,
+	"stat_bonus": {
+		"awareness": 1,
+		"focus": 1,
+		"reason": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "Slimefolk",
+	"talismans": [],
+	"temp_hp": 0.0,
+	"temp_mana": 0.0
+}

@@ -203,4 +203,31 @@ static func from_dict(d: Dictionary) -> Character:
 	for f in ["spirit_core", "armor_guard", "armor_block", "guard_bonus", "clim", "exp_unspent", "ip",
 			"shield_block", "burden_limit", "temp_hp", "temp_mana", "class_credits", "respec_credits", "starvation", "hungry_days"]:
 		c.set(f, int(c.get(f)))
+	# Sheets saved before 0.28.1 only had the sub-race's Trait I: add Traits II and III (Horse Body,
+	# Own Mount, Extra Arms, Flight...) so old characters get them without a re-save.
+	var sid := str((c.creation if typeof(c.creation) == TYPE_DICTIONARY else {}).get("subrace_id", ""))
+	if sid != "":
+		var arachne := (c.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+		for idx in subrace_traits(sid):
+			if not c.abilities.has(idx) and not (arachne and sid == "spiderfolk" and idx == subrace_traits(sid).back()):
+				c.abilities.append(idx)      # (Arachne loses Extra Arms, the Spiderfolk's last trait)
 	return c
+
+
+static var _traits := {}
+
+
+## A sub-race's trait ability ids (Traits I-III) from the newest imported rules.
+static func subrace_traits(ancestry_id: String) -> Array:
+	if _traits.is_empty():
+		_traits["_loaded"] = []
+		var v := RulesData.latest_version()
+		var list = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules/%s/ancestries.json" % v)) if v != "" else null
+		if typeof(list) == TYPE_ARRAY:
+			for a in list:
+				var ids := []
+				for k in ["trait1", "trait2", "trait3"]:
+					if str(a.get(k, "")) != "":
+						ids.append(str(a[k]))
+				_traits[str(a.get("ancestryId", ""))] = ids
+	return _traits.get(ancestry_id, [])

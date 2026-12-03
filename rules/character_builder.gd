@@ -38,6 +38,8 @@ var clan := ""             # demon clan key: wi, lir, d, ...
 var race_main_choice := "" # Human: +1 main stat of choice
 var race_sub_choice := ""  # Human: +1 sub stat of choice
 var race_skill := ""       # the skill that gets the racial +5
+var ryujin := ""           # Ryujin's Mastery (Trait II): the element chosen (fire, water, frost, wind, lightning, earth)
+const RYUJIN_ELEMENTS := ["fire", "water", "frost", "wind", "lightning", "earth"]
 var main := {"power": 0, "focus": 0, "agility": 0, "toughness": 0}
 var sub := {"fitness": 0, "cunning": 0, "reason": 0, "awareness": 0, "presence": 0}
 var breakthroughs: Array = []   # breakthroughId
@@ -115,7 +117,21 @@ func subrace() -> Dictionary:
 	return rd.find("ancestries", "ancestryId", subrace_id)
 
 func subraces_for(race_name: String) -> Array:
-	return rd.get_list("ancestries").filter(func(a): return a.primaryRace == race_name)
+	# Faerie-Chimera Hybrid: "If your main race is Chimera, you may choose a Fae subrace instead ...
+	# If your main race is Fae, you may choose a Chimera subrace"
+	var also := ""
+	if breakthroughs.has("faerie-chimera-hybrid--race-"):
+		also = {"Chimera": "Fae", "Fae": "Chimera"}.get(race_name, "")
+	# Human-Chimera Hybrid: "Choose one Chimera Subrace and gain all of its features"
+	if race_name == "Human" and human_chimera():
+		also = "Chimera"
+	return rd.get_list("ancestries").filter(func(a): return a.primaryRace == race_name or (also != "" and a.primaryRace == also))
+
+
+## Human-Chimera Hybrid: a human with a Chimera sub-race's features, keeping the human base traits,
+## "You do not get the 100 extra exp that humans normally get or human adaptability."
+func human_chimera() -> bool:
+	return is_human() and breakthroughs.has("human-chimera-hybrid--race-")
 
 func class_data(id: String) -> Dictionary:
 	return rd.find("classes", "classId", id)
@@ -134,7 +150,7 @@ func class_entry(id: String) -> Dictionary:
 
 
 func needs_subrace() -> bool:
-	return race().get("name", "") in SUBRACE_RACES
+	return race().get("name", "") in SUBRACE_RACES or human_chimera()
 
 func is_demon() -> bool:
 	return race_id == "demon"
@@ -167,6 +183,8 @@ func race_skill_options() -> Array:
 
 
 func ambition_exp() -> int:
+	if human_chimera():
+		return 0
 	var t := text_of(race(), "ambition")
 	var m := RegEx.create_from_string("(\\d+)\\s*exp").search(t.to_lower())
 	return int(m.get_string(1)) if m else 0
@@ -196,12 +214,15 @@ func free_classes() -> Dictionary:
 	var out := {}
 	if free_class_id() != "":
 		out[free_class_id()] = 1
+	# Curse of Vampirism: "immediately gain the Vampire racial style class and its key ability"
+	if breakthroughs.has("curse-of-vampirism"):
+		out["vampire"] = 1
 	var re := RegEx.create_from_string("(?i)start with the (.+?) class unlocked(?: and at level (\\d))?")
 	for t in owned_texts():
 		for m in re.search_all(str(t)):
 			var want := m.get_string(1).to_lower()
 			for c in rd.get_list("classes"):
-				if str(c.name).to_lower() == want:
+				if str(c.name).strip_edges().to_lower() == want.strip_edges():   # ("Flash Star Blade Style " has a trailing space)
 					out[str(c.classId)] = maxi(int(out.get(str(c.classId), 0)), int(m.get_string(2)) if m.get_string(2) != "" else 1)
 	return out
 
@@ -216,6 +237,8 @@ func has_true_ability(true_id: String) -> bool:
 		var e := rd.by_index(str(id))
 		if str(e.get("trueAbilityId", "")) == true_id:
 			return true
+		if e.has("associatedAbility") and str(rd.by_index(str(e.associatedAbility)).get("trueAbilityId", "")) == true_id:
+			return true      # a sub-race trait entry pointing at its ability
 	return false
 
 
@@ -238,9 +261,19 @@ func breakthrough_overspend() -> int:
 func class_overspend() -> int:
 	return maxi(0, -class_exp_left())
 
+## EXP earned since creation. Slow Starter: "Every time you get EXP after character creation, you get
+## twice as much ... until you've received a total of 500 (1000 when doubled)" - the first 500
+## awarded count double.
+func earned_exp() -> int:
+	var raw := int(awards.get("exp", 0))
+	if breakthroughs.has("slow-starter"):
+		raw += clampi(raw, 0, 500)
+	return raw
+
+
 ## Awarded EXP not yet spent on anything past the creation budgets.
 func earned_exp_left() -> int:
-	return int(awards.get("exp", 0)) - class_overspend() - breakthrough_overspend()
+	return earned_exp() - class_overspend() - breakthrough_overspend()
 
 
 func class_cost(id: String, steps: int) -> Dictionary:
@@ -282,7 +315,7 @@ func ip_left() -> int:
 func spirit_core() -> int:
 	var spent := class_exp_spent()
 	var amb := ambition_exp()
-	var bt_earned := mini(breakthrough_overspend(), maxi(0, int(awards.get("exp", 0)) - class_overspend()))
+	var bt_earned := mini(breakthrough_overspend(), maxi(0, earned_exp() - class_overspend()))
 	return spent + bt_earned + maxi(0, amb - maxi(0, spent - RulesConst.START_CLASS_EXP))
 
 
@@ -371,6 +404,7 @@ func burden() -> int:
 	var t := 0
 	var free_paper := 3 if has_true_ability("preparedness") else 0     # Preparedness: 3 talismans / scrolls
 	var medic := has_true_ability("field-medic")
+	var heaviest_kit := 0
 	for id in items:
 		var b := item_burden(id)
 		if medic and ("medical-kit" in str(id) or "surgery-kit" in str(id) or "medical kit" in str(item(id).get("name", "")).to_lower()):
@@ -381,6 +415,10 @@ func burden() -> int:
 			free_paper -= f
 			n -= f
 		t += b * n
+		if n > 0 and " kit" in (" " + str(item(id).get("name", "")).to_lower()):
+			heaviest_kit = maxi(heaviest_kit, b)
+	if breakthroughs.has("kit-expert"):
+		t -= mini(2, heaviest_kit)      # Kit Expert: "reduce the Burden cost of a single kit ... by 2" (the heaviest)
 	return t
 
 
@@ -437,7 +475,21 @@ func size() -> String:
 
 ## {"known": [names], "slots": n languages of your choice} from the race's proficiency text.
 func language_info() -> Dictionary:
-	var t := text_of(race(), "proficiencies")
+	var out := _language_info_of(race())
+	# Faerie-Chimera Hybrid: "you do get the language from the other race (or a dialect of choosing a
+	# chimera subrace)"; a Fae sub-race isn't a Chimera dialect
+	if not subrace().is_empty() and str(subrace().get("primaryRace", "")) != str(race().get("name", "")):
+		var other := rd.find("primary_races", "name", str(subrace().primaryRace))
+		var known: Array = out.known.filter(func(w): return not (str(subrace().primaryRace) == "Fae" and str(w).ends_with(" dialect")))
+		for w in _language_info_of(other).known:
+			if not known.has(w):
+				known.append(w)
+		out.known = known
+	return out
+
+
+func _language_info_of(rc: Dictionary) -> Dictionary:
+	var t := text_of(rc, "proficiencies")
 	var m := RegEx.create_from_string("(?i)write (.+?)\\.").search(t)
 	var known := []
 	var slots := 0
@@ -588,12 +640,16 @@ func race_errors() -> Array[String]:
 		return e
 	if needs_subrace() and subrace().is_empty():
 		e.append("Choose a sub-race.")
+	elif not subrace().is_empty() and not subraces_for(str(race().get("name", ""))).has(subrace()):
+		e.append("%s is a %s sub-race (only a hybrid breakthrough allows that)." % [subrace().name, subrace().primaryRace])
 	if is_demon() and clan == "":
 		e.append("Choose a demon clan.")
 	if is_human() and (race_main_choice == "" or race_sub_choice == ""):
 		e.append("Choose the +1 main stat and +1 sub stat.")
 	if race_skill == "" or not race_skill_options().has(race_skill):
 		e.append("Choose the skill for your racial +5 skill points.")
+	if has_true_ability("ryujin-s-mastery") and not RYUJIN_ELEMENTS.has(ryujin):
+		e.append("Ryujin's Mastery: choose your element.")
 	return e
 
 
@@ -612,7 +668,7 @@ func breakthrough_errors() -> Array[String]:
 	var e: Array[String] = []
 	if breakthrough_exp_left() < 0 and earned_exp_left() < 0:
 		e.append("Breakthroughs cost %d EXP; only %d available." % [breakthrough_exp_spent(),
-			RulesConst.START_BREAKTHROUGH_EXP + maxi(0, int(awards.get("exp", 0)) - class_overspend())])
+			RulesConst.START_BREAKTHROUGH_EXP + maxi(0, earned_exp() - class_overspend())])
 	var seen := {}
 	for i in breakthroughs.size():
 		var id: String = breakthroughs[i]
@@ -621,11 +677,11 @@ func breakthrough_errors() -> Array[String]:
 		if seen.has(id) and not can_repeat(id):
 			e.append("%s can only be taken once." % nm)
 		seen[id] = true
-		var req := requirement_status(id, i)
-		if req.status == "no":
-			e.append("%s: %s" % [nm, req.why])
-		var fx := bt_effects(id)
 		var ch: Dictionary = bt_choice(i)
+		var req := requirement_status(id, i)
+		if req.status == "no" and not bool(ch.get("gm_ok", false)):
+			e.append("%s: %s (your GM can allow it)" % [nm, req.why])
+		var fx := bt_effects(id)
 		if fx.has("main") and str(ch.get("main", "")) == "":
 			e.append("%s: choose the main stat." % nm)
 		if fx.has("sub") and str(ch.get("sub", "")) == "":
@@ -640,6 +696,10 @@ func breakthrough_errors() -> Array[String]:
 				e.append("%s: spend %d skill point%s (%d spent)." % [nm, fx.skill_points, "" if fx.skill_points == 1 else "s", spent])
 		if fx.has("language") and str(ch.get("language", "")).strip_edges() == "":
 			e.append("%s: name the language." % nm)
+		if id == "divine-s-chosen" and str(ch.get("divine", "")) == "":
+			e.append("Divine's Chosen: choose your divine.")
+		if id == "elemental-affinity" and str(ch.get("element", "")) == "":
+			e.append("Elemental Affinity: choose the element.")
 	return e
 
 
@@ -786,9 +846,19 @@ func _names_a_race(s: String) -> bool:
 		if RegEx.create_from_string("\\b%s" % str(r.name).to_lower()).search(low):
 			return true
 	for a in rd.get_list("ancestries"):
-		if low.contains(str(a.name).to_lower()):
+		if _mentions_subrace(low, a):
 			return true
 	return false
+
+
+## Does requirement text `low` name sub-race `a`? Its full name ("Lamiafolk") or the short form
+## the rules also use ("Must be a Lamia", "a Wolf"): the name without "folk", as a whole word.
+static func _mentions_subrace(low: String, a: Dictionary) -> bool:
+	var n := str(a.name).to_lower()
+	if low.contains(n):
+		return true
+	var short := n.trim_suffix("folk").trim_suffix("-").strip_edges()
+	return short != n and short.length() >= 3 and RegEx.create_from_string("\\b%s\\b" % short).search(low) != null
 
 
 # ================================================================ breakthrough effects
@@ -846,7 +916,7 @@ func race_requirement_mismatch(req: String) -> String:
 	var low := req.to_lower()
 	var subs := []
 	for a in rd.get_list("ancestries"):
-		if low.contains(str(a.name).to_lower()):
+		if _mentions_subrace(low, a):
 			subs.append(str(a.name))
 	var prims := []
 	for r in rd.get_list("primary_races"):
@@ -856,10 +926,15 @@ func race_requirement_mismatch(req: String) -> String:
 		var mine_sub := str(subrace().get("name", "")).to_lower()
 		for n in subs:
 			if n.to_lower() == mine_sub:
+				# "Arachne Spiderfolk": a Spiderfolk who took the Arachne breakthrough
+				if mine_sub == "spiderfolk" and low.contains("arachne") and not breakthroughs.has("arachne--spiderfolk-"):
+					continue
 				return ""
-		return "a " + " or ".join(subs)
+		return "a " + " or ".join(subs.map(func(n): return "Arachne Spiderfolk" if n == "Spiderfolk" and low.contains("arachne") else n))
 	if not prims.is_empty():
 		var mine_race := str(race().get("name", "")).to_lower()
+		if breakthroughs.has("curse-of-vampirism"):
+			mine_race = "vampire"     # Curse of Vampirism: the race is Vampire now
 		for n in prims:
 			if n.to_lower() == mine_race:
 				return ""
@@ -867,17 +942,214 @@ func race_requirement_mismatch(req: String) -> String:
 	return ""
 
 
+# ================================================================ class requirements
+
+static var _class_reqs := {}
+
+
+## The structured class requirements (data/class_requirements.json, made from the official text).
+static func class_req_rule(id: String) -> Dictionary:
+	if _class_reqs.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/class_requirements.json"))
+		_class_reqs = d if typeof(d) == TYPE_DICTIONARY else {"_": {}}
+	return _class_reqs.get(id, {})
+
+
+## {"status": "ok" | "no" | "gm", "why"}: does the character meet class `id`'s written requirement?
+## Free classes (clan, Highly Sensitive to Magic for Aetherie) always do.
+func class_requirement_status(id: String) -> Dictionary:
+	if is_free_class(id) or (id == "aetherie" and has_true_ability("highly-sensitive-to-magic")):
+		return {"status": "ok", "why": ""}
+	var r: Dictionary = class_req_rule(id).get("rule", {})
+	if r.is_empty():
+		return {"status": "ok", "why": ""}
+	return _req_eval(r, id)
+
+
+func _req_eval(r: Dictionary, own: String) -> Dictionary:
+	var ok := {"status": "ok", "why": ""}
+	if r.has("all"):
+		var gm := {}
+		for x in r.all:
+			var v := _req_eval(x, own)
+			if v.status == "no":
+				return v
+			if v.status == "gm":
+				gm = v
+		return gm if not gm.is_empty() else ok
+	if r.has("any"):
+		var whys := []
+		var gm := {}
+		for x in r.any:
+			var v := _req_eval(x, own)
+			if v.status == "ok":
+				return ok
+			if v.status == "gm":
+				gm = v
+			whys.append(v.why)
+		return gm if not gm.is_empty() else {"status": "no", "why": " or ".join(whys)}
+	if r.has("gm"):
+		return {"status": "gm", "why": str(r.gm)}
+	if r.has("mastered"):
+		for cid in r.mastered:
+			if int(class_entry(cid).get("steps", 0)) >= 8:
+				return ok
+		return {"status": "no", "why": "%s mastered" % " or ".join(r.mastered.map(func(c): return str(class_data(c).get("name", c))))}
+	if r.has("mastered_any"):
+		var tier := int(r.mastered_any)
+		# Early Ascension: "treated as having 1 class mastered for the purposes of selecting a tier 2
+		# class that has 'Any class mastered' or similar requirement" (not a specific class)
+		if tier == 0 and breakthroughs.has("early-ascension") and int(class_data(own).get("tier", "1")) == 2:
+			return ok
+		for c in classes:
+			if c.id != own and int(c.steps) >= 8 and int(class_data(c.id).get("tier", "1")) >= maxi(1, tier):
+				return ok
+		return {"status": "no", "why": "a tier %d class mastered" % tier if tier >= 2 else "another class mastered"}
+	if r.has("mastered_count"):
+		var n := 0
+		var t2 := 0
+		for c in classes:
+			if c.id != own and int(c.steps) >= 8:
+				n += 1
+				if int(class_data(c.id).get("tier", "1")) >= 2:
+					t2 += 1
+		return ok if n >= int(r.mastered_count) and t2 >= int(r.get("tier2_min", 0)) else {"status": "no", "why": "%d classes mastered (%d of them tier 2)" % [int(r.mastered_count), int(r.get("tier2_min", 0))]}
+	if r.has("race"):
+		# Curse of Vampirism: "Your race changes to 'Vampire', but you keep the benefits of your
+		# previous race" - race requirements see a Vampire (the benefits are the racial traits)
+		return ok if (r.race as Array).has(race_id) and not breakthroughs.has("curse-of-vampirism") else {"status": "no", "why": "be %s" % " or ".join(r.race.map(func(x): return str(rd.find("primary_races", "primaryRaceId", x).get("name", x))))}
+	if r.has("subrace"):
+		return ok if (r.subrace as Array).has(subrace_id) else {"status": "no", "why": "be %s" % " or ".join(r.subrace.map(func(x): return str(rd.find("ancestries", "ancestryId", x).get("name", x))))}
+	if r.has("bt"):
+		for x in r.bt:
+			if breakthroughs.has(x):
+				return ok
+		return {"status": "no", "why": "the %s breakthrough" % " or ".join(r.bt.map(func(x): return str(breakthrough(x).get("name", x))))}
+	if r.has("prof_any"):
+		for n in r.prof_any:
+			if is_proficient(n):
+				return ok
+		return {"status": "no", "why": "proficiency with %s" % " or ".join(r.prof_any)}
+	if r.has("prof_kind"):
+		return ok if _has_weapon_prof(str(r.prof_kind)) else {"status": "no", "why": "proficiency with %s weapon" % ("a" if r.prof_kind == "any" else "a " + str(r.prof_kind))}
+	if r.has("skill"):
+		var have := int(build().skills.get(r.skill, 0))
+		return ok if have >= int(r.min) else {"status": "no", "why": "%d points in %s" % [int(r.min), r.skill]}
+	if r.has("expertise"):
+		var best := 0
+		var ex := build().expertises
+		for k in ex:
+			if str(ex[k].get("skill", "")) == r.expertise:
+				for n in r.names:
+					if str(k).to_lower().contains(str(n).to_lower()):
+						best = maxi(best, int(ex[k].points))
+		return ok if best >= int(r.min) else {"status": "no", "why": "%d points in an %s (%s) expertise" % [int(r.min), r.expertise, "/".join(r.names)]}
+	if r.has("ability"):
+		return ok if owned_ability_names().has(str(r.ability).to_lower()) else {"status": "no", "why": "the %s ability" % r.ability}
+	if r.has("spell") or r.has("damage_spell"):
+		for idx in abilities():
+			var a := rd.by_index(idx)
+			if "spell" in str(a.get("keywords", "")).to_lower() and (not r.has("damage_spell") or "damage" in text_of(a, "description").to_lower()):
+				return ok
+		return {"status": "no", "why": "a spell that deals damage" if r.has("damage_spell") else "at least 1 spell"}
+	if r.has("steps_in"):
+		return ok if int(class_entry(r.steps_in).get("steps", 0)) >= 1 else {"status": "no", "why": "points in %s" % class_data(r.steps_in).get("name", r.steps_in)}
+	if r.has("element"):
+		var els := element_masteries()
+		var want := str(r.element)
+		return ok if (els.size() > 0 if want == "any" else els.has(want)) else {"status": "no", "why": "%s mastery" % ("an element's" if want == "any" else want.capitalize())}
+	if r.has("eye_slot"):
+		return ok if mystic_eyes_used(own) < mystic_eye_slots() else {"status": "no", "why": "a free mystic eye slot"}
+	return {"status": "gm", "why": str(r)}
+
+
+## Elements the character has mastery of ("Fire Mastery", "Elemental Mastery: Holy", Arcane...), read
+## from what it owns. A mastered Acolyte gets its Divine's element (Holy when just human).
+func element_masteries() -> Array:
+	var out := []
+	var re := RegEx.create_from_string("(?i)(?:elemental mastery:?\\s*(\\w+)|(\\w+)\\s+(?:elemental\\s+)?mastery(?!:))")   # (not "gain Elemental Mastery: X")
+	for t in owned_texts():
+		for m in re.search_all(str(t)):
+			var el := (m.get_string(1) if m.get_string(1) != "" else m.get_string(2)).to_lower()
+			if el in ["fire", "wind", "earth", "water", "frost", "ice", "lightning", "dark", "holy", "arcane"] and not out.has(el):
+				out.append("frost" if el == "ice" else el)
+	if ryujin != "" and has_true_ability("ryujin-s-mastery") and not out.has(ryujin):
+		out.append(ryujin)
+	for i in breakthroughs.size():
+		if breakthroughs[i] == "elemental-affinity":
+			var el := str(bt_choice(i).get("element", "")).to_lower()
+			if el != "" and not out.has(el):
+				out.append(el)
+	if int(class_entry("acolyte").get("steps", 0)) >= 8:
+		# "Upon Mastery of the class, you gain Elemental Mastery in your chosen Divine's element (or
+		# Holy if just human)"
+		var dv := divine_type()
+		var el := dv if dv != "" and dv != "physical" else "holy"
+		if not out.has(el):
+			out.append(el)
+	return out
+
+
+## Divine's Chosen: the divine picked (bt_choices "divine"), as "Name" -> its damage type.
+const DIVINES := {"Kari": "holy", "Heira": "astra", "Pandora": "arcane", "Makai": "water",
+	"Ayuzi Kirara": "fire", "Eisen": "physical", "Athena": "lightning", "Clio": "arcane"}
+
+
+func divine() -> String:
+	var i := breakthroughs.find("divine-s-chosen")
+	return str(bt_choice(i).get("divine", "")) if i >= 0 else ""
+
+
+func divine_type() -> String:
+	return str(DIVINES.get(divine(), ""))
+
+
+func mystic_eye_slots() -> int:
+	return 3 if breakthroughs.has("third-eye") else 2
+
+
+## Mystic eyes taken: Mystic Eyes breakthroughs and eye classes (not counting class `except`).
+func mystic_eyes_used(except := "") -> int:
+	var n := 0
+	for id in breakthroughs:
+		if str(id).begins_with("mystic-eyes"):
+			n += 1
+	for c in classes:
+		if c.id != except and ("eye" in str(c.id)):
+			n += 1
+	return n
+
+
+func _has_weapon_prof(kind: String) -> bool:
+	var g := Proficiency.groups(rd)
+	var melee: Array = g.common_melee
+	for p in proficiencies():
+		if kind == "any" and (g.common_melee.has(p) or g.common_ranged.has(p) or g.specialized.has(p) or g.channeling.has(p)):
+			return true
+		if kind == "melee" and melee.has(p):
+			return true
+		if kind == "two-handed melee" and melee.has(p):
+			for it in rd.get_list("items"):
+				if "two-handed" in str(it.itemId) and item_needs(str(it.itemId)) == p:
+					return true
+	return kind == "melee" and (is_proficient("Gauntlets") or is_proficient("Whip") or is_proficient("Scythe") or is_proficient("Lance"))
+
+
 func class_errors() -> Array[String]:
 	var e: Array[String] = []
 	if class_exp_left() < 0 and earned_exp_left() < 0:
 		e.append("Classes cost %d EXP; only %d available." % [class_exp_spent(),
-			class_exp_budget() + maxi(0, int(awards.get("exp", 0)) - breakthrough_overspend())])
+			class_exp_budget() + maxi(0, earned_exp() - breakthrough_overspend())])
 	if ip_left() + int(awards.get("ip", 0)) < 0:
 		e.append("Unlocking %d classes needs more than 3 Interlude Points." % classes.size())
 	for c in classes:
 		var cd := class_data(c.id)
-		if not c.req_ok and not is_free_class(c.id) and not (c.id == "aetherie" and has_true_ability("highly-sensitive-to-magic")):
-			e.append("%s: confirm its requirement is met." % cd.name)
+		if not c.req_ok:
+			var st := class_requirement_status(c.id)
+			if st.status == "no":
+				e.append("%s: requirement not met (needs %s). Your GM can allow it." % [cd.name, st.why])
+			elif st.status == "gm":
+				e.append("%s: your GM must confirm its requirement (%s)." % [cd.name, st.why])
 		if c.steps >= 3:
 			var cap := class_skill_points(cd)
 			if class_skill_points_spent(c) != cap:
@@ -987,11 +1259,17 @@ func abilities() -> Array:
 	var r := race()
 	for k in ["ability1", "ability2"]:
 		if str(r.get(k, "")) != "":
+			if human_chimera() and str(rd.by_index(str(r[k])).get("name", "")) == "Human Adaptability":
+				continue
 			out.append(r[k])
 	if str(clan_entry().get("ability", "")) != "":
 		out.append(clan_entry().ability)
-	if str(subrace().get("trait1", "")) != "":
-		out.append(subrace().trait1)
+	for k in ["trait1", "trait2", "trait3"]:   # Traits I-III (the site's sub-race page lists all three)
+		if str(subrace().get(k, "")) != "":
+			# Arachne: "You lose your extra arms racial ability."
+			if breakthroughs.has("arachne--spiderfolk-") and str(rd.by_index(str(subrace()[k])).get("name", "")) == "Extra Arms":
+				continue
+			out.append(subrace()[k])
 	for id in breakthroughs:
 		var a := str(breakthrough(id).get("ability", ""))
 		if a != "":
@@ -1109,8 +1387,10 @@ func build() -> Character:
 		if int(ch.items[k]) <= 0:
 			ch.items.erase(k)
 	ch.clim = clim_left()             # awarded Clim is in the budget already
-	ch.exp_unspent = class_exp_left() + int(awards.get("exp", 0)) - breakthrough_overspend()
+	ch.exp_unspent = class_exp_left() + earned_exp() - breakthrough_overspend()
 	ch.ip = ip_left() + int(awards.get("ip", 0))
+	if ryujin != "" and has_true_ability("ryujin-s-mastery"):
+		ch.ryujin = ryujin
 	ch.creation = to_dict()
 	return ch
 
@@ -1118,7 +1398,7 @@ func build() -> Character:
 func to_dict() -> Dictionary:
 	return {"name": name, "race_id": race_id, "subrace_id": subrace_id, "clan": clan,
 		"race_main_choice": race_main_choice, "race_sub_choice": race_sub_choice,
-		"race_skill": race_skill, "main": main, "sub": sub, "breakthroughs": breakthroughs,
+		"race_skill": race_skill, "ryujin": ryujin, "main": main, "sub": sub, "breakthroughs": breakthroughs,
 		"classes": classes, "free_skills": free_skills, "free_expertises": free_expertises,
 		"items": items, "item_meta": item_meta, "demon_bonus": demon_bonus,
 		"demon_bonus_skill": demon_bonus_skill, "prof_choices": prof_choices,

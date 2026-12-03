@@ -2016,7 +2016,7 @@ func _recompute_reach() -> void:
 		mm.instance_count = 0
 		_show_hover()
 		return
-	reach = state.move_reach(t, budget, move_mode, free_climber(t))
+	reach = state.move_reach(t, budget, move_mode, climb_full_speed(t))
 	mm.instance_count = 0
 	_draw_reach_outline(t)
 	_show_hover()
@@ -3891,7 +3891,7 @@ func _combat_tools(t: Dictionary) -> void:
 	if c.has_cond(t, "hiding") and not downed:
 		modes.append(["sneak", "Sneak (2 AP, stay hidden)"])
 	if not downed and not bool(t.get("prone", false)) and state.mount_of(t).is_empty() and not t.has("staff"):
-		modes.append(["climb", "Climb (walls, rises)" if free_climber(t) else "Climb (half speed, Athletics)"])
+		modes.append(["climb", ("Climb (walls, rises)" if climb_full_speed(t) else "Climb (half speed, no check)") if free_climber(t) else "Climb (half speed, Athletics)"])
 	if t.has("free_move"):
 		modes.append(["free", "Ability move %d ft (free)" % int(t.free_move.get("feet", 0))])
 	var mo := OptionButton.new()
@@ -5045,7 +5045,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 	var w := _weapon_of(user)
 	var area_ctx := exec_area
 	exec_area = {}
-	var vars := {"x": x, "dtype": a.damage_type(ab), "hp0": int(user.get("hp", 0))}
+	var vars := {"x": x, "dtype": a.damage_type(ab, user), "hp0": int(user.get("hp", 0)), "from_item": str(ab.get("item", "")) != ""}
 	if str(ab.id) != "secret-art--rewind" and c.active() and c.is_current(user):
 		_rewind_snapshot(user)
 	busy = true
@@ -7724,7 +7724,7 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 				mp.append_array(cells)
 				await _move_token(t, mp, path_reach(mp, ck.costs), str(rb.mode), false)
 				return
-			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), free_climber(t))
+			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), climb_full_speed(t))
 			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
 			if path.is_empty():
 				net.toast(peer, "%s can't reach that square." % t.name)
@@ -9515,6 +9515,16 @@ func _show_roll_toast(bb: String) -> void:
 ## climber such as Spider Climb.
 func free_climber(t: Dictionary) -> bool:
 	return cmb().has_cond(t, "climbing") or cmb().has_flag(t, "climber")
+
+
+## Climbs at full speed: the Climbing condition, or an Arachne ("you may climb through your spider
+## climb ability at your normal speed instead of half speed"). Spider Climb alone: no checks, but
+## "at half your normal movement speed".
+func climb_full_speed(t: Dictionary) -> bool:
+	if cmb().has_cond(t, "climbing"):
+		return true
+	var ch: Character = characters.get(int(t.id))
+	return cmb().has_flag(t, "climber") and ch != null and (ch.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
 
 
 ## Index of the first step in `path` that climbs (up or down 10 ft or more), or -1.

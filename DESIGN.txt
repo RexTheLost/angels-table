@@ -912,6 +912,45 @@ TEXT TO SPEECH (user's request 2026-12-03: "a text to speech function for campai
   actions and the GM's story; "Everything" adds rolls and rules lines.
 - Campaign Log tab: "Read this session aloud" (the newest session's entries, oldest first) + Stop.
 
+CLASS REQUIREMENTS AND RULE CLASHES (user's request 2026-12-03: dim classes the character doesn't
+qualify for; race-tied breakthroughs dimmed for other races; 15 combo characters to find clashes;
+the official written text decides, specific text over general, with a note)
+- data/class_requirements.json: every class's official requirement text + a structured rule
+  (all / any / mastered / mastered_any tier / race / subrace / bt / prof / skill / expertise /
+  spell / element / eye_slot / gm). CharacterBuilder.class_requirement_status(id) -> ok / no /
+  gm (+ why). Creator class list: unmet classes dimmed with what they need; a "GM allows it"
+  checkbox (classes[i].req_ok) overrides; GM-judged ones say "your GM must confirm".
+- Rule-bending breakthroughs: Early Ascension (counts as 1 class mastered for "any class
+  mastered"), Slow Starter (first 500 awarded EXP doubled: earned_exp()), Faerie-Chimera and
+  Human-Chimera Hybrid (the other race's sub-races; the human hybrid has no ambition EXP and no
+  Human Adaptability), Divine's Chosen (divine picked; Acolyte mastery gives its element),
+  Elemental Affinity (element picked), Third Eye (3 mystic eye slots), Kit Expert (heaviest
+  kit -2 Burden).
+- Sub-race Traits II and III (0.28.1): tools/import_rules.py now visits each sub-race page
+  (raw ancestry_<id>.json) and merges trait2 / trait3 into ancestries.json. Before this only Trait
+  I existed, so Horse Body, Own Mount, Extra Arms, Hover, Flight, Just a hug, the Elemental
+  Mastery traits and more never reached a character. Character.from_dict adds missing traits to
+  sheets saved earlier. Ryujin's Mastery: element picked in the creator (CharacterBuilder.ryujin
+  -> Character.ryujin).
+- Edge-case characters: tests/make_edge_cases.gd builds 15 combos through the real builder
+  (tests/edge_cases/*.json, copied to build/characters/edge-cases/); tests/capture_edge_cases.gd
+  puts each on a table (numbers, movement, every owned ability, a short AI fight). The rulings and
+  their official text: build/characters/edge-cases/edge-case-report.txt. In code:
+  - Arachne: "You lose your extra arms racial ability"; climbs with Spider Climb at full speed
+    (Spider Climb alone: no checks, half speed - table.climb_full_speed()).
+  - Tiny Pixie's 5 ft is "when walking (and not hovering or flying)": a pixie with its passive
+    Hover moves at normal speed.
+  - Curse of Vampirism: Vampire class step 1 free; race requirements see a Vampire ("Your race
+    changes to Vampire" - the kept benefits are the racial traits); no mana from rest, food,
+    potions or Draw Mana (Combat.is_vampire); no Wound (injury roll) unless downed by fire, holy
+    or true damage (apply_damage dtype, downed_safe); 60 ft Darkvision. Sunlight is the GM's.
+  - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
+    ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
+    the basic attack stays Light melee.
+  - Acolyte mastery / Elemental Affinity also count on the table (Combat.masteries).
+  - "You gain Elemental Mastery: X" is read as X (was misread as "gain mastery").
+  - Class names are compared trimmed ("Flash Star Blade Style " on the site): Raijin's free class.
+
 GM'S MERCY (user's choice 2026-12-03): a party wipe on GM's mercy puts every hero back on FULL HP
 (was 1 HP), standing (not prone or downed); injuries stay.
 

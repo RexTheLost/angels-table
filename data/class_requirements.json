@@ -1,0 +1,1917 @@
+{
+ "_legend": "Each class's written requirement (rules 0.13.3) as a rule for CharacterBuilder.class_requirement_status(). mastered: any of these classes at 8 steps; mastered_any: any other class mastered (N = that tier or higher, 0 = any tier); mastered_count / tier2_min; element: elemental mastery from owned ability text ('any' = one element); race / subrace ids; bt: one of these breakthroughs; prof_any: proficient in one of; prof_kind: melee / two-handed melee / any weapon; skill + min; expertise skill + names + min points; ability: owned ability name; spell / damage_spell; steps_in: any steps in that class; eye_slot: a free mystic eye slot; gm: the GM decides; all / any combine. Text: the official wording.",
+ "abjurer": {
+  "text": "Arcane Barrier learned, must possess at least 1 spell that deals damage.",
+  "rule": {
+   "all": [
+    {
+     "ability": "Arcane Barrier"
+    },
+    {
+     "damage_spell": true
+    }
+   ]
+  }
+ },
+ "acolyte": {
+  "text": "Divine's Chosen breakthrough or be human.",
+  "rule": {
+   "any": [
+    {
+     "bt": [
+      "divine-s-chosen"
+     ]
+    },
+    {
+     "race": [
+      "human"
+     ]
+    }
+   ]
+  }
+ },
+ "adventurer": {
+  "text": "None",
+  "rule": {}
+ },
+ "aerial-mage": {
+  "text": "Mage, Artificer or Aeromancer mastered.",
+  "rule": {
+   "mastered": [
+    "mage",
+    "artificer",
+    "aeromancer"
+   ]
+  }
+ },
+ "aeromancer": {
+  "text": "Any class mastered or Wind mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "wind"
+    }
+   ]
+  }
+ },
+ "aeromaster": {
+  "text": "Aeromancer mastered.",
+  "rule": {
+   "mastered": [
+    "aeromancer"
+   ]
+  }
+ },
+ "aetherie": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "aetherologist": {
+  "text": "Sorcerer or Mage mastered plus any tier 2 mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "sorcerer",
+      "mage"
+     ]
+    },
+    {
+     "mastered_any": 2
+    }
+   ]
+  }
+ },
+ "agrarian": {
+  "text": "Farmer mastered",
+  "rule": {
+   "mastered": [
+    "farmer"
+   ]
+  }
+ },
+ "alchemeister": {
+  "text": "Alchemist mastered.",
+  "rule": {
+   "mastered": [
+    "alchemist"
+   ]
+  }
+ },
+ "alchemist": {
+  "text": "None.",
+  "rule": {}
+ },
+ "alkahest": {
+  "text": "Transmuter mastered",
+  "rule": {
+   "mastered": [
+    "transmuter"
+   ]
+  }
+ },
+ "amanita": {
+  "text": "Mycomancer mastered.",
+  "rule": {
+   "mastered": [
+    "mycomancer"
+   ]
+  }
+ },
+ "angelblooded": {
+  "text": "Must have the Angelblooded breakthrough.",
+  "rule": {
+   "bt": [
+    "angelblooded--human---restricted-"
+   ]
+  }
+ },
+ "animal-summoner": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "anti-mage": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "arcanist": {
+  "text": "Mage or Sorcerer mastered.",
+  "rule": {
+   "mastered": [
+    "mage",
+    "sorcerer"
+   ]
+  }
+ },
+ "archer": {
+  "text": "Ranger mastered.",
+  "rule": {
+   "mastered": [
+    "ranger"
+   ]
+  }
+ },
+ "archsage": {
+  "text": "Sage mastered.",
+  "rule": {
+   "mastered": [
+    "sage"
+   ]
+  }
+ },
+ "armiger": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "armorsmith": {
+  "text": "None",
+  "rule": {}
+ },
+ "artificer": {
+  "text": "None",
+  "rule": {}
+ },
+ "assassin": {
+  "text": "Rogue or Culinarian mastered, any tier 2 class mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "rogue",
+      "culinarian"
+     ]
+    },
+    {
+     "mastered_any": 2
+    }
+   ]
+  }
+ },
+ "aurora-blade-style": {
+  "text": "Any class mastered. Proficiency in at least one of light swords, longsword, katana or dueling weapon.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_any": [
+      "Light Swords",
+      "Longsword",
+      "Katana",
+      "Dueling Weapons"
+     ]
+    }
+   ]
+  }
+ },
+ "bajiquan-style": {
+  "text": "Cultivator or Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "cultivator",
+    "martial-artist"
+   ]
+  }
+ },
+ "bard": {
+  "text": "Idol mastered. Alternatively, have at least 5 skill points in the Art (Singing) expertise, Art (Idol) expertise or at least 5 points in an Art expertise of an instrument.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "idol"
+     ]
+    },
+    {
+     "expertise": "Art",
+     "names": [
+      "Singing",
+      "Idol"
+     ],
+     "min": 5
+    },
+    {
+     "gm": "at least 5 points in an Art expertise of an instrument"
+    }
+   ]
+  }
+ },
+ "battle-mage": {
+  "text": "Have at least 1 spell, Be proficient in at least 1 melee weapon.",
+  "rule": {
+   "all": [
+    {
+     "spell": true
+    },
+    {
+     "prof_kind": "melee"
+    }
+   ]
+  }
+ },
+ "battlemaster": {
+  "text": "Adventurer or Fighter mastered.",
+  "rule": {
+   "mastered": [
+    "adventurer",
+    "fighter"
+   ]
+  }
+ },
+ "berserker": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "biochemist": {
+  "text": "Alchemist mastered or Transmuter mastered.",
+  "rule": {
+   "mastered": [
+    "alchemist",
+    "transmuter"
+   ]
+  }
+ },
+ "black-oath-style": {
+  "text": "Cultivator or Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "cultivator",
+    "martial-artist"
+   ]
+  }
+ },
+ "blacksmith": {
+  "text": "None.",
+  "rule": {}
+ },
+ "bloodbinder": {
+  "text": "At least 1 class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "bodyguard": {
+  "text": "Fighter, Maid or Armorsmith mastered.",
+  "rule": {
+   "mastered": [
+    "fighter",
+    "maid",
+    "armorsmith"
+   ]
+  }
+ },
+ "botanist": {
+  "text": "Forager mastered",
+  "rule": {
+   "mastered": [
+    "forager"
+   ]
+  }
+ },
+ "brawler": {
+  "text": "Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "martial-artist"
+   ]
+  }
+ },
+ "cannoneer": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "carpenter": {
+  "text": "None",
+  "rule": {}
+ },
+ "cavalier": {
+  "text": "None",
+  "rule": {}
+ },
+ "chronofighter": {
+  "text": "Any class mastered, proficient in any melee weapon.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_kind": "melee"
+    }
+   ]
+  }
+ },
+ "chronomancer": {
+  "text": "Mage or Sorcerer mastered.",
+  "rule": {
+   "mastered": [
+    "mage",
+    "sorcerer"
+   ]
+  }
+ },
+ "colossus": {
+  "text": "Any tier 2 class mastered. Adventurer or Fighter mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 2
+    },
+    {
+     "mastered": [
+      "adventurer",
+      "fighter"
+     ]
+    }
+   ]
+  }
+ },
+ "cryomancer": {
+  "text": "Any class mastered or Frost mastery.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "frost"
+    }
+   ]
+  }
+ },
+ "culinarian": {
+  "text": "None",
+  "rule": {}
+ },
+ "cultivator": {
+  "text": "None",
+  "rule": {}
+ },
+ "curse-knight": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "cutthroat": {
+  "text": "Culinarian or Rogue mastered.",
+  "rule": {
+   "mastered": [
+    "culinarian",
+    "rogue"
+   ]
+  }
+ },
+ "daionmyoji": {
+  "text": "Onmyoji mastered.",
+  "rule": {
+   "mastered": [
+    "onmyoji-"
+   ]
+  }
+ },
+ "dark-priest": {
+  "text": "Acolyte, Mage, Sorcerer or Eremancer mastered.",
+  "rule": {
+   "mastered": [
+    "acolyte",
+    "mage",
+    "sorcerer",
+    "eremancer"
+   ]
+  }
+ },
+ "deadeye": {
+  "text": "Marksman, Gunslinger, Scout, Harrier, Fusilier or Archer mastered.",
+  "rule": {
+   "mastered": [
+    "marksman",
+    "gunslinger",
+    "scout",
+    "harrier",
+    "fusilier",
+    "archer"
+   ]
+  }
+ },
+ "death-knight": {
+  "text": "Armorsmith or Fighter mastered and any tier 2 class mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "armorsmith",
+      "fighter"
+     ]
+    },
+    {
+     "mastered_any": 2
+    }
+   ]
+  }
+ },
+ "dragoon": {
+  "text": "Lancer mastered. 10 Points in the Athletics (Jumping) expertise skill or be a Jiangshi.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "lancer"
+     ]
+    },
+    {
+     "any": [
+      {
+       "expertise": "Athletics",
+       "names": [
+        "Jumping"
+       ],
+       "min": 10
+      },
+      {
+       "subrace": [
+        "jiangshi"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "duelist": {
+  "text": "Fencer mastered.",
+  "rule": {
+   "mastered": [
+    "fencer"
+   ]
+  }
+ },
+ "earthcleaving-style": {
+  "text": "Any class mastered. Proficiency in any two-handed melee weapon.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_kind": "two-handed melee"
+    }
+   ]
+  }
+ },
+ "electromancer": {
+  "text": "Any class mastered or have Lightning element mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "lightning"
+    }
+   ]
+  }
+ },
+ "electromaster": {
+  "text": "Electromancer mastered.",
+  "rule": {
+   "mastered": [
+    "electromancer"
+   ]
+  }
+ },
+ "elementalist": {
+  "text": "Mage or Sorcerer mastered.",
+  "rule": {
+   "mastered": [
+    "mage",
+    "sorcerer"
+   ]
+  }
+ },
+ "enforcer": {
+  "text": "Ranger mastered.",
+  "rule": {
+   "mastered": [
+    "ranger"
+   ]
+  }
+ },
+ "eremancer": {
+  "text": "Any class mastered or Dark Mastery.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "dark"
+    }
+   ]
+  }
+ },
+ "evil-eye": {
+  "text": "Any class mastered. Must have at least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "exalted-blade": {
+  "text": "Sword Paladin mastered.",
+  "rule": {
+   "mastered": [
+    "sword-paladin"
+   ]
+  }
+ },
+ "exalted-shield": {
+  "text": "Shield Paladin mastered.",
+  "rule": {
+   "mastered": [
+    "shield-paladin"
+   ]
+  }
+ },
+ "excavator": {
+  "text": "Miner mastered",
+  "rule": {
+   "mastered": [
+    "miner"
+   ]
+  }
+ },
+ "executor": {
+  "text": "Any mastered class + Any points in Acolyte.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "steps_in": "acolyte"
+    }
+   ]
+  }
+ },
+ "fae-knight": {
+  "text": "Fae only. Any class mastered.",
+  "rule": {
+   "all": [
+    {
+     "race": [
+      "fae"
+     ]
+    },
+    {
+     "mastered_any": 0
+    }
+   ]
+  }
+ },
+ "fae-knight--willow-style": {
+  "text": "Fae Knight mastered.",
+  "rule": {
+   "mastered": [
+    "fae-knight"
+   ]
+  }
+ },
+ "faerie-light-eyes": {
+  "text": "Must have the “Mystic Eyes of Faerie Light” breakthrough. Must have at least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "bt": [
+      "mystic-eyes-of-faerie-light--fae-"
+     ]
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "farmer": {
+  "text": "None",
+  "rule": {}
+ },
+ "fateweaver": {
+  "text": "Acolyte, Mage or Medic mastered.",
+  "rule": {
+   "mastered": [
+    "acolyte",
+    "mage",
+    "medic"
+   ]
+  }
+ },
+ "fencer": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "fighter": {
+  "text": "None.",
+  "rule": {}
+ },
+ "five-harmonies-style": {
+  "text": "Cultivator or Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "cultivator",
+    "martial-artist"
+   ]
+  }
+ },
+ "flame-sentinel": {
+  "text": "Mage mastered or Fire mastery.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "mage"
+     ]
+    },
+    {
+     "element": "fire"
+    }
+   ]
+  }
+ },
+ "flash-star-blade-style-": {
+  "text": "Any class mastered. Proficiency in one of light swords, longsword, katana or dueling weapon.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_any": [
+      "Light Swords",
+      "Longsword",
+      "Katana",
+      "Dueling Weapons"
+     ]
+    }
+   ]
+  }
+ },
+ "flowing-wind-style": {
+  "text": "Forager, Fighter, Rogue, Martial Artist, Cultivator or Adventurer mastered.",
+  "rule": {
+   "mastered": [
+    "forager",
+    "fighter",
+    "rogue",
+    "martial-artist",
+    "cultivator",
+    "adventurer"
+   ]
+  }
+ },
+ "forager": {
+  "text": "None",
+  "rule": {}
+ },
+ "forgemaster": {
+  "text": "Blacksmith mastered.",
+  "rule": {
+   "mastered": [
+    "blacksmith"
+   ]
+  }
+ },
+ "fusilier": {
+  "text": "Ranger mastered.",
+  "rule": {
+   "mastered": [
+    "ranger"
+   ]
+  }
+ },
+ "geomancer": {
+  "text": "Any class mastered or Earth mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "earth"
+    }
+   ]
+  }
+ },
+ "geomaster": {
+  "text": "Geomancer mastered.",
+  "rule": {
+   "mastered": [
+    "geomancer"
+   ]
+  }
+ },
+ "grandmaster": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "granite-warden": {
+  "text": "Mage mastered or Earth mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "mage"
+     ]
+    },
+    {
+     "element": "earth"
+    }
+   ]
+  }
+ },
+ "gravitect": {
+  "text": "Mage mastered and one tier 2 class mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "mage"
+     ]
+    },
+    {
+     "mastered_any": 2
+    }
+   ]
+  }
+ },
+ "graviturge": {
+  "text": "Mage or Sorcerer mastered and one tier 2 class mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "mage",
+      "sorcerer"
+     ]
+    },
+    {
+     "mastered_any": 2
+    }
+   ]
+  }
+ },
+ "great-berserker": {
+  "text": "Berserker mastered.",
+  "rule": {
+   "mastered": [
+    "berserker"
+   ]
+  }
+ },
+ "great-knight": {
+  "text": "Cavalier mastered.",
+  "rule": {
+   "mastered": [
+    "cavalier"
+   ]
+  }
+ },
+ "guardian": {
+  "text": "Fighter or Armorsmith mastered.",
+  "rule": {
+   "mastered": [
+    "fighter",
+    "armorsmith"
+   ]
+  }
+ },
+ "gun-paladin": {
+  "text": "Human. Ranger mastered.",
+  "rule": {
+   "all": [
+    {
+     "race": [
+      "human"
+     ]
+    },
+    {
+     "mastered": [
+      "ranger"
+     ]
+    }
+   ]
+  }
+ },
+ "gunfu": {
+  "text": "Cultivator or Martial Artist mastered. Gunslinger mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "cultivator",
+      "martial-artist"
+     ]
+    },
+    {
+     "mastered": [
+      "gunslinger"
+     ]
+    }
+   ]
+  }
+ },
+ "gunslinger": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "harrier": {
+  "text": "Ranger mastered.",
+  "rule": {
+   "mastered": [
+    "ranger"
+   ]
+  }
+ },
+ "high-priest": {
+  "text": "Priest mastered.",
+  "rule": {
+   "mastered": [
+    "priest"
+   ]
+  }
+ },
+ "highlander": {
+  "text": "Adventurer, Fighter, Farmer, Blacksmith or Miner mastered.",
+  "rule": {
+   "mastered": [
+    "adventurer",
+    "fighter",
+    "farmer",
+    "blacksmith",
+    "miner"
+   ]
+  }
+ },
+ "hoarfrost": {
+  "text": "Cryomancer mastered.",
+  "rule": {
+   "mastered": [
+    "cryomancer"
+   ]
+  }
+ },
+ "hussar": {
+  "text": "Cavalier mastered.",
+  "rule": {
+   "mastered": [
+    "cavalier"
+   ]
+  }
+ },
+ "hydromancer": {
+  "text": "Any class mastered or Water mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "water"
+    }
+   ]
+  }
+ },
+ "iai-style": {
+  "text": "Any class mastered. Proficient with Katana.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_any": [
+      "Katana"
+     ]
+    }
+   ]
+  }
+ },
+ "idol": {
+  "text": "None",
+  "rule": {}
+ },
+ "jewel-idol": {
+  "text": "Idol mastered.",
+  "rule": {
+   "mastered": [
+    "idol"
+   ]
+  }
+ },
+ "jonin": {
+  "text": "Ninja mastered",
+  "rule": {
+   "mastered": [
+    "ninja"
+   ]
+  }
+ },
+ "knight-paramount": {
+  "text": "Great Knight mastered.",
+  "rule": {
+   "mastered": [
+    "great-knight"
+   ]
+  }
+ },
+ "lancer": {
+  "text": "Cavalier, Adventurer or Fighter mastered, Proficient in polearms or lances.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "cavalier",
+      "adventurer",
+      "fighter"
+     ]
+    },
+    {
+     "prof_any": [
+      "Polearms",
+      "Lance"
+     ]
+    }
+   ]
+  }
+ },
+ "mage": {
+  "text": "None.",
+  "rule": {}
+ },
+ "mage-knight": {
+  "text": "Cavalier mastered.",
+  "rule": {
+   "mastered": [
+    "cavalier"
+   ]
+  }
+ },
+ "magitechnician-": {
+  "text": "Artificer mastered.",
+  "rule": {
+   "mastered": [
+    "artificer"
+   ]
+  }
+ },
+ "maid": {
+  "text": "None",
+  "rule": {}
+ },
+ "manifestor": {
+  "text": "None",
+  "rule": {}
+ },
+ "marksman": {
+  "text": "Ranger mastered.",
+  "rule": {
+   "mastered": [
+    "ranger"
+   ]
+  }
+ },
+ "martial-artist": {
+  "text": "None.",
+  "rule": {}
+ },
+ "master-armorer": {
+  "text": "Armorsmith mastered.",
+  "rule": {
+   "mastered": [
+    "armorsmith"
+   ]
+  }
+ },
+ "medic": {
+  "text": "None",
+  "rule": {}
+ },
+ "merchant": {
+  "text": "None",
+  "rule": {}
+ },
+ "mime": {
+  "text": "None",
+  "rule": {}
+ },
+ "miner": {
+  "text": "None",
+  "rule": {}
+ },
+ "mist-veil-elegy": {
+  "text": "Idol or Bard mastered or 10 points in Art (Flute) expertise and any class mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "idol",
+      "bard"
+     ]
+    },
+    {
+     "all": [
+      {
+       "expertise": "Art",
+       "names": [
+        "Flute"
+       ],
+       "min": 10
+      },
+      {
+       "mastered_any": 0
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "mogul": {
+  "text": "Merchant mastered.",
+  "rule": {
+   "mastered": [
+    "merchant"
+   ]
+  }
+ },
+ "monk": {
+  "text": "Cultivator or Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "cultivator",
+    "martial-artist"
+   ]
+  }
+ },
+ "mycomancer": {
+  "text": "Mage mastered or Earth Mastery",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "mage"
+     ]
+    },
+    {
+     "element": "earth"
+    }
+   ]
+  }
+ },
+ "mystic-eyes-of-destruction": {
+  "text": "Evil Eye mastered or Oni plus any tier 2 mastered.\nAt least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "any": [
+      {
+       "mastered": [
+        "evil-eye"
+       ]
+      },
+      {
+       "all": [
+        {
+         "subrace": [
+          "oni"
+         ]
+        },
+        {
+         "mastered_any": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "mystic-eyes-of-domination": {
+  "text": "Evil Eye mastered or Demon plus any tier 2 mastered.\nAt least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "any": [
+      {
+       "mastered": [
+        "evil-eye"
+       ]
+      },
+      {
+       "all": [
+        {
+         "race": [
+          "demon"
+         ]
+        },
+        {
+         "mastered_any": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "mystic-eyes-of-petrification": {
+  "text": "Evil Eye mastered or Lamiafolk plus any tier 2 mastered.\nAt least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "any": [
+      {
+       "mastered": [
+        "evil-eye"
+       ]
+      },
+      {
+       "all": [
+        {
+         "subrace": [
+          "lamiafolk"
+         ]
+        },
+        {
+         "mastered_any": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "naturalist": {
+  "text": "Medic, Acolyte, Sorcerer, Mage, Ranger, Farmer, Forager or Mycomancer mastered.",
+  "rule": {
+   "mastered": [
+    "medic",
+    "acolyte",
+    "sorcerer",
+    "mage",
+    "ranger",
+    "farmer",
+    "forager",
+    "mycomancer"
+   ]
+  }
+ },
+ "necromancer": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "necromaster": {
+  "text": "Necromancer mastered.",
+  "rule": {
+   "mastered": [
+    "necromancer"
+   ]
+  }
+ },
+ "ninja": {
+  "text": "Rogue mastered.",
+  "rule": {
+   "mastered": [
+    "rogue"
+   ]
+  }
+ },
+ "nomad": {
+  "text": "Cavalier mastered.",
+  "rule": {
+   "mastered": [
+    "cavalier"
+   ]
+  }
+ },
+ "onmyoji-": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "oracle": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "peltast": {
+  "text": "Any class mastered. Proficiency in throwing weapons.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_any": [
+      "Thrown"
+     ]
+    }
+   ]
+  }
+ },
+ "phantom-thief": {
+  "text": "Thief mastered and mage mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "thief"
+     ]
+    },
+    {
+     "mastered": [
+      "mage"
+     ]
+    }
+   ]
+  }
+ },
+ "phosphomancer": {
+  "text": "Any class mastered or Holy mastery.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "holy"
+    }
+   ]
+  }
+ },
+ "pierrot": {
+  "text": "None",
+  "rule": {}
+ },
+ "priest": {
+  "text": "Acolyte mastered.",
+  "rule": {
+   "mastered": [
+    "acolyte"
+   ]
+  }
+ },
+ "protector": {
+  "text": "Guardian mastered.",
+  "rule": {
+   "mastered": [
+    "guardian"
+   ]
+  }
+ },
+ "pyromancer": {
+  "text": "Any class mastered or Fire mastery.",
+  "rule": {
+   "any": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "element": "fire"
+    }
+   ]
+  }
+ },
+ "pyromaster": {
+  "text": "Pyromancer mastered.",
+  "rule": {
+   "mastered": [
+    "pyromancer"
+   ]
+  }
+ },
+ "ranger": {
+  "text": "None.",
+  "rule": {}
+ },
+ "reaver": {
+  "text": "Highlander mastered.",
+  "rule": {
+   "mastered": [
+    "highlander"
+   ]
+  }
+ },
+ "rogue": {
+  "text": "None.",
+  "rule": {}
+ },
+ "saboteur": {
+  "text": "Rogue mastered.",
+  "rule": {
+   "mastered": [
+    "rogue"
+   ]
+  }
+ },
+ "sage": {
+  "text": "Mage, Sorcerer or Mage Knight mastered.",
+  "rule": {
+   "mastered": [
+    "mage",
+    "sorcerer",
+    "mage-knight"
+   ]
+  }
+ },
+ "sanctioner": {
+  "text": "Medic, Acolyte, Mage, Mage Knight or Sorcerer mastered.",
+  "rule": {
+   "mastered": [
+    "medic",
+    "acolyte",
+    "mage",
+    "mage-knight",
+    "sorcerer"
+   ]
+  }
+ },
+ "scout": {
+  "text": "Rogue or Ranger mastered",
+  "rule": {
+   "mastered": [
+    "rogue",
+    "ranger"
+   ]
+  }
+ },
+ "searing-lotus-style": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "seven-sorrows-sword-style": {
+  "text": "Any class mastered. Proficiency in at least one of Katanas, Scythes, Heavy Blades or Small weapons.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "prof_any": [
+      "Katana",
+      "Scythe",
+      "Heavy Blades",
+      "Small weapons"
+     ]
+    }
+   ]
+  }
+ },
+ "shadow-thief": {
+  "text": "Rogue mastered or Dark mastery.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "rogue"
+     ]
+    },
+    {
+     "element": "dark"
+    }
+   ]
+  }
+ },
+ "shadowbringer": {
+  "text": "Shadow Thief mastered",
+  "rule": {
+   "mastered": [
+    "shadow-thief"
+   ]
+  }
+ },
+ "shield-paladin": {
+  "text": "Human, proficient with shields and medium or heavy armor.",
+  "rule": {
+   "all": [
+    {
+     "race": [
+      "human"
+     ]
+    },
+    {
+     "prof_any": [
+      "Shields"
+     ]
+    },
+    {
+     "prof_any": [
+      "Medium Armor",
+      "Heavy Armor"
+     ]
+    }
+   ]
+  }
+ },
+ "shield-saint": {
+  "text": "Bodyguard mastered.",
+  "rule": {
+   "mastered": [
+    "bodyguard"
+   ]
+  }
+ },
+ "shieldwarden": {
+  "text": "Acolyte, Mage or Mage Knight mastered.",
+  "rule": {
+   "mastered": [
+    "acolyte",
+    "mage",
+    "mage-knight"
+   ]
+  }
+ },
+ "shinigami-eyes": {
+  "text": "Any class mastered, must have the Touched by Death breakthrough. Must have at least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "bt": [
+      "touched-by-death"
+     ]
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "sky-knight": {
+  "text": "Cavalier mastered.",
+  "rule": {
+   "mastered": [
+    "cavalier"
+   ]
+  }
+ },
+ "sky-talon-style": {
+  "text": "Cultivator or Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "cultivator",
+    "martial-artist"
+   ]
+  }
+ },
+ "sniper": {
+  "text": "Marksman or Scout mastered.",
+  "rule": {
+   "mastered": [
+    "marksman",
+    "scout"
+   ]
+  }
+ },
+ "sorcerer": {
+  "text": "None",
+  "rule": {}
+ },
+ "spearmaster": {
+  "text": "Lancer mastered.",
+  "rule": {
+   "mastered": [
+    "lancer"
+   ]
+  }
+ },
+ "spell-blademaster": {
+  "text": "Spellblade mastered.",
+  "rule": {
+   "mastered": [
+    "spellblade"
+   ]
+  }
+ },
+ "spellblade": {
+  "text": "Have at least 1 spell, Have one element mastered, Be proficient in 1 weapon.",
+  "rule": {
+   "all": [
+    {
+     "spell": true
+    },
+    {
+     "element": "any"
+    },
+    {
+     "prof_kind": "any"
+    }
+   ]
+  }
+ },
+ "starcaller": {
+  "text": "Mage or Sorcerer mastered.",
+  "rule": {
+   "mastered": [
+    "mage",
+    "sorcerer"
+   ]
+  }
+ },
+ "still-stone-style": {
+  "text": "Cultivator or Martial Artist mastered.",
+  "rule": {
+   "mastered": [
+    "cultivator",
+    "martial-artist"
+   ]
+  }
+ },
+ "still-stone-testament": {
+  "text": "Still Stone Style mastered.",
+  "rule": {
+   "mastered": [
+    "still-stone-style"
+   ]
+  }
+ },
+ "strategist": {
+  "text": "Tactician mastered",
+  "rule": {
+   "mastered": [
+    "tactician"
+   ]
+  }
+ },
+ "summoner": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "swashbuckler": {
+  "text": "Fighter, Rogue, Ranger, Cultivator, Adventurer, Maid or Forager mastered. Proficient in Light Swords.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "fighter",
+      "rogue",
+      "ranger",
+      "cultivator",
+      "adventurer",
+      "maid",
+      "forager"
+     ]
+    },
+    {
+     "prof_any": [
+      "Light Swords"
+     ]
+    }
+   ]
+  }
+ },
+ "sword-paladin": {
+  "text": "Human.",
+  "rule": {
+   "race": [
+    "human"
+   ]
+  }
+ },
+ "sword-saint": {
+  "text": "Iaido style mastered.",
+  "rule": {
+   "mastered": [
+    "iai-style"
+   ]
+  }
+ },
+ "tactician": {
+  "text": "Any class mastered, 5 skill points in the history skill.",
+  "rule": {
+   "all": [
+    {
+     "mastered_any": 0
+    },
+    {
+     "skill": "History",
+     "min": 5
+    }
+   ]
+  }
+ },
+ "tavern-brawler": {
+  "text": "Any class mastered.",
+  "rule": {
+   "mastered_any": 0
+  }
+ },
+ "temporal-trickster": {
+  "text": "Time Thief mastered.",
+  "rule": {
+   "mastered": [
+    "time-thief"
+   ]
+  }
+ },
+ "thief": {
+  "text": "Be a rabbitfolk or have Rogue mastered and possess the Decipher Magic ability.",
+  "rule": {
+   "any": [
+    {
+     "subrace": [
+      "rabbitfolk"
+     ]
+    },
+    {
+     "all": [
+      {
+       "mastered": [
+        "rogue"
+       ]
+      },
+      {
+       "ability": "Decipher Magic"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "timberwright": {
+  "text": "Carpenter mastered.",
+  "rule": {
+   "mastered": [
+    "carpenter"
+   ]
+  }
+ },
+ "time-thief": {
+  "text": "Rogue mastered.",
+  "rule": {
+   "mastered": [
+    "rogue"
+   ]
+  }
+ },
+ "transcendent-lightning-style": {
+  "text": "Cultivator or Martial Artist mastered, any tier 2 mastered.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "cultivator",
+      "martial-artist"
+     ]
+    },
+    {
+     "mastered_any": 2
+    }
+   ]
+  }
+ },
+ "transmuter": {
+  "text": "None",
+  "rule": {}
+ },
+ "trapper": {
+  "text": "Ranger mastered",
+  "rule": {
+   "mastered": [
+    "ranger"
+   ]
+  }
+ },
+ "trickster": {
+  "text": "Two classes mastered, of which 1 must be a tier 2 class.",
+  "rule": {
+   "mastered_count": 2,
+   "tier2_min": 1
+  }
+ },
+ "true-shinigami-eyes": {
+  "text": "Shinigami Eyes mastered.",
+  "rule": {
+   "mastered": [
+    "shinigami-eyes"
+   ]
+  }
+ },
+ "vampire": {
+  "text": "Must have the Curse of Vampirism breakthrough.",
+  "rule": {
+   "bt": [
+    "curse-of-vampirism"
+   ]
+  }
+ },
+ "vampire-lord": {
+  "text": "Vampire mastered.",
+  "rule": {
+   "mastered": [
+    "vampire"
+   ]
+  }
+ },
+ "veilguard": {
+  "text": "Shieldwarden mastered.",
+  "rule": {
+   "mastered": [
+    "shieldwarden"
+   ]
+  }
+ },
+ "venomancer": {
+  "text": "Alchemist, Culinarian, Cultivator, Farmer, Forager, Maid, Pierrot, Rogue, Ranger, Medic or Mycomancer mastered.",
+  "rule": {
+   "mastered": [
+    "alchemist",
+    "culinarian",
+    "cultivator",
+    "farmer",
+    "forager",
+    "maid",
+    "pierrot",
+    "rogue",
+    "ranger",
+    "medic",
+    "mycomancer"
+   ]
+  }
+ },
+ "venomblade": {
+  "text": "Alchemist, Culinarian, Cultivator, Farmer, Forager, Maid, Pierrot, Rogue, Ranger, Medic or Mycomancer mastered.",
+  "rule": {
+   "mastered": [
+    "alchemist",
+    "culinarian",
+    "cultivator",
+    "farmer",
+    "forager",
+    "maid",
+    "pierrot",
+    "rogue",
+    "ranger",
+    "medic",
+    "mycomancer"
+   ]
+  }
+ },
+ "warding-mage": {
+  "text": "Mage mastered.",
+  "rule": {
+   "mastered": [
+    "mage"
+   ]
+  }
+ },
+ "wave-palm-style": {
+  "text": "Cultivator or Martial Artist mastered. Must have at least 1 mystic eye slot open.",
+  "rule": {
+   "all": [
+    {
+     "mastered": [
+      "cultivator",
+      "martial-artist"
+     ]
+    },
+    {
+     "eye_slot": true
+    }
+   ]
+  }
+ },
+ "wildheart": {
+  "text": "Animal summoner mastered.",
+  "rule": {
+   "mastered": [
+    "animal-summoner"
+   ]
+  }
+ },
+ "windbringer": {
+  "text": "Mage mastered or Wind mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "mage"
+     ]
+    },
+    {
+     "element": "wind"
+    }
+   ]
+  }
+ },
+ "zen-warrior": {
+  "text": "Monk mastered.",
+  "rule": {
+   "mastered": [
+    "monk"
+   ]
+  }
+ },
+ "zephyr-warder": {
+  "text": "Mage mastered or Wind mastered.",
+  "rule": {
+   "any": [
+    {
+     "mastered": [
+      "mage"
+     ]
+    },
+    {
+     "element": "wind"
+    }
+   ]
+  }
+ }
+}

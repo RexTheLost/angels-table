@@ -1,0 +1,206 @@
+{
+	"abilities": [
+		"8e02ce04-e955-4780-81ad-dc995399e404",
+		"2e0a8599-3bfd-4efb-bee5-9098f82e2536",
+		"96265718-bb26-4b43-8b83-30dc06f3a8d8",
+		"82beb0ef-9c2b-4141-bfbf-375f0810fafd",
+		"62979022-9811-4736-958d-d157ce76f261",
+		"614714cc-1940-4087-a913-5791f71d58dc",
+		"0009ef20-222c-44a6-827f-03dd14b204c7",
+		"dbc1d4de-9383-46f1-bdf3-e6f38f164d0c",
+		"08743a13-c9eb-4178-bc08-ea40cc6739ed"
+	],
+	"animals": [],
+	"armor_block": 4,
+	"armor_guard": 1,
+	"armor_penalty": {
+		"evasion": 2,
+		"initiative": 1
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"acolyte": 8,
+		"vampire": 3
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 500,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"curse-of-vampirism",
+			"divine-s-chosen"
+		],
+		"bt_choices": [
+			{},
+			{
+				"divine": "Kari"
+			}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "presence",
+				"id": "acolyte",
+				"req_ok": false,
+				"skills": {
+					"Medicine": 5
+				},
+				"soul": "toughness",
+				"steps": 8
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "vampire",
+				"req_ok": false,
+				"skills": {
+					"Medicine": 5
+				},
+				"soul": "",
+				"steps": 3
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [
+			"Sylvan"
+		],
+		"free_expertises": {},
+		"free_skills": {
+			"Medicine": 5,
+			"Religion": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--light-": 1,
+			"bludgeoning-weapon--one-handed-": 1,
+			"healing-potion": 3,
+			"medical-kit": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Brother Vesper",
+		"notes": "A vampire priest of Kari: holy healing vs a holy-weak body; Acolyte's human route plus the Vampire curse.",
+		"prof_choices": {
+			"ab:96265718-bb26-4b43-8b83-30dc06f3a8d8": [
+				[
+					"Bludgeoning Weapons"
+				]
+			],
+			"race": [
+				[
+					"Bludgeoning Weapons"
+				]
+			]
+		},
+		"race_id": "human",
+		"race_main_choice": "focus",
+		"race_skill": "Magic",
+		"race_sub_choice": "awareness",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 5,
+			"cunning": 1,
+			"fitness": 2,
+			"presence": 3,
+			"reason": 4
+		},
+		"subrace_id": ""
+	},
+	"exp_unspent": 600,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 2,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--light-": 1,
+		"bludgeoning-weapon--one-handed-": 1,
+		"healing-potion": 3,
+		"medical-kit": 1
+	},
+	"languages": [
+		"Common",
+		"Sylvan"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Brother Vesper",
+	"notes": "A vampire priest of Kari: holy healing vs a holy-weak body; Acolyte's human route plus the Vampire curse.",
+	"procurement": {},
+	"proficiencies": [
+		"Bludgeoning Weapons",
+		"Light Armor",
+		"Shields",
+		"Unarmed"
+	],
+	"race_name": "Human",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Magic": 5,
+		"Medicine": 15,
+		"Religion": 5
+	},
+	"soulmate": "",
+	"spirit_core": 1100,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"awareness": 1,
+		"focus": 1,
+		"presence": 1,
+		"toughness": 1
+	},
+	"sub": {
+		"awareness": 5,
+		"cunning": 1,
+		"fitness": 2,
+		"presence": 3,
+		"reason": 4
+	},
+	"subrace_name": "",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

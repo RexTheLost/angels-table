@@ -154,6 +154,8 @@ def capture(version_wanted=None, skip=(), prefill=None, log=print):
 
         detail_pages("race", raw.get("primary-races") or [], "primaryRaceId", "primary-race",
                      "races/primary")
+        # sub-race pages: traits II and III (Horse Body, Own Mount...) are only in the detail data
+        detail_pages("sub-race", raw.get("ancestries") or [], "ancestryId", "ancestry", "races/secondary")
         detail_pages("class", raw.get("classes") or [], "classId", "class", "classes")
         detail_pages("monster", raw.get("monsters") or [], "monsterId", "monster", "monsters")
         detail_pages("item", raw.get("items") or [], "itemId", "item", "items")
@@ -181,7 +183,13 @@ def build(vdir, log=print):
             log(f"   race detail missing: {r['primaryRaceId']}")
         races.append({**r, **clean(d)} if d else {**r, "_detail_missing": True})
     out["primary_races"] = races
-    out["ancestries"] = coll("ancestries")
+    ancs = []
+    for a in clean(raw.get("ancestries") or []):
+        d = raw.get(f"ancestry_{a['ancestryId']}")
+        if d is None:
+            log(f"   sub-race detail missing: {a['ancestryId']}")
+        ancs.append({**a, **clean(d)} if d else {**a, "_detail_missing": True})
+    out["ancestries"] = ancs
     out["key_abilities"] = coll("key-abilities")
     out["abilities"] = coll("true-abilities")
     out["breakthroughs"] = coll("breakthroughs")

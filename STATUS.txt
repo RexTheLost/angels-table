@@ -19,6 +19,10 @@ Character creator
 - Race and sub-race, stats, breakthroughs, classes, proficiencies, skills and starting equipment.
 - Every step is checked against the rules; gear you're proficient with is listed first; anything
   you can't afford is dimmed.
+- Classes and breakthroughs the character doesn't qualify for (official requirement text) are
+  dimmed with what they need; "GM allows it" overrides. Race-tied breakthroughs are dimmed for
+  other races.
+- Long descriptions have a "More" button in their bottom-right corner (no hovering needed).
 - Level-up mode for spending EXP and IP later in a campaign.
 - Random character: pick a role (fighter, rogue, ranger, mage, healer, brawler, bard / face) and
   a race or Any; rules/auto_builder.gd builds a complete, valid character (every choice checked
@@ -103,6 +107,12 @@ Combat with the rules handled
   a card fits / at every enemy action / never. Enemies use theirs on their own.
 - Squeezing (rulebook Size): Large and bigger creatures can squeeze through a space one size
   smaller (a Large one through a 5 ft corridor or door) as difficult terrain (Arachne, Centaur...).
+- Every sub-race has all three of its official traits (0.28.1; before, only the first one):
+  Horse Body, Own Mount, Hover, Flight, Just a hug, Elemental Mastery traits and the rest.
+- Rule clashes settled by the official text (specific over general): Arachne loses Extra Arms
+  and climbs at full speed, hovering pixies aren't slowed to 5 ft, the Curse of Vampirism's
+  mana / wound / darkvision rules, Cat Form and Combat Kitty, Kit Expert, Ryujin's Mastery.
+  15 test characters and the rulings: build/characters/edge-cases/.
 - Conditions with exact durations, pushes, being downed and dying.
 - Every basic action in the rulebook: Hide, Sneak, Search, Overwatch, Prepare, Grapple, Grab Ally,
   Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be

@@ -646,7 +646,7 @@ func _action_details(key: String, id: String) -> void:
 			var genes := []
 			for sr in tb.rd.get_list("ancestries"):
 				if "chimera" in str(sr.get("primaryRace", sr.get("race", ""))).to_lower() or "chimera" in str(sr.get("name", "")).to_lower():
-					for k in ["trait1", "trait2", "ability1", "ability2"]:
+					for k in ["trait1", "trait2", "trait3", "ability1", "ability2"]:
 						var ab: Dictionary = tb.rd.by_index(str(sr.get(k, "")))
 						if not ab.is_empty() and ab.has("trueAbilityId"):
 							genes.append(ab)

@@ -1,0 +1,201 @@
+{
+	"abilities": [
+		"b447ce81-f722-4d68-8b70-7d22637b81c3",
+		"3f2c61c6-ee34-43ce-bfe6-556f98a10db2",
+		"58334955-8471-49ed-815d-13c96281a75a",
+		"d35aec8e-710c-4a0c-aaf8-58321d0f8dfa",
+		"3ae4f0c0-0102-4805-a260-00d6c66d8d33",
+		"35e04830-0f8d-4759-858d-c4c07490b4c2",
+		"7e8fb742-c6d4-4597-a109-8d3832ccea26",
+		"73a68e47-032e-4d40-a6f4-66516083fd8b",
+		"37fe1444-7c50-4872-a921-eee266503966",
+		"9715fbee-2690-46de-b1a5-9c1c97bf8273",
+		"45f1d76f-e334-43ef-9643-0adc6edbb2ee"
+	],
+	"animals": [],
+	"armor_block": 0,
+	"armor_guard": 0,
+	"armor_penalty": {
+		"evasion": 0,
+		"initiative": 0
+	},
+	"armory": {},
+	"ate": true,
+	"attachments": {},
+	"burden_limit": 10,
+	"clan_name": "",
+	"class_credits": 0,
+	"class_steps": {
+		"electromancer": 1,
+		"flash-star-blade-style-": 1,
+		"mage": 2,
+		"pierrot": 6
+	},
+	"clim": 950,
+	"complete": true,
+	"creation": {
+		"awards": {
+			"clim": 0,
+			"exp": 600,
+			"ip": 0,
+			"items": {}
+		},
+		"breakthroughs": [
+			"become-lightning--raijin-",
+			"elemental-affinity"
+		],
+		"bt_choices": [
+			{},
+			{
+				"element": "Lightning"
+			}
+		],
+		"clan": "",
+		"classes": [
+			{
+				"expertises": {},
+				"heart": "presence",
+				"id": "pierrot",
+				"req_ok": false,
+				"skills": {
+					"Art": 5
+				},
+				"soul": "",
+				"steps": 6
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "mage",
+				"req_ok": false,
+				"skills": {},
+				"soul": "",
+				"steps": 2
+			},
+			{
+				"expertises": {},
+				"heart": "",
+				"id": "electromancer",
+				"req_ok": false,
+				"skills": {},
+				"soul": "",
+				"steps": 1
+			}
+		],
+		"demon_bonus": "",
+		"demon_bonus_skill": "",
+		"extra_languages": [],
+		"free_expertises": {},
+		"free_skills": {
+			"History": 5,
+			"Magic": 5
+		},
+		"item_meta": {},
+		"items": {
+			"adventurer-s-kit": 1,
+			"armor--clothing-": 1,
+			"healing-potion": 3,
+			"staff--two-handed-": 1
+		},
+		"main": {
+			"agility": 4,
+			"focus": 5,
+			"power": 3,
+			"toughness": 4
+		},
+		"manual_profs": [],
+		"name": "Static",
+		"notes": "Raijin lightning body + Elemental Affinity: Electromancer by lightning mastery instead of a mastered class.",
+		"prof_choices": {},
+		"race_id": "youkai",
+		"race_main_choice": "",
+		"race_skill": "Magic",
+		"race_sub_choice": "",
+		"ruleset": "0.13.3",
+		"ryujin": "",
+		"sub": {
+			"awareness": 4,
+			"cunning": 3,
+			"fitness": 1,
+			"presence": 2,
+			"reason": 5
+		},
+		"subrace_id": "raijin"
+	},
+	"exp_unspent": 550,
+	"expertises": {},
+	"extra": {
+		"initiative": 0,
+		"mana": 0,
+		"speed": 0
+	},
+	"farm": {},
+	"food_bonus": {},
+	"genes": [],
+	"glove": {},
+	"guard_bonus": 0,
+	"has_shield": false,
+	"hungry_days": 0,
+	"injuries": [],
+	"ip": 0,
+	"is_grunt": false,
+	"items": {
+		"adventurer-s-kit": 1,
+		"armor--clothing-": 1,
+		"healing-potion": 3,
+		"staff--two-handed-": 1
+	},
+	"languages": [
+		"Kiraran",
+		"Common"
+	],
+	"main": {
+		"agility": 4,
+		"focus": 5,
+		"power": 3,
+		"toughness": 4
+	},
+	"materials": {},
+	"mini": "",
+	"name": "Static",
+	"notes": "Raijin lightning body + Elemental Affinity: Electromancer by lightning mastery instead of a mastered class.",
+	"procurement": {},
+	"proficiencies": [
+		"Small weapons",
+		"Bludgeoning Weapons",
+		"Light Armor",
+		"Wand",
+		"Magic Staff"
+	],
+	"race_name": "Youkai",
+	"respec_credits": 0,
+	"ruleset": "0.13.3",
+	"ryujin": "",
+	"shield_block": 4,
+	"size": "Medium",
+	"skill_bonus": {},
+	"skills": {
+		"Art": 5,
+		"History": 5,
+		"Magic": 10
+	},
+	"soulmate": "",
+	"spirit_core": 1050,
+	"staffs": {},
+	"starvation": 0,
+	"stat_bonus": {
+		"focus": 1,
+		"presence": 2
+	},
+	"sub": {
+		"awareness": 4,
+		"cunning": 3,
+		"fitness": 1,
+		"presence": 2,
+		"reason": 5
+	},
+	"subrace_name": "Raijin",
+	"talismans": [],
+	"temp_hp": 0,
+	"temp_mana": 0
+}

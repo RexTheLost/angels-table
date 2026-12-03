@@ -119,6 +119,8 @@ func _race(id: String) -> void:
 		var s = _pick(medium if not medium.is_empty() else subs)
 		if s:
 			b.subrace_id = str(s.ancestryId)
+		if b.has_true_ability("ryujin-s-mastery"):
+			b.ryujin = str(_pick(CharacterBuilder.RYUJIN_ELEMENTS))
 	if b.is_demon():
 		var clans := CharacterBuilder.CLAN_KEYS.filter(func(k): return b.race().has(k) and k != "none")
 		b.clan = str(_pick(clans)) if not clans.is_empty() else "none"

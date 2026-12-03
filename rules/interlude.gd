@@ -274,6 +274,9 @@ static func resolve(rd: RulesData, c: Campaign, key: String, action: String, she
 					s.temp_mana = int(s.temp_mana) * 2
 					Housing.use_facility(shrine)
 					extra += " (the shrine doubles the Mana)"
+				if (ch.creation.get("breakthroughs", []) as Array).has("curse-of-vampirism"):
+					s.temp_mana = 0     # Curse of Vampirism: no mana from resting
+					extra += " (a vampire regains no mana from rest)"
 				out.text = "%s rests: +%d temporary HP and +%d temporary Mana at the next adventure%s." % [who, int(s.temp_hp), int(s.temp_mana), extra]
 			"infirmary":
 				var inj3: Array = s.get("injuries", [])

@@ -2,8 +2,8 @@
  "version": "0.13.3",
  "latest_on_site": "0.13.3",
  "source": "https://rpg.angelssword.com",
- "imported": "2026-11-24T11:55:09+00:00",
- "seconds": 525,
+ "imported": "2026-12-03T08:29:46+00:00",
+ "seconds": 143,
  "counts": {
   "keywords": 92,
   "primary_races": 5,
@@ -19,6 +19,6 @@
   "classes": 188,
   "monsters": 84
  },
- "raw_endpoints": 506,
+ "raw_endpoints": 550,
  "failed_pages": []
 }

@@ -40,7 +40,7 @@ const INJURY_TEXT := {
 	"Laceration Injury": "1d6 true damage when it spends all its AP in a turn",
 	"Foot Injury": "speed -5 ft"}
 const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "surprised", "defend",
-	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
+	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "downed_safe", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
 	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used"]
@@ -161,6 +161,11 @@ func profile(t: Dictionary) -> Dictionary:
 				p.dodge = int(p.get("dodge", 0)) + sb
 	if has_cond(t, "rp_max_up"):
 		p.max_rp = int(p.get("max_rp", 0)) + cond_value(t, "rp_max_up")     # Bear Elixir
+	if in_cat_form(t):
+		# Cat Form: "reducing your Guard to 0 but increasing your Evasion by +3 and Dodge by +6"
+		p.guard = 0
+		p.evasion = int(p.get("evasion", 0)) + 3
+		p.dodge = int(p.get("dodge", 0)) + 6
 	# wards and Mind Connection held up lower the caster's max mana (Alarm 1, Explosive 2, link 1)
 	var held := 0
 	for z in state.zones:
@@ -399,6 +404,19 @@ func has_flag(t: Dictionary, f: String) -> bool:
 	return ch != null and (profile(t).get("flags", []) as Array).has(f)
 
 
+## Divine's Chosen: the damage type of the token's chosen divine ("" = none chosen).
+func divine_type(t: Dictionary) -> String:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return ""
+	var bts: Array = ch.creation.get("breakthroughs", [])
+	var i := bts.find("divine-s-chosen")
+	var choices: Array = ch.creation.get("bt_choices", [])
+	if i < 0 or i >= choices.size():
+		return ""
+	return str(CharacterBuilder.DIVINES.get(str(choices[i].get("divine", "")), ""))
+
+
 ## Mounted for abilities that need it: riding a mount, an own-mount ability, or the Arachne
 ## breakthrough ("you count as mounted for the purposes of abilities that require you to be
 ## mounted"; user's report 2026-12-03: "words", an Arachne Cavalier).
@@ -407,6 +425,32 @@ func counts_mounted(t: Dictionary) -> bool:
 		return true
 	var ch: Character = characters.get(int(t.id))
 	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+
+
+## Cait Sith Cat Form active (its lasting effect).
+func in_cat_form(t: Dictionary) -> bool:
+	for e in t.get("effects", []):
+		if str(e.get("id", "")) == "cat-form":
+			return true
+	return false
+
+
+## Combat Kitty: "You may use abilities like normal while in cat form and may use One-Handed weapon
+## ... Your cat form no longer breaks on damage."
+func combat_kitty(t: Dictionary) -> bool:
+	var ch: Character = characters.get(int(t.id))
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("combat-kitty--cait-sith-")
+
+
+func end_cat_form(t: Dictionary) -> void:
+	var effs: Array = t.get("effects", [])
+	t.effects = effs.filter(func(e): return str(e.get("id", "")) != "cat-form")
+
+
+## Curse of Vampirism taken (a vampire PC).
+func is_vampire(t: Dictionary) -> bool:
+	var ch: Character = characters.get(int(t.id))
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("curse-of-vampirism")
 
 
 func active() -> bool:
@@ -472,8 +516,9 @@ func speed_of(t: Dictionary) -> int:
 		s += 10     # Scurry Away: +10 ft after Disengage
 	if has_cond(t, "horse_legs"):
 		s = maxi(s, 50)      # Horse Elixir: your speed becomes 50 ft
-	if has_flag(t, "tiny_walk") and not bool(t.get("flying", false)) and state.mount_of(t).is_empty():
-		s = mini(s, 5)       # Tiny Pixie: walking speed 5 ft
+	if has_flag(t, "tiny_walk") and not bool(t.get("flying", false)) and state.mount_of(t).is_empty() and not has_flag(t, "hover"):
+		s = mini(s, 5)       # Tiny Pixie: "When walking (and not hovering or flying)" speed 5 ft - a pixie's
+		                     # passive Hover (Trait II) means it isn't walking
 	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
 	s += 5 * cond_value(t, "windflow")  # Plume Treading Art
 	return s / 2 if has_cond(t, "slow") else s
@@ -790,7 +835,7 @@ func cell_seen_by(side: String, c: Vector2i) -> bool:
 
 
 func darkvision_ft(t: Dictionary) -> int:
-	if has_flag(t, "darkvision") or has_cond(t, "darkvision"):
+	if has_flag(t, "darkvision") or has_cond(t, "darkvision") or is_vampire(t):     # vampires: 60 ft Darkvision
 		return 60
 	return 0
 
@@ -1455,6 +1500,17 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 	if int(att.id) == int(def.id):
 		r.why = "can't attack itself"
 		return r
+	if in_cat_form(att) and not (kind == "light" and not bool(w.get("ranged", false))) and not is_opportunity(kind):
+		# Cat Form: "the only attack you can make is Light Melee Attack" (Combat Kitty adds One-Handed
+		# weapons and abilities, not other basic attacks)
+		r.why = "in Cat Form: only Light melee attacks"
+		return r
+	if in_cat_form(att) and not combat_kitty(att) and str(w.get("name", "Unarmed")) != "Unarmed" and not is_opportunity(kind):
+		r.why = "in Cat Form: no weapons (Combat Kitty allows One-Handed ones)"
+		return r
+	if in_cat_form(att) and combat_kitty(att) and bool(w.get("two_handed", false)):
+		r.why = "in Cat Form: One-Handed weapons only (Combat Kitty)"
+		return r
 	if att.has("grappled_by"):
 		r.why = "grappled: can't attack"
 		return r
@@ -1856,7 +1912,7 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 		if float(res.get("type_mult", 1.0)) != 1.0:
 			notes += ", %s damage x%s" % [str(res.dtype).capitalize(), str(res.type_mult)]
 		lines.append("   Hit%s: %d damage after Guard %d%s." % [crit_txt, res.damage, res.guard, notes])
-		lines.append_array(apply_damage(def, res.damage))
+		lines.append_array(apply_damage(def, res.damage, false, str(res.get("dtype", ""))))
 		if has_flag(att, "true_death") and int(res.damage) > 0 and not bool(roll.get("ranged", false)) and str(roll.get("weapon", "")) != "":
 			def.max_hp = maxi(1, int(def.get("max_hp", 1)) - int(res.damage))   # True Death: max HP lowered too
 			lines.append("   %s's max HP drops to %d (True Death)." % [def.name, int(def.max_hp)])
@@ -1866,7 +1922,7 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 
 
 ## Take damage: temporary HP first, then HP. Handles downed, mortally wounded and death.
-func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String]:
+func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") -> Array[String]:
 	var lines: Array[String] = []
 	if dmg <= 0 or not t.has("hp"):
 		return lines
@@ -1892,7 +1948,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		var orig := state.token(int(t.clone_of))
 		if not orig.is_empty() and alive(orig):
 			lines.append("   (the clone's damage goes to %s)" % orig.name)
-			lines.append_array(apply_damage(orig, dmg, true_damage))
+			lines.append_array(apply_damage(orig, dmg, true_damage, dtype))
 			t.hp = int(orig.hp)
 			if not alive(orig) or flag(orig, "downed"):
 				t.dead = true
@@ -1914,6 +1970,9 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 	var max_hp := int(t.get("max_hp", t.hp))
 	lines.append("   %s: %d / %d HP%s." % [t.name, int(t.hp), max_hp,
 		(" (%d temp)" % int(t.temp_hp)) if int(t.temp_hp) > 0 else ""])
+	if in_cat_form(t) and not combat_kitty(t):
+		end_cat_form(t)      # "If you take damage in Cat Form, you immediately return to your normal form."
+		lines.append("   %s is knocked out of Cat Form." % t.name)
 	if int(t.hp) > 0:
 		return lines
 	# Grunts die at 0; player characters and heroic / boss humanoids go down; other heroic
@@ -1944,6 +2003,10 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false) -> Array[String
 		t.downed = true
 		t.prone = true
 		t.downed_count = int(t.get("downed_count", 0)) + 1
+		# Curse of Vampirism: "you no longer receive Wounds unless the damage that reduced your HP
+		# to 0 was fire, holy or true damage" - this down doesn't count for the injury roll
+		if is_vampire(t) and not true_damage and not DamageTypes.main_of(dtype) in ["fire", "holy"]:
+			t.downed_safe = int(t.get("downed_safe", 0)) + 1
 		if has_flag(t, "feign_death") and not flag(t, "feigned"):
 			t.feigned = true
 			t.play_dead = true       # Feign Death: Play Dead for free (+10)
@@ -2247,7 +2310,7 @@ func masteries(t: Dictionary) -> Array:
 			# key abilities: "You gain Fire Mastery" / "Elemental Mastery: Holy" in their benefits
 			for i in range(1, 5):
 				var bt := str(e.get("benefit%d" % i, ""))
-				for mm in RegEx.create_from_string("(?i)(?:elemental mastery:\\s*([a-z]+)|([a-z]+) (?:elemental )?mastery)").search_all(bt):
+				for mm in RegEx.create_from_string("(?i)(?:elemental mastery:\\s*([a-z]+)|([a-z]+) (?:elemental )?mastery(?!:))").search_all(bt):
 					var el := (mm.get_string(1) + mm.get_string(2)).to_lower()
 					if el == "ice":
 						el = "frost"
@@ -2261,6 +2324,22 @@ func masteries(t: Dictionary) -> Array:
 					out.append(m)
 		if str(ch.ryujin) != "" and not out.has(ch.ryujin):
 			out.append(ch.ryujin)
+		# from creation choices: Elemental Affinity's element, and a mastered Acolyte's Divine element
+		# ("Elemental Mastery in your chosen Divine's element (or Holy if just human)")
+		var bts: Array = ch.creation.get("breakthroughs", [])
+		var chs: Array = ch.creation.get("bt_choices", [])
+		for i in bts.size():
+			if str(bts[i]) == "elemental-affinity" and i < chs.size():
+				var el := str(chs[i].get("element", "")).to_lower()
+				if el == "ice":
+					el = "frost"
+				if ELEMENTS.has(el) and not out.has(el):
+					out.append(el)
+		if int(ch.class_steps.get("acolyte", 0)) >= 8:
+			var dv := divine_type(t)
+			var ael := dv if dv != "" and dv != "physical" else "holy"
+			if not out.has(ael):
+				out.append(ael)
 	if has_cond(t, "mastery_all"):
 		return ELEMENTS.duplicate()
 	for el in ELEMENTS:
@@ -3078,6 +3157,9 @@ func conclusion_action(t: Dictionary, id: String) -> Array[String]:
 	var lines: Array[String] = []
 	if not can_conclude(t):
 		return lines
+	if id == "draw_mana" and is_vampire(t):
+		lines.append("[b]%s[/b] can't Draw Mana: a vampire's spirit core is cracked (Curse of Vampirism)." % t.name)
+		return lines
 	if (state.combat.concluded as Array).has(int(t.id)):
 		t.extra_conclusion = int(t.extra_conclusion) - 1     # Graceful Service's extra action
 	(state.combat.concluded as Array).append(int(t.id))
@@ -3109,7 +3191,10 @@ func finish_conclusion() -> Array[String]:
 			t.hp = 1
 			t.erase("downed")
 			lines.append("[b]%s[/b] recovers from downed with 1 HP." % t.name)
-		if int(t.get("downed_count", 0)) > 0 and has_cond(t, "no_injuries"):
+		var wounding := int(t.get("downed_count", 0)) - int(t.get("downed_safe", 0))
+		if int(t.get("downed_count", 0)) > 0 and wounding <= 0:
+			lines.append("[b]%s[/b] suffers no injury (a vampire is only wounded by fire, holy or true damage)." % t.name)
+		elif int(t.get("downed_count", 0)) > 0 and has_cond(t, "no_injuries"):
 			lines.append("[b]%s[/b] suffers no injury (Wolverine Elixir)." % t.name)
 		elif int(t.get("downed_count", 0)) > 0:
 			var r := dice.roll(1, 10)
