@@ -119,7 +119,7 @@ const CONDITIONS := {
 	"offstep": "Offstep (next attack on it)", "exposing_edge": "Exposing Edge", "mark_justice": "Mark of Justice (speed 20 ft)", "detail": "Attack in Detail (+1 damage vs it)", "time_stolen": "Time Stolen (-1 initiative)", "wave_palm": "Wave Palm X (+X mana cost)", "fly": "Fly (double speed flying)", "wind_type": "Wind II type",
 	"death_mark": "Death Mark", "unholy_strength": "Unholy Strength (+2 Power, Focus)", "divine_shield": "Divine Shield (DR 1000, half damage)", "fury_target": "Single-Minded Fury target", "walking_church": "Walking Church (DR 1000)",
 	"doom": "Doom (+Light on next damage)", "decree": "Decree", "forbid": "Forbid", "petrified": "Petrified", "calcification": "Calcification X", "bullet_magnet": "Bullet Magnet", "wall_formation": "Wall Formation (+1 Guard, +4 Block next to an ally)", "stasis": "Stasis (untouchable, no actions)", "lightning_release": "Lightning Release",
-	"first_aid": "First Aid X", "play_dead": "Playing dead"}
+	"first_aid": "First Aid X", "play_dead": "Playing dead", "free_opp": "Scorching Reprisal (next basic opportunity attack on its source: 0 RP)"}
 
 var state: TableState
 var dice: Dice

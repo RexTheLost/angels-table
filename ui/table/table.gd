@@ -2142,6 +2142,18 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 				moving = false
 				return
 			hprev = hh
+	if in_combat() and not gm and str(fm.get("piece", "")) == "" and path.size() > 1:
+		# the move is declared: enemies may react first (a slow cuts it short; stunned, rooted or
+		# knocked prone cancels it — nothing spent)
+		var mw := await reax().move_window(t, path, rch, mode)
+		if mw.cancel:
+			_log("   %s's move is cancelled (%s) — nothing spent." % [t.name, mw.why])
+			moving = false
+			_after_combat_change()
+			return
+		path = mw.path
+		ft = rch[path[-1]].cost
+		moves = BattleMap.move_actions(ft, _token_speed(t))
 	if mode == "free" and str(fm.get("piece", "")) != "":
 		await _move_piece_to(t, path, rch, fm)
 		moving = false
@@ -3763,7 +3775,7 @@ func _combat_tools(t: Dictionary) -> void:
 	if state.height_of(t) != 0:
 		info_box.add_child(_rich("Height: [b]%+d ft[/b]%s" % [state.height_of(t), " (in the air)" if int(t.get("elev", 0)) > 0 else ""]))
 	if not c.is_current(t) or not can_control(t):
-		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Not their turn. Reactions (Dodge, Block, opportunity attacks, shields) are asked for when they come up." if can_control(t) else "Not yours to control."]))
+		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "Not their turn. Reactions are asked for when they fit (Dodge, Block, opportunity attacks, reaction cards); any reaction card below can be used now too." if can_control(t) else "Not yours to control."]))
 		if can_control(t) and t.has("prepared") and c.interrupting() < 0:
 			info_box.add_child(_rich("Prepared (%d AP): %s" % [int(t.prepared.ap), str(t.prepared.text)]))
 			info_box.add_child(_button("Trigger prepared action", func():
@@ -4067,6 +4079,7 @@ func _target_click(c: Vector2i) -> void:
 	var att := state.token(selected)
 	if target_mode == "ab_multi" and not pending_area.is_empty() and not att.is_empty() and state.map.in_bounds(c):
 		# place the area: everyone inside is picked (click again elsewhere to move it)
+		area_aim = c
 		multi_targets = abl().area_hits(att, pending_ab, pending_area, c).filter(
 			func(o): return abl().valid_target(att, o, pending_ab, _weapon_of(att)).ok or str(abl().target_kind(pending_ab)) == "multi").map(func(o): return int(o.id))
 		_recompute_reach()
@@ -4142,11 +4155,23 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	busy = true
 	var w := _weapon_of(att)
 	var chk := cmb().attack_check(att, def, kind, w)
+	var wev := {}
+	if chk.ok and in_combat():
+		# reactions first (rulebook: last in, first out); still valid afterwards, or cancelled and refunded
+		wev = await reax().attack_window(att, def, kind, w, bool(chk.ranged))
+		chk = cmb().attack_check(att, def, kind, w)
+		if not chk.ok or not cmb().can_act(att) or (bool(att.get("downed", false)) and kind != "rock"):
+			_log("   %s's attack on %s is no longer valid (%s) — cancelled, nothing spent." % [att.name, def.name, chk.why if not chk.ok else "can't act"])
+			reax().close(wev)
+			busy = false
+			_after_combat_change()
+			return
 	if chk.ok and chk.ranged and in_combat():
 		for eid in _adjacent_threats(att):
 			await _opportunity(state.token(eid), att, "makes a ranged attack")
 			if not cmb().can_act(att) or bool(att.get("downed", false)):
 				_log("   %s's attack is cancelled." % att.name)
+				reax().close(wev)
 				busy = false
 				_after_combat_change()
 				return
@@ -4155,6 +4180,7 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	var roll := cmb().roll_attack(att, kind, w)
 	var tr := await _attack_tricks(att, def, roll, str(chk.cover))
 	if tr.get("negated", false):
+		reax().close(wev)
 		busy = false
 		_after_combat_change()
 		return
@@ -4167,8 +4193,10 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	_poison_hit(att, def, res)
 	await _after_attack_hooks(att, def, res, rr)
 	res = await _fix_miss(att, def, roll, rr, res, str(chk.cover))
+	reax().close(wev)
 	await _past_self_repeat(att, def, kind)
 	await _miss_tricks(att, def, roll, res)
+	await reax().after_attack(att, def, roll, rr, res)
 	busy = false
 	_after_combat_change()
 
@@ -4188,20 +4216,46 @@ func _adjacent_threats(t: Dictionary) -> Array:
 
 ## An opportunity attack by `att` on `def`. The attacker picks Light (0 RP), Heavy / Precise
 ## (1 RP) or skips it; then the defender reacts as usual.
-func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
+## only_cards: the mover doesn't provoke (a sidestep, Disengage) but Unrelenting Assault still answers
+## a willing move out of reach. Cards (No getting past!, Scorching Reprisal) are offered beside the
+## basic attacks; Scorching Reprisal's mark makes the next basic one against that target 0 RP.
+func _opportunity(att: Dictionary, def: Dictionary, why: String, only_cards := false) -> void:
 	var c := cmb()
 	var opts := [{"id": "skip", "label": "Let them go", "ok": true}]
-	for k in [["opp_light", "Light (0 RP)"], ["opp_heavy", "Heavy (1 RP)"], ["opp_precise", "Precise (1 RP)"]]:
-		var chk := c.attack_check(att, def, k[0], {"reach": int(c.profile(att).reach), "reach_min": 0})
-		opts.append({"id": k[0], "label": k[1], "ok": chk.ok, "why": chk.why})
+	var free := c.has_cond(att, "free_opp") and int(c.conds(att).free_opp.get("source", -1)) == int(def.id)
+	if not only_cards:
+		for k in [["opp_light", "Light (0 RP)"], ["opp_heavy", "Heavy (0 RP, Scorching Reprisal)" if free else "Heavy (1 RP)"], ["opp_precise", "Precise (0 RP, Scorching Reprisal)" if free else "Precise (1 RP)"]]:
+			if free:
+				att.rp = int(att.get("rp", 0)) + 1      # (checked as if the RP were there; taken back below)
+			var chk := c.attack_check(att, def, k[0], {"reach": int(c.profile(att).reach), "reach_min": 0})
+			if free:
+				att.rp = int(att.get("rp", 0)) - 1
+			opts.append({"id": k[0], "label": k[1], "ok": chk.ok, "why": chk.why})
+	var cards := reax().opportunity_cards(att, def, only_cards)
+	if only_cards and not cards.any(func(o): return o.ok):
+		return
+	opts.append_array(cards)
 	var pick := "skip"
 	if _auto_for(att):
-		pick = "opp_light" if opts[1].ok else "skip"
+		if only_cards:
+			var co: Array = cards.filter(func(o): return o.ok)
+			pick = str(co[0].id) if not co.is_empty() and c.rp_now(att) >= int(co[0].cd.rp) + 1 else "skip"
+		else:
+			pick = "opp_light" if opts[1].ok else "skip"
 	else:
 		pick = await _ask_for(att, "Attack of opportunity", "[b]%s[/b] %s next to [b]%s[/b]. Attack them?" % [def.name, why, att.name], opts)
 	if pick == "skip":
 		_log("   %s lets %s go." % [att.name, def.name])
 		return
+	if pick.begins_with("card:"):
+		for o in cards:
+			if str(o.id) == pick:
+				await reax().card_attack(att, def, o)
+		_after_combat_change()
+		return
+	if free and pick != "opp_light":
+		att.rp = int(att.get("rp", 0)) + 1      # Scorching Reprisal: this one costs 0 RP
+		c.remove_condition(att, "free_opp")
 	var roll := c.roll_attack(att, pick, {"two_handed": false})
 	var tr := await _attack_tricks(att, def, roll, "none")
 	if tr.get("negated", false):
@@ -4221,6 +4275,7 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String) -> void:
 	_poison_hit(att, def, res)
 	res = await _fix_miss(att, def, roll, rr, res, "none")
 	await _miss_tricks(att, def, roll, res)
+	await reax().after_attack(att, def, roll, rr, res)
 	_after_combat_change()
 
 
@@ -4605,34 +4660,67 @@ func _ask(title: String, body: String, options: Array) -> String:
 
 ## Walk a path square by square; leaving an enemy's reach gives it an opportunity attack first.
 ## Returns the cell the token actually ended on.
+## Leaving an enemy's melee reach also offers Unrelenting Assault (even on a sidestep or after
+## Disengage) and, once the walk is over, Can't Escape Death.
 func _walk_path(t: Dictionary, path: Array[Vector2i], sidestep := false) -> Vector2i:
 	var node: Node3D = token_nodes[int(t.id)]
 	var n := BattleMap.size_cells(t.size)
 	var at := path[0]
+	var left := []
 	for i in range(1, path.size()):
 		var nxt := path[i]
-		if in_combat() and not sidestep:
-			for eid in cmb().opportunity_attackers(t, at, nxt):
+		var stop := false
+		if in_combat():
+			var opp: Array = [] if sidestep else cmb().opportunity_attackers(t, at, nxt)
+			for eid in _reach_leavers(t, at, nxt):
+				if not left.has(eid):
+					left.append(eid)
+				if not opp.has(eid):
+					t.cell = [at.x, at.y]
+					await _opportunity(state.token(eid), t, "moves away", true)      # Unrelenting Assault only
+			for eid in opp:
 				t.cell = [at.x, at.y]
 				await _opportunity(state.token(eid), t, "moves away")
 				if not cmb().can_act(t) or bool(t.get("downed", false)):
-					t.cell = [at.x, at.y]
-					return at
+					stop = true
+					break
+			if not cmb().can_act(t) or bool(t.get("downed", false)):
+				stop = true
 		if t.has("stop_move"):
 			t.erase("stop_move")      # a snare / Blocking Move ends the movement
-			t.cell = [at.x, at.y]
-			return at
+			stop = true
+		if stop:
+			break
 		var tw := create_tween()
 		tw.tween_property(node, "position", Vector3(nxt.x + n * 0.5, _stand_y(nxt, n), nxt.y + n * 0.5), 0.12)
 		await tw.finished
 		at = nxt
 	t.cell = [at.x, at.y]
+	if not left.is_empty():
+		await reax().after_left(t, left)
 	return at
+
+
+## Enemies (able to act) whose melee reach `t` leaves stepping from `from` to `to`, whatever the
+## kind of move (for the cards that answer that: Unrelenting Assault, Can't Escape Death).
+func _reach_leavers(t: Dictionary, from: Vector2i, to: Vector2i) -> Array:
+	var out := []
+	var c := cmb()
+	for e in state.tokens:
+		if int(e.id) == int(t.id) or not Combat.hostile(e, t) or not c.can_act(e) or bool(e.get("downed", false)):
+			continue
+		var r := int(c.profile(e).reach)
+		if c.distance_ft(t, e, from) <= r and c.distance_ft(t, e, to) > r:
+			out.append(int(e.id))
+	return out
 
 
 # ================================================================ abilities (step 6)
 
 var abil: Abilities
+var rx_: TableReactions         # reaction windows (ui/table/reactions.gd)
+var area_aim := Vector2i(-1, -1)    # where the pending ability's area template was placed
+var exec_area := {}             # {area, aim} for the next _execute_ability (targets that leave it are dropped)
 var pending_ab := {}            # ability waiting for a target
 var pending_x := 0
 var multi_targets: Array = []   # ids picked for a multi-target ability
@@ -4646,6 +4734,12 @@ func abl() -> Abilities:
 	if abil == null or abil.c != cmb():
 		abil = Abilities.new(cmb())
 	return abil
+
+
+func reax() -> TableReactions:
+	if rx_ == null:
+		rx_ = TableReactions.new(self)
+	return rx_
 
 
 func _cost_text(ab: Dictionary) -> String:
@@ -4781,6 +4875,26 @@ func _ability_list(t: Dictionary) -> void:
 	if cards.is_empty():
 		return
 	_item_list(t)
+	if in_combat() and cards.any(func(cd): return str(cd.kind) == "reaction"):
+		# when the table asks this character to react (rulebook Reactions; ui/table/reactions.gd)
+		var rrow := HBoxContainer.new()
+		info_box.add_child(rrow)
+		var rl := Label.new()
+		rl.text = "Ask for reactions:"
+		rrow.add_child(rl)
+		var ro := OptionButton.new()
+		var keys := TableReactions.PREFS.keys()
+		for k in keys:
+			ro.add_item(str(TableReactions.PREFS[k]))
+		ro.selected = keys.find(TableReactions.pref(t))
+		ro.tooltip_text = "When a card fits: the table asks when one of this character's reaction cards answers what's happening (an attack on them or an ally, an enemy's move...).
+At every enemy action: also any other usable reaction, every time an enemy acts.
+Never: no questions; reaction cards stay usable from this panel."
+		ro.item_selected.connect(func(i: int):
+			if is_client():
+				net.intent({"what": "react_pref", "id": int(t.id), "pref": str(keys[i])})
+			t.react_pref = str(keys[i]))
+		rrow.add_child(_fit(ro))
 	var usable := cards.filter(func(cd): return not (cd.kind in ["passive", "interlude"]) or a.spec(cd).has("as_action"))
 	var other := cards.filter(func(cd): return cd.kind in ["passive", "interlude"] and not a.spec(cd).has("as_action"))
 	info_box.add_child(_heading("Abilities"))
@@ -4881,6 +4995,9 @@ func _confirm_multi() -> void:
 	var user := state.token(selected)
 	var ts := multi_targets.map(func(i): return state.token(int(i))).filter(func(o): return not o.is_empty())
 	target_mode = ""
+	if not pending_area.is_empty() and area_aim.x >= 0:
+		exec_area = {"area": pending_area, "aim": area_aim}
+	area_aim = Vector2i(-1, -1)
 	await _execute_ability(user, pending_ab, ts, pending_x)
 
 
@@ -4888,13 +5005,17 @@ func _confirm_multi() -> void:
 ## from data/ability_effects.json (attacks with reactions, saves, conditions, heals, moves).
 func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
 	if is_client():
+		var aim: Array = [int(exec_area.aim.x), int(exec_area.aim.y)] if not exec_area.is_empty() else []
+		exec_area = {}
 		net.intent({"what": "ability", "id": int(user.id), "ab": str(ab.id), "targets": targets.map(func(o): return int(o.id)), "x": x,
-			"weapon": int(weapon_choice.get(int(user.id), 0))})
+			"weapon": int(weapon_choice.get(int(user.id), 0)), "aim": aim})
 		return
 	var a := abl()
 	var c := cmb()
 	var sp := a.spec(ab)
 	var w := _weapon_of(user)
+	var area_ctx := exec_area
+	exec_area = {}
 	var vars := {"x": x, "dtype": a.damage_type(ab), "hp0": int(user.get("hp", 0))}
 	if str(ab.id) != "secret-art--rewind" and c.active() and c.is_current(user):
 		_rewind_snapshot(user)
@@ -4943,6 +5064,29 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 			targets = targets.filter(func(o): return not skip.has(o))
 			_log("   Selective Casting: %s skips %s." % [ab.name, ", ".join(skip.map(func(o): return str(o.name)))])
 		c.remove_condition(user, "selective")
+	var wev := {}
+	if c.active():
+		# declared: reactions answer it first (last in, first out); then it must still be valid,
+		# or it's cancelled and refunded (here: nothing has been paid yet)
+		var ok0: bool = c.can_act(user) and a.check(user, ab, {"x": x}).ok
+		wev = await reax().ability_window(user, ab, targets, w, area_ctx)
+		var why := ""
+		if ok0 and not c.can_act(user):
+			why = "%s can't act" % user.name
+		elif ok0 and not a.check(user, ab, {"x": x}).ok:
+			why = str(a.check(user, ab, {"x": x}).why)
+		var still := targets.filter(func(o): return not (wev.pre as Array).has(int(o.id)) or wev.valid.call(o))
+		if why == "" and still.is_empty() and not targets.is_empty():
+			why = "no valid target left"
+		if why != "":
+			_log("   %s's %s is no longer valid (%s) — cancelled, nothing spent." % [user.name, ab.name, why])
+			reax().close(wev)
+			busy = false
+			_after_combat_change()
+			return
+		if still.size() < targets.size():
+			_log("   %s: %s no longer a valid target." % [ab.name, ", ".join(targets.filter(func(o): return not still.has(o)).map(func(o): return str(o.name)))])
+			targets = still
 	var names := targets.filter(func(o): return int(o.id) != int(user.id)).map(func(o): return str(o.name))
 	for l in a.pay(user, ab, {"x": x}):
 		_log(l + ((" → " + ", ".join(names)) if not names.is_empty() else ""))
@@ -5074,6 +5218,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 			await _opportunity(state.token(eid), user, "uses %s" % ab.name)
 			if not c.can_act(user) or bool(user.get("downed", false)):
 				_log("   %s's %s is interrupted." % [user.name, ab.name])
+				reax().close(wev)
 				busy = false
 				_after_combat_change()
 				return
@@ -5100,6 +5245,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 		if str(vars.get("dtype", "")) != "":
 			mods.dtype = str(vars.dtype)      # e.g. the element picked for Elemental Bolt
 		var shared := {}
+		var all_missed := true
 		for tgt in targets:
 			if atk.has("sunder_first"):
 				for l in c.add_condition(tgt, "sunder", int(atk.sunder_first), c.until_start_of(int(user.id)), int(user.id)):
@@ -5147,6 +5293,8 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 					_poison_hit(user, tr.get("target", tgt), res)
 				res = await _fix_miss(user, tr.get("target", tgt), roll, rr, res, cover)
 				await _miss_tricks(user, tgt, roll, res)
+				if res.hit:
+					all_missed = false
 				if res.hit and sp.has("on_hit"):
 					for l in a.apply_effects(user, tgt, sp.on_hit, vars):
 						_log(l)
@@ -5158,9 +5306,12 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 				if res.hit and int(res.damage) > 0 and sp.has("on_damage_self"):
 					for l in a.apply_effects(user, user, sp.on_damage_self, vars):
 						_log(l)
+				await reax().after_attack(user, tr.get("target", tgt), roll, rr, res, {"multi": targets.size() > 1 or count > 1, "keywords": ab.get("keywords", [])})
 			var uo: Dictionary = user.get("used_on", {})
 			uo["%s:%d" % [ab.id, int(tgt.id)]] = int(state.combat.get("round", 0))
 			user.used_on = uo
+		if all_missed and (targets.size() > 1 or count > 1) and not targets.is_empty() and not mods.get("ranged", false):
+			await reax().aftershock(user, targets[0], false)      # "only if you miss all enemies"
 	if targets.size() > 1:
 		var sx := 0
 		var sy := 0
@@ -5244,6 +5395,7 @@ func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) 
 					_log(l)
 				busy = false
 				await _execute_ability(user, again, targets, x)
+	reax().close(wev)
 	busy = false
 	_after_combat_change()
 	if sp.has("terrain"):
@@ -7088,6 +7240,8 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 			return extra
 	for l in abl().pay(o.user, o.ab, {"x": x}):
 		_log(l)
+	if str(o.ab.id) == "parry":
+		extra.parried = int(o.user.id)      # Riposte is offered after the attack
 	if str(o.ab.id) == "shelter" and c.has_cond(o.user, "faithful"):
 		o.user.rp = int(o.user.rp) + int(o.ab.rp)      # Faithful Shield: a free Shelter
 		var fl := c.cond_value(o.user, "faithful") - 1
@@ -7509,6 +7663,12 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 	if what == "set_mini":
 		set_mini(t, str(m.get("mini", "")))
 		return
+	if what == "react_pref":
+		var pv := str(m.get("pref", "fits"))
+		if TableReactions.PREFS.has(pv):
+			t.react_pref = pv
+			_after_combat_change()
+		return
 	if busy or moving or modal != null:
 		net.toast(peer, "Wait a moment — something is still being resolved.")
 		return
@@ -7562,7 +7722,12 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 				var o := state.token(int(id))
 				if not o.is_empty() and (int(o.id) == int(t.id) or abl().valid_target(t, o, ab, _weapon_of(t)).ok):
 					targets.append(o)
+			var aim: Array = m.get("aim", [])
+			if aim.size() == 2 and not abl().area_of(ab).is_empty():
+				exec_area = {"area": abl().area_of(ab), "aim": Vector2i(int(aim[0]), int(aim[1]))}
 			await _execute_ability(t, ab, targets, x)
+		"react_pref":
+			pass      # (handled above, before the busy check)
 		"action":
 			_basic_action_for(t, str(m.get("act", "")))
 		"set_attachment":

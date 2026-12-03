@@ -852,6 +852,47 @@ Every one of the 1116 abilities is modeled.
   maps/ next to the exe). Movement display: table._draw_reach_outline / _draw_path_line /
   move_label, style in settings.json "move_style" (Move display dialog). Dice linger 2.5 s.
 
+REACTION WINDOWS (user's request 2026-12-02, "keep to the rules", 0.28)
+--------------------------------------------------------------------------
+Rulebook: "Any ability that only uses RP is a reaction. Reactions can be used any time during an
+encounter in response to an action or reaction from another character." First in, last out; an
+ability no longer valid (e.g. its target moved out of range) is refunded and treated as unused.
+- ui/table/reactions.gd (TableReactions, table.reax()): the host opens a window when an action
+  is declared, before anything is paid or rolled: attack_window (table.attack), ability_window
+  (table._execute_ability; attack abilities count as attacks), move_window (table._move_token and
+  every reaction move). Everyone who can answer is asked in turn until all pass (max 8
+  reactions); each reaction resolves at once and opens its own window (max 3 deep), so the last
+  one used resolves first.
+- After the window the action is checked again: a basic attack with Combat.attack_check, an
+  ability with Abilities.check + valid_target for each target (and the area template if it was
+  aimed: table.exec_area / area_aim, sent online as "aim"). No longer valid = cancelled, nothing
+  spent (the cost was never taken). Targets that left are dropped. A move: stunned, rooted,
+  stopped or knocked prone cancels it; a slow cuts it to what the AP can pay (cost goes up).
+  A reaction move that gets answered and can't happen is refunded.
+- Which card answers what: data/reaction_triggers.json, read from each card's text (legend in the
+  file): attacked / targeted (Evasive Maneuver, Emergency Shield, Walking Church, Flame Shield,
+  Grudge, Hold Person, Second Tremor, Running Shot...), enemy_move (Obvious Intent, Crippling
+  Poison, Weight of the World), left_reach (Unrelenting Assault, also after Disengage or a
+  sidestep, not teleports), left_reach_after (Can't Escape Death), opportunity options (No getting
+  past!, Scorching Reprisal: next basic opportunity attack on it 0 RP, cond free_opp), own_hit /
+  own_fire / own_miss / own_frost_slow (Elemental Burst, Ignite, Aftershock, Rimestep), parried
+  (Riposte I / II after Parry: extra.parried), damaged (Vital Drive II, heal <= the damage).
+  Power Word: Reinforce goes back after that attack (close()).
+- Already offered elsewhere and left there: the attack box (spec "reaction": shields, barriers,
+  guards), dice tricks, Counterspell, Duplicate, flag hooks (Blocking Move, Break Free, Snatch...).
+- Each token's "Ask for reactions" setting (token.react_pref, side panel; intent react_pref):
+  when a card fits (default) / at every enemy action (also every other usable RP card, the
+  "any time" ones) / never (panel only). Questions go to whoever controls the token
+  (TableNet.ask_remote); one question per player per round of the window.
+- Automatic characters use the card's "ai" rule: escape (a step or hiding that makes the action
+  invalid), low_hp / half_hp (shields), hit_back (keeps 1 RP for Dodge / Block), mana, always.
+  Automatic party members don't spend mana on their own (as with dice tricks).
+- Move reactions: up to 8 choices, the farthest square each direction (toward: the nearest
+  square next to the target); "out of its reach" marks squares that dodge the action.
+- Not windows (yet): basic target actions (Push, Grapple...), mount attacks, tower / past-self
+  repeats; any card can still be used from the panel between actions.
+- Tests: tests/capture_reactions.gd.
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]

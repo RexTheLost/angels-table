@@ -87,6 +87,14 @@ Quick Play (AI GM)
 Combat with the rules handled
 - Initiative, AP and RP, Light / Heavy / Precise / thrown attacks.
 - Dodge and Block with a preview of the result, cover, opportunity attacks, crits.
+- Reactions the rulebook way (0.28): when anyone declares an attack, an ability or a move, the
+  table pauses before anything is rolled or paid and asks whoever has a reaction card that fits
+  (Evasive Maneuver, Emergency Shield, Hold Person, Crippling Poison, Obvious Intent...). The last
+  reaction used resolves first; an action that is no longer valid afterwards (target stepped out
+  of reach, hid, attacker stunned) is cancelled and refunded, a slowed move is cut short. Follow-
+  ups are offered when their text says (Unrelenting Assault, Can't Escape Death, Elemental Burst,
+  Ignite, Aftershock, Riposte, Vital Drive II). Each character's "Ask for reactions" setting: when
+  a card fits / at every enemy action / never. Enemies use theirs on their own.
 - Conditions with exact durations, pushes, being downed and dying.
 - Every basic action in the rulebook: Hide, Sneak, Search, Overwatch, Prepare, Grapple, Grab Ally,
   Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be
