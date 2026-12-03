@@ -2527,6 +2527,7 @@ func _build_ui() -> void:
 	po.select(paint_terrain)
 	po.item_selected.connect(func(i): paint_terrain = i; _show_hover())
 	bar.add_child(po)
+	_compact(po, 8, 2)         # fits the strip's height (else the strip grows over the panels)
 	paint_opt = po
 	po.visible = false         # shown while painting
 	status_label = Label.new()
@@ -3734,7 +3735,10 @@ func _combat_tools(t: Dictionary) -> void:
 				ds.min_value = 0
 				ds.max_value = int(t.get("initiative", 0))
 				ds.value = maxi(0, int(t.get("initiative", 0)) - 1)
-				ds.prefix = "initiative"
+				ds.custom_minimum_size.x = 76
+				var dl := Label.new()
+				dl.text = "Initiative"
+				drow.add_child(dl)
 				drow.add_child(ds)
 				drow.add_child(_button("Delay", func():
 					if is_client():
@@ -9131,12 +9135,32 @@ func _tool(box: Control, id: String, word: String, icon_name: String, cb: Callab
 	b.add_theme_constant_override("icon_max_width", 30)
 	b.add_theme_font_size_override("font_size", 12)
 	b.custom_minimum_size = Vector2(toolbar_w() - 16, 60)
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.clip_text = true
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_ALL
 	b.pressed.connect(cb)
 	box.add_child(b)
+	_compact(b, 2, -1)         # (in the tree: its own theme) a long word ("Campaign") mustn't widen the toolbar
 	tool_btns[id] = b
 	return b
+
+
+## Smaller inner margins on a control's boxes (h / v in pixels, -1 keeps that side). Call it once
+## the control is in the tree, so it copies the boxes of the theme it really uses.
+func _compact(c: Control, h: int, v: int) -> void:
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		var sb: StyleBox = c.get_theme_stylebox(st)
+		if sb == null:
+			continue
+		sb = sb.duplicate()
+		if h >= 0:
+			sb.content_margin_left = h
+			sb.content_margin_right = h
+		if v >= 0:
+			sb.content_margin_top = v
+			sb.content_margin_bottom = v
+		c.add_theme_stylebox_override(st, sb)
 
 
 func open_drawer(id: String) -> void:
@@ -9201,6 +9225,17 @@ func _layout_turn_strip() -> void:
 	ts.offset_left = left
 	ts.anchor_right = 1
 	ts.offset_right = -(right_w() + 14) if right_panel and right_panel.visible else -6
+	# the last-roll popup and the Quick Play bar go beside an open panel, never over it
+	if roll_toast:
+		roll_toast.offset_left = left
+		roll_toast.offset_right = left + drawer_w()
+	if quick_bar and is_instance_valid(quick_bar):
+		var right := get_viewport().get_visible_rect().size.x + ts.offset_right
+		quick_bar.anchor_left = 0
+		quick_bar.anchor_right = 0
+		quick_bar.reset_size()
+		quick_bar.offset_left = left + maxf(0.0, (right - left - quick_bar.size.x) / 2.0)
+		quick_bar.offset_right = quick_bar.offset_left + quick_bar.size.x
 
 
 ## The turn order as a row of names (current one gold); a click picks that token.
@@ -9395,6 +9430,7 @@ func quick_banner(text: String, button_text: String, cb: Callable) -> void:
 	b.name = "QuickBarButton"
 	h.add_child(b)
 	ui.get_child(0).add_child(quick_bar)
+	_layout_turn_strip.call_deferred()
 
 
 ## The run ended (QuickRun "finish", or a wipe on game over).

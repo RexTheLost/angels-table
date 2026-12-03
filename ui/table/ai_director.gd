@@ -767,7 +767,7 @@ func choose_downtime(kind: String) -> void:
 		Interlude.start(c, 1 if kind == "quick" else 3, _pcs().map(func(t): return {"key": tb.camp_ui.key_of_token(t), "name": str(t.name)}))
 	_log("%s Spend EXP in Campaign, Spend; interlude actions in Campaign, Interlude. Press [b]Continue the adventure[/b] when you're ready." % ("Quick downtime: one interlude action each." if kind == "quick" else "Full interlude: crafting, housing, training and more."))
 	c.save()
-	tb.quick_banner("Downtime: spend EXP and interlude actions in Campaign.", "Continue the adventure", continue_run)
+	tb.quick_banner("Downtime", "Continue the adventure", continue_run)
 	if not bool(cfg().get("heroes", false)):
 		tb.camp_ui.tab = "Spend" if kind == "quick" else "Interlude"
 		if not tb.camp_ui.is_open():

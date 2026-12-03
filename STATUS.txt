@@ -272,6 +272,10 @@ Testing
   movement display), all passing.
 - Every automated ability is used once on the real table (a smoke test): no errors.
 - One real AI GM round was played with a local model (gemma4:e2b, about 55 seconds cold).
+- Layout audit (tests/capture_layout_audit.gd): opens every menu, creator step, table drawer,
+  GM tool, campaign tab, the map editor and combat at 1600x900 and 1280x720, and reports panels
+  covering each other, controls sticking out of their panel, cut-off text and scrollbars over
+  rows. 0 problems as of 2026-12-02.
 
 Not tested yet
 - Nothing has been tried on a real Quest headset yet (VR runs in a simulator in the tests).
