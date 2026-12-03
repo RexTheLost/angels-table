@@ -555,8 +555,10 @@ func speed_of(t: Dictionary) -> int:
 	if has_flag(t, "tiny_walk") and not bool(t.get("flying", false)) and state.mount_of(t).is_empty() and not has_flag(t, "hover"):
 		s = mini(s, 5)       # Tiny Pixie: "When walking (and not hovering or flying)" speed 5 ft - a pixie's
 		                     # passive Hover (Trait II) means it isn't walking
-	if beast_form(t) == "seal-cloak" and state.mount_of(t).is_empty() and not bool(t.get("flying", false)):
-		s = mini(s, 5)       # Seal Form: "your land speed is reduced to 5" (swim 80 ft is the GM's: no water rules)
+	if in_deep_water(t) and swim_speed(t, s) > 0:
+		s = swim_speed(t, s)     # swimming: the swim speed replaces the walking speed
+	elif beast_form(t) == "seal-cloak" and state.mount_of(t).is_empty() and not is_flying(t):
+		s = mini(s, 5)       # Seal Form: "your land speed is reduced to 5"
 	if has_cond(t, "horse_step"):
 		s += 30              # Horse Step Acceleration: "+30 movement speed"; its Line Movement is in TableState.reach_for
 	s += cond_value(t, "speed_up")      # Speed Potion, Rabbit Elixir
@@ -572,7 +574,11 @@ func distance_ft(a: Dictionary, b: Dictionary, a_cell = null) -> int:
 	var bn := BattleMap.size_cells(b.size)
 	var gx := maxi(0, maxi(bc.x - (ac.x + an - 1), ac.x - (bc.x + bn - 1)))
 	var gy := maxi(0, maxi(bc.y - (ac.y + an - 1), ac.y - (bc.y + bn - 1)))
-	return maxi(gx, gy) * BattleMap.FEET
+	# height (user's choice 2026-12-03): flying altitude and depth under water count, in 5 ft steps
+	var az := z_of(a) / BattleMap.FEET
+	var bz := z_of(b) / BattleMap.FEET
+	var gz := maxi(0, maxi(bz - (az + an - 1), az - (bz + bn - 1)))
+	return maxi(maxi(gx, gy), gz) * BattleMap.FEET
 
 
 # ================================================================ conditions
@@ -846,6 +852,209 @@ func lit(c: Vector2i) -> bool:
 
 
 ## Enduring Warmth (30 ft around its owner) and Warm Together (a hug) keep the cold off.
+# ================================================================ water and the air
+## User's design 2026-12-03 (the rulebook only has swim speeds from abilities, Flight's 20 ft drop
+## and "drowning" as true damage): shallow water = difficult terrain; deep water has a depth (map
+## depth_at); a creature in it swims at its swim speed, or at half speed without one (deep water
+## costs double) and makes an Athletics (Swimming) check at the end of its turn or sinks 5 ft.
+## t.depth = feet under the surface, t.elev = feet in the air; both count in distance_ft (5 ft
+## steps), and each 5 ft up or down costs 5 ft of movement (change_height). Under water you hold
+## your breath for 3 + Toughness rounds, then take 10 true damage a round.
+const BREATH_BASE := 3
+const DROWN_DAMAGE := 10
+const FLIGHT_DROP := 20
+
+
+## Flying: a flag (Falcon Elixir, flying mount), the Fly condition (Flight trait, Fly spell).
+func is_flying(t: Dictionary) -> bool:
+	if bool(t.get("flying", false)) or has_cond(t, "fly"):
+		return true
+	var m := state.mount_of(t)
+	return not m.is_empty() and bool(m.get("flying", false))
+
+
+## Height relative to the ground under it: + in the air, - under water (a rider: its mount's).
+func z_of(t: Dictionary) -> int:
+	var m := state.mount_of(t)
+	var src: Dictionary = m if not m.is_empty() else t
+	return int(src.get("elev", 0)) - int(src.get("depth", 0))
+
+
+func in_deep_water(t: Dictionary) -> bool:
+	if is_flying(t) or int(t.get("elev", 0)) > 0 or not state.mount_of(t).is_empty() or not t.has("cell"):
+		return false
+	return state.map.depth_at(TableState.cell_of(t)) > 0
+
+
+## Swim speed (0 = none): Seal Form 80; Aquatic Fae 30; Water II type twice your speed; Amphibious,
+## Shark Elixir and Horse Fins your speed; Current Fins 20 (25 with Powerful Fins).
+func swim_speed(t: Dictionary, land := -1) -> int:
+	if land < 0:
+		land = int(t.get("speed", profile(t).get("speed", 20)))
+	var sw := 0
+	if beast_form(t) == "seal-cloak":
+		sw = maxi(sw, 80)
+	if has_cond(t, "water_type"):
+		sw = maxi(sw, land * 2)
+	if has_flag(t, "aquatic_30"):
+		sw = maxi(sw, 30)
+	if has_flag(t, "swimmer") or has_cond(t, "shark") or "aquatic" in str(_type_of(t)).to_lower():
+		sw = maxi(sw, land)
+	if has_cond(t, "fins"):
+		sw = maxi(sw, cond_value(t, "fins"))
+	return sw
+
+
+## Breathes (or holds its breath for hours) under water: Water II type, Shark Elixir, Amphibious
+## ("up to an hour"), Seal Form ("up to 2 hours"), no need to breathe (Mana Eater), aquatic monsters.
+func water_breather(t: Dictionary) -> bool:
+	return has_cond(t, "water_type") or has_cond(t, "shark") or has_flag(t, "long_breath") or has_flag(t, "mana_eater") \
+		or beast_form(t) == "seal-cloak" or "aquatic" in str(_type_of(t)).to_lower()
+
+
+func breath_limit(t: Dictionary) -> int:
+	return BREATH_BASE + maxi(0, int(profile(t).get("toughness", 0)))
+
+
+## Start of a turn: under water you use a round of breath; past the limit you drown.
+func breath_tick(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if int(t.get("depth", 0)) <= 0 or not alive(t):
+		t.erase("breath")
+		return lines
+	if water_breather(t):
+		return lines
+	t.breath = int(t.get("breath", 0)) + 1
+	var lim := breath_limit(t)
+	if int(t.breath) > lim:
+		lines.append("   %s is drowning (%d ft under, out of breath):" % [t.name, int(t.depth)])
+		lines.append_array(apply_damage(t, DROWN_DAMAGE, true, "true"))
+	else:
+		lines.append("   %s holds their breath (%d / %d rounds, %d ft under)." % [t.name, int(t.breath), lim, int(t.depth)])
+	return lines
+
+
+## How deep this creature can go here (the bottom is one body-height above the floor).
+func max_depth(t: Dictionary) -> int:
+	return maxi(0, state.map.depth_at(TableState.cell_of(t)) - BattleMap.FEET * BattleMap.size_cells(t.size))
+
+
+## Feet of movement a height change costs: 5 per 5 ft, double for a non-swimmer in water.
+func height_cost(t: Dictionary, delta: int) -> int:
+	var ft := absi(delta)
+	if not is_flying(t) and in_deep_water(t) and swim_speed(t) <= 0:
+		ft *= 2
+	return ft
+
+
+## Can this creature go `delta` feet up (+) or down (-) now? {ok, why, ap}
+func height_check(t: Dictionary, delta: int) -> Dictionary:
+	var r := {"ok": false, "why": "", "ap": 0}
+	if delta == 0:
+		r.why = "no change"
+		return r
+	if is_flying(t):
+		if delta < 0 and int(t.get("elev", 0)) + delta < 0:
+			r.why = "that's below the ground"
+			return r
+	elif in_deep_water(t):
+		var nd := int(t.get("depth", 0)) - delta
+		if nd < 0:
+			r.why = "already at the surface (fly to go higher)"
+			return r
+		if nd > max_depth(t):
+			r.why = "the bottom is %d ft down here" % max_depth(t)
+			return r
+	else:
+		r.why = "only flying or swimming creatures change height"
+		return r
+	if active():
+		if not is_current(t):
+			r.why = "not their turn"
+			return r
+		if has_cond(t, "root"):
+			r.why = "rooted"
+			return r
+		r.ap = BattleMap.move_actions(height_cost(t, delta), speed_of(t))
+		if r.ap > int(t.get("ap", 0)):
+			r.why = "needs %d AP" % r.ap
+			return r
+	r.ok = true
+	return r
+
+
+func change_height(t: Dictionary, delta: int) -> Array[String]:
+	var lines: Array[String] = []
+	var ck := height_check(t, delta)
+	if not ck.ok:
+		lines.append("   %s can't: %s." % [t.name, ck.why])
+		return lines
+	if active() and int(ck.ap) > 0:
+		spend_ap(t, int(ck.ap))
+	if is_flying(t):
+		var m := state.mount_of(t)
+		var who: Dictionary = m if not m.is_empty() else t
+		who.elev = int(who.get("elev", 0)) + delta
+		if int(who.elev) <= 0:
+			who.erase("elev")
+		lines.append("   %s flies %s %d ft (now %d ft up%s)." % [t.name, "up" if delta > 0 else "down", absi(delta), int(who.get("elev", 0)), (", %d AP" % int(ck.ap)) if active() else ""])
+	else:
+		t.depth = int(t.get("depth", 0)) - delta
+		if int(t.depth) <= 0:
+			t.erase("depth")
+			t.erase("breath")
+		lines.append("   %s %s %d ft (%s%s)." % [t.name, "swims up" if delta > 0 else "dives", absi(delta),
+			("%d ft under" % int(t.depth)) if int(t.get("depth", 0)) > 0 else "at the surface", (", %d AP" % int(ck.ap)) if active() else ""])
+	return lines
+
+
+## After a move: out of deep water you are at the surface; in shallower water you rise to fit.
+func settle_depth(t: Dictionary) -> void:
+	if int(t.get("depth", 0)) <= 0:
+		return
+	var md := max_depth(t) if in_deep_water(t) else 0
+	if int(t.depth) > md:
+		t.depth = md
+	if int(t.depth) <= 0:
+		t.erase("depth")
+		t.erase("breath")
+
+
+## A non-swimmer ending its turn in deep water sinks 5 ft on a failed Athletics (Swimming) check.
+func needs_swim_check(t: Dictionary) -> bool:
+	return alive(t) and in_deep_water(t) and swim_speed(t) <= 0 and not water_breather(t) and max_depth(t) > int(t.get("depth", 0))
+
+
+func sink(t: Dictionary, ft := BattleMap.FEET) -> Array[String]:
+	t.depth = mini(max_depth(t), int(t.get("depth", 0)) + ft)
+	return ["   %s sinks to %d ft under." % [t.name, int(t.depth)]] as Array[String]
+
+
+## Flight: "If you take damage while flying, your altitude drops by 20ft. If this would reduce your
+## altitude to the point where you touch the ground, you become rooted and cannot fly again until
+## the end of your next turn. If the attack that reduced your HP came from a flying creature other
+## than yourself, you do not lose altitude."
+var dmg_source := {}
+
+
+func flight_drop(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if not is_flying(t) or int(t.get("elev", 0)) <= 0 or not state.mount_of(t).is_empty():
+		return lines
+	if not dmg_source.is_empty() and int(dmg_source.get("id", -1)) != int(t.id) and is_flying(dmg_source):
+		return lines
+	t.elev = int(t.elev) - FLIGHT_DROP
+	if int(t.elev) > 0:
+		lines.append("   %s drops %d ft (now %d ft up)." % [t.name, FLIGHT_DROP, int(t.elev)])
+		return lines
+	t.erase("elev")
+	t.erase("flying")
+	remove_condition(t, "fly")
+	lines.append("   %s is knocked to the ground: rooted, can't fly until the end of their next turn." % t.name)
+	lines.append_array(add_condition(t, "root", 0, until_end_of_next(int(t.id)), -1))
+	return lines
+
+
 ## Curse of Vampirism: "Every round you spend in sunlight without proper protection you take 10
 ## true damage and your maximum HP is lowered by 10. Your maximum HP remains lowered until you
 ## finish a rest. You may carry a parasol or similar object in one hand..." Sunlight is the GM's
@@ -1157,6 +1366,7 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		lines.append_array(apply_damage(t, state.cold))
 	if alive(t) and is_vampire(t) and in_sunlight(t):
 		lines.append_array(sun_burn(t))
+	lines.append_array(breath_tick(t))
 	if in_magic_dark(TableState.cell_of(t)) and darkvision_ft(t) <= 0 and alive(t):
 		lines.append_array(add_condition(t, "blinded", 5, until_end_of_this(int(t.id)), -1))     # inside magical darkness
 	if has_cond(t, "regen") and alive(t) and not has_cond(t, "silvered"):
@@ -2017,7 +2227,9 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 		if float(res.get("type_mult", 1.0)) != 1.0:
 			notes += ", %s damage x%s" % [str(res.dtype).capitalize(), str(res.type_mult)]
 		lines.append("   Hit%s: %d damage after Guard %d%s." % [crit_txt, res.damage, res.guard, notes])
+		dmg_source = att
 		lines.append_array(apply_damage(def, res.damage, false, str(res.get("dtype", ""))))
+		dmg_source = {}
 		if has_flag(att, "true_death") and int(res.damage) > 0 and not bool(roll.get("ranged", false)) and str(roll.get("weapon", "")) != "":
 			def.max_hp = maxi(1, int(def.get("max_hp", 1)) - int(res.damage))   # True Death: max HP lowered too
 			lines.append("   %s's max HP drops to %d (True Death)." % [def.name, int(def.max_hp)])
@@ -2075,6 +2287,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 	var max_hp := int(t.get("max_hp", t.hp))
 	lines.append("   %s: %d / %d HP%s." % [t.name, int(t.hp), max_hp,
 		(" (%d temp)" % int(t.temp_hp)) if int(t.temp_hp) > 0 else ""])
+	lines.append_array(flight_drop(t))
 	if beast_form(t) in ["cat-form", "dog-form"] and not form_freed(t):
 		# "If you take damage in Cat (Dog) Form, you immediately return to your normal form." (Seal Form has no such line)
 		lines.append("   %s is knocked out of %s." % [t.name, FORM_NAMES[beast_form(t)]])

@@ -2972,3 +2972,104 @@ func test_quick_play_part2_endless_adaptive_sizing() -> void:
 	var out := ScriptedGm.step(q, str(last.name), ["Ana"], {}, [], "The fight is over.")
 	check(out.actions.any(func(a): return str(a.type) == "finish"), "the last scene of an adventure finishes it")
 	check(QuickRun.endless(q) and not QuickRun.endless(fixed), "endless runs are told apart")
+
+
+## Water, depth and flight (user's choices 2026-12-03): shallow = difficult, deep = swim (depth in
+## ft), dive / climb in 5 ft steps, 3D distance, breath 3 + Toughness rounds then 10 a round,
+## non-swimmers sink 5 ft on a failed Athletics check, flyers drop 20 ft when hit.
+func test_water_and_air() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(12, 8)
+	for x in range(4, 9):
+		for y in range(0, 8):
+			s.map.set_terrain(Vector2i(x, y), BattleMap.T.WATER)
+	s.map.set_depth(Vector2i(6, 2), 30)
+	s.map.set_terrain(Vector2i(3, 2), BattleMap.T.SHALLOW)
+	eq(s.map.depth_at(Vector2i(5, 2)), 10, "deep water is 10 ft by default")
+	eq(s.map.depth_at(Vector2i(6, 2)), 30, "a painted depth")
+	eq(s.map.depth_at(Vector2i(3, 2)), 0, "shallow water has no depth")
+	check(BattleMap.T.SHALLOW in BattleMap.COSTLY, "shallow water is difficult terrain")
+	var m2 := BattleMap.from_dict(s.map.to_dict())
+	eq(m2.depth_at(Vector2i(6, 2)), 30, "depth is saved with the map")
+	var mk := func(race: String, sub: String, bts: Array) -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race(race)
+		b.subrace_id = sub
+		for x in bts:
+			b.add_breakthrough(x)
+		return b.build()
+	var hum := s.add_token({"name": "Hum", "kind": "pc", "side": "party", "cell": [6, 2], "hp": 50, "max_hp": 50})
+	var fish := s.add_token({"name": "Fish", "kind": "pc", "side": "party", "cell": [5, 4], "hp": 50, "max_hp": 50})
+	var bird := s.add_token({"name": "Bird", "kind": "pc", "side": "party", "cell": [1, 1], "hp": 50, "max_hp": 50, "flying": true})
+	var foe := s.add_token({"name": "Acolyte", "kind": "monster", "side": "enemy", "cell": [1, 2], "hp": 30, "max_hp": 30, "monster": "acolyte"})
+	var c := Combat.new(s, Dice.new(7), rd, {int(hum.id): mk.call("human", "", []), int(fish.id): mk.call("human", "", []),
+		int(bird.id): mk.call("human", "", [])})
+	fish.conditions = {"fins": {"value": 20, "until": -1}}
+	check(c.in_deep_water(hum), "a human in deep water")
+	eq(c.swim_speed(hum), 0, "a plain human can't swim")
+	eq(c.swim_speed(fish), 20, "Current Fins: swim speed 20")
+	eq(c.speed_of(fish), 20, "in deep water the swim speed replaces walking speed")
+	check(c.needs_swim_check(hum), "a non-swimmer in deep water makes an Athletics check")
+	check(not c.needs_swim_check(fish), "a swimmer doesn't")
+	eq(c.height_cost(hum, -5), 10, "a non-swimmer pays double to dive")
+	eq(c.height_cost(fish, -5), 5, "a swimmer pays 5 ft per 5 ft")
+	# diving: the bottom is one body-height above the floor (30 ft deep, Medium: 25 ft)
+	eq(c.max_depth(hum), 25, "30 ft water: a Medium creature can go 25 ft down")
+	c.change_height(hum, -20)
+	eq(int(hum.get("depth", 0)), 20, "dived 20 ft")
+	check(not c.height_check(hum, -10).ok, "can't dive past the bottom")
+	check(not c.height_check(fish, 5).ok, "already at the surface")
+	c.sink(hum)
+	eq(int(hum.depth), 25, "sinking 5 ft")
+	c.sink(hum)
+	eq(int(hum.depth), 25, "can't sink past the bottom")
+	check(not c.needs_swim_check(hum), "on the bottom: nothing more to sink")
+	# 3D distance: 25 ft under vs a fish at the surface 2 squares away
+	eq(c.distance_ft(hum, fish), 25, "distance counts depth (max of the gaps)")
+	# breath: 3 + Toughness rounds, then 10 true damage a round
+	var lim := c.breath_limit(hum)
+	check(lim >= 3, "hold your breath for at least 3 rounds")
+	for i in lim:
+		c.breath_tick(hum)
+	eq(int(hum.hp), 50, "holding breath: no damage yet")
+	c.breath_tick(hum)
+	eq(int(hum.hp), 40, "out of breath: 10 true damage")
+	# moving into shallower water lifts you; leaving the water puts you at the surface
+	hum.cell = [5, 2]
+	c.settle_depth(hum)
+	eq(int(hum.get("depth", 0)), 5, "into 10 ft water: rises to 5 ft under")
+	hum.cell = [2, 2]
+	c.settle_depth(hum)
+	eq(int(hum.get("depth", 0)), 0, "out of the water: at the surface")
+	check(not hum.has("breath"), "breathing again resets the count")
+	c.breath_tick(hum)
+	eq(int(hum.hp), 40, "out of the water: no drowning")
+	# amphibious / Water II breathe
+	fish.conditions["water_type"] = {"value": 0, "until": -1}
+	check(c.water_breather(fish), "Water II type breathes under water")
+	eq(c.swim_speed(fish), 40, "Water II type swims at twice their speed")
+	# flying: 5 ft steps, 3D distance, a hit drops you 20 ft
+	check(c.is_flying(bird), "flying flag")
+	check(not c.height_check(bird, -5).ok, "can't fly below the ground")
+	c.change_height(bird, 30)
+	eq(int(bird.elev), 30, "flew 30 ft up")
+	eq(c.distance_ft(bird, foe), 30, "30 ft up over an adjacent foe: 30 ft away")
+	c.dmg_source = foe
+	c.flight_drop(bird)
+	eq(int(bird.elev), 10, "hit by a ground creature: drops 20 ft")
+	c.dmg_source = {}
+	c.flight_drop(bird)
+	check(not bird.has("elev") and not c.is_flying(bird), "knocked to the ground: no longer flying")
+	check(c.has_cond(bird, "root"), "knocked down: rooted")
+	bird.flying = true
+	bird.erase("conditions")
+	bird.elev = 40
+	var hawk := s.add_token({"name": "Hawk", "kind": "monster", "side": "enemy", "cell": [2, 1], "hp": 30, "max_hp": 30, "monster": "acolyte", "flying": true})
+	c.dmg_source = hawk
+	c.flight_drop(bird)
+	eq(int(bird.elev), 40, "hit by a flying creature: no drop")
+	c.dmg_source = {}
+	check(not c.in_deep_water(bird), "a flyer over water isn't in it")
+	bird.cell = [6, 2]
+	check(not c.in_deep_water(bird), "flying over deep water")

@@ -10,12 +10,13 @@ extends RefCounted
 
 const FEET := 5
 
-enum T { FLOOR, WALL, DIFFICULT, LOW_COVER, HIGH_COVER, DOOR, DOOR_OPEN, WATER }
-const NAMES := ["Floor", "Wall", "Difficult terrain", "Low cover", "High cover", "Door (closed)", "Door (open)", "Deep water"]
+enum T { FLOOR, WALL, DIFFICULT, LOW_COVER, HIGH_COVER, DOOR, DOOR_OPEN, WATER, SHALLOW }
+const NAMES := ["Floor", "Wall", "Difficult terrain", "Low cover", "High cover", "Door (closed)", "Door (open)", "Deep water", "Shallow water"]
 ## Low cover (crates, a chest-high wall) can be climbed over: passable, counts as difficult.
 ## High cover and walls block movement.
 const BLOCKING := [T.WALL, T.HIGH_COVER, T.DOOR]
-const COSTLY := [T.DIFFICULT, T.LOW_COVER, T.WATER]   # deep water: difficult terrain unless you swim
+const COSTLY := [T.DIFFICULT, T.LOW_COVER, T.WATER, T.SHALLOW]   # deep water: half speed unless you swim; shallow: difficult
+const DEFAULT_DEPTH := 10            # a deep-water square with no depth set is 10 ft deep
 
 const SIZE_CELLS := {"Tiny": 1, "Small": 1, "Medium": 1, "Large": 2, "Huge": 3}
 
@@ -34,6 +35,9 @@ const PROP_RULES := {"none": -1, "difficult": T.DIFFICULT, "low": T.LOW_COVER, "
 var starts := {"party": [], "enemy": []}   # start squares the editor marks: [[x, y], ...]
 var name := "Untitled map"
 var wall_ft := 10                    # how high walls are for climbing onto them (GM sets per map)
+## Water depth (user's design 2026-12-03): {"x,y": ft} for deep-water squares (10, 20, 30 ...);
+## unset = DEFAULT_DEPTH. Shallow water has no depth (difficult terrain, you wade).
+var depth := {}
 
 
 func _init(w := 20, h := 14) -> void:
@@ -227,6 +231,20 @@ func climb_height(c: Vector2i, n: int, h: Dictionary) -> int:
 	return best
 
 
+## How deep the water is on `c` (0 = not deep water).
+func depth_at(c: Vector2i) -> int:
+	if not in_bounds(c) or terrain(c) != T.WATER:
+		return 0
+	return int(depth.get("%d,%d" % [c.x, c.y], DEFAULT_DEPTH))
+
+
+func set_depth(c: Vector2i, ft: int) -> void:
+	if ft <= 0 or ft == DEFAULT_DEPTH:
+		depth.erase("%d,%d" % [c.x, c.y])
+	else:
+		depth["%d,%d" % [c.x, c.y]] = ft
+
+
 ## Feet to enter the footprint at `c` (10 if any square of it is difficult).
 func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 	if n >= 2 and not fits(c, n):
@@ -392,13 +410,17 @@ static func move_actions(feet: int, speed: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "width": width, "height": height, "tiles": Marshalls.raw_to_base64(tiles),
-		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts, "props": props, "wall_ft": wall_ft}
+		"ground": Marshalls.raw_to_base64(ground), "walls": Marshalls.raw_to_base64(walls), "starts": starts, "props": props, "wall_ft": wall_ft, "depth": depth}
 
 
 static func from_dict(d: Dictionary) -> BattleMap:
 	var m := BattleMap.new(int(d.width), int(d.height))
 	m.name = str(d.get("name", "Untitled map"))
 	m.wall_ft = int(d.get("wall_ft", 10))
+	var dp = d.get("depth", {})
+	if dp is Dictionary:
+		for k in dp:
+			m.depth[str(k)] = int(dp[k])
 	var raw := Marshalls.base64_to_raw(str(d.get("tiles", "")))
 	if raw.size() == m.tiles.size():
 		m.tiles = raw

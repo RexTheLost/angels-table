@@ -18,6 +18,7 @@ var body: VBoxContainer
 var tool := "brush"
 var size := 1
 var sel := {"kind": "terrain", "value": BattleMap.T.WALL}
+var water_depth := 10    # deep water painted now gets this depth (ft)
 var wall_look := 0      # the look new walls / pillars / doors get (table.wall_names index)
 var anchor := Vector2i(-1, -1)
 var dragged := false
@@ -146,6 +147,21 @@ func refresh() -> void:
 	for i in BattleMap.NAMES.size():
 		var ii: int = i
 		pf.add_child(_pick(BattleMap.NAMES[i], sel.kind == "terrain" and int(sel.value) == i, func(): _select("terrain", ii)))
+	if sel.kind == "terrain" and int(sel.value) == BattleMap.T.WATER:
+		var dr := HBoxContainer.new()
+		body.add_child(dr)
+		var dl := Label.new()
+		dl.text = "Depth"
+		dr.add_child(dl)
+		var ds := SpinBox.new()
+		ds.min_value = 10
+		ds.max_value = 200
+		ds.step = 5
+		ds.value = water_depth
+		ds.suffix = "ft"
+		ds.value_changed.connect(func(v): water_depth = int(v))
+		dr.add_child(ds)
+		body.add_child(tb._rich("[color=#7a6446]Deep water: swimmers use their swim speed, others half speed and an Athletics check each turn. Shallow water is difficult terrain.[/color]"))
 	var gnames: Array = tb.ground_names() if tb.has_method("ground_names") else []
 	if not gnames.is_empty():
 		body.add_child(tb._heading("Ground"))
@@ -960,6 +976,9 @@ func apply(cells: Array) -> void:
 					continue
 				if m.terrain(c) != tv:
 					m.set_terrain(c, tv)
+					changed_map = true
+				if tv == BattleMap.T.WATER and m.depth_at(c) != water_depth:
+					m.set_depth(c, water_depth)
 					changed_map = true
 				if tv in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] and m.wall_at(c) != wall_look:
 					m.set_wall(c, wall_look)

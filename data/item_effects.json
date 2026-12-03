@@ -600,5 +600,28 @@
     }
    ]
   }
+ },
+ "shark-elixir": {
+  "target": "self",
+  "effects": [
+   {
+    "dmg": "11",
+    "true": true
+   },
+   {
+    "cond": "shark",
+    "until": ""
+   }
+  ]
+ },
+ "current-fins": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "fins",
+    "value": "20",
+    "until": ""
+   }
+  ]
  }
 }

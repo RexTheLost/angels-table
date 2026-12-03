@@ -8760,9 +8760,10 @@
   ]
  },
  "amphibious": {
-  "note": "Holds their breath for up to an hour.",
+  "note": "Swims at its speed; holds its breath for up to an hour (no drowning in a fight).",
   "flags": [
-   "swimmer"
+   "swimmer",
+   "long_breath"
   ]
  },
  "anathema": {
@@ -8786,9 +8787,10 @@
   }
  },
  "aquatic-fae": {
-  "note": "Aqua Drill costs 0 mana as an RP ability in natural water.",
+  "note": "Swims at 30 ft. Aqua Drill costs 0 mana as an RP ability in natural water.",
   "flags": [
-   "swimmer"
+   "swimmer",
+   "aquatic_30"
   ]
  },
  "armorsmith-basics": {
@@ -10208,7 +10210,7 @@
   "effect": {
    "kind": "transformation"
   },
-  "note": "Seal Form: only basic actions (no abilities), melee without weapons, land speed 5 ft; swim 80 ft is the GM's (Navy Seal: abilities and One-Handed weapons)."
+  "note": "Seal Form: only basic actions (no abilities), melee without weapons, land speed 5 ft, swim 80 ft, holds breath 2 hours (Navy Seal: abilities and One-Handed weapons)."
  },
  "secret-art--manifest": {
   "target": "self",
@@ -10382,7 +10384,9 @@
  },
  "stoneskin": {
   "note": "Passive: +1 Guard, +4 Block, -2 Evasion and Dodge; immune to Petrification (and Calcification, partial petrification).",
-  "flags": ["petrify_immune"],
+  "flags": [
+   "petrify_immune"
+  ],
   "stats": {
    "guard": 1,
    "block": 4,

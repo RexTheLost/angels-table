@@ -121,6 +121,11 @@ Combat with the rules handled
   the corners (click a token's disc to pick it).
 - Vampire sunlight: a Sunlight switch in GM tools > Map; vampires in the sun take 10 true
   damage and lose 10 max HP each round until a rest, unless their parasol is open.
+- Water and flight on the grid: shallow water is difficult terrain; deep water has a depth in
+  ft (painted in the map editor) and swimmers use their swim speed while others go at half speed
+  and make an Athletics check each turn or sink 5 ft. The Up/Down row on a token's panel dives,
+  surfaces or flies in 5 ft steps; height counts in range and reach. Breath lasts 3 + Toughness
+  rounds, then 10 true damage a round; a flyer hit by a ground attacker drops 20 ft.
 - Conditions with exact durations, pushes, being downed and dying.
 - Every basic action in the rulebook: Hide, Sneak, Search, Overwatch, Prepare, Grapple, Grab Ally,
   Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be

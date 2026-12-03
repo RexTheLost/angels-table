@@ -964,6 +964,28 @@ the official written text decides, specific text over general, with a note)
     vampire's panel has "Parasol open" (t.parasol); while open, no two-handed weapon attacks
     (one hand holds it) unless the weapon has the Ornamental mod ("use this weapon as one minor
     item such as an instrument or parasol"). Out of combat the GM applies it. tests/capture_sun.gd.
+  - Water, depth and flight (user's picks 2026-12-03, grid based):
+    Terrain: Shallow water (BattleMap.T.SHALLOW) = difficult terrain; Deep water (T.WATER) has a
+    depth per square in ft (BattleMap.depth, default 10, painted in the map editor's Depth box,
+    saved with the map; deeper squares draw darker). Deep water costs double (half speed) for a
+    non-swimmer; a swimmer (Combat.swim_speed > 0) moves at its swim speed and ignores the cost.
+    Swim speeds: Seal Form 80, Water II type twice speed, Aquatic Fae 30, Amphibious / Shark
+    Elixir / aquatic monsters = speed, Current Fins 20.
+    Height: t.depth = ft under the surface, t.elev = ft in the air. The panel's Up/Down row
+    (table._height_tools; in and out of combat) changes it in 5 ft steps; each 5 ft costs 5 ft of
+    movement (AP via BattleMap.move_actions), double for a non-swimmer in water. The bottom is one
+    body height above the floor (Combat.max_depth). Leaving deep water or moving to shallower
+    water lifts you (Combat.settle_depth).
+    Non-swimmer: ending a turn in deep water calls an Athletics (Swimming) check, DC picked by the
+    GM (AI GM: 10); a failure sinks 5 ft (table._swim_check, Combat.sink).
+    Breath: under water you hold it 3 + Toughness rounds (Combat.breath_limit), then take 10 true
+    damage at the start of each turn (breath_tick). Exempt: Water II type, Shark Elixir,
+    Amphibious, Seal Form, Mana Eater, aquatic monsters (water_breather).
+    Distance: distance_ft takes the biggest of the x, y and height gaps (5 ft steps), so range and
+    melee reach count altitude and depth. Approximation: map terrain heights are not added.
+    Flight (rulebook Flight trait): taking damage while flying drops you 20 ft unless the attacker
+    flies (Combat.flight_drop; dmg_source); reaching the ground roots you until the end of your
+    next turn and ends the flying. tests: test_water_and_air, tests/capture_water.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

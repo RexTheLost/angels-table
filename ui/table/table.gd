@@ -12,7 +12,7 @@ const C_ACCENT := Color("e2b55a")
 const C_DIM := Color("7a6446")      # (ink: text sits on parchment since 0.23)
 const C_BAD := Color("9c2a1c")
 const C_OK := Color("2f6b2a")
-const TERRAIN_COLORS := [Color("8d8370"), Color("3a3631"), Color("5a4630"), Color("8d8370"), Color("8d8370"), Color("5e4a36"), Color("7a6448"), Color("2f5f9a")]
+const TERRAIN_COLORS := [Color("8d8370"), Color("3a3631"), Color("5a4630"), Color("8d8370"), Color("8d8370"), Color("5e4a36"), Color("7a6448"), Color("2f5f9a"), Color("6aa6cf")]
 const MOVE_BAND_COLORS := [Color(0.25, 0.6, 1.0, 0.45), Color(0.2, 0.85, 0.75, 0.38),
 	Color(1.0, 0.7, 0.25, 0.34), Color(1.0, 0.4, 0.35, 0.3)]
 
@@ -1094,6 +1094,8 @@ func _rebuild_map() -> void:
 		for x in m.width:
 			var tt := m.terrain(Vector2i(x, y))
 			var tc: Color = TERRAIN_COLORS[tt]
+			if tt == BattleMap.T.WATER:
+				tc = tc.darkened(clampf((m.depth_at(Vector2i(x, y)) - BattleMap.DEFAULT_DEPTH) / 80.0, 0.0, 0.55))   # deeper = darker
 			tc.a = 0.0 if tt == BattleMap.T.FLOOR else 1.0   # the map image shows through plain floor
 			img.set_pixel(x, y, tc)
 	var pm := PlaneMesh.new()
@@ -1143,7 +1145,8 @@ func _rebuild_map() -> void:
 		BattleMap.T.LOW_COVER: [Vector3(0.8, 0.42, 0.8), Color("8a6239")],
 		BattleMap.T.DOOR: [Vector3(0.9, 1.0, 0.25), Color("7a4a24")],
 		BattleMap.T.DOOR_OPEN: [Vector3(0.9, 0.06, 0.25), Color("9a6a3c")],
-		BattleMap.T.WATER: [Vector3(1.0, 0.03, 1.0), Color("2f5f9a")]}
+		BattleMap.T.WATER: [Vector3(1.0, 0.03, 1.0), Color("2f5f9a")],
+		BattleMap.T.SHALLOW: [Vector3(1.0, 0.02, 1.0), Color("6aa6cf")]}
 	var groups := {}      # [kind, look] -> cells (walls and pillars can carry a look)
 	var under_props := {}      # a prop's own model stands there instead of a block
 	for p in m.props:
@@ -1155,6 +1158,8 @@ func _rebuild_map() -> void:
 			var k0 := m.terrain(c0)
 			if kinds.has(k0) and not under_props.has(c0):
 				var look := m.wall_at(c0) if k0 in [BattleMap.T.WALL, BattleMap.T.HIGH_COVER] else 0
+				if k0 == BattleMap.T.WATER:
+					look = m.depth_at(c0)      # one group per depth: deeper water is darker
 				var gk := Vector2i(k0, look)
 				if not groups.has(gk):
 					groups[gk] = []
@@ -1173,7 +1178,11 @@ func _rebuild_map() -> void:
 			var c: Vector2i = cells[i]
 			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x + 0.5, kinds[k][0].y * 0.5, c.y + 0.5)))
 		mmi.multimesh = mm
-		mmi.material_override = _wall_material(kinds[k][1], gk.y)
+		if k == BattleMap.T.WATER:
+			var wc: Color = kinds[k][1]
+			mmi.material_override = _wall_material(wc.darkened(clampf((gk.y - BattleMap.DEFAULT_DEPTH) / 80.0, 0.0, 0.55)), 0)
+		else:
+			mmi.material_override = _wall_material(kinds[k][1], gk.y)
 		map_root.add_child(mmi)
 		block_meshes.append(mmi)
 	# centre the view only on another map (size or name); redraws (doors, ground, props, a host's
@@ -1464,7 +1473,12 @@ func _update_token_label(t: Dictionary) -> void:
 	var tags := _conditions(t)
 	var hidden := state.hidden_from_players(t)
 	node.visible = not (player_view and hidden)
-	label.text = str(t.name) + (" (hidden)" if hidden else "") + hp + ("\n" + ", ".join(tags) if not tags.is_empty() else "")
+	var zt := ""
+	if int(t.get("elev", 0)) > 0:
+		zt = " (%d ft up)" % int(t.elev)
+	elif int(t.get("depth", 0)) > 0:
+		zt = " (%d ft under)" % int(t.depth)
+	label.text = str(t.name) + zt + (" (hidden)" if hidden else "") + hp + ("\n" + ", ".join(tags) if not tags.is_empty() else "")
 	label.modulate = Color("ee7a6e") if t.has("hp") and int(t.hp) <= 0 else Color.WHITE
 	node.get_node("TurnRing").visible = in_combat() and int(t.id) == cmb().current_id()
 	# prone / downed standees lean back, the dead lie flat and fade
@@ -1502,7 +1516,9 @@ func _token_pos(t: Dictionary) -> Vector3:
 	var n := BattleMap.size_cells(t.size)
 	var c := TableState.cell_of(t)
 	var off := _share_offset(t)
-	return Vector3(c.x + n * 0.5 + off.x, _stand_y(c, n), c.y + n * 0.5 + off.y)
+	# in the air: 0.055 per ft (a 10 ft wall is 1.1 tall); under water: sunk a little (the depth shows in the label)
+	var zy := float(int(t.get("elev", 0))) * 0.055 - minf(0.12, float(int(t.get("depth", 0))) * 0.01)
+	return Vector3(c.x + n * 0.5 + off.x, _stand_y(c, n) + zy, c.y + n * 0.5 + off.y)
 
 
 ## Tiny creatures share squares (up to 4): when a square holds more than one token, each Tiny one
@@ -2272,9 +2288,10 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	if fell > 0:
 		for l in cmb().fall_damage(t, fell, false):     # a failed climb: the GM chose a fall
 			_log(l)
-	elif drop >= 10 and in_combat() and not gm and mode != "climb" and not bool(t.get("flying", false)):
+	elif drop >= 10 and in_combat() and not gm and mode != "climb" and not combat.is_flying(t):
 		for l in cmb().fall_damage(t, drop, true):     # stepping down off raised ground: a jump down
 			_log(l)
+	combat.settle_depth(t)      # left deep water / into shallower water: up to the surface or the bottom
 	moving = false
 	var what: String = {"move": "moves", "crawl": "crawls", "stride": "strides", "sneak": "sneaks", "free": "moves (ability)", "gm": "is placed (GM)", "climb": "climbs"}[mode]
 	var stopped := "" if end == path[-1] else " — stopped short"
@@ -3558,8 +3575,12 @@ func cmb() -> Combat:
 func _move_ignore(t: Dictionary) -> Array:
 	var c := combat
 	var out := []
-	if c.has_flag(t, "swimmer") or "aquatic" in str(c._type_of(t)).to_lower() or bool(t.get("flying", false)):
+	if c.swim_speed(t) > 0 or c.is_flying(t):
 		out.append(BattleMap.T.WATER)
+	if c.is_flying(t):
+		out.append(BattleMap.T.SHALLOW)
+	if c.is_flying(t) and c.z_of(t) > 0:
+		out.append_array([BattleMap.T.DIFFICULT, BattleMap.T.LOW_COVER])     # in the air: the ground's terrain doesn't slow you
 	var env := str(state.environment).to_lower()
 	if (c.has_flag(t, "freerunner") and env in ["forest", "city", "ruins"]) or (c.has_flag(t, "forest_walker") and env in ["forest", "jungle", "swamp"]):
 		out.append(BattleMap.T.DIFFICULT)
@@ -3796,6 +3817,11 @@ func _end_turn() -> void:
 	move_mode = "move"
 	var ender := cmb().current_id()
 	var was_interrupt := cmb().interrupting() >= 0
+	var et := state.token(ender)
+	if not et.is_empty() and cmb().needs_swim_check(et):
+		busy = true
+		await _swim_check(et)
+		busy = false
 	for l in cmb().end_turn():
 		_log(l)
 	await _turn_start_marks(cmb().current_id())
@@ -3852,6 +3878,8 @@ func _combat_tools(t: Dictionary) -> void:
 					for l in c.delay(t, int(ds.value)):
 						_log(l)
 					_after_combat_change()))
+		if not c.active() and can_control(t):
+			_height_tools(t)     # out of combat: dive / climb freely (no AP)
 		_ability_list(t)
 		return
 	var p := c.profile(t)
@@ -3985,6 +4013,7 @@ func _combat_tools(t: Dictionary) -> void:
 		move_mode = mo.get_item_metadata(i)
 		_recompute_reach())
 	mrow.add_child(mo)
+	_height_tools(t)
 	# basic actions
 	var ag := GridContainer.new()
 	ag.columns = 2
@@ -3996,6 +4025,53 @@ func _combat_tools(t: Dictionary) -> void:
 		b.tooltip_text = str(a.why)
 		ag.add_child(_fit(b))
 	_event_tools(t)
+
+
+## Flying altitude / depth under water (user's design 2026-12-03): pick how many feet up or down;
+## each 5 ft costs 5 ft of movement (double for a non-swimmer in water), paid in Move actions.
+func _height_tools(t: Dictionary) -> void:
+	var c := cmb()
+	var fly := c.is_flying(t)
+	var swim := c.in_deep_water(t)
+	if not fly and not swim:
+		return
+	var z := c.z_of(t)
+	var row := HBoxContainer.new()
+	info_box.add_child(row)
+	var lab := Label.new()
+	lab.text = ("Flying %d ft up" % z) if fly else (("%d ft under water" % -z) if z < 0 else "Swimming (surface)")
+	if swim and not fly and int(t.get("breath", 0)) > 0:
+		lab.text += ", breath %d/%d" % [int(t.breath), c.breath_limit(t)]
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lab)
+	var sb := SpinBox.new()
+	sb.min_value = -60
+	sb.max_value = 60
+	sb.step = 5
+	sb.value = -5 if swim and not fly and z >= 0 else 5
+	sb.suffix = "ft"
+	sb.tooltip_text = "+ = up, - = down"
+	sb.custom_minimum_size.x = 90
+	row.add_child(sb)
+	var go := _button("Go", func(): pass)
+	var refresh := func():
+		var ck := c.height_check(t, int(sb.value))
+		go.text = ("Up" if sb.value > 0 else "Down") + ((" (%d AP)" % int(ck.ap)) if in_combat() and ck.ok else "")
+		go.disabled = not ck.ok
+		go.tooltip_text = str(ck.why)
+	sb.value_changed.connect(func(_v): refresh.call())
+	for cn in go.pressed.get_connections():
+		go.pressed.disconnect(cn.callable)
+	go.pressed.connect(func():
+		if is_client():
+			net.intent({"what": "height", "id": int(t.id), "delta": int(sb.value)})
+			return
+		for l in c.change_height(t, int(sb.value)):
+			_log(l)
+		_after_combat_change()
+		_rebuild_tokens())
+	refresh.call()
+	row.add_child(go)
 
 
 ## Grid buttons share the panel width and clip long labels instead of widening the panel.
@@ -7902,6 +7978,11 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			dismount(t, bool(m.get("fast", false)))
 		"fly":
 			set_flying(t, bool(m.get("on", true)))
+		"height":
+			for l in cmb().change_height(t, int(m.get("delta", 0))):
+				_log(l)
+			_after_combat_change()
+			_rebuild_tokens()
 		"mount_attack":
 			var md := state.token(int(m.get("target", -1)))
 			if not md.is_empty():
@@ -9617,6 +9698,31 @@ func climb_step(t: Dictionary, path: Array[Vector2i]) -> int:
 		if absi(state.map.climb_height(path[i], n, state.heights) - state.map.climb_height(path[i - 1], n, state.heights)) >= 10:
 			return i
 	return -1
+
+
+## Deep water, no swim speed (user's design 2026-12-03): an Athletics (Swimming) check at the end of
+## the turn; the GM picks the DC for the water (AI GM: 10, calm). A failure sinks 5 ft.
+func _swim_check(t: Dictionary) -> void:
+	var ai := ai_gm != null and ai_gm.enabled()
+	var dc := 10
+	if not ai:
+		dc = int(await _ask("Swim check", "[b]%s[/b] can't swim well and ends the turn in deep water. How rough is it?" % t.name, [
+			{"id": "10", "label": "Calm: DC 10"},
+			{"id": "15", "label": "Choppy: DC 15"},
+			{"id": "20", "label": "Rough: DC 20 (currents, waves)"},
+			{"id": "25", "label": "Raging: DC 25 (storm, rapids)"},
+			{"id": "0", "label": "No check (the GM waves it)"}]))
+	if dc <= 0:
+		return
+	var d := cmb().dice.d20()
+	var b := cmb().skill_bonus(t, "Athletics")
+	var total := d + b
+	var ok := total >= dc
+	_log("[b]%s[/b] treads water: Athletics (Swimming) d20 [%d] %+d = [b]%d[/b] vs DC %d %s" % [t.name, d, b, total, dc,
+		"[color=#2f6b2a]✓[/color]" if ok else "[color=#9c2a1c]✗[/color]"])
+	if not ok:
+		for l in cmb().sink(t):
+			_log(l)
 
 
 ## The Athletics check for a climb (house rule: the rulebook only names Climbing as an Athletics
