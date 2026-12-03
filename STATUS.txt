@@ -116,6 +116,8 @@ Combat with the rules handled
 - Tiny creatures share squares (rulebook Size): up to 4 Tiny on one square, with an ally or an
   enemy; they block nobody, sharing counts as adjacent for melee, and shared tokens shrink into
   the corners (click a token's disc to pick it).
+- Vampire sunlight: a Sunlight switch in GM tools > Map; vampires in the sun take 10 true
+  damage and lose 10 max HP each round until a rest, unless their parasol is open.
 - Conditions with exact durations, pushes, being downed and dying.
 - Every basic action in the rulebook: Hide, Sneak, Search, Overwatch, Prepare, Grapple, Grab Ally,
   Delay, Aurasense, Push, Defend, Disengage, Hunker Down and the rest. Hidden enemies can't be

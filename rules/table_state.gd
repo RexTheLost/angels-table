@@ -26,6 +26,7 @@ var bg := ""                     # map image under the grid (base64 JPEG), "" = 
 var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
 var light := "bright"            # the scene's light: bright (day), dim (weak light, a moon), dark (no light)
 var environment := ""            # the scene's ground: forest, city, ruins, cave, plains, swamp ...
+var sun := false                 # outdoors in daylight: sunlight burns vampires (Curse of Vampirism)
 var cold := 0                    # extreme cold: this much Frost damage at the start of each turn (0 = none)
 var vision: Callable             # set by the table: can_see(viewer, target) for hiding tokens in the dark
 var move_ignore: Callable        # set by the table: terrain types a token moves through at full speed
@@ -340,7 +341,7 @@ func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
 		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "zones": zones, "heights": heights,
-		"light": light, "environment": environment, "cold": cold}
+		"light": light, "environment": environment, "cold": cold, "sun": sun}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -374,6 +375,7 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.light = str(d.get("light", "bright"))
 	s.environment = str(d.get("environment", ""))
 	s.cold = int(d.get("cold", 0))
+	s.sun = bool(d.get("sun", false))
 	for tr in s.trades:
 		tr.id = int(tr.id)
 		tr.a = int(tr.a)

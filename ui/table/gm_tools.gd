@@ -538,6 +538,15 @@ func _map_tab() -> void:
 		tb._log("[b]GM[/b]: the light is %s." % {"bright": "bright (day)", "dim": "dim (weak light: ordinary eyes see 30 ft)", "dark": "dark (only light sources; darkvision 60 ft)"}[lights[v]])
 		tb._rebuild_fog()
 		tb._rebuild_tokens()))
+	var sun := CheckButton.new()
+	sun.text = "Sunlight (outdoors, day): vampires burn"
+	sun.button_pressed = tb.state.sun
+	sun.tooltip_text = "Curse of Vampirism: each round in sunlight without a parasol, 10 true damage and -10 max HP until a rest. Magical darkness shades a square."
+	sun.toggled.connect(func(on):
+		tb.state.sun = on
+		tb._log("[b]GM[/b]: %s" % ("the sun is out (vampires without a parasol burn each round)." if on else "no sunlight here."))
+		tb._show_info())
+	_row().add_child(sun)
 	var grounds := ["(none)", "plains", "forest", "jungle", "swamp", "city", "ruins", "cave", "mountains", "sea"]
 	var gr := _row()
 	var gl := Label.new()
@@ -555,7 +564,7 @@ func _map_tab() -> void:
 	cs.suffix = "Frost dmg / turn"
 	cs.custom_minimum_size.x = 220
 	cr.add_child(cs)
-	_t(_dim("Dark: only light sources and darkvision (60 ft) see; dim: ordinary eyes see 30 ft, nightvision 120 ft. What the party can't see is hidden from players. Ground: Freerunner / Forest Walker ignore difficult terrain there. Cold: Enduring Warmth protects."))
+	_t(_dim("Dark: only light sources and darkvision (60 ft) see; dim: ordinary eyes see 30 ft, nightvision 120 ft. What the party can't see is hidden from players. Sunlight burns vampires without a parasol. Ground: Freerunner / Forest Walker ignore difficult terrain there. Cold: Enduring Warmth protects."))
 	_t("[b]Fog[/b]")
 	var pv := CheckButton.new()
 	pv.text = "Player view (see what the players see)"
@@ -738,6 +747,9 @@ func _do_rest() -> void:
 	for t in _party():
 		var p: Dictionary = rest_plan.get(int(t.id), {})
 		var ch: Character = tb.characters.get(int(t.id))
+		var sun_back := Combat.rest_sun(t)
+		if sun_back > 0:
+			tb._log("   %s's max HP returns (+%d, the sun's burns)." % [t.name, sun_back])
 		var hp := Rest.rest_hp(int(c.profile(t).toughness), acc, _has_ab(t, "tireless_undead"), _has_ab(t, "hibernate"), rest_night)
 		for l in c.heal(t, hp):
 			tb._log(l)

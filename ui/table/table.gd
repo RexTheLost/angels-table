@@ -3937,6 +3937,20 @@ func _combat_tools(t: Dictionary) -> void:
 				b.disabled = true
 				b.tooltip_text = "Not in its stat block"
 			grid.add_child(_fit(b))
+	if c.is_vampire(t):
+		# Curse of Vampirism: "You may carry a parasol or similar object in one hand to protect yourself
+		# from the sun and can do so even in combat."
+		var ps := CheckButton.new()
+		ps.text = "Parasol open (sun protection, one hand)"
+		ps.button_pressed = bool(t.get("parasol", false))
+		ps.tooltip_text = "In sunlight a vampire takes 10 true damage and loses 10 max HP each round (until a rest). The parasol takes one hand: no two-handed weapon attacks while it's open."
+		ps.toggled.connect(func(on):
+			t.parasol = on
+			_log("   %s %s a parasol." % [t.name, "opens" if on else "closes"])
+			_after_combat_change())
+		info_box.add_child(ps)
+		if state.sun and not bool(t.get("parasol", false)):
+			info_box.add_child(_rich("[color=#9c2a1c]In sunlight: 10 true damage and -10 max HP at the start of each turn.[/color]"))
 	_ability_list(t)
 	# movement kind
 	var mrow := HBoxContainer.new()

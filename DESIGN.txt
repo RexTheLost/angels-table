@@ -943,7 +943,17 @@ the official written text decides, specific text over general, with a note)
   - Curse of Vampirism: Vampire class step 1 free; race requirements see a Vampire ("Your race
     changes to Vampire" - the kept benefits are the racial traits); no mana from rest, food,
     potions or Draw Mana (Combat.is_vampire); no Wound (injury roll) unless downed by fire, holy
-    or true damage (apply_damage dtype, downed_safe); 60 ft Darkvision. Sunlight is the GM's.
+    or true damage (apply_damage dtype, downed_safe); 60 ft Darkvision.
+  - Vampire sunlight (user's pick 2026-12-03): "Every round you spend in sunlight without proper
+    protection you take 10 true damage and your maximum HP is lowered by 10. Your maximum HP
+    remains lowered until you finish a rest. You may carry a parasol or similar object in one
+    hand..." GM tools > Map > Scene has a Sunlight switch (state.sun, saved with the table).
+    At the start of a vampire's turn in sunlight (Combat.in_sunlight: sun on, not in magical
+    darkness, no open parasol) Combat.sun_burn deals 10 true damage (so a down there DOES wound)
+    and lowers max_hp by 10 (t.sun_lost); the GM's Rest gives it back (Combat.rest_sun). The
+    vampire's panel has "Parasol open" (t.parasol); while open, no two-handed weapon attacks
+    (one hand holds it) unless the weapon has the Ornamental mod ("use this weapon as one minor
+    item such as an instrument or parasol"). Out of combat the GM applies it. tests/capture_sun.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

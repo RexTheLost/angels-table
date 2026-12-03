@@ -801,6 +801,36 @@ func lit(c: Vector2i) -> bool:
 
 
 ## Enduring Warmth (30 ft around its owner) and Warm Together (a hug) keep the cold off.
+## Curse of Vampirism: "Every round you spend in sunlight without proper protection you take 10
+## true damage and your maximum HP is lowered by 10. Your maximum HP remains lowered until you
+## finish a rest. You may carry a parasol or similar object in one hand..." Sunlight is the GM's
+## scene setting (state.sun); magical darkness shades a square; an open parasol protects.
+const SUN_DAMAGE := 10
+
+
+func in_sunlight(t: Dictionary) -> bool:
+	return state.sun and not in_magic_dark(TableState.cell_of(t)) and not bool(t.get("parasol", false))
+
+
+func sun_burn(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = ["   The sun burns %s (vampire): %d true damage, max HP -%d until a rest." % [t.name, SUN_DAMAGE, SUN_DAMAGE]]
+	lines.append_array(apply_damage(t, SUN_DAMAGE, true, "true"))
+	var cut := mini(SUN_DAMAGE, int(t.get("max_hp", 1)) - 1)
+	t.max_hp = int(t.get("max_hp", 1)) - cut
+	t.sun_lost = int(t.get("sun_lost", 0)) + cut
+	t.hp = mini(int(t.hp), int(t.max_hp))
+	return lines
+
+
+## A rest gives back the max HP the sun took.
+static func rest_sun(t: Dictionary) -> int:
+	var back := int(t.get("sun_lost", 0))
+	if back > 0:
+		t.max_hp = int(t.get("max_hp", 1)) + back
+		t.erase("sun_lost")
+	return back
+
+
 func _kept_warm(t: Dictionary) -> bool:
 	if "frost" in str(_type_of(t)).to_lower() or "fire" in str(_type_of(t)).to_lower():
 		return true
@@ -1065,6 +1095,8 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	if state.cold > 0 and alive(t) and not _kept_warm(t):
 		lines.append("   The cold bites %s:" % t.name)        # extreme cold (the GM's environment)
 		lines.append_array(apply_damage(t, state.cold))
+	if alive(t) and is_vampire(t) and in_sunlight(t):
+		lines.append_array(sun_burn(t))
 	if in_magic_dark(TableState.cell_of(t)) and darkvision_ft(t) <= 0 and alive(t):
 		lines.append_array(add_condition(t, "blinded", 5, until_end_of_this(int(t.id)), -1))     # inside magical darkness
 	if has_cond(t, "regen") and alive(t) and not has_cond(t, "silvered"):
@@ -1499,6 +1531,10 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 		return r
 	if int(att.id) == int(def.id):
 		r.why = "can't attack itself"
+		return r
+	if bool(att.get("parasol", false)) and bool(w.get("two_handed", false)) and not "ornamental" in str(w).to_lower():
+		# the parasol is held "in one hand" (an Ornamental weapon mod may be the parasol itself)
+		r.why = "one hand holds the parasol: no two-handed weapon"
 		return r
 	if in_cat_form(att) and not (kind == "light" and not bool(w.get("ranged", false))) and not is_opportunity(kind):
 		# Cat Form: "the only attack you can make is Light Melee Attack" (Combat Kitty adds One-Handed

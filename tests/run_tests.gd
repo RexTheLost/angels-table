@@ -703,6 +703,35 @@ func test_edge_case_combat() -> void:
 	vamp.downed_safe = 0
 	c.apply_damage(vamp, 60, false, "holy")
 	eq(int(vamp.get("downed_safe", 0)), 0, "downed by holy damage: a vampire is Wounded")
+	# sunlight: "10 true damage and your maximum HP is lowered by 10 ... until you finish a rest";
+	# a parasol in one hand protects
+	vamp.erase("downed")
+	vamp.max_hp = 50
+	vamp.hp = 50
+	s.sun = true
+	check(c.in_sunlight(vamp), "outdoors in the sun, no parasol")
+	c._begin_turn(vamp)
+	eq(int(vamp.hp), 40, "the sun: 10 true damage")
+	eq(int(vamp.max_hp), 40, "and max HP -10")
+	vamp.parasol = true
+	c._begin_turn(vamp)
+	eq(int(vamp.hp), 40, "an open parasol: no burn")
+	var greatsword := {"name": "Greatsword", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": true}
+	vamp.cell = [2, 3]
+	check(str(c.attack_check(vamp, foe, "heavy", greatsword).why).contains("parasol"), "parasol open: no two-handed weapon")
+	vamp.erase("parasol")
+	check(not str(c.attack_check(vamp, foe, "heavy", greatsword).why).contains("parasol"), "parasol closed: two hands free")
+	s.sun = false
+	c._begin_turn(vamp)
+	eq(int(vamp.hp), 40, "no sunlight: no burn")
+	eq(Combat.rest_sun(vamp), 10, "a rest gives back the lost max HP")
+	eq(int(vamp.max_hp), 50, "max HP back to 50")
+	vamp.cell = [2, 2]
+	check(not c.in_sunlight(cat), "only the sun setting matters (no sun now)")
+	var s2 := TableState.from_dict(s.to_dict())
+	s.sun = true
+	check(TableState.from_dict(s.to_dict()).sun and not s2.sun, "the Sunlight setting is saved with the table")
+	s.sun = false
 	# Cat Form: Guard 0, +3 Evasion / +6 Dodge, only Light melee; damage ends it unless Combat Kitty
 	var ev0 := int(c.profile(cat).evasion)
 	cat.effects = [{"id": "cat-form", "kind": "transformation", "name": "Cat Form"}]
