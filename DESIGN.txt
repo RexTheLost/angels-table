@@ -1009,8 +1009,20 @@ the official written text decides, specific text over general, with a note)
     check on the rider's turn, no diving with a rider, thrown off when it sinks, breath on the
     rider's / owner's turn. Aerial Staff riders and uncrashed airships are flying; no 20 ft
     drop for them; ground() stows the staff. Gargantuan = 4x4 squares. Downed swimmers sink.
-    Not yet: airship decks (boarding). tests: test_forced_mounts_air_round4,
-    test_edge_case_round4, tests/capture_forced.gd.
+    tests: test_forced_mounts_air_round4, test_edge_case_round4, tests/capture_forced.gd.
+  - Airship decks (user's design 2026-12-03; the rulebook has no big-airship movement yet, so
+    the closest written rules are the Aerial Staff's). token.aboard = ship id; the deck is the
+    ship's height (TableState.deck_elev, Combat.z_of). Levels: the ship never blocks; tokens
+    block only on the same level (TableState.same_level) - ground units stand under a flying
+    ship. Boarding: any move ending on the ship's squares within 5 ft of the deck's height
+    (Combat.deck_check): walkers when it's docked low, flyers at its height. Walking off = a
+    jump (fall counts 30 ft lower), knocked off = the full fall, flyers fly off at deck height.
+    Crash at 0 HP: everyone aboard falls the full height; overlaps are shunted (rulebook Size).
+    Steering: the pilot on the helm square (ship.helm offset, GM sets it) - the ship's own speed
+    (pilot buffs don't apply), one movement action (1 AP) per straight-line move plus climb /
+    descend, the turn rating for a move turning back (Airships.turn_speed). GM sets speed / turn
+    in the Airship dialog and on the ship's panel. The ship is drawn as a wooden deck with the
+    helm marked. tests: test_airship_decks, tests/capture_decks.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

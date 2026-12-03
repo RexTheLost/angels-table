@@ -68,7 +68,7 @@ func token_at(c: Vector2i) -> Dictionary:
 	var under := {}
 	for t in tokens:
 		if cells_of(t).has(c):
-			if str(t.get("kind", "")) == "mount" and t.has("rider"):
+			if (str(t.get("kind", "")) == "mount" and t.has("rider")) or str(t.get("kind", "")) == "airship":
 				under = t
 				continue
 			return t
@@ -89,6 +89,55 @@ static func paired(a: Dictionary, b: Dictionary) -> bool:
 	return int(a.get("mount", -2)) == int(b.id) or int(b.get("mount", -2)) == int(a.id)
 
 
+## Airship decks (user's design 2026-12-03): a token standing on an airship has aboard = the
+## ship's id. The ship itself never blocks anyone (ground units pass under it); tokens only block
+## tokens on the same level (the same deck, or the ground).
+static func deck_of(t: Dictionary) -> int:
+	return int(t.get("aboard", -1))
+
+
+static func same_level(a: Dictionary, b: Dictionary) -> bool:
+	if str(a.get("kind", "")) == "airship" or str(b.get("kind", "")) == "airship":
+		return false
+	return deck_of(a) == deck_of(b)
+
+
+## The (living) airship whose footprint covers `c`, or {}.
+func airship_at(c: Vector2i) -> Dictionary:
+	for t in tokens:
+		if str(t.get("kind", "")) == "airship" and not bool(t.get("dead", false)) and cells_of(t).has(c):
+			return t
+	return {}
+
+
+func aboard(ship: Dictionary) -> Array:
+	return tokens.filter(func(t): return deck_of(t) == int(ship.id))
+
+
+## A free deck square for a token of size `n` on `ship`, nearest to `near` ((-1,-1) if the deck is full).
+func deck_free_cell(ship: Dictionary, near: Vector2i, n := 1, ignore_id := -1) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bd := 1 << 30
+	var deck := cells_of(ship)
+	for c in deck:
+		var ok := true
+		for f in map.footprint(c, n):
+			if not deck.has(f):
+				ok = false
+		if not ok:
+			continue
+		for o in tokens:
+			if int(o.id) == ignore_id or deck_of(o) != int(ship.id) or bool(o.get("dead", false)):
+				continue
+			for f in map.footprint(c, n):
+				if cells_of(o).has(f):
+					ok = false
+		if ok and (c - near).length_squared() < bd:
+			bd = (c - near).length_squared()
+			best = c
+	return best
+
+
 ## Cells for BattleMap.reachable(): hostile tokens block, everyone else can be passed.
 const SIZES := ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
 
@@ -105,8 +154,8 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 	var cat_mover := in_cat_form(mover)
 	var tiny_count := {}
 	for t in tokens:
-		if int(t.id) == int(mover.id) or bool(t.get("dead", false)) or paired(mover, t):
-			continue   # the dead (and your own mount / rider) don't block
+		if int(t.id) == int(mover.id) or bool(t.get("dead", false)) or paired(mover, t) or not same_level(mover, t):
+			continue   # the dead (and your own mount / rider, and anyone on another level) don't block
 		if is_tiny(t) and t.get("mount", null) == null:
 			tiny_count[cell_of(t)] = int(tiny_count.get(cell_of(t), 0)) + 1
 		var hostile_s: bool = (mover.side == "party" and t.side == "enemy") or (mover.side == "enemy" and t.side == "party")
@@ -205,7 +254,13 @@ func height_at(c: Vector2i) -> int:
 
 
 func height_of(t: Dictionary) -> int:
-	return height_at(cell_of(t)) + int(t.get("elev", 0))
+	return height_at(cell_of(t)) + int(t.get("elev", 0)) + deck_elev(t)
+
+
+## How high the deck a token stands on is (0 = not aboard).
+func deck_elev(t: Dictionary) -> int:
+	var sh := token(deck_of(t)) if deck_of(t) >= 0 else {}
+	return int(sh.get("elev", 0)) if not sh.is_empty() else 0
 
 
 ## Chess piece moves (Move Piece): Pawn 2 orthogonal / 1 diagonal, Knight's L (jumps over others),
@@ -298,12 +353,16 @@ func reach_for(t: Dictionary, feet: int) -> Dictionary:
 
 ## Can token `id` stand with its top-left on `c` at size `n` (terrain and other tokens)?
 func can_place(id: int, c: Vector2i, n := 1) -> bool:
-	if not map.fits(c, n):
+	var me := token(id)
+	if deck_of(me) >= 0:
+		for f in map.footprint(c, n):      # on a deck the ground's walls don't matter
+			if not map.in_bounds(f):
+				return false
+	elif not map.fits(c, n):
 		return false
 	var want := map.footprint(c, n)
-	var me := token(id)
 	for t in tokens:
-		if int(t.id) == id or bool(t.get("dead", false)) or (not me.is_empty() and paired(me, t)):
+		if int(t.id) == id or bool(t.get("dead", false)) or (not me.is_empty() and (paired(me, t) or not same_level(me, t))):
 			continue
 		for f in cells_of(t):
 			if want.has(f):

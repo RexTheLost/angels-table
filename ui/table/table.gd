@@ -610,7 +610,8 @@ func _token_sig(t: Dictionary) -> String:
 	if mid.begins_with("user:") and not UserMinis.has(UserMinis.hash_of(mid)):
 		mid += "?"      # its file hasn't arrived yet: rebuilt once it has
 	var um := UserMinis.meta(UserMinis.hash_of(mid)) if mid.begins_with("user:") else {}
-	return "%s|%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {})), JSON.stringify(t.get("swarm", {}))]
+	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {})), JSON.stringify(t.get("swarm", {})),
+		JSON.stringify(t.get("helm", [])), t.get("dead", false)]
 
 
 ## The Mini... picker for a token (GM: any token; a player: their own). Online, players ask the GM.
@@ -1405,10 +1406,47 @@ func _make_token(t: Dictionary) -> void:
 	ini.outline_size = 0
 	card_root.add_child(ini)
 	# a 3D mini instead of the card (when minis are on and one fits this token)
-	var mini := _make_mini(t, n)
+	var ship := str(t.get("kind", "")) == "airship"
+	var mini: TokenMini = null if ship else _make_mini(t, n)
 	if mini:
 		root.add_child(mini)
 		card_root.visible = false
+	if ship:
+		# an airship is drawn as its deck: a wooden platform the crew stands on, with the helm marked
+		card_root.visible = false
+		base.visible = false
+		var deck := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(n * 0.96, 0.12, n * 0.96)
+		deck.mesh = bx
+		deck.position.y = -0.04
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = Color("8a6238") if not bool(t.get("dead", false)) else Color("4a3a2c")
+		deck.material_override = dm
+		root.add_child(deck)
+		var rim := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		rb.size = Vector3(n * 1.0, 0.06, n * 1.0)
+		rim.mesh = rb
+		rim.position.y = -0.12
+		var rm := StandardMaterial3D.new()
+		rm.albedo_color = col.darkened(0.2)
+		rim.material_override = rm
+		root.add_child(rim)
+		var hl: Array = t.get("helm", [0, 0])
+		var helm := MeshInstance3D.new()
+		helm.name = "Helm"
+		var hc := CylinderMesh.new()
+		hc.top_radius = 0.3
+		hc.bottom_radius = 0.3
+		hc.height = 0.03
+		helm.mesh = hc
+		helm.position = Vector3(int(hl[0]) + 0.5 - n * 0.5, 0.035, int(hl[1]) + 0.5 - n * 0.5)
+		var hm := StandardMaterial3D.new()
+		hm.albedo_color = C_ACCENT
+		hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		helm.material_override = hm
+		root.add_child(helm)
 	# HP bar above the card / mini (world-sized, so neighbours never overlap)
 	var bar_y := maxf(0.08 + 1.03 * n + 0.1, (mini.height + 0.15) if mini else 0.0)
 	var bar_bg := MeshInstance3D.new()
@@ -1474,7 +1512,9 @@ func _update_token_label(t: Dictionary) -> void:
 	var hidden := state.hidden_from_players(t)
 	node.visible = not (player_view and hidden)
 	var zt := ""
-	if int(t.get("elev", 0)) > 0:
+	if TableState.deck_of(t) >= 0:
+		zt = " (on deck, %d ft up)" % (state.deck_elev(t) + int(t.get("elev", 0)))
+	elif int(t.get("elev", 0)) > 0:
 		zt = " (%d ft up)" % int(t.elev)
 	elif int(t.get("depth", 0)) > 0:
 		zt = " (%d ft under)" % int(t.depth)
@@ -1517,8 +1557,9 @@ func _token_pos(t: Dictionary) -> Vector3:
 	var c := TableState.cell_of(t)
 	var off := _share_offset(t)
 	# in the air: 0.055 per ft (a 10 ft wall is 1.1 tall); under water: sunk a little (the depth shows in the label)
-	var zy := float(int(t.get("elev", 0))) * 0.055 - minf(0.12, float(int(t.get("depth", 0))) * 0.01)
-	return Vector3(c.x + n * 0.5 + off.x, _stand_y(c, n) + zy, c.y + n * 0.5 + off.y)
+	var zy := float(int(t.get("elev", 0)) + state.deck_elev(t)) * 0.055 - minf(0.12, float(int(t.get("depth", 0))) * 0.01)
+	var sy := 0.0 if (str(t.get("kind", "")) == "airship" or TableState.deck_of(t) >= 0) else _stand_y(c, n)      # a deck floats over walls
+	return Vector3(c.x + n * 0.5 + off.x, sy + zy, c.y + n * 0.5 + off.y)
 
 
 ## Tiny creatures share squares (up to 4): when a square holds more than one token, each Tiny one
@@ -2263,6 +2304,11 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		fell = int(cr.fall)
 	var end := await _walk_path(t, path, sidestep)
 	_staff_moved(t, from_cell, end)
+	if str(t.get("kind", "")) == "airship":
+		for p in state.aboard(t):      # the GM moves the ship: everyone on deck goes with it
+			var pc := TableState.cell_of(p) + (end - from_cell)
+			p.cell = [pc.x, pc.y]
+		_rebuild_tokens()
 	t.moved_ft = int(t.get("moved_ft", 0)) + ft
 	if in_combat() and cmb().has_flag(t, "plume") and cost > 0:
 		# Plume Treading Art: 1 Windflow per AP spent moving (max 6)
@@ -2285,6 +2331,8 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		cmb().remove_condition(rr_, "cavalry")
 		cmb().remove_condition(rr_, "goring")
 	var drop := state.height_at(from_cell) - state.height_at(end)
+	if TableState.deck_of(t) >= 0 or not state.airship_at(end).is_empty():
+		drop = 0      # on / off a deck: deck_check below handles it
 	if fell > 0:
 		for l in cmb().fall_damage(t, fell, false):     # a failed climb: the GM chose a fall
 			_log(l)
@@ -2292,6 +2340,11 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		for l in cmb().fall_damage(t, drop, true):     # stepping down off raised ground: a jump down
 			_log(l)
 	combat.settle_depth(t)      # left deep water / into shallower water: up to the surface or the bottom
+	if not gm or not state.airship_at(end).is_empty() or TableState.deck_of(t) >= 0:
+		for l in combat.deck_check(t, true):      # step on / off an airship's deck
+			_log(l)
+		if token_nodes.has(int(t.id)):
+			(token_nodes[int(t.id)] as Node3D).position = _token_pos(t)
 	for l in combat.end_low_flight(t):
 		_log(l)
 	moving = false
@@ -2955,6 +3008,8 @@ func _show_info() -> void:
 	_combat_tools(t)
 	_mount_tools(t)
 	_staff_tools(t)
+	_ship_tools(t)
+	_steer_tools(t)
 	_attachment_tools(t)
 	_trade_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
@@ -3580,6 +3635,8 @@ func _move_ignore(t: Dictionary) -> Array:
 	var mt := state.mount_of(t)
 	if not mt.is_empty():
 		t = mt      # a rider moves through water at its mount's pace
+	if TableState.deck_of(t) >= 0:
+		return BattleMap.COSTLY.duplicate()      # on a deck: the ground's terrain doesn't matter
 	if c.swim_speed(t) > 0 or c.is_flying(t):
 		out.append(BattleMap.T.WATER)
 	if c.is_flying(t):
@@ -8002,6 +8059,8 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 				_log(l)
 			_after_combat_change()
 			_rebuild_tokens()
+		"steer":
+			steer_ship(t, Vector2i(int(m.get("dx", 0)), int(m.get("dy", 0))), int(m.get("dist", 0)), int(m.get("dz", 0)))
 		"mount_attack":
 			var md := state.token(int(m.get("target", -1)))
 			if not md.is_empty():
@@ -9130,10 +9189,10 @@ func _staff_config_dialog(t: Dictionary, item_id: String) -> void:
 
 
 ## GM: a big airship from official material (the rulebook has no stats: the GM enters them).
-func add_airship(title: String, side: String, hp: int, shield: int, size: String) -> Dictionary:
+func add_airship(title: String, side: String, hp: int, shield: int, size: String, speed := 0, turn := 0) -> Dictionary:
 	var cell := state.free_cell_near(Vector2i(state.map.width / 2, 2), BattleMap.size_cells(size))
 	var t := state.add_token({"name": title, "kind": "airship", "side": side, "cell": [cell.x, cell.y], "size": size,
-		"hp": hp, "max_hp": hp, "shield": shield, "max_shield": shield, "speed": 0,
+		"hp": hp, "max_hp": hp, "shield": shield, "max_shield": shield, "speed": speed, "turn": turn, "helm": [0, 0],
 		"custom": {"name": title, "type": "Airship", "hp": str(hp), "ap": "0", "toughness": "0"}})
 	_make_token(t)
 	_refresh_token_list()
@@ -9144,16 +9203,17 @@ func add_airship(title: String, side: String, hp: int, shield: int, size: String
 func _airship_dialog() -> void:
 	var v := _open_modal("Add an airship")
 	v.add_child(_rich("[color=#%s]Use the numbers from official material: the rulebook gives the rules (shields take damage before HP; at 0 HP it crashes), not ship stats.[/color]" % C_DIM.to_html(false)))
-	var form := {"name": "Airship", "side": "enemy", "hp": 100, "shield": 0, "size": "Gargantuan"}
+	var form := {"name": "Airship", "side": "enemy", "hp": 100, "shield": 0, "size": "Gargantuan", "speed": 30, "turn": 0}
 	var e := LineEdit.new()
 	e.text = "Airship"
 	e.text_changed.connect(func(x): form.name = x)
 	v.add_child(e)
 	var r := HBoxContainer.new()
 	v.add_child(r)
-	for f in [["hp", "HP"], ["shield", "Shield"]]:
+	for f in [["hp", "HP "], ["shield", "Shield "], ["speed", "Speed "], ["turn", "Turn "]]:
 		var sp := SpinBox.new()
 		sp.max_value = 100000
+		sp.step = 5 if f[0] in ["speed", "turn"] else 1
 		sp.value = form[f[0]]
 		sp.prefix = f[1]
 		var fk: String = f[0]
@@ -9175,8 +9235,113 @@ func _airship_dialog() -> void:
 	v.add_child(r2)
 	r2.add_child(_button("Add", func():
 		_close_modal()
-		add_airship(str(form.name), str(form.side), int(form.hp), int(form.shield), str(form.size))))
+		add_airship(str(form.name), str(form.side), int(form.hp), int(form.shield), str(form.size), int(form.speed), int(form.turn))))
 	r2.add_child(_button("Cancel", _close_modal))
+	v.add_child(_rich("[color=#%s]Speed and turn rating: the rulebook has no big-airship movement yet, so ships follow the Aerial Staff rules - the ship's own speed, straight lines, and the turn rating (0 = none) for a move that turns back. A pilot on the helm square steers it (1 AP a move).[/color]" % C_DIM.to_html(false)))
+
+
+## Airship panel: its deck, helm square, speed and turn rating (the GM sets them).
+func _ship_tools(t: Dictionary) -> void:
+	if str(t.get("kind", "")) != "airship":
+		return
+	var crew := state.aboard(t).map(func(o): return str(o.name))
+	info_box.add_child(_rich("Deck %d ft up. Aboard: %s. Speed %d ft%s." % [int(t.get("elev", 0)),
+		", ".join(crew) if not crew.is_empty() else "nobody", int(t.get("speed", 0)),
+		(", turn %d ft" % int(t.turn)) if int(t.get("turn", 0)) > 0 else ""]))
+	if not gm:
+		return
+	var row := HBoxContainer.new()
+	info_box.add_child(row)
+	var n := BattleMap.size_cells(str(t.size))
+	var h: Array = t.get("helm", [0, 0])
+	var lab := Label.new()
+	lab.text = "Helm square"
+	row.add_child(lab)
+	for i in 2:
+		var sp := SpinBox.new()
+		sp.max_value = n - 1
+		sp.value = int(h[i])
+		sp.prefix = ["x", "y"][i]
+		sp.custom_minimum_size.x = 80
+		sp.tooltip_text = "Which deck square is the helm (0 = the ship's top-left square)"
+		var idx := i
+		sp.value_changed.connect(func(x):
+			var hh: Array = t.get("helm", [0, 0]).duplicate()
+			hh[idx] = int(x)
+			t.helm = hh
+			_rebuild_tokens.call_deferred())
+		row.add_child(sp)
+	var row2 := HBoxContainer.new()
+	info_box.add_child(row2)
+	for f in [["speed", "Speed"], ["turn", "Turn"]]:
+		var l2 := Label.new()
+		l2.text = f[1]
+		row2.add_child(l2)
+		var sp2 := SpinBox.new()
+		sp2.max_value = 1000
+		sp2.step = 5
+		sp2.suffix = "ft"
+		sp2.custom_minimum_size.x = 90
+		sp2.value = int(t.get(f[0], 0))
+		var fk: String = f[0]
+		sp2.value_changed.connect(func(x): t[fk] = int(x))
+		row2.add_child(sp2)
+
+
+const STEER_DIRS := [["N", Vector2i(0, -1)], ["NE", Vector2i(1, -1)], ["E", Vector2i(1, 0)], ["SE", Vector2i(1, 1)],
+	["S", Vector2i(0, 1)], ["SW", Vector2i(-1, 1)], ["W", Vector2i(-1, 0)], ["NW", Vector2i(-1, -1)]]
+
+
+## The pilot on the helm square: steer the ship in a straight line, up or down (1 AP a move).
+func _steer_tools(t: Dictionary) -> void:
+	var c := cmb()
+	var ship := c.piloting(t)
+	if ship.is_empty() or not can_control(t):
+		return
+	info_box.add_child(_heading("At the helm of %s" % ship.name))
+	var row := HBoxContainer.new()
+	info_box.add_child(row)
+	var dir_o := OptionButton.new()
+	for d in STEER_DIRS:
+		dir_o.add_item(str(d[0]))
+	row.add_child(dir_o)
+	var dist := SpinBox.new()
+	dist.max_value = maxi(5, int(ship.get("speed", 0)))
+	dist.step = 5
+	dist.suffix = "ft"
+	dist.value = mini(int(ship.get("speed", 0)), 30)
+	dist.tooltip_text = "How far along that straight line"
+	row.add_child(dist)
+	var dz := SpinBox.new()
+	dz.min_value = -200
+	dz.max_value = 200
+	dz.step = 5
+	dz.prefix = "up "
+	dz.suffix = "ft"
+	dz.tooltip_text = "+ = climb, - = descend"
+	row.add_child(dz)
+	var go := _button("Steer", func(): pass)
+	info_box.add_child(go)
+	var pick := func() -> Vector2i: return STEER_DIRS[dir_o.selected][1]
+	var refresh := func():
+		var ck := c.steer_check(t, pick.call(), int(dist.value), int(dz.value))
+		go.text = "Steer" + (" (1 AP)" if in_combat() and ck.ok else "") + ("" if ck.ok else " - " + str(ck.why))
+		go.disabled = not ck.ok
+	dir_o.item_selected.connect(func(_i): refresh.call())
+	dist.value_changed.connect(func(_v): refresh.call())
+	dz.value_changed.connect(func(_v): refresh.call())
+	go.pressed.connect(func(): steer_ship(t, pick.call(), int(dist.value), int(dz.value)))
+	refresh.call()
+
+
+func steer_ship(t: Dictionary, dir: Vector2i, dist: int, dz: int) -> void:
+	if is_client():
+		net.intent({"what": "steer", "id": int(t.id), "dx": dir.x, "dy": dir.y, "dist": dist, "dz": dz})
+		return
+	for l in cmb().steer(t, dir, dist, dz):
+		_log(l)
+	_after_combat_change()
+	_rebuild_tokens()
 
 
 func _toggle_in(arr: Array, v, on: bool) -> void:

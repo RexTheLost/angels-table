@@ -882,7 +882,7 @@ func is_flying(t: Dictionary) -> bool:
 func z_of(t: Dictionary) -> int:
 	var m := state.mount_of(t)
 	var src: Dictionary = m if not m.is_empty() else t
-	return int(src.get("elev", 0)) - int(src.get("depth", 0))
+	return int(src.get("elev", 0)) - int(src.get("depth", 0)) + state.deck_elev(src)
 
 
 ## Hover (passive trait, Pixie Flight, the Fly spell): up to 5 ft up you're hovering, not flying.
@@ -958,7 +958,7 @@ func forced_step_ok(t: Dictionary, nxt: Vector2i) -> bool:
 	if not state.can_place(int(t.id), nxt, n):
 		return false
 	var rise := floor_at(nxt) - floor_at(TableState.cell_of(t))
-	if rise >= 10 and z_of(t) < rise and not (is_flying(t) and m.is_empty()):
+	if rise >= 10 and z_of(t) < rise and not (is_flying(t) and m.is_empty()) and TableState.deck_of(t) < 0:
 		return false
 	return true
 
@@ -970,6 +970,13 @@ func forced_step_ok(t: Dictionary, nxt: Vector2i) -> bool:
 func forced_moved(t: Dictionary, from_cell: Vector2i, why := "forced movement") -> Array[String]:
 	var lines: Array[String] = []
 	if TableState.cell_of(t) == from_cell:
+		return lines
+	if TableState.deck_of(t) >= 0 or not state.airship_at(TableState.cell_of(t)).is_empty():
+		var rd_ := state.rider_of(t)
+		if not rd_.is_empty():
+			rd_.cell = (t.cell as Array).duplicate()
+		lines.append_array(deck_check(t, false))      # on / off an airship's deck
+		lines.append_array(_grapple_apart(t))
 		return lines
 	var drop := floor_at(from_cell) - floor_at(TableState.cell_of(t))
 	if not state.mount_of(t).is_empty():
@@ -993,11 +1000,204 @@ func forced_moved(t: Dictionary, from_cell: Vector2i, why := "forced movement") 
 	settle_depth(t)
 	if in_deep_water(t) and not is_flying(t) and int(t.get("depth", 0)) == 0:
 		lines.append("   %s is in deep water." % t.name)
-	for pair in [[t, "grappled_by"], [t, "grappling"]]:
-		var g := state.token(int(t.get(pair[1], -1))) if t.has(pair[1]) else {}
+	lines.append_array(_grapple_apart(t))
+	return lines
+
+
+func _grapple_apart(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	for key in ["grappled_by", "grappling"]:
+		var g := state.token(int(t.get(key, -1))) if t.has(key) else {}
 		if not g.is_empty() and distance_ft(t, g) > BattleMap.FEET:
-			var holder: Dictionary = g if pair[1] == "grappled_by" else t
-			lines.append_array(release_grapple(holder, "pulled apart"))
+			lines.append_array(release_grapple(g if key == "grappled_by" else t, "pulled apart"))
+	return lines
+
+
+# ================================================================ airship decks
+## User's design 2026-12-03. Tokens stand on a deck (aboard = ship id) and go where it goes; the
+## deck is the ship's height. Step on from within 5 ft of the deck's height; walking off is a jump
+## (rulebook: the fall counts 30 ft lower), being knocked off is the full fall; a flyer just flies
+## off at that height. At 0 HP the ship crashes and everyone aboard falls the full height with it.
+## A pilot at the helm steers it: the ship's own speed (the pilot's buffs don't apply: "an Aerial
+## Staff is considered an airship ... does not benefit from things such as movement speed buffs on
+## yourself"), one movement action (1 AP) per move, straight lines, the turn rating for a move more
+## than 180 degrees from the last (the Aerial Staff rules: no written rules for big ships yet).
+
+func _pair_of(t: Dictionary) -> Array:
+	var out := [t]
+	for o in [state.mount_of(t), state.rider_of(t)]:
+		if not (o as Dictionary).is_empty():
+			out.append(o)
+	return out
+
+
+## After any move (voluntary: walking off is a jump; false = knocked off, the full fall).
+func deck_check(t: Dictionary, voluntary := true) -> Array[String]:
+	var lines: Array[String] = []
+	if str(t.get("kind", "")) == "airship" or bool(t.get("dead", false)) or not t.has("cell"):
+		return lines
+	var pair := _pair_of(t)
+	var m := state.mount_of(t)
+	var body: Dictionary = m if not m.is_empty() else t      # the one whose height counts
+	var cur := TableState.deck_of(body)
+	var ship := state.airship_at(TableState.cell_of(body))
+	if cur >= 0:
+		if not ship.is_empty() and int(ship.id) == cur:
+			return lines
+		var old := state.token(cur)
+		var h := int(old.get("elev", 0))
+		for p in pair:
+			p.erase("aboard")
+		if is_flying(t):
+			body.elev = int(body.get("elev", 0)) + h
+			lines.append("   %s flies off %s's deck (%d ft up)." % [t.name, old.get("name", "the airship"), int(body.elev)])
+			return lines
+		lines.append("   %s %s %s's deck." % [t.name, "steps off" if voluntary else "is knocked off", old.get("name", "the airship")])
+		if h > 0:
+			for p in pair:
+				lines.append_array(fall_damage(p, h, voluntary))
+		settle_depth(body)
+		return lines
+	if ship.is_empty() or absi(z_of(body) - int(ship.get("elev", 0))) > BattleMap.FEET:
+		return lines      # under the ship, or too far above / below its deck
+	var keep_elev := int(body.get("elev", 0))
+	for p in pair:
+		p.aboard = int(ship.id)
+	body.erase("elev")
+	body.erase("depth")
+	var n := BattleMap.size_cells(str(body.size))
+	if not state.can_place(int(body.id), TableState.cell_of(body), n):
+		var fc := state.deck_free_cell(ship, TableState.cell_of(body), n, int(body.id))
+		if fc == Vector2i(-1, -1):
+			for p in pair:
+				p.erase("aboard")
+			if keep_elev > 0:
+				body.elev = keep_elev
+			lines.append("   No room on %s's deck." % ship.name)
+			return lines
+		for p in pair:
+			p.cell = [fc.x, fc.y]
+	lines.append("   %s boards %s (deck %d ft up)." % [t.name, ship.name, int(ship.get("elev", 0))])
+	return lines
+
+
+## At 0 HP: "the airship can no longer fly and crashes onto the ground". Everyone aboard falls
+## the full height with it (user's design); anyone left overlapping a creature on the ground is
+## shunted to the closest free space (rulebook Creature Sizes).
+func crash_ship(ship: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var h := int(ship.get("elev", 0))
+	ship.erase("elev")
+	var crew := state.aboard(ship)
+	for p in crew:
+		p.erase("aboard")
+	for p in crew:
+		if h > 0 and alive(p):
+			lines.append("   %s falls %d ft with the wreck." % [p.name, h])
+			lines.append_array(fall_damage(p, h))
+		if not state.mount_of(p).is_empty():
+			continue      # a rider stays on its mount
+		var n := BattleMap.size_cells(str(p.size))
+		if not state.can_place(int(p.id), TableState.cell_of(p), n):
+			var at := _nearest_place(p)
+			p.cell = [at.x, at.y]
+			var rd_ := state.rider_of(p)
+			if not rd_.is_empty():
+				rd_.cell = (p.cell as Array).duplicate()
+			lines.append("   %s is shunted to the nearest free space." % p.name)
+	return lines
+
+
+func _nearest_place(t: Dictionary) -> Vector2i:
+	var c := TableState.cell_of(t)
+	var n := BattleMap.size_cells(str(t.size))
+	for r in range(1, maxi(state.map.width, state.map.height)):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) == r and state.can_place(int(t.id), c + Vector2i(dx, dy), n):
+					return c + Vector2i(dx, dy)
+	return c
+
+
+func helm_cell(ship: Dictionary) -> Vector2i:
+	var h: Array = ship.get("helm", [0, 0])
+	return TableState.cell_of(ship) + Vector2i(int(h[0]), int(h[1]))
+
+
+## The ship this token can steer (standing on its helm square), or {}.
+func piloting(t: Dictionary) -> Dictionary:
+	var ship := state.token(TableState.deck_of(t)) if TableState.deck_of(t) >= 0 else {}
+	if ship.is_empty() or bool(ship.get("dead", false)) or TableState.cell_of(t) != helm_cell(ship):
+		return {}
+	return ship
+
+
+## Steer: `dir` one of the 8 directions, `dist` ft along it, `dz` ft up (+) / down (-).
+## {ok, why, ap, limit}
+func steer_check(t: Dictionary, dir: Vector2i, dist: int, dz: int) -> Dictionary:
+	var r := {"ok": false, "why": "", "ap": 0, "limit": 0}
+	var ship := piloting(t)
+	if ship.is_empty():
+		r.why = "stand at the helm to steer"
+		return r
+	var speed := int(ship.get("speed", 0))
+	if speed <= 0:
+		r.why = "the GM hasn't given this ship a speed"
+		return r
+	var limit := speed
+	var ld: Array = ship.get("last_dir", [0, 0])
+	var last := Vector2(float(ld[0]), float(ld[1]))
+	if int(ship.get("turn", 0)) > 0 and dist > 0:
+		limit = Airships.turn_speed(last, Vector2(dir), speed, int(ship.turn))
+	r.limit = limit
+	var feet := maxi(dist, absi(dz))
+	if feet <= 0:
+		r.why = "no move"
+		return r
+	if feet > limit:
+		r.why = "too far: %d ft this move%s" % [limit, " (turning back: the turn rating)" if limit < speed else ""]
+		return r
+	if int(ship.get("elev", 0)) + dz < 0:
+		r.why = "that's below the ground"
+		return r
+	var dest := TableState.cell_of(ship) + dir * (dist / BattleMap.FEET)
+	for f in state.map.footprint(dest, BattleMap.size_cells(str(ship.size))):
+		if not state.map.in_bounds(f):
+			r.why = "off the map"
+			return r
+	if active():
+		if not is_current(t):
+			r.why = "not their turn"
+			return r
+		if int(t.get("ap", 0)) < 1:
+			r.why = "needs 1 AP (a movement action)"
+			return r
+		r.ap = 1
+	r.ok = true
+	return r
+
+
+func steer(t: Dictionary, dir: Vector2i, dist: int, dz: int) -> Array[String]:
+	var lines: Array[String] = []
+	var ck := steer_check(t, dir, dist, dz)
+	if not ck.ok:
+		lines.append("   %s can't steer: %s." % [t.name, ck.why])
+		return lines
+	var ship := piloting(t)
+	if int(ck.ap) > 0:
+		spend_ap(t, int(ck.ap))
+	var step := dir * (dist / BattleMap.FEET)
+	for p in [ship] + state.aboard(ship):
+		var c := TableState.cell_of(p) + step
+		p.cell = [c.x, c.y]
+	ship.elev = int(ship.get("elev", 0)) + dz
+	if int(ship.elev) <= 0:
+		ship.erase("elev")
+	if dist > 0:
+		ship.last_dir = [dir.x, dir.y]
+	lines.append("[b]%s[/b] steers %s %d ft%s (now %d ft up%s)." % [t.name, ship.name, dist,
+		(", %s %d ft" % ["up" if dz > 0 else "down", absi(dz)]) if dz != 0 else "", int(ship.get("elev", 0)),
+		", 1 AP" if int(ck.ap) > 0 else ""])
 	return lines
 
 
@@ -1024,7 +1224,7 @@ static func is_arachne(ch: Character) -> bool:
 
 
 func in_deep_water(t: Dictionary) -> bool:
-	if int(t.get("elev", 0)) > 0 or not state.mount_of(t).is_empty() or not t.has("cell"):
+	if int(t.get("elev", 0)) > 0 or not state.mount_of(t).is_empty() or not t.has("cell") or TableState.deck_of(t) >= 0:
 		return false
 	return state.map.depth_at(TableState.cell_of(t)) > 0
 
@@ -2427,6 +2627,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 		if bool(a.crashed):
 			t.dead = true
 			lines.append("   [color=#9c2a1c][b]%s can't fly any more and crashes![/b][/color]" % t.name)
+			lines.append_array(crash_ship(t))
 		return lines
 	if t.has("staff") and int(t.staff.get("shield_left", 0)) > 0:
 		var soak := mini(int(t.staff.shield_left), dmg)

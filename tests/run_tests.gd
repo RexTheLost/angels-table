@@ -3470,3 +3470,83 @@ func test_edge_case_round4() -> void:
 	check(bool(drake.get("downed", false)) and not drake.has("mount"), "54: downed: falls from the saddle")
 	check(int(drake.hp) < -5, "54: and takes the 40 ft fall")
 	check(int(wyv.get("elev", 0)) == 40, "54: the wyvern stays up")
+
+
+## Airship decks (user's design 2026-12-03): boarding within 5 ft of the deck height, levels that
+## don't block each other, walking off = a jump, knocked off = the full fall, flying off, the
+## pilot steering from the helm (own speed, straight line, turn rating, 1 AP), crashing.
+func test_airship_decks() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(20, 12)
+	var mkc := func() -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("human")
+		return b.build()
+	var ship := s.add_token({"name": "Gull", "kind": "airship", "side": "party", "cell": [8, 4], "size": "Gargantuan", "hp": 50, "max_hp": 50,
+		"shield": 0, "speed": 30, "turn": 10, "helm": [1, 1], "elev": 5})
+	var pilot := s.add_token({"name": "Pilot", "kind": "pc", "side": "party", "cell": [7, 5], "hp": 60, "max_hp": 60})
+	var deckhand := s.add_token({"name": "Deckhand", "kind": "pc", "side": "party", "cell": [7, 6], "hp": 60, "max_hp": 60})
+	var ground := s.add_token({"name": "Below", "kind": "monster", "side": "enemy", "cell": [10, 6], "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	var c := Combat.new(s, Dice.new(21), rd, {int(pilot.id): mkc.call(), int(deckhand.id): mkc.call()})
+	var abl := Abilities.new(c)
+	check(c.is_flying(ship), "the airship flies")
+	# docked at 5 ft: walk on
+	pilot.cell = [9, 5]
+	c.deck_check(pilot)
+	eq(TableState.deck_of(pilot), int(ship.id), "docked 5 ft up: the pilot steps aboard")
+	eq(c.z_of(pilot), 5, "on deck: the deck's height")
+	deckhand.cell = [8, 6]
+	c.deck_check(deckhand)
+	check(TableState.deck_of(deckhand) == int(ship.id), "the deckhand boards too")
+	# levels: the ground creature under the deck doesn't block the deck and vice versa
+	check(s.can_place(int(deckhand.id), Vector2i(10, 6)), "on deck you can stand above a creature on the ground")
+	check(not s.can_place(int(deckhand.id), Vector2i(9, 5)), "but not on another deck token")
+	check(s.can_place(int(ground.id), Vector2i(9, 5)), "a ground creature can stand under the pilot")
+	# steering: helm at (9,5); the ship's own speed, 1 AP a move in a fight; everyone aboard moves
+	check(not c.steer_check(deckhand, Vector2i(1, 0), 10, 0).ok, "only the one at the helm steers")
+	var r1 := c.steer_check(pilot, Vector2i(1, 0), 40, 0)
+	check(not r1.ok and str(r1.why).contains("30"), "the ship's speed (30 ft) is the limit")
+	c.steer(pilot, Vector2i(1, 0), 20, 25)
+	eq(TableState.cell_of(ship), Vector2i(12, 4), "steered 20 ft east")
+	eq(int(ship.elev), 30, "and climbed 25 ft (30 ft up)")
+	eq(TableState.cell_of(pilot), Vector2i(13, 5), "the pilot moved with the ship")
+	eq(TableState.cell_of(deckhand), Vector2i(12, 6), "the deckhand too")
+	eq(c.z_of(deckhand), 30, "the deck is 30 ft up now")
+	eq(TableState.cell_of(ground), Vector2i(10, 6), "the creature below stays")
+	var r2 := c.steer_check(pilot, Vector2i(-1, 0), 20, 0)
+	check(not r2.ok and int(r2.limit) == 10, "turning back: the turn rating (10 ft) for that move")
+	check(c.steer_check(pilot, Vector2i(0, 1), 20, 0).ok, "a turn of 90 degrees keeps full speed")
+	check(not c.steer_check(pilot, Vector2i(1, 0), 10, -40).ok, "can't steer below the ground")
+	# range from the deck counts the height
+	eq(c.distance_ft(deckhand, ground), 30, "deck 30 ft up vs the ground 10 ft over: 30 ft")
+	# walking off is a jump (30 ft counts as 0); knocked off is the full 30 ft
+	deckhand.cell = [11, 6]
+	var l3 := c.deck_check(deckhand, true)
+	check(TableState.deck_of(deckhand) < 0 and int(deckhand.hp) == 60, "stepping off 30 ft up: a jump, the fall counts 0 ft")
+	check(" ".join(l3).contains("steps off"), "the log says so")
+	deckhand.cell = [12, 6]
+	deckhand.aboard = int(ship.id)
+	var pusher := s.add_token({"name": "Brute", "kind": "monster", "side": "enemy", "cell": [13, 6], "hp": 300, "max_hp": 300, "monster": "acolyte", "aboard": int(ship.id)})
+	abl._knockback(pusher, deckhand, 10)
+	check(TableState.deck_of(deckhand) < 0 and int(deckhand.hp) < 60, "knocked off the deck: the full 30 ft fall")
+	# a flyer flies off at the deck's height and can land back on it
+	var bird := s.add_token({"name": "Bird", "kind": "monster", "side": "party", "cell": [14, 6], "hp": 300, "max_hp": 300, "monster": "acolyte",
+		"flying": true, "aboard": int(ship.id)})
+	bird.cell = [16, 6]
+	c.deck_check(bird)
+	check(TableState.deck_of(bird) < 0 and int(bird.get("elev", 0)) == 30, "a flyer flies off at the deck's height")
+	bird.cell = [14, 7]
+	c.deck_check(bird)
+	check(TableState.deck_of(bird) == int(ship.id) and int(bird.get("elev", 0)) == 0, "and lands back on the deck")
+	# a walker under a ship 30 ft up doesn't board
+	var walker := s.add_token({"name": "Walker", "kind": "monster", "side": "enemy", "cell": [13, 7], "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	c.deck_check(walker)
+	check(TableState.deck_of(walker) < 0, "30 ft below the deck: just under the ship")
+	# crash: everyone aboard falls the full height; anyone over a ground creature is shunted
+	walker.cell = (pilot.cell as Array).duplicate()
+	var php := int(pilot.hp)
+	c.apply_damage(ship, 100)
+	check(bool(ship.get("dead", false)) and int(ship.get("elev", 0)) == 0, "the ship crashes to the ground")
+	check(TableState.deck_of(pilot) < 0 and int(pilot.hp) < php, "the pilot falls 30 ft with the wreck")
+	check(TableState.cell_of(pilot) != TableState.cell_of(walker), "and is shunted off the creature it landed on")
