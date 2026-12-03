@@ -1636,6 +1636,15 @@ func _story_tab() -> void:
 	if not on:
 		body.add_child(_t(_dim("The AI GM is off. %s" % ("Turn it on in the AI GM tab." if is_gm() else "The GM can turn it on."))))
 		return
+	if camp() and bool(AiGm.quick_of(camp()).get("downtime", {}).get("active", false)):
+		body.add_child(_t("[b]Downtime[/b] between adventures. %s" % _dim("Spend EXP in Spend, interlude actions in Interlude.")))
+		if str(AiGm.quick_of(camp()).downtime.get("kind", "")) == "":
+			var dr := _row()
+			dr.add_child(tb._button("Quick downtime", func(): tb._close_modal(); tb.ai_gm.choose_downtime("quick")))
+			dr.add_child(tb._button("Full interlude", func(): tb._close_modal(); tb.ai_gm.choose_downtime("full")))
+		else:
+			body.add_child(tb._button("Continue the adventure", tb.ai_gm.continue_run))
+		return
 	var rnd: Dictionary = v.get("ai_round", {})
 	if camp():
 		rnd = {"declared": tb.ai_gm.ai().declared, "pending": tb.ai_gm.ai().pending}

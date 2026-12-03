@@ -110,6 +110,7 @@ func _run() -> void:
 		'{"narration": "The last foe falls. The trail goes on.", "actions": []}',
 		'{"narration": "Tam is safe. The village cheers.", "actions": [{"type": "award", "exp": 200}, {"type": "finish"}]}',
 	]
+	qp.opts.length = "oneshot"
 	var c: Campaign = qp.start(false, test_root)
 	ok(c != null, "Play here builds the run")
 	qp.queue_free()                  # (added by hand here, so the scene change doesn't free it)
@@ -181,6 +182,8 @@ func _run() -> void:
 	session.settings.quick_ai = keep_ai if keep_ai != null else {}
 	if keep_q != null:
 		session.settings.quick = keep_q
+	else:
+		session.settings.erase("quick")
 	session.save_settings()
 	t.queue_free()
 	session.campaign = null

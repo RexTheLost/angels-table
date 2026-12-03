@@ -2512,3 +2512,50 @@ func test_model_presets_streaming_hybrid_text() -> void:
 	# built-in model files
 	check(BuiltinModel.MODELS["qwen3-1.7b"].size > 1000000000 and str(BuiltinModel.ENGINE.url).ends_with("vulkan-x64.zip"), "built-in model + engine pinned")
 	eq(BuiltinModel.gb(1107409472), "1.0 GB", "sizes shown in GB")
+
+
+func test_quick_play_part2_endless_adaptive_sizing() -> void:
+	var rd := RulesData.open()
+	var pc := AutoBuilder.sheet(Pregens.make(rd, 0))
+	var q := QuickRun.plan(rd, [pc, pc], {"difficulty": "adaptive", "focus": "mix", "wipe": "mercy", "tone": "heroic", "length": "endless"}, 11)
+	eq(QuickRun.ratio(q), 1.0, "adaptive starts at Normal")
+	check(q.scenes.all(func(s): return int(s.arc) == 0), "the first adventure is arc 0")
+	# adaptive: harder after an easy win, softer after a near wipe / a wipe, within limits
+	check("harder" in QuickRun.adapt(q, 0.9, 0.0, false), "an easy win makes the next fights harder")
+	check(QuickRun.ratio(q) > 1.1, "ratio went up (%.2f)" % QuickRun.ratio(q))
+	var up := QuickRun.ratio(q)
+	check("easier" in QuickRun.adapt(q, 0.2, 0.5, false), "a near wipe makes them easier")
+	check(QuickRun.ratio(q) < up, "ratio went down")
+	for i in 20:
+		QuickRun.adapt(q, 0.0, 1.0, true)
+	eq(QuickRun.ratio(q), QuickRun.ADAPT_MIN, "never below the floor")
+	eq(QuickRun.adapt(q, 0.5, 0.25, false), "", "a middling fight changes nothing")
+	var fixed := QuickRun.plan(rd, [pc], {"difficulty": "hard", "focus": "mix", "wipe": "mercy", "tone": "heroic"}, 3)
+	eq(QuickRun.adapt(fixed, 1.0, 0.0, false), "", "fixed difficulty doesn't adapt")
+	# fights sized to the party that's there: a friend drops in -> a bigger fight
+	q.adapt = 1.0
+	var fight: Dictionary = q.scenes.filter(func(s): return str(s.purpose) == "fight")[0]
+	var n_before: int = fight.enemies.reduce(func(acc, e): return acc + int(e.count), 0)
+	check(not QuickRun.size_fight(rd, q, fight, 2, QuickRun.party_sc([pc, pc])), "same party: the planned fight stays")
+	check(QuickRun.size_fight(rd, q, fight, 4, QuickRun.party_sc([pc, pc])), "two friends joined: the fight is rebuilt")
+	var n_after: int = fight.enemies.reduce(func(acc, e): return acc + int(e.count), 0)
+	check(n_after > n_before, "more enemies for 4 heroes (%d -> %d)" % [n_before, n_after])
+	fight.fought = true
+	check(not QuickRun.size_fight(rd, q, fight, 6, 1000), "a fought fight is never rebuilt")
+	# endless: the next adventure
+	var names_before: Array = q.scenes.map(func(s): return str(s.name))
+	var first_premise := str(q.premise)
+	var fresh := QuickRun.next_arc(rd, q, [pc, pc], 99)
+	check(fresh.size() >= 3 and int(q.arc) == 1 and fresh.all(func(s): return int(s.arc) == 1), "a new adventure: arc 1 with its own scenes")
+	check(str(q.premise) != first_premise, "a different premise (%s after %s)" % [q.premise, first_premise])
+	check(fresh.all(func(s): return not str(s.name) in names_before), "scene names stay unique")
+	eq(QuickRun.arc_scenes(q).size(), fresh.size(), "the current adventure's scenes")
+	var pt := QuickRun.plan_text(q, str(fresh[0].name))
+	check("adventure 2" in pt and not str(names_before[0]) in pt and "downtime" in pt, "the GM sees only the current adventure, and that downtime follows")
+	# the scripted GM ends the adventure with "finish" (the director turns it into downtime)
+	var last: Dictionary = fresh[fresh.size() - 1]
+	q.script = {str(q.scenes.size() - 1): "fighting"}
+	last.fought = true
+	var out := ScriptedGm.step(q, str(last.name), ["Ana"], {}, [], "The fight is over.")
+	check(out.actions.any(func(a): return str(a.type) == "finish"), "the last scene of an adventure finishes it")
+	check(QuickRun.endless(q) and not QuickRun.endless(fixed), "endless runs are told apart")

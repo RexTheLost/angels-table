@@ -46,12 +46,12 @@ func _ready() -> void:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
 	body.add_child(grid)
-	_choice(grid, "Length", "length", QuickRun.LENGTH, {"endless": "Endless campaign (coming next)"})
+	_choice(grid, "Length", "length", QuickRun.LENGTH)
 	_choice(grid, "Focus", "focus", QuickRun.FOCUS)
 	var diffs := {}
 	for k in QuickRun.DIFFICULTY:
 		diffs[k] = QuickRun.DIFFICULTY[k].label
-	_choice(grid, "Difficulty", "difficulty", diffs, {"adaptive": "Adaptive (coming next)"})
+	_choice(grid, "Difficulty", "difficulty", diffs)
 	_choice(grid, "If the party falls", "wipe", QuickRun.WIPE)
 	var tones := {}
 	for k in AiGm.TONES:

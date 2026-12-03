@@ -49,7 +49,12 @@ Quick Play (AI GM)
 - Fixes found by AI-vs-AI runs: staffs, wands, guns, whips, lances, scythes... (Channeling /
   Specialized / Artisan weapons) now count as weapons at the table (before: unarmed); a fight in
   Full GM mode ends itself when no enemy is standing; Quick Play skips freak-HP monsters.
-- Part 2 (next): endless runs, adaptive difficulty, downtime choice.
+- Endless campaign: after each adventure, downtime (Quick: spend EXP + one interlude action;
+  or the Full interlude), then "Continue the adventure" starts a new one (new premise, place,
+  maps and quest).
+- Adaptive difficulty: starts at Normal, harder after easy wins, softer after near wipes.
+- Fights are sized when they start to the heroes at the table, so friends can drop in (during
+  a fight they join when it ends).
 
 3D table
 - Maps up to 100 x 100 squares, built in the map editor (Paint): brush 1 / 3 / 5, filled and

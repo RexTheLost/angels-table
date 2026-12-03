@@ -151,9 +151,12 @@ func _on_msg(from: int, m: Dictionary) -> void:
 			var sh = m.get("sheet", {})
 			if typeof(sh) == TYPE_DICTIONARY and not sh.is_empty() and seat.tokens.is_empty():
 				sh = await tb.camp_ui.pick_sheet(nm, key, sh)      # campaign: their sheet vs the kept copy
-				var t: Dictionary = tb.add_character_sheet(sh, key)
-				if not t.is_empty():
-					seat.tokens.append(int(t.id))
+				if tb.in_combat() and not AiGm.quick_of(Session.campaign).is_empty() and tb.ai_gm.enabled():
+					tb.ai_gm.quick_wait(sh, key, nm)      # Quick Play: they come in when this fight is over
+				else:
+					var t: Dictionary = tb.add_character_sheet(sh, key)
+					if not t.is_empty():
+						seat.tokens.append(int(t.id))
 			tb.state.seats[key] = seat
 			# rejoining: the GM's copy of their sheet is the current one (trades, awards)
 			for id in seat.tokens:

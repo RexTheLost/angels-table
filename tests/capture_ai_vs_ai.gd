@@ -6,6 +6,8 @@ extends SceneTree
 ##   split=hybrid|model  enemy_ai=game|model  exe=<llama-server.exe> gguf=<model file> (builtin
 ##   with local files)  until_scene=<n> (stop once the n-th scene starts; 0 = play to the end)
 ##   provider=script: canned narration lines stand in for a model (tests Hybrid + streaming)
+##   length=oneshot|endless  difficulty=normal|adaptive|...  until_arc=<n> (endless: stop once
+##   adventure n has begun, e.g. 2 = after the first downtime)
 
 var out_dir := "D:/AI/scratch/tmp/at_aivsai"
 var fails := 0
@@ -69,6 +71,8 @@ func _run() -> void:
 		for i in 400:
 			LlmClient.queued.append("Model line %d: the wind turns cold as the party presses on, and every shadow seems to watch them." % i)
 	var until_scene := int(arg("until_scene", "0"))
+	var until_arc := int(arg("until_arc", "0"))
+	var saw_downtime := false
 	var live_seen := 0
 	var live_shot := false
 	session.settings.quick_ai = cf
@@ -82,7 +86,8 @@ func _run() -> void:
 	qp.add_pregen((seed + 7) % 24)
 	qp.add_random("healer", "", 100 + seed)
 	qp.add_random("mage", "", 200 + seed)
-	qp.opts.difficulty = "normal"
+	qp.opts.difficulty = arg("difficulty", "normal")
+	qp.opts.length = arg("length", "oneshot")
 	qp.opts.focus = "mix"
 	qp.opts.wipe = "mercy"
 	await frames(2)
@@ -126,6 +131,13 @@ func _run() -> void:
 			if not live_shot and t.live_label.text.length() > 60:
 				live_shot = true
 				await shot("live_streaming")
+		if bool(q.get("downtime", {}).get("active", false)) and not saw_downtime:
+			saw_downtime = true
+			print("DOWNTIME: adventure %d done, interlude %s" % [int(q.get("arc", 0)) + 1, c.interlude.get("active", false)])
+			await shot("downtime")
+		if until_arc > 0 and int(q.get("arc", 0)) + 1 >= until_arc and not bool(q.get("downtime", {}).get("active", false)):
+			await frames(120)
+			break
 		var sn := str(c.scene(c.current_scene).get("name", ""))
 		if not sn in scenes_seen:
 			scenes_seen.append(sn)
@@ -158,7 +170,12 @@ func _run() -> void:
 	shots += 1
 	await shot("%02d_end" % shots)
 	var done := bool(q.get("done", false))
-	if until_scene > 0:
+	if until_arc > 0:
+		ok(int(q.get("arc", 0)) + 1 >= until_arc, "endless: adventure %d began after downtime (%.1f min): %s" % [until_arc, (Time.get_ticks_msec() - t0) / 60000.0, q.title])
+		ok(saw_downtime and not bool(c.interlude.get("active", false)), "downtime ran and its interlude closed")
+		ok(QuickRun.arc_scenes(q).any(func(x): return str(x.name) == str(c.scene(c.current_scene).get("name", ""))), "the party is in the new adventure's scenes")
+		print("ADAPT: %.2f" % QuickRun.ratio(q))
+	elif until_scene > 0:
 		ok(scenes_seen.size() >= until_scene, "the run reached scene %d on its own (%.1f min)" % [until_scene, (Time.get_ticks_msec() - t0) / 60000.0])
 	else:
 		ok(done, "the run finished on its own (%.1f min)" % ((Time.get_ticks_msec() - t0) / 60000.0))
@@ -195,6 +212,8 @@ func _run() -> void:
 	session.settings.quick_ai = keep_ai if keep_ai != null else {}
 	if keep_q != null:
 		session.settings.quick = keep_q
+	else:
+		session.settings.erase("quick")
 	session.save_settings()
 	t.queue_free()
 	session.campaign = null

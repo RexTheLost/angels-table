@@ -126,6 +126,10 @@ func _process(_delta: float) -> void:
 		tb.auto_party = true      # watch mode: the heroes' reactions and pop-up choices are picked for them too
 	if not enabled() or thinking or tb.busy or tb.moving or tb.modal != null:
 		return
+	var qd: Dictionary = AiGm.quick_of(camp()).get("downtime", {})
+	if bool(qd.get("active", false)):
+		_downtime_tick(qd)
+		return              # downtime between adventures: the story waits for "Continue"
 	var a := ai()
 	if tb.in_combat():
 		if not AiGm.quick_of(camp()).is_empty() and party_down():
@@ -134,6 +138,7 @@ func _process(_delta: float) -> void:
 		var ph: String = tb.cmb().phase()
 		if str(cfg().mode) == "full" and ph == "turns" and not _foes_left():
 			# full GM: the last enemy is down, so the fight wraps up (nobody presses End combat)
+			_quick_adapt(false)
 			for l in tb.cmb().begin_conclusion():
 				tb._log(l)
 			tb._after_combat_change()
@@ -148,6 +153,7 @@ func _process(_delta: float) -> void:
 			elif Campaign.now() - _conclusion_at >= CONCLUSION_WAIT:
 				_conclusion_at = 0
 				tb.finish_encounter()
+				quick_admit()
 				run_round("The fight is over. Describe the aftermath.")
 		elif bool(cfg().get("enemies", true)) or bool(cfg().get("heroes", false)):
 			_maybe_enemy_turn()
@@ -594,6 +600,14 @@ func quick_fight() -> void:
 	var s := QuickRun.current(q, str(c.scene(c.current_scene).get("name", "")))
 	if s.is_empty() or bool(s.get("fought", false)):
 		return
+	quick_admit()
+	# sized to the party that is here now (friends who dropped in, EXP spent, adaptive level)
+	var pcs := _pcs()
+	var sc := 0
+	for t in pcs:
+		sc += int(tb.sheet_of(t).get("spirit_core", 0))
+	if QuickRun.size_fight(tb.rd, q, s, pcs.size(), sc / maxi(1, pcs.size())):
+		_log("[color=#7a6446](This fight is sized for the %d heroes here.)[/color]" % pcs.size())
 	var spots: Array = (tb.state.map.starts.get("enemy", []) as Array).duplicate()
 	for e in s.enemies:
 		for i in clampi(int(e.count), 1, 8):
@@ -629,7 +643,9 @@ func party_down() -> bool:
 func quick_wipe() -> void:
 	var c := camp()
 	var q := AiGm.quick_of(c)
+	_quick_adapt(true)
 	tb.finish_encounter()
+	quick_admit()
 	if str(q.opts.get("wipe", "mercy")) == "gameover":
 		quick_finish(true)
 		return
@@ -653,9 +669,133 @@ func quick_finish(wiped: bool) -> void:
 	var q := AiGm.quick_of(c)
 	if q.is_empty() or bool(q.get("done", false)):
 		return
+	if QuickRun.endless(q) and not wiped:
+		start_downtime()       # endless: downtime, then the next adventure
+		return
 	q.done = true
 	q.wiped = wiped
 	c.add_log("campaign", "Quick Play run \"%s\" %s." % [q.title, "ended in defeat" if wiped else "complete"])
 	c.save()
 	_log("[b]%s[/b]" % ("The party has fallen. The run is over." if wiped else "The run is complete!"))
 	tb.quick_done(wiped)
+
+
+func _pcs() -> Array:
+	return tb.state.tokens.filter(func(t): return str(t.get("kind", "")) == "pc")
+
+
+## Adaptive difficulty: how the fight that just ended went (before anyone is patched up).
+func _quick_adapt(wiped: bool) -> void:
+	var q := AiGm.quick_of(camp())
+	var pcs := _pcs()
+	if q.is_empty() or pcs.is_empty():
+		return
+	var hp := 0.0
+	var mx := 0.0
+	var down := 0
+	for t in pcs:
+		hp += maxi(0, int(t.get("hp", 0)))
+		mx += maxi(1, int(t.get("max_hp", 1)))
+		if int(t.get("hp", 0)) <= 0 or bool(t.get("downed", false)):
+			down += 1
+	var note := QuickRun.adapt(q, hp / maxf(1.0, mx), float(down) / pcs.size(), wiped)
+	if note != "":
+		_log("[color=#7a6446]%s[/color]" % note)
+
+
+# ---------------------------------------------------------------- drop-in (friends joining a run)
+
+## A friend joined during a fight: they wait and come in when it's over (quick_admit).
+func quick_wait(sheet: Dictionary, key: String, nm: String) -> void:
+	var q := AiGm.quick_of(camp())
+	if not q.has("waiting"):
+		q.waiting = []
+	(q.waiting as Array).append({"sheet": sheet, "key": key})
+	_log("[b]%s[/b] joins after this fight." % nm)
+	camp().save()
+
+
+## Brings in anyone who joined during a fight, at the party's start squares.
+func quick_admit() -> void:
+	var q := AiGm.quick_of(camp())
+	var w: Array = q.get("waiting", [])
+	if w.is_empty() or tb.in_combat():
+		return
+	q.waiting = []
+	for e in w:
+		var t: Dictionary = tb.add_character_sheet(e.sheet, str(e.key))
+		if t.is_empty():
+			continue
+		var cell: Vector2i = tb.state.free_cell_near(Vector2i(3, tb.state.map.height / 2), 1)
+		t.cell = [cell.x, cell.y]
+		var seat: Dictionary = tb.state.seats.get(str(e.key), {"name": str(t.name), "tokens": []})
+		(seat.tokens as Array).append(int(t.id))
+		tb.state.seats[str(e.key)] = seat
+		_log("[b]%s[/b] joins the party." % t.name)
+	tb._rebuild_tokens()
+	tb._refresh_token_list()
+	camp().save()
+
+
+# ---------------------------------------------------------------- downtime between adventures (endless)
+
+const DOWNTIME_WATCH := 4            # watch mode: seconds before it moves on by itself
+
+## The adventure is over: downtime. The player picks quick (spend EXP, one interlude action) or
+## the full interlude (crafting, housing...); "Continue" then starts the next adventure.
+func start_downtime() -> void:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	q.downtime = {"active": true, "kind": "", "since": Campaign.now()}
+	c.add_log("campaign", "Adventure %d, \"%s\", complete. Downtime." % [int(q.get("arc", 0)) + 1, q.title])
+	_log("[b]Adventure complete![/b] Downtime before the next one.")
+	c.save()
+	if bool(cfg().get("heroes", false)):
+		choose_downtime("quick")       # watch mode: nobody to ask
+	else:
+		tb.quick_downtime_box()
+
+
+## "quick": a short interlude (1 IP: one action) + spend EXP; "full": the whole interlude (3 IP).
+func choose_downtime(kind: String) -> void:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	var dt: Dictionary = q.get("downtime", {})
+	dt.kind = kind
+	dt.since = Campaign.now()
+	if not bool(c.interlude.get("active", false)):
+		Interlude.start(c, 1 if kind == "quick" else 3, _pcs().map(func(t): return {"key": tb.camp_ui.key_of_token(t), "name": str(t.name)}))
+	_log("%s Spend EXP in Campaign, Spend; interlude actions in Campaign, Interlude. Press [b]Continue the adventure[/b] when you're ready." % ("Quick downtime: one interlude action each." if kind == "quick" else "Full interlude: crafting, housing, training and more."))
+	c.save()
+	tb.quick_banner("Downtime: spend EXP and interlude actions in Campaign.", "Continue the adventure", continue_run)
+	if not bool(cfg().get("heroes", false)):
+		tb.camp_ui.tab = "Spend" if kind == "quick" else "Interlude"
+		if not tb.camp_ui.is_open():
+			tb.camp_ui.toggle()
+		tb.camp_ui.refresh()
+
+
+func _downtime_tick(dt: Dictionary) -> void:
+	if bool(cfg().get("heroes", false)) and str(dt.get("kind", "")) != "" and Campaign.now() - int(dt.get("since", 0)) >= DOWNTIME_WATCH:
+		continue_run()
+
+
+## Downtime is over: the next adventure (new premise, place and scenes), and the GM opens it.
+func continue_run() -> void:
+	var c := camp()
+	var q := AiGm.quick_of(c)
+	if q.is_empty() or not bool(q.get("downtime", {}).get("active", false)):
+		return
+	if bool(c.interlude.get("active", false)):
+		Interlude.finish(c)
+	q.downtime = {}
+	tb.quick_banner("", "", Callable())
+	var sheets: Array = _pcs().map(func(t): return tb.sheet_of(t))
+	var fresh := QuickRun.next_arc(tb.rd, q, sheets, randi())
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/props.json"))
+	QuickRun.add_scene_maps(c, fresh, catalog if catalog is Array else [])
+	c.add_quest(str(q.title), str(q.hook))
+	c.save()
+	tb.camp_ui.switch_scene(str(fresh[0].id))
+	_log("[b]Adventure %d: %s[/b]" % [int(q.arc) + 1, q.title])
+	run_round("A new adventure begins: set the scene in %s, introduce the hook through an NPC and give the party a reason to act. Keep it short." % str(fresh[0].name))

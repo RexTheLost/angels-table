@@ -9344,6 +9344,59 @@ func _quick_begin() -> void:
 		_log("[color=#9c2a1c]No AI GM is set up for this run: open Campaign, AI GM to pick a model.[/color]")
 
 
+## Endless Quick Play: an adventure is done. Quick downtime or the full interlude?
+func quick_downtime_box() -> void:
+	var q := AiGm.quick_of(Session.campaign)
+	var v := _open_modal("Adventure complete")
+	v.name = "QuickDowntime"
+	v.add_child(_rich("[b]%s[/b] is done. Time for some downtime before the next adventure.
+
+[b]Quick[/b]: spend your EXP and take one interlude action each.
+[b]Full interlude[/b]: three actions each - crafting, housing, training, mentors and more." % str(q.get("title", ""))))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var qb := _button("Quick downtime", func():
+		_close_modal()
+		ai_gm.choose_downtime("quick"))
+	qb.name = "DowntimeQuick"
+	row.add_child(qb)
+	var fb := _button("Full interlude", func():
+		_close_modal()
+		ai_gm.choose_downtime("full"))
+	fb.name = "DowntimeFull"
+	row.add_child(fb)
+	qb.grab_focus.call_deferred()
+
+
+var quick_bar: PanelContainer
+
+## A bar at the top of the table with one button (Quick Play downtime); text "" hides it.
+func quick_banner(text: String, button_text: String, cb: Callable) -> void:
+	if quick_bar:
+		quick_bar.queue_free()
+		quick_bar = null
+	if text == "":
+		return
+	quick_bar = PanelContainer.new()
+	quick_bar.name = "QuickBar"
+	quick_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	quick_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	quick_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	quick_bar.offset_bottom = -150
+	quick_bar.z_index = 20               # over the side panels
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	quick_bar.add_child(h)
+	var l := Label.new()
+	l.text = text
+	h.add_child(l)
+	var b := _button(button_text, cb)
+	b.name = "QuickBarButton"
+	h.add_child(b)
+	ui.get_child(0).add_child(quick_bar)
+
+
 ## The run ended (QuickRun "finish", or a wipe on game over).
 func quick_done(wiped: bool) -> void:
 	var q := AiGm.quick_of(Session.campaign)

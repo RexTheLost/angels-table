@@ -62,6 +62,7 @@ func _run() -> void:
 	root.add_child(qp)
 	await frames(4)
 	qp.opts.focus = "mix"
+	qp.opts.length = "oneshot"
 	qp.opts.difficulty = "easy"
 	qp.add_pregen(0)
 	qp.add_pregen(11)
@@ -152,6 +153,8 @@ func _run() -> void:
 	session.settings.quick_ai = keep_ai if keep_ai != null else {}
 	if keep_q != null:
 		session.settings.quick = keep_q
+	else:
+		session.settings.erase("quick")
 	session.save_settings()
 	t.queue_free()
 	session.campaign = null
