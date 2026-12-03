@@ -24,23 +24,32 @@ func _ready() -> void:
 		elif a == "--open=lobby":
 			Session.go.call_deferred("res://ui/lobby/lobby.tscn")
 	add_child(UiTheme.wood_backdrop())
+	# short screens (phones: 600 tall) get smaller buttons, and the whole menu scrolls if it still
+	# doesn't fit (e.g. with the update line showing) instead of running off the bottom
+	var short := get_viewport_rect().size.y < 760
+	var scroll := ScrollContainer.new()
+	scroll.name = "MenuScroll"
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 10)
+	outer.add_theme_constant_override("separation", 4 if short else 10)
 	center.add_child(outer)
 	var panel := PanelContainer.new()
 	outer.add_child(panel)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 6 if short else 12)
 	panel.add_child(v)
 	# title: wings above the name
 	var wings := TextureRect.new()
 	wings.texture = UiTheme.icon("angel-wings")
 	wings.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wings.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	wings.custom_minimum_size = Vector2(0, 54)
+	wings.custom_minimum_size = Vector2(0, 30 if short else 54)
 	wings.modulate = Color("8a5a1e")
 	v.add_child(wings)
 	var title := Label.new()
@@ -64,7 +73,7 @@ func _ready() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.add_theme_constant_override("v_separation", 8 if short else 14)
 	v.add_child(grid)
 	var items := [["Characters", "swordman", "Make or edit a hero", "res://ui/creator/creator.tscn"],
 			["Campaigns", "scroll-quill", "Saved games and parties", "res://ui/campaign/campaign_menu.tscn"],
@@ -77,7 +86,7 @@ func _ready() -> void:
 	qp.icon = UiTheme.icon("perspective-dice-six-faces-random")
 	qp.tooltip_text = "Jump into a game the AI GM runs: the adventure is built for you"
 	qp.expand_icon = true
-	qp.custom_minimum_size = Vector2(0, 64)
+	qp.custom_minimum_size = Vector2(0, 52 if short else 64)
 	qp.add_theme_font_size_override("font_size", 22)
 	qp.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
 	qp.add_theme_constant_override("icon_max_width", 40)
@@ -93,10 +102,10 @@ func _ready() -> void:
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.expand_icon = true
-		b.custom_minimum_size = Vector2(240, 128)
+		b.custom_minimum_size = Vector2(240, 96 if short else 128)
 		b.add_theme_font_size_override("font_size", 22)
 		b.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
-		b.add_theme_constant_override("icon_max_width", 60)
+		b.add_theme_constant_override("icon_max_width", 40 if short else 60)
 		var path: String = item[3]
 		b.pressed.connect(func(): Session.go(path))
 		grid.add_child(b)
@@ -162,11 +171,23 @@ func _check_updates() -> void:
 			("\n" + str(info.notes)) if str(info.get("notes", "")) != "" else ""]
 	l.add_theme_color_override("font_color", Color("6b5232") if reinstall else Color("2f6b2a"))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 480
-	update_box.add_child(l)
 	var b := Button.new()
 	b.text = "Reinstall it (tests the updater)" if reinstall else "Update now"
 	b.custom_minimum_size = Vector2(0, 44)
+	if reinstall:
+		# one quiet line on phones: the text and its button side by side
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text = "Reinstall"
+		b.tooltip_text = "Reinstall this version (tests the updater, or repairs the app)"
+		b.custom_minimum_size = Vector2(130, 36)
+		row.add_child(l)
+		row.add_child(b)
+		update_box.add_child(row)
+	else:
+		l.custom_minimum_size.x = 480
+		update_box.add_child(l)
 	var go := func():
 		b.disabled = true
 		b.text = "Updating…"
@@ -177,7 +198,8 @@ func _check_updates() -> void:
 			b.text = "Try again"
 			b.disabled = false
 	b.pressed.connect(go)
-	update_box.add_child(b)
+	if not reinstall:
+		update_box.add_child(b)
 	# automatic: a newer version starts downloading on its own (Windows restarts into it; Android
 	# and Quest open the system installer, where you press Install). settings "auto_update": false
 	# turns this off and leaves the button.

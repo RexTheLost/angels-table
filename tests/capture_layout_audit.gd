@@ -227,6 +227,47 @@ func _run() -> void:
 			await both(scr[0])
 		s.queue_free()
 		await frames(2)
+	# the title screen at phone size (1067 x 600), with the phone's "newest version / Reinstall"
+	# line and with a long "update available" offer: nothing may run off the bottom
+	root.size = Vector2i(1067, 600)
+	await frames(2)
+	for kind in ["reinstall", "offer"]:
+		var m: Control = load("res://ui/menu/menu.tscn").instantiate()
+		root.add_child(m)
+		await frames(3)
+		var l := Label.new()
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var b := Button.new()
+		if kind == "reinstall":
+			var row := HBoxContainer.new()
+			l.text = "You have the newest version (0.27.1)."
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.text = "Reinstall"
+			b.custom_minimum_size = Vector2(130, 36)
+			row.add_child(l)
+			row.add_child(b)
+			m.update_box.add_child(row)
+		else:
+			l.text = "Version 9.9.9 is available (you have 0.27.1).
+A long line of notes about everything that changed in this update."
+			l.custom_minimum_size.x = 480
+			b.text = "Update now"
+			b.custom_minimum_size = Vector2(0, 44)
+			m.update_box.add_child(l)
+			m.update_box.add_child(b)
+		await frames(3)
+		var sc: ScrollContainer = m.find_child("MenuScroll", true, false)
+		for btn in m.find_children("*", "Button", true, false):
+			var r: Rect2 = btn.get_global_rect()
+			if r.end.y > sc.get_global_rect().end.y + 1 and sc.get_v_scroll_bar().max_value <= sc.size.y + 1:
+				report("menu_phone_" + kind, "OFF", "%s below the screen and the menu can't scroll" % _name(btn))
+		await audit("menu_phone_" + kind)
+		sc.scroll_vertical = 100000
+		await audit("menu_phone_%s_scrolled" % kind)
+		m.queue_free()
+		await frames(2)
+	root.size = sizes[0]
+	await frames(2)
 	# character creator, every step
 	var cr: Control = load("res://ui/creator/creator.tscn").instantiate()
 	root.add_child(cr)
