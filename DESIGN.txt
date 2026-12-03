@@ -1023,6 +1023,13 @@ the official written text decides, specific text over general, with a note)
     descend, the turn rating for a move turning back (Airships.turn_speed). GM sets speed / turn
     in the Airship dialog and on the ship's panel. The ship is drawn as a wooden deck with the
     helm marked. tests: test_airship_decks, tests/capture_decks.gd.
+  - Glide as written (2026-12-03): in a fight a fall with Glide becomes a slow descent - the
+    token stays at the fall height (elev, gliding = true), moves sideways normally (terrain below
+    ignored), and Combat.glide_down drops it 15 ft at the end of each of its turns; at the ground
+    no fall damage and Glide ends. Falls of 15 ft or less, and falls out of a fight, land at once.
+    The encounter conclusion lands anyone still gliding. A knockback that hits something is an
+    impact, not a landing: Glide and Graceful Landing don't soften it (fall_damage sure=true).
+    tests: test_glide_as_written, tests/capture_glide.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

@@ -3550,3 +3550,53 @@ func test_airship_decks() -> void:
 	check(bool(ship.get("dead", false)) and int(ship.get("elev", 0)) == 0, "the ship crashes to the ground")
 	check(TableState.deck_of(pilot) < 0 and int(pilot.hp) < php, "the pilot falls 30 ft with the wreck")
 	check(TableState.cell_of(pilot) != TableState.cell_of(walker), "and is shunted off the creature it landed on")
+
+
+## Glide as written (2026-12-03): "You slow down your falling speed to 15ft per round and you are
+## able to move horizontally as if normally moving. If you hit the ground while Glide is active,
+## you do not take any falling damage and this effect ends."
+func test_glide_as_written() -> void:
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(14, 8)
+	var mkc := func() -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("human")
+		return b.build()
+	var g := s.add_token({"name": "Glider", "kind": "pc", "side": "party", "cell": [2, 2], "hp": 60, "max_hp": 60})
+	var foe := s.add_token({"name": "Foe", "kind": "monster", "side": "enemy", "cell": [10, 5], "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	var c := Combat.new(s, Dice.new(3), rd, {int(g.id): mkc.call()})
+	# out of a fight there are no rounds: it simply lands safely
+	c.add_condition(g, "glide", 0)
+	c.fall_damage(g, 40)
+	check(int(g.hp) == 60 and not c.has_cond(g, "glide") and int(g.get("elev", 0)) == 0, "out of a fight: glides down safely, Glide ends")
+	# in a fight: a 40 ft fall becomes a slow descent from 40 ft
+	c.start()
+	c.add_condition(g, "glide", 0)
+	var l := c.fall_damage(g, 40)
+	eq(int(g.get("elev", 0)), 40, "Glide: still 40 ft up, falling slowly")
+	check(bool(g.get("gliding", false)) and int(g.hp) == 60, "no damage yet")
+	check(" ".join(l).contains("15 ft a round"), "the log explains the glide")
+	eq(c.distance_ft(g, {"cell": [2, 3], "size": "Medium"}), 40, "height counts while gliding")
+	c._end_of_turn(g)
+	eq(int(g.get("elev", 0)), 25, "end of its turn: 15 ft lower")
+	c._end_of_turn(g)
+	eq(int(g.get("elev", 0)), 10, "and again")
+	c._end_of_turn(g)
+	check(int(g.get("elev", 0)) == 0 and not bool(g.get("gliding", false)), "it reaches the ground")
+	check(int(g.hp) == 60 and not c.has_cond(g, "glide"), "no fall damage, and Glide ends")
+	# a fall of 15 ft or less lands at once
+	c.add_condition(g, "glide", 0)
+	c.fall_damage(g, 15)
+	check(int(g.get("elev", 0)) == 0 and not c.has_cond(g, "glide") and int(g.hp) == 60, "a short fall: lands at once, safely")
+	# the encounter ending lands anyone still gliding
+	c.add_condition(g, "glide", 0)
+	c.fall_damage(g, 60)
+	c.begin_conclusion()
+	check(int(g.get("elev", 0)) == 0 and int(g.hp) == 60, "the fight ends: it drifts down safely")
+	# a knockback into a wall is an impact, not a landing: Glide doesn't soften it
+	var abl := Abilities.new(c)
+	var wallee := s.add_token({"name": "Wallee", "kind": "monster", "side": "enemy", "cell": [13, 5], "hp": 300, "max_hp": 300, "monster": "acolyte"})
+	c.add_condition(wallee, "glide", 0)
+	abl._knockback(foe, wallee, 20)
+	check(int(wallee.hp) < 300 and c.has_cond(wallee, "glide"), "knocked into the map edge: impact damage, Glide not used")

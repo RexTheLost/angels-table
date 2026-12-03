@@ -863,6 +863,7 @@ func lit(c: Vector2i) -> bool:
 ## your breath for 3 + Toughness rounds, then take 10 true damage a round.
 const BREATH_BASE := 3
 const DROWN_DAMAGE := 10
+const GLIDE_RATE := 15
 const FLIGHT_DROP := 20
 
 
@@ -900,10 +901,28 @@ func flying_target(t: Dictionary) -> bool:
 ## an Aerial Staff lands and is stowed).
 func ground(t: Dictionary) -> void:
 	t.erase("elev")
+	t.erase("gliding")
 	t.erase("flying")
 	t.erase("staff")
 	remove_condition(t, "fly")
 	remove_condition(t, "jumping")
+
+
+## Glide: 15 ft lower each round; at the ground it lands with no fall damage and Glide ends.
+func glide_down(t: Dictionary, all_the_way := false) -> Array[String]:
+	var lines: Array[String] = []
+	if not bool(t.get("gliding", false)):
+		return lines
+	t.elev = 0 if all_the_way else int(t.get("elev", 0)) - GLIDE_RATE
+	if int(t.elev) > 0 and has_cond(t, "glide"):
+		lines.append("   %s glides down to %d ft." % [t.name, int(t.elev)])
+		return lines
+	t.erase("elev")
+	t.erase("gliding")
+	remove_condition(t, "glide")
+	lines.append("   %s glides to the ground: no fall damage (Glide ends)." % t.name)
+	settle_depth(t)
+	return lines
 
 
 ## Out of the air (downed, thrown from a flying mount): down to the ground under it, with fall damage
@@ -1699,6 +1718,8 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 	t.erase("attacked_recently")   # Hide: "since the end of your last turn"
 	if has_cond(t, "windflow") and int(t.get("moved_ft", 0)) <= 0:
 		remove_condition(t, "windflow")      # Windflow ends if you end a turn without moving
+	if bool(t.get("gliding", false)):
+		lines.append_array(glide_down(t))
 	if has_cond(t, "jumping"):
 		remove_condition(t, "jumping")      # Spirit Jump: lands straight down, no fall damage
 		t.erase("elev")
@@ -2881,7 +2902,15 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 func fall_damage(t: Dictionary, feet: int, jumped := false, sure := false) -> Array[String]:
 	var lines: Array[String] = []
 	if has_cond(t, "glide") and feet > 0 and not sure:
-		remove_condition(t, "glide")      # Glide: no falling damage on landing, and it ends
+		# Glide: "You slow down your falling speed to 15ft per round and you are able to move
+		# horizontally as if normally moving. If you hit the ground while Glide is active, you do
+		# not take any falling damage and this effect ends." In a fight it floats down 15 ft at the
+		# end of each of its turns; out of a fight (no rounds) it simply lands.
+		if active() and t.has("cell") and feet > GLIDE_RATE:
+			t.elev = feet
+			t.gliding = true
+			return ["   %s glides: falling 15 ft a round from %d ft, free to move sideways; no fall damage on landing." % [t.name, feet]] as Array[String]
+		remove_condition(t, "glide")
 		return ["   %s glides down safely." % t.name] as Array[String]
 	if has_cond(t, "graceful") and not sure:
 		feet -= 50                        # Graceful Landing: falls count 50 ft lower
@@ -3848,7 +3877,10 @@ func begin_conclusion() -> Array[String]:
 		return []
 	state.combat.phase = "conclusion"
 	state.combat.concluded = []
-	return ["[b]Encounter Conclusion.[/b] Each player character may use one conclusion action (Second Wind or Draw Mana), then finish."]
+	var out: Array[String] = ["[b]Encounter Conclusion.[/b] Each player character may use one conclusion action (Second Wind or Draw Mana), then finish."]
+	for t in state.tokens:
+		out.append_array(glide_down(t, true))      # anyone still gliding drifts down safely
+	return out
 
 
 func can_conclude(t: Dictionary) -> bool:

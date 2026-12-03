@@ -1257,7 +1257,8 @@ func _knockback(user: Dictionary, target: Dictionary, feet: int) -> Array[String
 	lines.append("   %s is knocked back %d ft%s." % [target.name, moved, "" if moved == feet else " (blocked)"])
 	if moved < feet:
 		# rulebook: unable to move back the full distance = fall damage for the distance it couldn't move
-		lines.append_array(c.fall_damage(target, feet - moved))
+		# (an impact, not a landing: Glide and Graceful Landing don't soften it)
+		lines.append_array(c.fall_damage(target, feet - moved, false, true))
 	lines.append_array(c.forced_moved(target, from, "knocked back"))
 	return lines
 

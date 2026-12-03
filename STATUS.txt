@@ -125,6 +125,8 @@ Combat with the rules handled
 - Airship decks: tokens board a ship (walk on when it's docked low, fly on at its height), ride
   along, step off (a jump) or get knocked off (the full fall), and fall with it when it crashes.
   A pilot on the helm square steers it (its own speed, straight lines, turn rating, 1 AP).
+- Glide works as written: in a fight you float down 15 ft a round and can move sideways; no fall
+  damage when you reach the ground.
 - Tiny creatures share squares (rulebook Size): up to 4 Tiny on one square, with an ally or an
   enemy; they block nobody, sharing counts as adjacent for melee, and shared tokens shrink into
   the corners (click a token's disc to pick it).

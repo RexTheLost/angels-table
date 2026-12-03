@@ -2336,7 +2336,7 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 	if fell > 0:
 		for l in cmb().fall_damage(t, fell, false):     # a failed climb: the GM chose a fall
 			_log(l)
-	elif drop >= 10 and in_combat() and not gm and mode != "climb" and not combat.is_flying(t):
+	elif drop >= 10 and in_combat() and not gm and mode != "climb" and not combat.is_flying(t) and not bool(t.get("gliding", false)):
 		for l in cmb().fall_damage(t, drop, true):     # stepping down off raised ground: a jump down
 			_log(l)
 	combat.settle_depth(t)      # left deep water / into shallower water: up to the surface or the bottom
@@ -3641,8 +3641,8 @@ func _move_ignore(t: Dictionary) -> Array:
 		out.append(BattleMap.T.WATER)
 	if c.is_flying(t):
 		out.append(BattleMap.T.SHALLOW)
-	if c.is_flying(t) and c.z_of(t) > 0:
-		out.append_array([BattleMap.T.DIFFICULT, BattleMap.T.LOW_COVER])     # in the air: the ground's terrain doesn't slow you
+	if (c.is_flying(t) or bool(t.get("gliding", false))) and c.z_of(t) > 0:
+		out.append_array([BattleMap.T.DIFFICULT, BattleMap.T.LOW_COVER, BattleMap.T.WATER, BattleMap.T.SHALLOW])     # in the air (or gliding): the ground's terrain doesn't slow you
 	var env := str(state.environment).to_lower()
 	if (c.has_flag(t, "freerunner") and env in ["forest", "city", "ruins"]) or (c.has_flag(t, "forest_walker") and env in ["forest", "jungle", "swamp"]):
 		out.append(BattleMap.T.DIFFICULT)
