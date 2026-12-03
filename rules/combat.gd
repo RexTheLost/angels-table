@@ -43,7 +43,7 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "downed_safe", "injury_prevented", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
-	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used"]
+	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used", "dual_used", "mount_specials"]
 
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
@@ -354,9 +354,27 @@ static func weapons_for(ch: Character, data: RulesData) -> Array:
 			var it := data.find("items", "itemId", str(id))
 			if it.is_empty() or not is_weapon(it):
 				continue
-			out.append(weapon_info(it))
+			var w := weapon_info(it)
+			var need := Proficiency.needed_for_item(data, it)
+			if need != "" and not _proficient(ch, need, data):
+				# "Using a weapon in which you aren't proficient negates any weapon group bonuses and
+				# you treat the weapon as an improvised weapon."
+				w.improvised = true
+				w.reach = 5
+				w.reach_min = 5
+				w.name = "%s (not proficient: improvised)" % w.name
+			out.append(w)
 	out.append({"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false})
 	return out
+
+
+static func _proficient(ch: Character, need: String, data: RulesData) -> bool:
+	var p: Array = ch.proficiencies
+	if p.is_empty():
+		return true       # (no proficiency list on the sheet: an old save or a hand-made character)
+	if p.has(need) or (need == "Gauntlets" and p.has(Proficiency.UNARMED)):
+		return true
+	return p.has(Proficiency.ALL_MELEE) and Proficiency.groups(data).common_melee.has(need)
 
 
 ## Any weapon item: plain, Channeling (staffs, wands), Specialized (guns, whips, lances) and
@@ -388,6 +406,30 @@ static func weapon_info(it: Dictionary) -> Dictionary:
 	# damage type: weapons are Physical; a wand fires an element (Arcane unless changed)
 	w.dtype = "arcane" if "wand" in nm.to_lower() else "physical"
 	return w
+
+
+## Dual wield (rulebook "One-Handed Weapons"): "Once on your turn when making a basic light attack
+## with a One-Handed weapon, you may immediately make another light attack with the second weapon
+## for 0 AP." Unarmed attacks "cannot be used to make dual wield attacks". Returns the index of the
+## second weapon in the profile's list, or -1.
+func dual_wield_index(t: Dictionary, used: Dictionary, kind: String) -> int:
+	if kind != "light" or flag(t, "dual_used") or not active() or not is_current(t):
+		return -1
+	if not characters.has(int(t.id)):
+		return -1       # wielded One-Handed weapons: characters only (stat-block attacks aren't weapons)
+	if bool(used.get("two_handed", false)) or str(used.get("name", "")) == "Unarmed" or bool(used.get("improvised", false)):
+		return -1
+	var ws: Array = profile(t).weapons
+	var seen_used := false
+	for i in ws.size():
+		var w: Dictionary = ws[i]
+		if bool(w.get("two_handed", false)) or str(w.get("name", "")) == "Unarmed" or bool(w.get("improvised", false)):
+			continue
+		if not seen_used and w == used:
+			seen_used = true       # the weapon that just attacked (a second copy of it still counts)
+			continue
+		return i
+	return -1
 
 
 # ================================================================ state helpers
@@ -1799,7 +1841,7 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		t.erase("daze_next")
 	# effects that last "until the start of your next turn"
 	for k in ["defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used",
-			"quick_used", "acted", "free_move", "overwatch", "prepared"]:
+			"quick_used", "acted", "free_move", "overwatch", "prepared", "dual_used", "mount_specials"]:
 		t.erase(k)
 	if alive(t):
 		if has_cond(t, "bleeding"):
@@ -2749,6 +2791,7 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 			if str(ef.get("kind", "")) == "concentration" or not (ef.get("upkeep", {}) as Dictionary).is_empty():
 				(t.effects as Array).erase(ef)
 				lines.append("   %s's %s ends." % [t.name, ef.get("name", "effect")])
+				lines.append_array(end_effect_conds(t, ef))
 	if int(t.hp) <= -max_hp and not flag(t, "mortal"):
 		t.mortal = true
 		lines.append("   [color=#9c2a1c][b]%s is mortally wounded[/b] — dies at the end of the encounter unless healed.[/color]" % t.name)
@@ -3058,7 +3101,21 @@ func remove_magic(t: Dictionary, m: Dictionary) -> Array[String]:
 		remove_condition(t, str(m.cond))
 	else:
 		(t.effects as Array).erase(m.effect)
+		var out: Array[String] = ["   %s: %s is dispelled." % [t.name, m.label]]
+		out.append_array(end_effect_conds(t, m.effect))
+		return out
 	return ["   %s: %s is dispelled." % [t.name, m.label]] as Array[String]
+
+
+## The buffs a lasting effect put on its user (spec "self" conditions with no duration, kept in
+## ef.self_conds) end with it: Statue Form's +5 Guard goes when Statue Form ends.
+func end_effect_conds(t: Dictionary, ef: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for n in ef.get("self_conds", []):
+		if has_cond(t, str(n)):
+			remove_condition(t, str(n))
+			out.append("   %s: %s ends with %s." % [t.name, cond_label(str(n), 0).get_slice(" (", 0).replace(" +X", "").replace(" X", ""), ef.get("name", "it")])
+	return out
 
 
 func dispel(t: Dictionary, kind := "magic") -> Array[String]:

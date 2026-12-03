@@ -1047,6 +1047,16 @@ the official written text decides, specific text over general, with a note)
     prevented (Phoenix Tears / Consume Enemy prevent_injury, Light's Care -> First Aid conclusion
     action) lower the downed count (Combat.downed_injuries). tests: test_edge_case_round5,
     tests/capture_round5.gd.
+  - Edge cases round 6 (2026-12-03; rulings 72-77): free moves carry "riders" (requirement
+    "must be mounted") - table._move_token dismounts the rider for a sidestep / teleport free move
+    otherwise; dual wield (Combat.dual_wield_index, table._dual_wield after attack(), "dual_used"
+    per turn, characters only); unproficient weapons are improvised (Combat._proficient in
+    weapons_for: improvised, reach 5); a lasting effect's own buffs (ef.self_conds) end with it
+    (Combat.end_effect_conds from drop_effect / remove_magic / replacement); mount specials
+    (table.mount_special / mount_special_why, "mount_specials" per round, the mount's wyrm type,
+    breath attacks pass range_ft so the cone decides); Trample size (TableState.blockers_for, a
+    boar treats Medium as smaller; _trample_path logs "too big") and Boar Charge's +Power.
+    tests: test_edge_case_round6, tests/capture_round6.gd.
   - Cat Form: Guard 0, +3 Evasion, +6 Dodge, only Light melee attacks (unarmed), no abilities,
     ends on damage. Combat Kitty: abilities and One-Handed weapons allowed, no break on damage;
     the basic attack stays Light melee.

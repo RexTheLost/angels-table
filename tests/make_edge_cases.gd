@@ -1,5 +1,5 @@
 extends SceneTree
-## Builds the edge-case characters (15 in round 1, 13 in round 2, 10 in round 3, 7 in round 4, 5 in round 5) (combinations where rules are most likely to clash) through
+## Builds the edge-case characters (15 in round 1, 13 in round 2, 10 in round 3, 7 in round 4, 5 in round 5, 4 in round 6) (combinations where rules are most likely to clash) through
 ## the real CharacterBuilder, prints every validation error, and saves each sheet to
 ## tests/edge_cases/<id>.json (also copied into build/characters/edge-cases/ for the exe).
 ## Run: godot --headless --path . --script res://tests/make_edge_cases.gd
@@ -165,6 +165,19 @@ const SPECS := [
 	{"id": "breeze", "name": "Breeze", "race": "human", "role": "fighter", "exp": 1000,
 		"bts": [], "classes": [["fighter", 8], ["flowing-wind-style", 4]],
 		"why": "Plume Treading Art (Stacking): Windflow stacks are lost on gaining a different kind of stack; Burning 6 on Burning 15 stays 15 (only the highest counts)."},
+	# round 6 (2026-12-03): reactions and timing, mounted abilities, transformations, items
+	{"id": "twinfang", "name": "Twinfang", "race": "human", "role": "fighter", "exp": 300,
+		"bts": [], "classes": [["fighter", 6]], "items": ["axe--one-handed-", "light-sword--one-handed-"],
+		"why": "Dual wield: after a basic Light attack with one One-Handed weapon, a Light attack with the other for 0 AP, once per turn (not with unarmed or a Two-Handed weapon)."},
+	{"id": "greenhorn", "name": "Greenhorn", "race": "human", "role": "mage", "exp": 0,
+		"bts": [], "classes": [["mage", 6]], "items": ["polearm--two-handed-"],
+		"why": "A mage with a polearm and no proficiency: it counts as an improvised weapon (Heavy 2d6+Power, Light 2d4) and loses the polearm's 10 ft reach."},
+	{"id": "lupa", "name": "Lupa", "race": "human", "role": "fighter", "exp": 1000,
+		"bts": [], "classes": [["cavalier", 8], ["rogue", 4]], "items": ["wolf"], "clim": 3000,
+		"why": "Wolf mount: Topple Prey (2 AP, +2 per ally next to the target, prone on damage, once a round). Canter ('Must be mounted') moves the wolf too; Evasive Maneuver (Rogue) leaves the wolf behind."},
+	{"id": "tusk", "name": "Tusk", "race": "fae", "sub": "gnome", "role": "fighter", "exp": 300,
+		"bts": [], "classes": [["cavalier", 6]], "items": ["boar"], "clim": 1500,
+		"why": "Boar mount: Trample only goes into enemies a size smaller than the mount - Boar Charge lets it trample Medium enemies too, with +Power damage."},
 ]
 
 

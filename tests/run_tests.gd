@@ -3713,3 +3713,83 @@ func test_edge_case_round5() -> void:
 	eq(str(TableState.player_line(s.roll_log[-1]).text), "Briar's gaze reaches someone unseen.", "63: and 'someone unseen' inside it")
 	eq(str(s.roll_log[-1].text), "Briar's gaze reaches Lurker.", "63: the GM's log keeps the name")
 	check(fin.contains("Shade[/b] suffers no injury (prevented)") and (hurt.get("injuries", []) as Array).is_empty(), "71: no injury roll (%s)" % fin)
+
+
+func test_edge_case_round6() -> void:
+	# round 6 (2026-12-03): reactions and timing, mounted abilities, transformations, items
+	var rd := RulesData.open()
+	var s := TableState.new()
+	s.map = BattleMap.new(16, 10)
+	var mkc := func(items: Array, profs: Array) -> Character:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("human")
+		var ch := b.build()
+		ch.items = {}
+		for id in items:
+			ch.items[id] = 1
+		ch.proficiencies = profs
+		return ch
+	var duel := s.add_token({"name": "Duelist", "kind": "pc", "side": "party", "cell": [2, 2], "hp": 60, "max_hp": 60, "mana": 9, "ap": 4})
+	var brute := s.add_token({"name": "Brute", "kind": "pc", "side": "party", "cell": [2, 5], "hp": 60, "max_hp": 60, "mana": 9, "ap": 4})
+	var novice := s.add_token({"name": "Novice", "kind": "pc", "side": "party", "cell": [2, 8], "hp": 60, "max_hp": 60, "mana": 9, "ap": 4})
+	var axe_need := Proficiency.needed_for_item(rd, rd.find("items", "itemId", "axe--one-handed-"))
+	var sword_need := Proficiency.needed_for_item(rd, rd.find("items", "itemId", "light-sword--one-handed-"))
+	var great_need := Proficiency.needed_for_item(rd, rd.find("items", "itemId", "heavy-blade--two-handed-"))
+	var c := Combat.new(s, Dice.new(6), rd, {
+		int(duel.id): mkc.call(["axe--one-handed-", "light-sword--one-handed-"], [axe_need, sword_need]),
+		int(brute.id): mkc.call(["heavy-blade--two-handed-", "axe--one-handed-"], [great_need, axe_need]),
+		int(novice.id): mkc.call(["polearm--two-handed-"], ["Shields"])})
+	var abl := Abilities.new(c)
+	s.combat = {"active": true, "phase": "turns", "order": [int(duel.id), int(brute.id), int(novice.id)], "turn": 0, "round": 1}
+	# 73: dual wield - after a basic Light attack with a One-Handed weapon, a second Light attack with
+	# the other One-Handed weapon for 0 AP, once per turn
+	var ws: Array = c.profile(duel).weapons
+	var di := c.dual_wield_index(duel, ws[0], "light")
+	check(di == 1, "73: axe then light sword: the second weapon can follow up (index %d, weapons %s)" % [di, ws.map(func(w): return w.name)])
+	eq(c.dual_wield_index(duel, ws[0], "heavy"), -1, "73: only after a Light attack")
+	duel.dual_used = true
+	eq(c.dual_wield_index(duel, ws[0], "light"), -1, "73: once per turn")
+	duel.erase("dual_used")
+	eq(c.dual_wield_index(duel, ws[ws.size() - 1], "light"), -1, "73: not with unarmed attacks")
+	s.combat.turn = 1
+	var bws: Array = c.profile(brute).weapons
+	eq(c.dual_wield_index(brute, bws[0], "light"), -1, "73: not after a Two-Handed weapon (%s)" % bws[0].name)
+	# 74: a weapon you aren't proficient with counts as improvised (no group bonuses: polearm reach 5)
+	var nws: Array = c.profile(novice).weapons
+	check(bool(nws[0].get("improvised", false)) and int(nws[0].reach) == 5, "74: an unproficient polearm is improvised, reach 5 (%s)" % nws[0])
+	check(not bool(ws[0].get("improvised", false)), "74: a proficient axe isn't")
+	# 75: a transformation's own buffs end with it (Statue Form's +5 Guard)
+	var statue: Dictionary = abl.card(rd.find("abilities", "trueAbilityId", "statue-form"))
+	abl.apply_effects(brute, brute, abl.spec(statue).self, {})
+	abl.start_effect(brute, statue)
+	eq(c.cond_value(brute, "guard_up"), 5, "75: Statue Form: +5 Guard")
+	abl.drop_effect(brute, (brute.effects as Array)[0])
+	check(not c.has_cond(brute, "guard_up"), "75: leaving Statue Form ends the +5 Guard")
+	abl.apply_effects(brute, brute, abl.spec(statue).self, {})
+	abl.start_effect(brute, statue)
+	abl.start_effect(brute, abl.card(rd.find("abilities", "trueAbilityId", "secret-art--manifest")))
+	check(not c.has_cond(brute, "guard_up"), "75: another transformation replaces Statue Form and its Guard")
+	# Trample reach: a Medium mount rides only into Small or smaller enemies; a boar (Boar Charge)
+	# also into Medium ones; Large ones always block
+	var rider := s.add_token({"name": "Rider", "kind": "pc", "side": "party", "cell": [10, 2], "size": "Small", "hp": 60, "max_hp": 60, "ap": 4})
+	var hog := s.add_token({"name": "Hog", "kind": "mount", "side": "party", "cell": [10, 2], "size": "Medium", "hp": 30, "max_hp": 30, "custom": {"mount": {"item": "horse"}}})
+	rider.mount = int(hog.id)
+	hog.rider = int(rider.id)
+	var mid := s.add_token({"name": "Mid", "kind": "monster", "side": "enemy", "cell": [12, 2], "size": "Medium", "hp": 30, "max_hp": 30})
+	var huge := s.add_token({"name": "Big", "kind": "monster", "side": "enemy", "cell": [12, 5], "size": "Large", "hp": 30, "max_hp": 30})
+	rider.conditions = {"trample": {"value": 0}}
+	check(s.blockers_for(hog).enemies.has(Vector2i(12, 2)), "trample: a Medium horse can't ride into a Medium enemy")
+	hog.custom.mount.item = "boar"
+	check(not s.blockers_for(hog).enemies.has(Vector2i(12, 2)), "Boar Charge: the boar rides into a Medium enemy")
+	check(s.blockers_for(hog).enemies.has(TableState.cell_of(huge)), "Boar Charge: a Large enemy still blocks")
+	rider.conditions = {}
+	check(s.blockers_for(hog).enemies.has(Vector2i(12, 2)), "no trample: enemies block")
+	# Breath Weapon: the cone picks the targets, so its attacks skip the mount's melee range
+	var far := c.attack_check(hog, mid, "light", {"name": "Bite", "reach": 5}, {"free": true, "range_ft": 999, "ranged": false})
+	check(not str(far.why).contains("out of range"), "breath: a cone target 10 ft away isn't out of range (%s)" % far.why)
+	# 73: monsters' stat-block attacks aren't wielded weapons: no dual wield
+	s.combat.order.append(int(mid.id))
+	s.combat.turn = s.combat.order.size() - 1
+	var mws: Array = c.profile(mid).weapons
+	if mws.size() > 0:
+		eq(c.dual_wield_index(mid, mws[0], "light"), -1, "73: a monster doesn't dual wield")

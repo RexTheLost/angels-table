@@ -150,7 +150,10 @@ func blockers_for(mover: Dictionary) -> Dictionary:
 	var rider := rider_of(mover)
 	if (mover.get("conditions", {}) as Dictionary).has("trample") or (not rider.is_empty() and (rider.get("conditions", {}) as Dictionary).has("trample")):
 		var mnt := mount_of(mover)
-		tr_size = SIZES.find(str(mnt.size if not mnt.is_empty() else mover.size))      # Trample: ride into enemies at least one size smaller than the mount
+		var tm: Dictionary = mnt if not mnt.is_empty() else mover
+		tr_size = SIZES.find(str(tm.size))      # Trample: ride into enemies at least one size smaller than the mount
+		if str(tm.get("custom", {}).get("mount", {}).get("item", "")) == "boar":
+			tr_size = maxi(tr_size, SIZES.find("Medium") + 1)    # Boar Charge: "trample enemies the same size as you (Medium)"
 	var tiny_mover := is_tiny(mover) and mount_of(mover).is_empty()
 	var cat_mover := in_cat_form(mover)
 	var tiny_count := {}

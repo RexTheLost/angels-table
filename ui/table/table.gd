@@ -2295,6 +2295,15 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 			_log("[color=#%s]That move must go toward %s.[/color]" % [C_BAD.to_html(false), tw.name])
 			moving = false
 			return
+	if mode == "free" and (bool(fm.get("sidestep", false)) or bool(fm.get("teleport", false))) and not bool(fm.get("riders", false)) \
+			and not state.mount_of(t).is_empty():
+		# Mounted Combat: "if your ability has you leaping, sidestepping or otherwise moving without
+		# provoking attacks of opportunity, then you dismount from your mount (without a check)";
+		# teleports move only you. Abilities that say "Must be mounted" move the mount too (ruling 72).
+		var mnt := state.mount_of(t)
+		t.erase("mount")
+		mnt.erase("rider")
+		_log("   %s leaves %s behind (%s moves only the rider)." % [t.name, mnt.name, str(fm.get("from", "the ability"))])
 	var cost := 0 if gm else (cmb().pay_move(t, ft, mode) if in_combat() else moves)
 	var from_cell := TableState.cell_of(t)
 	var fell := 0
@@ -2417,6 +2426,13 @@ func _trample_path(t: Dictionary, path: Array[Vector2i]) -> Array[Vector2i]:
 			out.append(cell)
 			prev = cell
 			continue
+		# Trample: "you can move into enemies that are at least one size smaller than your mount";
+		# Boar Charge: "you can trample enemies the same size as you (Medium)"
+		var boar := str(att.get("custom", {}).get("mount", {}).get("item", "")) == "boar"
+		var fs := TableState.SIZES.find(str(foe.get("size", "Medium")))
+		if not (fs < TableState.SIZES.find(str(att.get("size", "Medium"))) or (boar and fs <= TableState.SIZES.find("Medium"))):
+			_log("   %s is too big to trample: the move stops." % foe.name)
+			break
 		hit_ids.append(int(foe.id))
 		rider.trampled = hit_ids
 		var aside := false
@@ -2440,6 +2456,8 @@ func _trample_path(t: Dictionary, path: Array[Vector2i]) -> Array[Vector2i]:
 		var bonus := mini(10, moved / 10) if c.has_cond(rider, "cavalry") else 0
 		if c.has_flag(rider, "heavy_trample"):
 			bonus += int(c.profile(rider).toughness) - int(c.profile(att).power)
+		if boar:
+			bonus += int(c.profile(att).power)      # Boar Charge: "an additional Power damage with the attack"
 		roll.damage = maxi(0, int(roll.damage) + bonus)
 		_log("   %s tramples %s%s:" % [att.name, foe.name, (" (+%d charge)" % bonus) if bonus > 0 else ""])
 		var res := c.resolve(att, foe, roll, "none", "none", {})
@@ -4402,7 +4420,7 @@ func _target_click(c: Vector2i) -> void:
 
 ## One full attack: ranged attacks first draw opportunity attacks from adjacent enemies, then
 ## accuracy and damage are rolled, the defender picks a reaction, and the result is applied.
-func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
+func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void:
 	target_mode = ""
 	if is_client():
 		net.intent({"what": "attack", "id": int(att.id), "target": int(def.id), "kind": kind, "weapon": int(weapon_choice.get(int(att.id), 0))})
@@ -4412,12 +4430,12 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 		_rewind_snapshot(att)
 	busy = true
 	var w := _weapon_of(att)
-	var chk := cmb().attack_check(att, def, kind, w)
+	var chk := cmb().attack_check(att, def, kind, w, amods)
 	var wev := {}
 	if chk.ok and in_combat():
 		# reactions first (rulebook: last in, first out); still valid afterwards, or cancelled and refunded
 		wev = await reax().attack_window(att, def, kind, w, bool(chk.ranged))
-		chk = cmb().attack_check(att, def, kind, w)
+		chk = cmb().attack_check(att, def, kind, w, amods)
 		if not chk.ok or not cmb().can_act(att) or (bool(att.get("downed", false)) and kind != "rock"):
 			_log("   %s's attack on %s is no longer valid (%s) — cancelled, nothing spent." % [att.name, def.name, chk.why if not chk.ok else "can't act"])
 			reax().close(wev)
@@ -4435,7 +4453,7 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 				return
 	if str(chk.cover) == "low" and "bow" in str(w.get("name", "")).to_lower() and state.height_of(att) >= state.height_of(def) + 10:
 		chk.cover = "none"      # Bow High Ground: shooting down from 10 ft or more, low cover doesn't count
-	var roll := cmb().roll_attack(att, kind, w)
+	var roll := cmb().roll_attack(att, kind, w, amods)
 	var tr := await _attack_tricks(att, def, roll, str(chk.cover))
 	if tr.get("negated", false):
 		reax().close(wev)
@@ -4457,6 +4475,38 @@ func attack(att: Dictionary, def: Dictionary, kind: String) -> void:
 	await reax().after_attack(att, def, roll, rr, res)
 	busy = false
 	_after_combat_change()
+	await _dual_wield(att, def, kind, w)
+
+
+## Dual wield: after a basic Light attack with a One-Handed weapon, once on your turn, another
+## Light attack with the second One-Handed weapon for 0 AP (the same target, or another in reach).
+func _dual_wield(att: Dictionary, def: Dictionary, kind: String, used: Dictionary) -> void:
+	var c := cmb()
+	var di := c.dual_wield_index(att, used, kind)
+	if di < 0 or not c.can_act(att) or bool(att.get("downed", false)):
+		return
+	var ws: Array = c.profile(att).weapons
+	var second: Dictionary = ws[di]
+	var keep := int(weapon_choice.get(int(att.id), 0))
+	weapon_choice[int(att.id)] = di
+	var targets: Array = state.tokens.filter(func(o): return Combat.hostile(att, o) and c.alive(o) and c.attack_check(att, o, "light", second, {"free": true}).ok)
+	if targets.is_empty():
+		weapon_choice[int(att.id)] = keep
+		return
+	var pick: Dictionary = def if targets.has(def) else targets[0]
+	if not _auto_for(att):
+		var opts := [{"id": "no", "label": "No"}]
+		for o in targets:
+			opts.append({"id": str(o.id), "label": "Light attack on %s" % o.name})
+		var ans := await _ask_for(att, "Dual wield", "%s may make another Light attack with %s (0 AP)." % [att.name, second.name], opts)
+		if ans == "no" or ans == "":
+			weapon_choice[int(att.id)] = keep
+			return
+		pick = state.token(int(ans))
+	att.dual_used = true
+	_log("[b]%s[/b] dual wields: a Light attack with %s (0 AP)." % [att.name, second.name])
+	await attack(att, pick, "light", {"free": true})
+	weapon_choice[int(att.id)] = keep
 
 
 ## Enemies with `t` inside their melee threat range (for ranged-attack opportunity attacks).
@@ -5627,7 +5677,7 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	if sp.has("move") and not sp.has("reaction"):
 		var feet := int(a.eval_expr(str(sp.move.feet), user, vars).value)
 		user.free_move = {"feet": feet, "sidestep": bool(sp.move.get("sidestep", false)) or bool(sp.move.get("teleport", false)), "teleport": bool(sp.move.get("teleport", false)),
-			"stealth": a.has_kw(ab, "Stealth")}
+			"stealth": a.has_kw(ab, "Stealth"), "riders": str(ab.get("requirement", "")).to_lower().contains("must be mounted"), "from": str(ab.name)}
 		move_mode = "free"
 		_log("   %s may now %s up to %d ft%s (pick a square)." % [user.name, "teleport" if sp.move.get("teleport", false) else "move", feet, ", sidestepping (no opportunity attacks)" if sp.move.get("sidestep", false) and not sp.move.get("teleport", false) else ""])
 	if sp.has("summon"):
@@ -8096,6 +8146,8 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			_rebuild_tokens()
 		"steer":
 			steer_ship(t, Vector2i(int(m.get("dx", 0)), int(m.get("dy", 0))), int(m.get("dist", 0)), int(m.get("dz", 0)))
+		"mount_special":
+			await mount_special(t, str(m.get("special", "")), int(m.get("target", -1)))
 		"mount_attack":
 			var md := state.token(int(m.get("target", -1)))
 			if not md.is_empty():
@@ -8707,7 +8759,7 @@ func set_flying(t: Dictionary, on: bool) -> void:
 
 
 ## The rider commands the mount's basic attack, paying with the rider's own AP.
-func mount_attack(t: Dictionary, def: Dictionary, kind: String) -> void:
+func mount_attack(t: Dictionary, def: Dictionary, kind: String, amods := {}) -> void:
 	if is_client():
 		net.intent({"what": "mount_attack", "id": int(t.id), "target": int(def.id), "kind": kind})
 		return
@@ -8716,14 +8768,74 @@ func mount_attack(t: Dictionary, def: Dictionary, kind: String) -> void:
 		return
 	m.ap = int(t.get("ap", 0))      # the mount acts on the rider's AP
 	m.rp = int(t.get("rp", 0))
-	var chk := cmb().attack_check(m, def, kind, _weapon_of(m))
+	var chk := cmb().attack_check(m, def, kind, _weapon_of(m), amods)
 	if not chk.ok:
 		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), chk.why])
+		m.erase("ap")
+		m.erase("rp")
 		return
-	await attack(m, def, kind)
+	await attack(m, def, kind, amods)
 	t.ap = int(m.get("ap", 0))
 	m.erase("ap")
 	m.erase("rp")
+	_after_mount_change()
+
+
+## Mount special abilities (Mounted Combat: "you can activate by using your AP. These special
+## abilities can each only be used once per round"): the Wyvern's Breath Weapon (1 AP, a Light attack
+## on every enemy in a 30 ft cone, the mount's stats, the wyrm type's damage) and the Wolf's Topple
+## Prey (2 AP, a Light attack, +2 to hit per ally of yours other than you within 5 ft of the target,
+## on damage the target is knocked prone).
+const WYRM_TYPES := ["fire", "frost", "lightning", "water", "wind", "earth", "dark", "holy", "arcane"]
+
+
+func mount_special_why(t: Dictionary, what: String) -> String:
+	var m := state.mount_of(t)
+	if m.is_empty():
+		return "not riding"
+	if not in_combat() or not cmb().is_current(t):
+		return "not your turn"
+	if (t.get("mount_specials", []) as Array).has(what):
+		return "once per round"
+	if int(t.get("ap", 0)) < (1 if what == "breath" else 2):
+		return "not enough AP"
+	return ""
+
+
+func mount_special(t: Dictionary, what: String, aim_id: int) -> void:
+	if is_client():
+		net.intent({"what": "mount_special", "id": int(t.id), "special": what, "target": aim_id})
+		return
+	var why := mount_special_why(t, what)
+	var m := state.mount_of(t)
+	var aim := state.token(aim_id)
+	if why != "" or aim.is_empty():
+		_log("[color=#%s]%s can't: %s.[/color]" % [C_BAD.to_html(false), m.get("name", "The mount"), why if why != "" else "no target"])
+		return
+	var c := cmb()
+	var used: Array = t.get("mount_specials", [])
+	used.append(what)
+	t.mount_specials = used
+	if what == "breath":
+		var dt := str(m.get("wyrm", "fire"))
+		var area := {"shape": "cone", "length": 30, "angle": 90, "who": "enemies"}
+		var hits: Array = abl().area_hits(m, {}, area, TableState.cell_of(aim)).filter(func(o): return Combat.hostile(o, t))
+		c.spend_ap(t, 1)
+		_log("[b]%s[/b] commands %s: Breath Weapon (%s), a 30 ft cone (1 AP)." % [t.name, m.name, dt.capitalize()])
+		_log_mask = hits.filter(func(o): return c.is_hidden_from(o, t) or state.hidden_from_players(o)).map(func(o): return str(o.name))
+		for o in hits:
+			await mount_attack(t, o, "light", {"free": true, "dtype": dt, "range_ft": 999, "ranged": false})    # the cone already chose who is hit
+		_log_mask = []
+	else:
+		var allies := state.tokens.filter(func(o): return int(o.id) != int(t.id) and int(o.id) != int(m.id) and not Combat.hostile(o, t) \
+			and c.alive(o) and not bool(o.get("downed", false)) and c.distance_ft(o, aim) <= 5).size()
+		c.spend_ap(t, 2)
+		_log("[b]%s[/b] commands %s: Topple Prey on %s (2 AP, +%d to hit)." % [t.name, m.name, aim.name, 2 * allies])
+		var hp0 := int(aim.get("hp", 0)) + int(aim.get("temp_hp", 0))
+		await mount_attack(t, aim, "light", {"free": true, "acc_mod": 2 * allies})
+		if c.alive(aim) and int(aim.get("hp", 0)) + int(aim.get("temp_hp", 0)) < hp0 and not bool(aim.get("prone", false)):
+			for l in c.add_condition(aim, "prone"):
+				_log(l)
 	_after_mount_change()
 
 
@@ -8741,6 +8853,8 @@ func _mount_tools(t: Dictionary) -> void:
 			", flies" if bool(s.flying) else "", " Ridden by %s." % state.rider_of(t).get("name", "?") if t.has("rider") else "Nobody riding it.",
 			"Only moves when its rider moves."]))
 		info_box.add_child(_rich("[color=#%s]%s[/color]" % [C_DIM.to_html(false), _short_text(str(s.text), 600)]))
+		if str(s.get("item", "")) == "wyvern":
+			_wyrm_row(t)
 		return
 	if t.kind != "pc" or not can_control(t):
 		return
@@ -8778,9 +8892,47 @@ func _mount_tools(t: Dictionary) -> void:
 		for kind in ["light", "heavy"]:
 			var k: String = kind
 			r2.add_child(_fit(_button("%s: %s attack (your AP)" % [m.name.split("'s ")[-1], kind.capitalize()], func(): _begin_mount_target(t, k))))
+		var mi := str(m.custom.mount.get("item", ""))
+		for sp in [["wyvern", "breath", "Breath Weapon (1 AP, 30 ft cone)"], ["wolf", "topple", "Topple Prey (2 AP)"]]:
+			if mi != sp[0]:
+				continue
+			var what: String = sp[1]
+			var why := mount_special_why(t, what)
+			var b := _button(str(sp[2]) + ("" if why == "" else " - " + why), func(): _begin_mount_special(t, what))
+			b.disabled = why != ""
+			info_box.add_child(b)
+	if str(m.custom.mount.get("item", "")) == "wyvern":
+		_wyrm_row(m)
 
 
 var _mount_rider := -1
+
+
+## The wyvern's wyrm type (its Breath Weapon's damage), kept on the mount token.
+func _wyrm_row(m: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	info_box.add_child(row)
+	row.add_child(_rich("Wyrm type (breath damage):"))
+	var ob := OptionButton.new()
+	for i in WYRM_TYPES.size():
+		ob.add_item(str(WYRM_TYPES[i]).capitalize())
+		if str(WYRM_TYPES[i]) == str(m.get("wyrm", "fire")):
+			ob.select(i)
+	ob.disabled = is_client()
+	ob.item_selected.connect(func(i): m.wyrm = str(WYRM_TYPES[i]))
+	row.add_child(_fit(ob))
+
+
+func _begin_mount_special(t: Dictionary, what: String) -> void:
+	var foes := state.tokens.filter(func(x): return Combat.hostile(x, t) and cmb().alive(x) and not cmb().is_hidden_from(x, t))
+	var opts := []
+	for f in foes:
+		opts.append({"id": str(f.id), "label": "%s (%d ft)" % [f.name, cmb().distance_ft(state.mount_of(t), f)]})
+	opts.append({"id": "none", "label": "Cancel"})
+	var pick: String = await _ask("Breath Weapon: aim at?" if what == "breath" else "Topple Prey: target?",
+		"The cone points at them (30 ft)." if what == "breath" else "Your mount's Light attack; on damage they fall prone.", opts)
+	if pick != "none" and pick != "":
+		await mount_special(t, what, int(pick))
 
 
 ## Pick the target for the mount's attack.

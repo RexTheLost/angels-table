@@ -1309,12 +1309,17 @@ func start_effect(user: Dictionary, ab: Dictionary, vars := {}) -> Array[String]
 	var effects: Array = user.get("effects", [])
 	var mash := bool(user.get("mashup_now", false)) and kind == "song"
 	user.erase("mashup_now")
+	# the lasting effect's own buffs on its user (Statue Form's +5 Guard...) end with it
+	ef.self_conds = (sp.get("self", []) as Array).filter(func(e): return e.has("cond") and str(e.get("until", "")) == "").map(func(e): return str(e.cond))
 	for old in effects.duplicate():
 		if mash:
 			break         # Mashup: past the song limit
 		if kind != "" and str(old.kind) == kind:
 			effects.erase(old)
 			lines.append("   %s's %s ends (one %s at a time)." % [user.name, old.name, kind])
+			var gone: Dictionary = old.duplicate()
+			gone.self_conds = (old.get("self_conds", []) as Array).filter(func(n): return not (ef.self_conds as Array).has(n))
+			lines.append_array(c.end_effect_conds(user, gone))
 	ef.id = ab.id
 	ef.name = ab.name
 	ef.kind = kind
@@ -1382,6 +1387,7 @@ func drop_effect(t: Dictionary, ef: Dictionary) -> Array[String]:
 	effects.erase(ef)
 	t.effects = effects
 	var out: Array[String] = ["[b]%s[/b]'s %s ends." % [t.name, ef.name]]
+	out.append_array(c.end_effect_conds(t, ef))
 	if str(ef.get("id", "")) == "grapple":
 		out.append_array(c.release_grapple(t, "let go"))
 	return out
