@@ -162,6 +162,11 @@ def main() -> None:
     vj = SITE / "version.json"
     if vj.exists():
         vj.write_text(json.dumps({"version": version(), "page": "https://rexthelost.github.io/lyrian-tablet-builds/"}), encoding="utf8")
+        # and the "Newest build" label written into the page itself
+        ix = SITE / "index.html"
+        if ix.exists():
+            page = ix.read_text(encoding="utf8")
+            ix.write_text(re.sub(r'(<span class="version" id="version">)v[^<]*(</span>)', rf"\g<1>v{version()}\g<2>", page), encoding="utf8")
         subprocess.run(["git", "-C", str(SITE), "commit", "-qam", f"v{version()}"])
         subprocess.run(["git", "-C", str(SITE), "push", "-q", "origin", "main"])
     print("done:", tag)
