@@ -39,7 +39,8 @@ B64 = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
 
 def decode_b64(s):
     """Return decoded text if s is base64-encoded text, else None."""
-    if not isinstance(s, str) or len(s) < 8 or len(s) % 4 or not B64.match(s):
+    # short values only when padded ("LQ==" is "-"): plain words like "None" are valid base64 too
+    if not isinstance(s, str) or len(s) < 4 or len(s) % 4 or not B64.match(s) or (len(s) < 8 and not s.endswith("=")):
         return None
     try:
         t = base64.b64decode(s, validate=True).decode("utf-8")

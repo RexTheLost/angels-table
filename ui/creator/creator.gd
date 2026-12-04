@@ -263,7 +263,9 @@ func _show_step(i: int) -> void:
 ## Rebuild the current step but keep the scroll position (and, for controllers, the focus).
 func _rebuild() -> void:
 	var y := scroll.scroll_vertical
-	var focus_idx := _focusables(content).find(get_viewport().gui_get_focus_owner())
+	var fo := get_viewport().gui_get_focus_owner()
+	var focus_idx := _focusables(content).find(fo)
+	var caret := (fo as LineEdit).caret_column if fo is LineEdit else -1     # typing in a search box keeps going at the end
 	for c in content.get_children():
 		c.queue_free()
 	call("_step_" + STEPS[step].to_lower())
@@ -273,7 +275,10 @@ func _rebuild() -> void:
 	if focus_idx >= 0:
 		var list := _focusables(content)
 		if not list.is_empty():
-			list[clampi(focus_idx, 0, list.size() - 1)].grab_focus()
+			var f: Control = list[clampi(focus_idx, 0, list.size() - 1)]
+			f.grab_focus()
+			if caret >= 0 and f is LineEdit:
+				(f as LineEdit).caret_column = caret
 			await get_tree().process_frame
 			scroll.scroll_vertical = y
 
@@ -514,7 +519,7 @@ func _ability_text(index_id: String) -> String:
 			if _tx(a, k) != "":
 				parts.append(_tx(a, k))
 		body = "\n".join(parts)
-	if str(a.get("requirement", "")) != "":
+	if not str(a.get("requirement", "")).strip_edges() in ["", "-", "None"]:
 		body = "[i]Requires: %s[/i]\n%s" % [_tx(a, "requirement"), body]
 	return line + "\n" + body
 

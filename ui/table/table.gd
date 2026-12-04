@@ -5115,7 +5115,7 @@ func _card_bb(ab: Dictionary) -> String:
 		meta.append("Range: %s" % ab.range_text)
 	if not meta.is_empty():
 		bits.append("[color=#%s]%s[/color]" % [C_DIM.to_html(false), "   ".join(meta)])
-	if str(ab.requirement) != "" and str(ab.requirement) != "None":
+	if not str(ab.requirement).strip_edges() in ["", "-", "None"]:
 		bits.append("[color=#%s]Requirement: %s[/color]" % [Color("e6b450").to_html(false), ab.requirement])
 	bits.append(str(ab.text))
 	var sp := abl().spec(ab)

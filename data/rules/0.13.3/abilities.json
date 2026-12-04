@@ -119,7 +119,7 @@
   "rpCost": "1",
   "keywords": "Rapid",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -211,7 +211,7 @@
   "rpCost": "",
   "keywords": "Lock On",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -242,7 +242,7 @@
   "rpCost": "",
   "keywords": "Bounded Field, Spell",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -373,7 +373,7 @@
   "rpCost": "",
   "keywords": "Curse, Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -434,7 +434,7 @@
   "rpCost": "",
   "keywords": "Arcane, Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -539,7 +539,7 @@
   "rpCost": "",
   "keywords": "Arcane,Spell,Shieldbreaker",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -554,7 +554,7 @@
   "rpCost": "",
   "keywords": "Arcane, Rapid,Spell,Blanketing,Safe",
   "range": "10ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -569,7 +569,7 @@
   "rpCost": "",
   "keywords": "Arcane",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -751,7 +751,7 @@
   "rpCost": "0",
   "keywords": "Teleport",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -782,7 +782,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -797,7 +797,7 @@
   "rpCost": "1",
   "keywords": "Rage",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -827,7 +827,7 @@
   "rpCost": "",
   "keywords": "Aura",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -920,7 +920,7 @@
   "rpCost": "",
   "keywords": "Divine",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -981,7 +981,7 @@
   "rpCost": "",
   "keywords": "Circuit",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1130,7 +1130,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1145,7 +1145,7 @@
   "rpCost": "",
   "keywords": "Fire,Spell,Blanketing",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1280,7 +1280,7 @@
   "rpCost": "",
   "keywords": " Lightning, Rapid,Spell,Artillery",
   "range": "360ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1465,7 +1465,7 @@
   "rpCost": "",
   "keywords": "Ninjutsu,Stealth",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1677,7 +1677,7 @@
   "rpCost": "",
   "keywords": " Lightning,Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1691,7 +1691,7 @@
   "rpCost": "",
   "keywords": "Quick",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1765,7 +1765,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1871,7 +1871,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -1901,7 +1901,7 @@
   "rpCost": "",
   "keywords": "Encounter Start",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2095,7 +2095,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2110,7 +2110,7 @@
   "rpCost": "",
   "keywords": "Encounter Conclusion",
   "range": "One dead enemy",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2250,7 +2250,7 @@
   "rpCost": "",
   "keywords": " Counter,Stance,Unarmed Strike",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2353,7 +2353,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2398,7 +2398,7 @@
   "rpCost": "",
   "keywords": "Slow",
   "range": "Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2490,7 +2490,7 @@
   "rpCost": "",
   "keywords": "Healing, Spell",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2578,7 +2578,7 @@
   "rpCost": "",
   "keywords": " Spell,Wind",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2818,7 +2818,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -2937,7 +2937,7 @@
   "rpCost": "",
   "keywords": "Poison, Spell,Healing",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3090,7 +3090,7 @@
   "rpCost": "",
   "keywords": " Sound,Song,Upkeep,Mind Affecting",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3105,7 +3105,7 @@
   "rpCost": "",
   "keywords": "Disarm",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3120,7 +3120,7 @@
   "rpCost": "",
   "keywords": "Disarm",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3164,7 +3164,7 @@
   "rpCost": "",
   "keywords": " Arcane,Dispel,Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3179,7 +3179,7 @@
   "rpCost": "",
   "keywords": "Unarmed Strike,Mystic Eye",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3284,7 +3284,7 @@
   "rpCost": "",
   "keywords": "Divine",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3389,7 +3389,7 @@
   "rpCost": "",
   "keywords": " Bajiquan,Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3481,7 +3481,7 @@
   "rpCost": "",
   "keywords": " Fire,Spell,Sidestep",
   "range": "80ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3541,7 +3541,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3599,7 +3599,7 @@
   "rpCost": "",
   "keywords": "Encounter Start",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": "2 AP or Encounter Start action"
  },
  {
@@ -3630,7 +3630,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3691,7 +3691,7 @@
   "rpCost": "",
   "keywords": "Combo,Jump",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3829,7 +3829,7 @@
   "rpCost": "",
   "keywords": " Bajiquan, Combo,Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -3977,7 +3977,7 @@
   "rpCost": "",
   "keywords": "Burning,Soaked,Static,Slow,Blinded,Sunder",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4064,7 +4064,7 @@
   "rpCost": "",
   "keywords": "Shield",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4198,7 +4198,7 @@
   "rpCost": "1",
   "keywords": "Sidestep,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4391,7 +4391,7 @@
   "rpCost": "",
   "keywords": "Bounded Field, Fire,Spell,Scatter",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4466,7 +4466,7 @@
   "rpCost": "2",
   "keywords": " Counter,Illusion",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4606,7 +4606,7 @@
   "rpCost": "",
   "keywords": "Charm, Illusion",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4621,7 +4621,7 @@
   "rpCost": "",
   "keywords": "Teleport,Rage",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4636,7 +4636,7 @@
   "rpCost": "",
   "keywords": "Teleport",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4788,7 +4788,7 @@
   "rpCost": "",
   "keywords": "Quick,Stealth",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4862,7 +4862,7 @@
   "rpCost": "",
   "keywords": "Stealth",
   "range": "15ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4967,7 +4967,7 @@
   "rpCost": "",
   "keywords": " Fire,Spell,Scatter",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4982,7 +4982,7 @@
   "rpCost": "",
   "keywords": " Fire,Spell,Scatter",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -4997,7 +4997,7 @@
   "rpCost": "",
   "keywords": " Fire,Overcharge,Spell,Scatter",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5057,7 +5057,7 @@
   "rpCost": "",
   "keywords": " Fire,Spell,Type",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5087,7 +5087,7 @@
   "rpCost": "",
   "keywords": " Concentration,Fire,Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5102,7 +5102,7 @@
   "rpCost": "",
   "keywords": "Enchantment",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5117,7 +5117,7 @@
   "rpCost": "",
   "keywords": "Daze",
   "range": "20ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5208,7 +5208,7 @@
   "rpCost": "0",
   "keywords": "Rage",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5238,7 +5238,7 @@
   "rpCost": "",
   "keywords": "Combo,Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5300,7 +5300,7 @@
   "rpCost": "",
   "keywords": "Spell,Concentration",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5407,7 +5407,7 @@
   "rpCost": "",
   "keywords": "Divination",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5466,7 +5466,7 @@
   "rpCost": "",
   "keywords": " Lightning,Spell,Blanketing",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5481,7 +5481,7 @@
   "rpCost": "",
   "keywords": "Quick",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5511,7 +5511,7 @@
   "rpCost": "",
   "keywords": " Combo,Unarmed Strike,Mystic Eye",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5540,7 +5540,7 @@
   "rpCost": "",
   "keywords": " Frost,Spell",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5631,7 +5631,7 @@
   "rpCost": "",
   "keywords": "Aura, Upkeep",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5692,7 +5692,7 @@
   "rpCost": "",
   "keywords": " Frost,Spell",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5722,7 +5722,7 @@
   "rpCost": "1",
   "keywords": " Spell",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5766,7 +5766,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5780,7 +5780,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5824,7 +5824,7 @@
   "rpCost": "0",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5868,7 +5868,7 @@
   "rpCost": "1",
   "keywords": "",
   "range": "10ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5913,7 +5913,7 @@
   "rpCost": "",
   "keywords": "Enchantment",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -5975,7 +5975,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6093,7 +6093,7 @@
   "rpCost": "",
   "keywords": "Aura, Upkeep,Slow",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6215,7 +6215,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6306,7 +6306,7 @@
   "rpCost": "",
   "keywords": "Immovable",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6336,7 +6336,7 @@
   "rpCost": "",
   "keywords": "Healing, Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6351,7 +6351,7 @@
   "rpCost": "",
   "keywords": "Sidestep",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6561,7 +6561,7 @@
   "rpCost": "",
   "keywords": " Frost,Slow,Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6576,7 +6576,7 @@
   "rpCost": "1",
   "keywords": " Fire,Overcharge,Spell",
   "range": "40ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6635,7 +6635,7 @@
   "rpCost": "",
   "keywords": "Enchantment",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6680,7 +6680,7 @@
   "rpCost": "",
   "keywords": " Fire,Spell,Scatter",
   "range": "40ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6695,7 +6695,7 @@
   "rpCost": "0",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6787,7 +6787,7 @@
   "rpCost": "",
   "keywords": "Song,Sound,Upkeep",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6848,7 +6848,7 @@
   "rpCost": "1",
   "keywords": "Rage",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6893,7 +6893,7 @@
   "rpCost": "",
   "keywords": "Jump,Sidestep",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6923,7 +6923,7 @@
   "rpCost": "",
   "keywords": "Grapple",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -6999,7 +6999,7 @@
   "rpCost": "",
   "keywords": "Arcane,Rapid",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7014,7 +7014,7 @@
   "rpCost": "",
   "keywords": "Arcane,Rapid",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": "1 or 2 AP"
  },
  {
@@ -7179,7 +7179,7 @@
   "rpCost": "",
   "keywords": "Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7224,7 +7224,7 @@
   "rpCost": "2",
   "keywords": "Stance",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7239,7 +7239,7 @@
   "rpCost": "",
   "keywords": "Healing,Overcharge",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7269,7 +7269,7 @@
   "rpCost": "",
   "keywords": "Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7284,7 +7284,7 @@
   "rpCost": "",
   "keywords": "Arcane",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7342,7 +7342,7 @@
   "rpCost": "",
   "keywords": " Encounter Conclusion,Healing",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7537,7 +7537,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7552,7 +7552,7 @@
   "rpCost": "",
   "keywords": " Arcane,Encounter Start,Spell",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7699,7 +7699,7 @@
   "rpCost": "",
   "keywords": "Quick",
   "range": "Sight",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7746,7 +7746,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -7959,7 +7959,7 @@
   "rpCost": "",
   "keywords": "Concentration, Miracle,Spell,Upkeep,Safe",
   "range": "5ft radius centered on self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8111,7 +8111,7 @@
   "rpCost": "",
   "keywords": "Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8156,7 +8156,7 @@
   "rpCost": "",
   "keywords": "Overcharge,Scatter",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8171,7 +8171,7 @@
   "rpCost": "",
   "keywords": "Mystic Eye",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8228,7 +8228,7 @@
   "rpCost": "",
   "keywords": "Ninjutsu, Quick,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8320,7 +8320,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8500,7 +8500,7 @@
   "rpCost": "1",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8623,7 +8623,7 @@
   "rpCost": "",
   "keywords": " Full Pierce, Prone,Setup,Sure Hit",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8653,7 +8653,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8839,7 +8839,7 @@
   "rpCost": "",
   "keywords": "Upkeep",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -8974,7 +8974,7 @@
   "rpCost": "1",
   "keywords": " Concentration,Poison,Full Pierce",
   "range": "Self or The Host of Poison Spore",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9049,7 +9049,7 @@
   "rpCost": "",
   "keywords": "Crushing",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9122,7 +9122,7 @@
   "rpCost": "",
   "keywords": "Full Pierce",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9197,7 +9197,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9212,7 +9212,7 @@
   "rpCost": "",
   "keywords": "Presence Concealment,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9227,7 +9227,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9287,7 +9287,7 @@
   "rpCost": "",
   "keywords": "Challenge",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9302,7 +9302,7 @@
   "rpCost": "",
   "keywords": "Challenge",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9436,7 +9436,7 @@
   "rpCost": "",
   "keywords": "Combo,Stealth",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9524,7 +9524,7 @@
   "rpCost": "",
   "keywords": "Stance",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9601,7 +9601,7 @@
   "rpCost": "",
   "keywords": "Divination",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -9616,7 +9616,7 @@
   "rpCost": "1",
   "keywords": "Rage",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10070,7 +10070,7 @@
   "rpCost": "",
   "keywords": "Enchantment,Divine",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10100,7 +10100,7 @@
   "rpCost": "",
   "keywords": "Bounded Field, Spell",
   "range": "Touch",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10115,7 +10115,7 @@
   "rpCost": "",
   "keywords": "Healing, Spell,Earth",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10222,7 +10222,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10236,7 +10236,7 @@
   "rpCost": "",
   "keywords": " Divination,Spell,Concentration",
   "range": "5000ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10672,7 +10672,7 @@
   "rpCost": "",
   "keywords": " Killing Blow,Secret Art",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10702,7 +10702,7 @@
   "rpCost": "",
   "keywords": "Secret Art",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -10938,7 +10938,7 @@
   "rpCost": "",
   "keywords": "Fire,Overcharge,Spell,Sure Hit,Secret Art,Blanketing,Active",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11012,7 +11012,7 @@
   "rpCost": "",
   "keywords": "Secret Art",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11042,7 +11042,7 @@
   "rpCost": "",
   "keywords": "Secret Art",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11057,7 +11057,7 @@
   "rpCost": "",
   "keywords": " Fire,Secret Art,Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11072,7 +11072,7 @@
   "rpCost": "",
   "keywords": " Concentration, Full Pierce,Secret Art,Spell,Wind,Scatter",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11310,7 +11310,7 @@
   "rpCost": "1",
   "keywords": " Secret Art,Stance",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11340,7 +11340,7 @@
   "rpCost": "",
   "keywords": "Secret Art",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11518,7 +11518,7 @@
   "rpCost": "0",
   "keywords": "Circuit",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11592,7 +11592,7 @@
   "rpCost": "",
   "keywords": "Shadow,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11607,7 +11607,7 @@
   "rpCost": "",
   "keywords": "Shadow,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11638,7 +11638,7 @@
   "rpCost": "",
   "keywords": "Shadow, Teleport,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11699,7 +11699,7 @@
   "rpCost": "",
   "keywords": "Encounter Start",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11713,7 +11713,7 @@
   "rpCost": "",
   "keywords": " Frost,Spell,Upkeep",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11791,7 +11791,7 @@
   "rpCost": "",
   "keywords": "Rapid",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11883,7 +11883,7 @@
   "rpCost": "",
   "keywords": "Song, Sound",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11898,7 +11898,7 @@
   "rpCost": "",
   "keywords": "Lock On",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11929,7 +11929,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11959,7 +11959,7 @@
   "rpCost": "1",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -11988,7 +11988,7 @@
   "rpCost": "1",
   "keywords": "Rage",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12019,7 +12019,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12034,7 +12034,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12063,7 +12063,7 @@
   "rpCost": "",
   "keywords": "Trick Attack",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12123,7 +12123,7 @@
   "rpCost": "",
   "keywords": "Killing Blow",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12196,7 +12196,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12211,7 +12211,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12357,7 +12357,7 @@
   "rpCost": "",
   "keywords": "Quick",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12571,7 +12571,7 @@
   "rpCost": "",
   "keywords": "Analyze, Quick,Stealth",
   "range": "Sight",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12586,7 +12586,7 @@
   "rpCost": "",
   "keywords": "Analyze,Quick,Stealth",
   "range": "Sight",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12601,7 +12601,7 @@
   "rpCost": "",
   "keywords": "Analyze,Stealth",
   "range": "Sight",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12678,7 +12678,7 @@
   "rpCost": "0",
   "keywords": "Stance,Immovable",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12708,7 +12708,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12811,7 +12811,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12841,7 +12841,7 @@
   "rpCost": "",
   "keywords": "Encounter Start",
   "range": "All allies in sight, including yourself.",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12886,7 +12886,7 @@
   "rpCost": "",
   "keywords": "Lock On,Full Pierce,Sure Hit,Overcharge,Stealth",
   "range": "Sight",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -12916,7 +12916,7 @@
   "rpCost": "",
   "keywords": "Encounter Start, Sure Hit,Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13098,7 +13098,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "5ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13112,7 +13112,7 @@
   "rpCost": "1",
   "keywords": "",
   "range": "Two ally units, or yourself and an ally unit  that are adjacent to each other that you can see.",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13127,7 +13127,7 @@
   "rpCost": "",
   "keywords": "Encounter Start",
   "range": "40ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13141,7 +13141,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Light cover in sight",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13233,7 +13233,7 @@
   "rpCost": "0",
   "keywords": "Stance",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13247,7 +13247,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13276,7 +13276,7 @@
   "rpCost": "",
   "keywords": "Presence Concealment",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13305,7 +13305,7 @@
   "rpCost": "",
   "keywords": " Bajiquan, Combo,Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13455,7 +13455,7 @@
   "rpCost": "",
   "keywords": "Challenge",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13571,7 +13571,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13777,7 +13777,7 @@
   "rpCost": "",
   "keywords": "",
   "range": "-",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13837,7 +13837,7 @@
   "rpCost": "",
   "keywords": "Unarmed Strike,Mystic Eye",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -13883,7 +13883,7 @@
   "rpCost": "",
   "keywords": "Quick,Augment",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14093,7 +14093,7 @@
   "rpCost": "1",
   "keywords": "Shadow,Hiding,Stealth",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14200,7 +14200,7 @@
   "rpCost": "",
   "keywords": "Healing",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14245,7 +14245,7 @@
   "rpCost": "",
   "keywords": "Scatter",
   "range": "Ranged Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14423,7 +14423,7 @@
   "rpCost": "",
   "keywords": " Spell,Wind",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14438,7 +14438,7 @@
   "rpCost": "",
   "keywords": " Spell,Wind",
   "range": "120ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14453,7 +14453,7 @@
   "rpCost": "",
   "keywords": " Spell,Wind",
   "range": "30ft cone",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14468,7 +14468,7 @@
   "rpCost": "",
   "keywords": "Spell, Type,Wind",
   "range": "30ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14482,7 +14482,7 @@
   "rpCost": "",
   "keywords": " Spell,Wind",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14512,7 +14512,7 @@
   "rpCost": "",
   "keywords": " Concentration,Spell,Wind",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14527,7 +14527,7 @@
   "rpCost": "",
   "keywords": "Aura, Upkeep",
   "range": "Self",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14542,7 +14542,7 @@
   "rpCost": "",
   "keywords": "Overcharge, Unarmed Strike",
   "range": "Melee Weapon Range",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {
@@ -14603,7 +14603,7 @@
   "rpCost": "",
   "keywords": " Lightning,Lock On,Spell",
   "range": "60ft",
-  "requirement": "LQ==",
+  "requirement": "-",
   "otherCosts": ""
  },
  {

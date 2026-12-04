@@ -57,6 +57,7 @@ var rd: RulesData
 var rng := RandomNumberGenerator.new()
 var role: Dictionary
 var b: CharacterBuilder
+var force := {}      # tests: {"sub": ancestryId, "clan": key, "classes": [ids]}
 
 
 ## A finished builder. race_id "" = random; name "" = random. extra = {"exp", "ip", "clim"} on top of
@@ -66,6 +67,10 @@ static func make(rules: RulesData, role_key: String, seed_value: int, race_id :=
 	a.rd = rules
 	a.rng.seed = seed_value
 	a.role = ROLES.get(role_key, ROLES.fighter)
+	a.force = extra
+	if extra.has("classes"):
+		a.role = a.role.duplicate()
+		a.role.classes = extra.classes
 	a.b = CharacterBuilder.new(rules)
 	a.b.awards = {"exp": int(extra.get("exp", 0)), "ip": int(extra.get("ip", 0)), "clim": int(extra.get("clim", 0)), "items": {}}
 	a._race(race_id if race_id != "" else RACES[a.rng.randi() % RACES.size()])
@@ -76,6 +81,7 @@ static func make(rules: RulesData, role_key: String, seed_value: int, race_id :=
 	a._profs()
 	a._free_skills()
 	a._breakthroughs(true)        # awarded EXP left over after classes
+	a._late_subrace()
 	a._gear()
 	a.b.name = char_name if char_name != "" else a.random_name()
 	return a.b
@@ -119,17 +125,33 @@ func _race(id: String) -> void:
 		var s = _pick(medium if not medium.is_empty() else subs)
 		if s:
 			b.subrace_id = str(s.ancestryId)
+		if force.has("sub"):
+			b.subrace_id = str(force.sub)
 		if b.has_true_ability("ryujin-s-mastery"):
 			b.ryujin = str(_pick(CharacterBuilder.RYUJIN_ELEMENTS))
 	if b.is_demon():
 		var clans := CharacterBuilder.CLAN_KEYS.filter(func(k): return b.race().has(k) and k != "none")
 		b.clan = str(_pick(clans)) if not clans.is_empty() else "none"
+		if force.has("clan"):
+			b.clan = str(force.clan)
 	if b.is_human():
 		b.race_main_choice = role.main[0]
 		b.race_sub_choice = role.sub[0]
 	var opts := b.race_skill_options()
 	var fit := opts.filter(func(s): return role.skills.has(s))
 	b.race_skill = str(fit[0] if not fit.is_empty() else (opts[0] if not opts.is_empty() else ""))
+
+
+## A breakthrough bought later can call for a sub-race (Human-Chimera Hybrid: "Choose one Chimera
+## Subrace"): pick one then, so the character is complete.
+func _late_subrace() -> void:
+	if not b.needs_subrace() or not b.subrace().is_empty():
+		return
+	var subs := b.subraces_for(str(b.race().get("name", ""))).filter(func(x): return str(x.primaryRace) != str(b.race().get("name", "")))
+	var medium := subs.filter(func(x): return not RegEx.create_from_string("Size:\\s*(L|H|Large|Huge)").search(CharacterBuilder.text_of(x, "description")))
+	var s = _pick(medium if not medium.is_empty() else subs)
+	if s:
+		b.subrace_id = str(s.ancestryId)
 
 
 func _stats() -> void:

@@ -20,8 +20,9 @@ func eq(got, want, label: String) -> void:
 
 
 func _initialize() -> void:
+	var only := OS.get_environment("TEST_ONLY")      # run just the tests whose name contains this
 	for m in get_method_list():
-		if m.name.begins_with("test_"):
+		if m.name.begins_with("test_") and (only == "" or str(m.name).contains(only)):
 			call(m.name)
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
@@ -3837,3 +3838,133 @@ func test_burden_on_table() -> void:
 	c.add_condition(hero, "burdened", 3, {}, -1)
 	c.check_burden(hero)
 	check(c.has_cond(hero, "root"), "burden: 8 + 3 burdened = 11 of 10 is Rooted")
+
+
+func test_sweep_every_race_and_class() -> void:
+	# The Sheet Maker / creator with the current rules: a complete character for every race,
+	# sub-race and clan, and for every first-tier class anyone can take; each one valid, every
+	# ability it lists exists, and the table can read its numbers.
+	var rd := RulesData.open()
+	var bad: Array = []
+	var built := 0
+	var check_one := func(label: String, b: CharacterBuilder) -> void:
+		var errs := b.all_errors()
+		var msgs: Array = []
+		for k in errs:
+			for e in errs[k]:
+				msgs.append("%s: %s" % [k, e])
+		var ch := b.build()
+		for id in ch.abilities:
+			if rd.by_index(str(id)).is_empty():
+				msgs.append("missing ability %s" % id)
+		var s := TableState.new()
+		s.map = BattleMap.new(8, 8)
+		var tk := s.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [1, 1], "hp": ch.max_hp(), "max_hp": ch.max_hp()})
+		var c := Combat.new(s, Dice.new(1), rd, {int(tk.id): ch})
+		var p := c.profile(tk)
+		if int(p.get("evasion", 0)) <= 0 or (p.get("weapons", []) as Array).is_empty() or ch.max_hp() <= 0:
+			msgs.append("odd numbers: HP %d, evasion %s, %d weapons" % [ch.max_hp(), p.get("evasion"), (p.get("weapons", []) as Array).size()])
+		if not msgs.is_empty():
+			bad.append("%s -> %s" % [label, "; ".join(msgs)])
+	var roles := AutoBuilder.ROLES.keys()
+	var n := 0
+	for race in AutoBuilder.RACES:
+		var probe := CharacterBuilder.new(rd)
+		probe.set_race(race)
+		var subs: Array = [""]
+		if probe.needs_subrace():
+			subs = probe.subraces_for(str(probe.race().get("name", ""))).map(func(x): return str(x.ancestryId))
+		var clans: Array = [""]
+		if probe.is_demon():
+			clans = CharacterBuilder.CLAN_KEYS.filter(func(k): return probe.race().has(k) and k != "none")
+		for sub in subs:
+			for clan in clans:
+				var ex := {"exp": 1000}
+				if sub != "":
+					ex.sub = sub
+				if clan != "":
+					ex.clan = clan
+				var b := AutoBuilder.make(rd, str(roles[n % roles.size()]), 100 + n, race, "Sweep %d" % n, ex)
+				n += 1
+				check_one.call("%s/%s/%s" % [race, sub, clan], b)
+				built += 1
+	var races_built := built
+	# every first-tier class with no requirement (or one that's free), on a human
+	var skipped: Array = []
+	for cd in rd.get_list("classes"):
+		if str(cd.get("tier", "1")) != "1":
+			continue
+		var id := str(cd.get("classId", ""))
+		var b := AutoBuilder.make(rd, "fighter", 500 + built, "human", "Class %s" % id, {"exp": 3000, "classes": [id]})
+		if int(b.class_entry(id).get("steps", 0)) <= 0:
+			skipped.append(id)
+			continue
+		check_one.call("class " + id, b)
+		built += 1
+	print("   sweep: %d race/sub-race/clan builds, %d class builds; %d tier-1 classes need a requirement first: %s" % [races_built, built - races_built, skipped.size(), ", ".join(skipped)])
+	check(bad.is_empty(), "sweep: every build is complete and readable (%d problems)\n      %s" % [bad.size(), "\n      ".join(bad)])
+
+
+func test_sweep_higher_tier_classes() -> void:
+	# Tier 2 and 3 classes: master a class the requirement asks for, then take the class to rank 8;
+	# each one must be reachable (or need the GM / a breakthrough) and leave a valid character.
+	var rd := RulesData.open()
+	var mastered := {}     # classId -> builder dict with that class at 8
+	for cd in rd.get_list("classes"):
+		if str(cd.get("tier", "1")) != "1":
+			continue
+		var id := str(cd.classId)
+		var b := AutoBuilder.make(rd, "fighter", 900, "human", "Base %s" % id, {"exp": 30000, "ip": 30, "clim": 0, "classes": [id]})
+		if int(b.class_entry(id).get("steps", 0)) == 8:
+			mastered[id] = b.to_dict()
+	var bad: Array = []
+	var gm: Array = []
+	var unreached: Array = []
+	var done := {}
+	for pass_n in 3:
+		for cd in rd.get_list("classes"):
+			var id := str(cd.classId)
+			if str(cd.get("tier", "1")) == "1" or done.has(id):
+				continue
+			var hit := false
+			for base in mastered.keys():
+				var b := CharacterBuilder.from_dict(mastered[base], rd)
+				var st := b.class_requirement_status(id)
+				if str(st.status) == "no":
+					continue
+				if str(st.status) == "gm":
+					if not gm.has(id):
+						gm.append(id)
+					continue
+				hit = true
+				for s in range(1, 9):
+					b.set_class_steps(id, s)
+					var e := b.class_entry(id)
+					e.req_ok = true
+					if s >= 3 and e.skills.is_empty():
+						var ab := AutoBuilder.new()
+						ab.rd = rd
+						ab.b = b
+						ab.role = AutoBuilder.ROLES.fighter
+						ab._class_skills(id, e)
+					if s >= 5 and str(e.heart) == "":
+						var hs := CharacterBuilder.stats_in(CharacterBuilder.text_of(b.class_data(id), "heart"))
+						e.heart = str(hs[0]) if not hs.is_empty() else ""
+					if s >= 7 and str(e.soul) == "":
+						var ss := CharacterBuilder.stats_in(CharacterBuilder.text_of(b.class_data(id), "soul"))
+						e.soul = str(ss[0]) if not ss.is_empty() else ""
+				var errs: Array = b.class_errors()
+				if not errs.is_empty():
+					bad.append("%s (on %s): %s" % [id, base, "; ".join(errs)])
+				else:
+					var ch := b.build()
+					for aid in ch.abilities:
+						if rd.by_index(str(aid)).is_empty():
+							bad.append("%s: missing ability %s" % [id, aid])
+					mastered[id] = b.to_dict()
+				done[id] = true
+				break
+			if not hit and pass_n == 2 and not gm.has(id):
+				unreached.append(id)
+	print("   higher tiers: %d built, %d need the GM, %d no route from a mastered class: %s" % [done.size(), gm.size(), unreached.size(), ", ".join(unreached)])
+	check(bad.is_empty(), "higher-tier sweep: every reachable class builds cleanly (%d problems)\n      %s" % [bad.size(), "\n      ".join(bad)])

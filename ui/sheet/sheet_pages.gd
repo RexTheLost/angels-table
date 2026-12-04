@@ -159,7 +159,7 @@ static func _ability(rd: RulesData, id: String) -> Dictionary:
 			if p != "":
 				parts.append(p)
 		body = "\n".join(parts)
-	if str(a.get("requirement", "")) != "":
+	if not str(a.get("requirement", "")).strip_edges() in ["", "-", "None"]:
 		body = "Requires: %s\n%s" % [_clean(CharacterBuilder.text_of(a, "requirement")), body]
 	return {"name": str(a.name), "meta": "  ·  ".join(meta), "short": ", ".join(cost), "body": body}
 
