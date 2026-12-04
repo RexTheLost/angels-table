@@ -21,18 +21,19 @@
 	"attachments": {},
 	"burden_limit": 10,
 	"clan_name": "",
-	"class_credits": 0,
+	"class_credits": 0.0,
 	"class_steps": {
 		"alchemist": 8
 	},
 	"clim": 3950,
-	"complete": true,
 	"creation": {
 		"awards": {
 			"clim": 0,
 			"exp": 400,
 			"ip": 0,
-			"items": {}
+			"items": {
+				"healing-potion": -3
+			}
 		},
 		"breakthroughs": [
 			"rich-parents",
@@ -117,14 +118,13 @@
 	"glove": {},
 	"guard_bonus": 0,
 	"has_shield": false,
-	"hungry_days": 0,
+	"hungry_days": 0.0,
 	"injuries": [],
 	"ip": 2,
 	"is_grunt": false,
 	"items": {
 		"adventurer-s-kit": 1,
 		"armor--clothing-": 1,
-		"healing-potion": 3,
 		"staff--two-handed-": 1
 	},
 	"languages": [
@@ -140,13 +140,12 @@
 	"materials": {},
 	"mini": "",
 	"name": "Goo",
-	"notes": "Slimefolk alchemist with Rich Parents and Kit Expert: money, kits and a shapeless body.",
 	"procurement": {},
 	"proficiencies": [
 		"Small weapons"
 	],
 	"race_name": "Chimera",
-	"respec_credits": 0,
+	"respec_credits": 0.0,
 	"ruleset": "0.13.3",
 	"ryujin": "",
 	"shield_block": 4,
@@ -159,7 +158,7 @@
 	"soulmate": "",
 	"spirit_core": 1200,
 	"staffs": {},
-	"starvation": 0,
+	"starvation": 0.0,
 	"stat_bonus": {
 		"awareness": 1,
 		"focus": 1,
@@ -175,6 +174,6 @@
 	},
 	"subrace_name": "Slimefolk",
 	"talismans": [],
-	"temp_hp": 0,
-	"temp_mana": 0
+	"temp_hp": 0.0,
+	"temp_mana": 0.0
 }
